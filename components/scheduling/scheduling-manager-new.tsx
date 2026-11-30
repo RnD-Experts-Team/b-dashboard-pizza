@@ -113,6 +113,7 @@ import { buildWeekPlan, compactMoney, type Basis } from "@/lib/scheduling/day-pl
 import { ShiftLegend } from "./shift-legend";
 import { pendingActualKey, pendingShiftKey } from "./shift-pending";
 import { BulkOperationProgress } from "./bulk-operation-progress";
+import { PublishStatusNotice } from "./publish-status-notice";
 import { ScheduleWarningDialog } from "./schedule-warning-dialog";
 import {
   ScheduleSetupError,
@@ -384,6 +385,8 @@ export function SchedulingManager() {
   const published = usePublishedSchedules({
     storeId,
     onSuccess: (message) => toast.success(message),
+    // The push to Humanity runs as a bulk job: same progress and retry as copy week.
+    onPushed: (rawPush) => void bulk.run(() => Promise.resolve(rawPush)),
   });
 
   const availabilityMutations = useAvailabilityMutations({
@@ -1632,7 +1635,9 @@ export function SchedulingManager() {
     }
 
     await published.publish(week.start, blob);
-  }, [week.start, published]);
+    // The published record and the unpublished counts both changed.
+    refetch();
+  }, [week.start, published, refetch]);
 
   const handleDeletePublished = useCallback(
     (id: string) => {
@@ -1887,6 +1892,17 @@ export function SchedulingManager() {
             title="Couldn't publish this week"
             onDismiss={published.clearError}
             compact
+          />
+        )}
+
+        {data && week.end >= todayIso() && (
+          <PublishStatusNotice
+            isPublished={!!data.published}
+            hasShifts={shifts.length > 0}
+            unpublished={data.unpublished}
+            canPublish={shifts.length > 0 && isPlannedOnly}
+            isPublishing={published.isPublishing}
+            onPublish={() => void handlePublishWeek()}
           />
         )}
         </div>
@@ -2263,7 +2279,9 @@ export function SchedulingManager() {
                   ) : (
                     <Send className="h-4 w-4 text-emerald-600" />
                   )}
-                  Publish Week
+                  {data?.published && data.unpublished.changes > 0
+                    ? `Publish ${data.unpublished.changes} ${data.unpublished.changes === 1 ? "change" : "changes"}`
+                    : "Publish Week"}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => setPublishedOpen(true)}
@@ -2603,6 +2621,7 @@ export function SchedulingManager() {
             employees={filteredEmployees}
             shifts={shifts}
             week={week}
+            weekPublished={!!data?.published}
             conflictIds={conflictIds}
             overtimeEmpIds={overtimeEmpIds}
             overtimeThreshold={overtimeThreshold}

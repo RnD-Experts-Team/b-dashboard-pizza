@@ -45,6 +45,7 @@ import type {
   ShiftConflict,
   ShiftOrigin,
   ShiftSyncStatus,
+  UnpublishedChanges,
   ShiftType,
   StoreScheduleSettings,
   TemplateShift,
@@ -126,7 +127,7 @@ const SHIFT_TYPES: readonly ShiftType[] = [
   "split",
   "custom",
 ];
-const SYNC_STATUSES: readonly ShiftSyncStatus[] = ["synced", "pending", "parked"];
+const SYNC_STATUSES: readonly ShiftSyncStatus[] = ["draft", "synced", "pending", "parked"];
 const ORIGINS: readonly ShiftOrigin[] = ["operations", "humanity", "reconciler"];
 const ACTUAL_SOURCES: readonly ActualShiftSource[] = ["manual", "timeclock"];
 const SEGMENT_ORIGINS: readonly SegmentOrigin[] = [
@@ -527,7 +528,14 @@ export function adaptPublished(raw: unknown): PublishedSchedule {
     shiftCount: num(p.shift_count),
     totalHours: num(p.total_hours),
     shifts: Array.isArray(p.shifts) ? arr(p.shifts).map(adaptShift) : undefined,
+    push: p.push ?? null,
   };
+}
+
+/** Missing on an older backend, which pushed every save straight to Humanity: nothing waits then. */
+function adaptUnpublished(raw: unknown): UnpublishedChanges {
+  const u = rec(raw);
+  return { changes: num(u.changes), removed: num(u.removed), failed: num(u.failed) };
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -635,6 +643,7 @@ export interface ScheduleWeekData {
   availability: AvailabilityRule[];
   timeOff: TimeOffEntry[];
   published: PublishedSchedule | null;
+  unpublished: UnpublishedChanges;
   stats: ScheduleStats;
   overtimeEmployeeIds: Set<string>;
   conflicts: ShiftConflict[];
@@ -660,6 +669,7 @@ export function adaptScheduleWeek(raw: unknown): ScheduleWeekData {
     availability: arr(d.availability).map(adaptAvailability),
     timeOff: arr(d.time_off).map(adaptTimeOff),
     published: d.published ? adaptPublished(d.published) : null,
+    unpublished: adaptUnpublished(d.unpublished),
     stats: adaptStats(d.stats),
     overtimeEmployeeIds: new Set(
       Array.isArray(d.overtime_employee_ids)

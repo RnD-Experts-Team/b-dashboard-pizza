@@ -15,11 +15,25 @@ export type ShiftType = "morning" | "evening" | "night" | "split" | "custom";
 /**
  * Whether a shift has reached Humanity yet.
  *
- * `pending` and `parked` shifts are REAL AND SAVED — never hide them or render
- * them as errors. They are simply not yet visible to staff in Humanity.
- * `parked` will not resolve on its own and needs a human.
+ * Nothing reaches Humanity until the week is published. `draft` is a shift
+ * saved here since the last publish (new, edited or removed). `pending` is
+ * published but held up by a busy Humanity and is retried on its own.
+ * `parked` is published but did not get there; publishing again retries it.
+ *
+ * All of these are REAL AND SAVED. Never hide them or render them as errors.
+ * They are simply not yet visible to staff in Humanity.
  */
-export type ShiftSyncStatus = "synced" | "pending" | "parked";
+export type ShiftSyncStatus = "draft" | "synced" | "pending" | "parked";
+
+/** What a publish would still send to Humanity for the week. */
+export interface UnpublishedChanges {
+  /** Drafts and failed shifts, removals included. */
+  changes: number;
+  /** Removed shifts, which the grid cannot show. */
+  removed: number;
+  /** Published shifts that did not reach Humanity. */
+  failed: number;
+}
 
 /**
  * Where a shift was last written. `humanity` / `reconciler` mean it was created
@@ -441,6 +455,12 @@ export interface PublishedSchedule {
   totalHours: number;
   /** Frozen snapshot. Only present on the show endpoint. */
   shifts?: Shift[];
+  /**
+   * Only on the publish answer: the raw bulk operation pushing the week to
+   * Humanity, or null when Humanity already had every shift. Kept raw so the
+   * bulk-operation hook adapts and polls it like any other job.
+   */
+  push?: unknown;
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
