@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import axios from "axios";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, useParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -37,10 +37,17 @@ import { userService } from "@/lib/api/services/user.service";
 import { storeService } from "@/lib/api/services/store.service";
 import { roleService } from "@/lib/api/services/role.service";
 import { assignmentService } from "@/lib/api/services/assignment.service";
+import {
+  buildAssignOps,
+  describeApplyError,
+  holdsByStore,
+  parseApplyError,
+} from "@/lib/assignments/apply-ops";
 import { toast } from "sonner";
 import type { User, UserStore } from "@/types/user.types";
 import type { Store } from "@/types/store.types";
 import type { RoleWithStats } from "@/types/role.types";
+import type { HeldAssignment } from "@/types/assignment.types";
 
 const cancelErrorPattern = /cancel(?:ed|led)|abort(?:ed|error)?/i;
 const MAX_VISIBLE_ASSIGNED_STORES = 5;
@@ -65,21 +72,6 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-function getRoleAssignedStoreIds(
-  stores: UserStore[] | undefined,
-  roleId: string | undefined
-): Set<string> {
-  if (!stores || !roleId) {
-    return new Set();
-  }
-
-  return new Set(
-    stores
-      .filter((userStore) => userStore.roles?.some((role) => role.id === roleId))
-      .map((userStore) => userStore.store.id)
-  );
-}
-
 export default function AssignStorePage() {
   const t = useTranslations("userStoreAssignment.assign");
   const router = useRouter();
@@ -96,6 +88,10 @@ export default function AssignStorePage() {
   const [isLoadingStores, setIsLoadingStores] = useState(true);
   const [isLoadingRoles, setIsLoadingRoles] = useState(true);
   const [isLoadingUserDetails, setIsLoadingUserDetails] = useState(false);
+  // Every role/store row the selected user holds, inactive ones included.
+  const [holds, setHolds] = useState<HeldAssignment[]>([]);
+  const [holdsLoaded, setHoldsLoaded] = useState(false);
+  const [isLoadingHolds, setIsLoadingHolds] = useState(false);
 
   // Selection state
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -205,20 +201,91 @@ export default function AssignStorePage() {
     void fetchUserDetails();
   }, [selectedUser, t]);
 
+  // What the user holds, inactive rows included. This (not getUser) decides
+  // which op each store needs: the backend's `assign` fails the whole batch on
+  // an existing row, even an inactive one.
+  const holdsRequestId = useRef(0);
+
+  const fetchHolds = useCallback(
+    async (userId: string) => {
+      const requestId = ++holdsRequestId.current;
+      setIsLoadingHolds(true);
+      setHoldsLoaded(false);
+      try {
+        const rows = await assignmentService.getUserHolds(userId);
+        if (requestId !== holdsRequestId.current) return;
+        setHolds(rows);
+        setHoldsLoaded(true);
+      } catch (error) {
+        if (requestId !== holdsRequestId.current || isCanceledError(error)) {
+          return;
+        }
+        console.error("Failed to fetch user assignments:", error);
+        setHolds([]);
+        toast.error(t("loadAssignmentsError"));
+      } finally {
+        if (requestId === holdsRequestId.current) setIsLoadingHolds(false);
+      }
+    },
+    [t]
+  );
+
+  useEffect(() => {
+    if (!selectedUser) {
+      holdsRequestId.current += 1;
+      setHolds([]);
+      setHoldsLoaded(false);
+      setIsLoadingHolds(false);
+      return;
+    }
+
+    void fetchHolds(selectedUser.id);
+  }, [selectedUser, fetchHolds]);
+
+  // The user's rows for the selected role, keyed by store id (as a string).
+  const heldForRole = useMemo(
+    () => holdsByStore(holds, selectedRole?.id),
+    [holds, selectedRole?.id]
+  );
+
+  // Active rows count as "assigned" (pre-checked). Inactive rows are shown
+  // unchecked with a badge; checking one re-activates it.
   const assignedStoreIdsForRole = useMemo(
-    () => getRoleAssignedStoreIds(userDetails?.stores, selectedRole?.id),
-    [userDetails?.stores, selectedRole?.id]
+    () =>
+      new Set(
+        Array.from(heldForRole.values())
+          .filter((row) => row.isActive)
+          .map((row) => row.storeId)
+      ),
+    [heldForRole]
+  );
+  const inactiveStoreIdsForRole = useMemo(
+    () =>
+      new Set(
+        Array.from(heldForRole.values())
+          .filter((row) => !row.isActive)
+          .map((row) => row.storeId)
+      ),
+    [heldForRole]
   );
 
   // Auto-check stores that are already assigned for the selected user-role pair.
+  // The ids come from the stores list itself so they match what the checkboxes
+  // look up, whatever type the API sends.
   useEffect(() => {
     if (!selectedUser || !selectedRole) {
       setSelectedStoreIds(new Set());
       return;
     }
 
-    setSelectedStoreIds(new Set(assignedStoreIdsForRole));
-  }, [assignedStoreIdsForRole, selectedRole, selectedUser]);
+    setSelectedStoreIds(
+      new Set(
+        stores
+          .filter((store) => assignedStoreIdsForRole.has(String(store.id)))
+          .map((store) => store.id)
+      )
+    );
+  }, [assignedStoreIdsForRole, selectedRole, selectedUser, stores]);
 
   // Filtered lists
   const filteredUsers = useMemo(() => {
@@ -263,6 +330,9 @@ export default function AssignStorePage() {
   const partiallyFilteredSelected =
     selectedFilteredCount > 0 && !allFilteredSelected;
   const canSelectStores = Boolean(selectedUser && selectedRole);
+  // A user is picked but we do not know their rows yet (loading or failed):
+  // submitting now could pick the wrong op and fail the whole batch.
+  const holdsPending = Boolean(selectedUser) && !holdsLoaded;
 
   // Store toggle
   const toggleStore = (storeId: string) => {
@@ -327,40 +397,47 @@ export default function AssignStorePage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Submit assignment
+  const labelOfStore = (storeId: string): string => {
+    const store = stores.find((item) => String(item.id) === storeId);
+    if (!store) return storeId;
+    return store.storeId ? `${store.storeId} - ${store.name}` : store.name;
+  };
+
+  // Submit assignment: ONE request for every store (all or nothing).
   const handleSubmit = async () => {
     if (!validate()) return;
     if (!selectedUser || !selectedRole) return;
+    if (!holdsLoaded) return;
+
+    // new store -> assign, inactive row -> re-activate, already active -> skip
+    const ops = buildAssignOps(selectedRole.id, selectedStoreIds, heldForRole);
+
+    if (ops.length === 0) {
+      toast.info(t("noNewStoresSelected"));
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const storeIds = Array.from(selectedStoreIds);
-      const newStoreIds = storeIds.filter(
-        (storeId) => !assignedStoreIdsForRole.has(storeId)
-      );
-
-      if (newStoreIds.length === 0) {
-        toast.info(t("noNewStoresSelected"));
-        return;
-      }
-
-      // Assign each store one by one using the endpoint
-      for (const storeId of newStoreIds) {
-        await assignmentService.createAssignment({
-          userId: selectedUser.id,
-          roleId: selectedRole.id,
-          storeId,
-          metadata: {},
-          isActive: true,
-        });
-      }
+      await assignmentService.applyOps({ userId: selectedUser.id, ops });
 
       toast.success(t("success"));
       router.push(`/${locale}/dashboard/user-store-assignment`);
     } catch (error) {
       if (isCanceledError(error)) return;
-      console.error("Failed to assign store:", error);
-      toast.error(t("error"));
+      console.error("Failed to assign stores:", error);
+      const parsed = parseApplyError(error, ops);
+      toast.error(
+        describeApplyError(parsed, labelOfStore, {
+          forbidden: t("forbidden"),
+          generic: t("error"),
+          refused: (details) => t("applyFailed", { details }),
+          more: (count) => t("moreStores", { count }),
+        })
+      );
+      // The server refused specific stores: nothing changed, but this screen
+      // is out of date, so reload what the user really holds.
+      if (parsed.stateChanged) void fetchHolds(selectedUser.id);
     } finally {
       setIsSubmitting(false);
     }
@@ -621,10 +698,28 @@ export default function AssignStorePage() {
               </p>
             )}
 
-            {canSelectStores && assignedStoreIdsForRole.size === 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("noStoresAssignedForRole")}
-              </p>
+            {canSelectStores &&
+              holdsLoaded &&
+              assignedStoreIdsForRole.size === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("noStoresAssignedForRole")}
+                </p>
+              )}
+
+            {selectedUser && !isLoadingHolds && !holdsLoaded && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 p-2">
+                <p className="text-xs text-destructive">
+                  {t("loadAssignmentsError")}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void fetchHolds(selectedUser.id)}
+                >
+                  {t("retry")}
+                </Button>
+              </div>
             )}
 
             <div className="max-h-75 space-y-1 overflow-y-auto">
@@ -666,9 +761,17 @@ export default function AssignStorePage() {
                         </div>
                       )}
                     </div>
-                    {assignedStoreIdsForRole.has(store.id) && (
+                    {assignedStoreIdsForRole.has(String(store.id)) && (
                       <Badge variant="outline" className="shrink-0 text-[10px]">
                         {t("alreadyAssigned")}
+                      </Badge>
+                    )}
+                    {inactiveStoreIdsForRole.has(String(store.id)) && (
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 text-[10px]"
+                      >
+                        {t("inactive")}
                       </Badge>
                     )}
                   </Label>
@@ -859,7 +962,7 @@ export default function AssignStorePage() {
         <Button
           size="lg"
           onClick={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || holdsPending}
           className="w-full min-w-40 sm:w-auto"
         >
           {isSubmitting ? (
