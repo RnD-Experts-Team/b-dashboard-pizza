@@ -48,6 +48,13 @@ import {
  */
 const MARKER_RESERVE = ["", "pe-4", "pe-7", "pe-10"] as const;
 
+/** The tooltip's one line on where the shift stands with Humanity. */
+const SYNC_ROW: Record<Exclude<Shift["syncStatus"], "synced">, string> = {
+  draft: "Not published yet, staff do not see it",
+  pending: "Published, waiting to reach Humanity",
+  parked: "Published, did not reach Humanity. Publish again",
+};
+
 interface ShiftCardProps {
   shift: Shift;
   hasConflict?: boolean;
@@ -65,10 +72,17 @@ interface ShiftCardProps {
   onDelete: (shiftId: string) => void;
   /** An action on this shift is in flight. */
   isPending?: boolean;
+  /**
+   * Whether the week has been published. A week never published is all
+   * drafts: the publish notice says so once, and a marker on every card would
+   * only be noise. Once published, a draft is a change staff cannot see yet.
+   */
+  weekPublished?: boolean;
 }
 
-export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit, onDelete }: ShiftCardProps) {
+export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPublished = true, onEdit, onDelete }: ShiftCardProps) {
   const hours = shift.durationMinutes / 60;
+  const showSync = shift.syncStatus !== "synced" && (weekPublished || shift.syncStatus !== "draft");
   // An overlap is the louder problem, so it owns the rail; the block still gets
   // its own marker and tooltip line below.
   const isBlocked = !!blockedReason && !hasConflict;
@@ -83,7 +97,7 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
   const topMarkers =
     Number(!!hasConflict) + Number(isBlocked) + Number(!!shift.isRecurring);
   const bottomMarkers =
-    Number(shift.syncStatus !== "synced") +
+    Number(showSync) +
     Number(shift.origin !== "operations") +
     Number(!!shift.note);
 
@@ -155,11 +169,11 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             slide under the sticky employee column and lose their left side
             first, which would hide the sync state precisely when scrolled.
           */}
-          {(shift.syncStatus !== "synced" ||
+          {(showSync ||
             shift.origin !== "operations" ||
             shift.note) && (
             <div className="absolute bottom-0.5 right-0.5 z-5 flex items-center gap-1">
-              <ShiftSyncIndicator syncStatus={shift.syncStatus} />
+              {showSync && <ShiftSyncIndicator syncStatus={shift.syncStatus} />}
               <ShiftOriginIndicator origin={shift.origin} />
               {shift.note && (
                 <StickyNote className="h-2.5 w-2.5 text-amber-500 dark:text-amber-400" />
@@ -210,10 +224,8 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             {shift.isRecurring ? " · repeats weekly" : ""}
           </ShiftTooltipRow>
           {shift.syncStatus !== "synced" && (
-            <ShiftTooltipRow label="Sync">
-              {shift.syncStatus === "pending"
-                ? "Saved — waiting to reach Humanity"
-                : "Saved here, but not in Humanity"}
+            <ShiftTooltipRow label="Humanity">
+              {SYNC_ROW[shift.syncStatus]}
             </ShiftTooltipRow>
           )}
           {shift.origin !== "operations" && (

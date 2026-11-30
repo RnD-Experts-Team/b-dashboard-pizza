@@ -55,6 +55,8 @@ interface ScheduleGridProps {
   employees: ScheduleEmployee[];
   shifts: Shift[];
   week: WeekInfo;
+  /** Whether the week has a publish; shift cards only flag unpublished changes after one. */
+  weekPublished?: boolean;
   conflictIds: Set<string>;
   overtimeEmpIds: Set<string>;
   overtimeThreshold: number;
@@ -185,6 +187,7 @@ export function ScheduleGrid({
   employees,
   shifts,
   week,
+  weekPublished = true,
   conflictIds,
   overtimeEmpIds,
   overtimeThreshold,
@@ -872,6 +875,7 @@ export function ScheduleGrid({
                                     shift={shift}
                                     hasConflict={conflictIds.has(shift.id)}
                                     isPending={isPendingShift(shift.id)}
+                                    weekPublished={weekPublished}
                                     blockedReason={blockReasonFor(
                                       shift.startTime,
                                       shift.endTime,

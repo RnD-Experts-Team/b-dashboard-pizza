@@ -34,6 +34,12 @@ const MAX_SCREENSHOT_BYTES = 8 * 1024 * 1024;
 export interface UsePublishedSchedulesOptions {
   storeId: string | null;
   onSuccess?: (message: string) => void;
+  /**
+   * Publishing is the only way a week reaches Humanity: the answer carries the
+   * raw bulk operation sending it, for the caller to track. Not called when
+   * Humanity already had every shift.
+   */
+  onPushed?: (rawPush: unknown) => void;
 }
 
 export interface UsePublishedSchedulesResult {
@@ -50,6 +56,7 @@ export interface UsePublishedSchedulesResult {
 export function usePublishedSchedules({
   storeId,
   onSuccess,
+  onPushed,
 }: UsePublishedSchedulesOptions): UsePublishedSchedulesResult {
   const [schedules, setSchedules] = useState<PublishedSchedule[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -113,11 +120,13 @@ export function usePublishedSchedules({
       setIsPublishing(true);
       setError(null);
       try {
-        await schedulingService.publishWeek(
+        const answer = await schedulingService.publishWeek(
           storeId,
           weekStart,
           screenshot ?? undefined,
         );
+        const push = adaptPublished(answer).push;
+        if (push) onPushed?.(push);
         await fetchPublished();
         onSuccess?.("Week published");
         return true;
@@ -130,7 +139,7 @@ export function usePublishedSchedules({
         setIsPublishing(false);
       }
     },
-    [storeId, fetchPublished, onSuccess],
+    [storeId, fetchPublished, onSuccess, onPushed],
   );
 
   const remove = useCallback(

@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudOff, RefreshCw, Building2 } from "lucide-react";
+import { CloudOff, RefreshCw, Building2, CircleDashed } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -13,29 +13,58 @@ import type { ShiftOrigin, ShiftSyncStatus } from "@/types/scheduling.types";
 /**
  * Indicators for a shift's sync state and its origin.
  *
- * A `pending` or `parked` shift is REAL AND SAVED. It is simply not in Humanity
- * yet, so staff cannot see it. Never hide these shifts and never style them as
- * errors — the manager's work was not lost.
+ * A `draft`, `pending` or `parked` shift is REAL AND SAVED. It is simply not in
+ * Humanity yet, so staff cannot see it. Never hide these shifts and never style
+ * them as errors: the manager's work was not lost.
  *
- *   pending  usually resolves on its own (retries roughly every 6 hours, up to
- *            4 attempts), so a quiet indicator is enough.
- *   parked   will NEVER resolve without intervention. It deserves attention and
- *            an escalation path.
+ *   draft    changed since the last publish. Publishing the week sends it.
+ *   pending  published, but Humanity was busy; retried on its own (roughly
+ *            every 6 hours, up to 4 attempts), so a quiet indicator is enough.
+ *   parked   published, but it did not get there. Publishing again retries it.
  */
 
 const SYNC_COPY: Record<
   Exclude<ShiftSyncStatus, "synced">,
   { label: string; title: string; body: string }
 > = {
+  draft: {
+    label: "Not published",
+    title: "Saved here, not published yet",
+    body: "This change is saved. Staff see it in Humanity after you publish the week (Actions, Publish Week).",
+  },
   pending: {
     label: "Syncing",
-    title: "Saved here, not yet in Humanity",
-    body: "This shift is saved and will not be lost. It is waiting to reach Humanity, which usually happens on its own within a few hours. Staff cannot see it until then.",
+    title: "Published, not yet in Humanity",
+    body: "This shift is published and will not be lost. Humanity was busy, so it is sent again on its own, usually within a few hours. Staff cannot see it until then.",
   },
   parked: {
     label: "Not synced",
-    title: "Needs attention — will not resolve on its own",
-    body: "This shift is saved here but could not be sent to Humanity, and it will not retry again. The employee will never see it. Contact whoever runs the scheduling integration.",
+    title: "Needs attention: it did not reach Humanity",
+    body: "This shift is published here but could not be sent to Humanity. Publish the week again to retry. If it keeps failing, contact whoever runs the scheduling integration.",
+  },
+};
+
+type Unsynced = Exclude<ShiftSyncStatus, "synced">;
+
+/** Icon per state: amber for "publish to send", sky for "on its way", rose for "did not get there". */
+const SYNC_LOOK: Record<Unsynced, { icon: typeof CloudOff; tint: string; badge: string; spin: boolean }> = {
+  draft: {
+    icon: CircleDashed,
+    tint: "text-amber-600 dark:text-amber-400",
+    badge: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    spin: false,
+  },
+  pending: {
+    icon: RefreshCw,
+    tint: "text-sky-600 dark:text-sky-400",
+    badge: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    spin: true,
+  },
+  parked: {
+    icon: CloudOff,
+    tint: "text-rose-600 dark:text-rose-400",
+    badge: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+    spin: false,
   },
 };
 
@@ -48,17 +77,14 @@ export function ShiftSyncIndicator({
 }) {
   if (syncStatus === "synced") return null;
   const copy = SYNC_COPY[syncStatus];
-  const isParked = syncStatus === "parked";
+  const look = SYNC_LOOK[syncStatus];
+  const Icon = look.icon;
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span className={cn("inline-flex items-center", className)}>
-          {isParked ? (
-            <CloudOff className="h-2.5 w-2.5 text-rose-600 dark:text-rose-400" />
-          ) : (
-            <RefreshCw className="h-2.5 w-2.5 animate-spin text-sky-600 dark:text-sky-400" />
-          )}
+          <Icon className={cn("h-2.5 w-2.5", look.tint, look.spin && "animate-spin")} />
         </span>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-60 text-xs">
@@ -76,23 +102,12 @@ export function ShiftSyncIndicator({
 export function ShiftSyncBadge({ syncStatus }: { syncStatus: ShiftSyncStatus }) {
   if (syncStatus === "synced") return null;
   const copy = SYNC_COPY[syncStatus];
-  const isParked = syncStatus === "parked";
+  const look = SYNC_LOOK[syncStatus];
+  const Icon = look.icon;
 
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "gap-1 text-[10px]",
-        isParked
-          ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-          : "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-      )}
-    >
-      {isParked ? (
-        <CloudOff className="h-2.5 w-2.5" />
-      ) : (
-        <RefreshCw className="h-2.5 w-2.5" />
-      )}
+    <Badge variant="outline" className={cn("gap-1 text-[10px]", look.badge)}>
+      <Icon className="h-2.5 w-2.5" />
       {copy.label}
     </Badge>
   );

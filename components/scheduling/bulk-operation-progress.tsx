@@ -33,7 +33,7 @@ const TITLES: Record<BulkOperationType, string> = {
   copy_week: "Copying the previous week",
   apply_template: "Applying template",
   clear_week: "Clearing the week",
-  publish_week: "Publishing the week",
+  publish_week: "Sending the week to Humanity",
   unpublish_week: "Unpublishing the week",
   restore_published: "Restoring published schedule",
   recurring_expand: "Expanding recurring shifts",
