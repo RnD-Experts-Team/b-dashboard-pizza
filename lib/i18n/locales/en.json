@@ -3754,7 +3754,9 @@
       "listLabel": "Events in this group",
       "expand": "Show all all-day events",
       "collapse": "Show fewer all-day events",
-      "backToList": "Back to list"
+      "backToList": "Back to list",
+      "showStores": "Show stores",
+      "hideStores": "Hide stores"
     },
     "eventCount": "{n, plural, =0 {No events} one {1 event} other {# events}}",
     "empty": {
@@ -3818,7 +3820,19 @@
       "filterDay": "Filter this day",
       "turns": "Turns {n}",
       "years": "{n, plural, one {1 year with the team} other {# years with the team}}",
-      "days": "{n} days"
+      "days": "{n} days",
+      "needsAttention": "Needs attention",
+      "showing": "showing {n}",
+      "openDayView": "Open day view",
+      "nothingHere": "Nothing on this day matches.",
+      "showEverything": "Show everything",
+      "viewLabel": "Show",
+      "allTypes": "All types",
+      "sections": {
+        "attention": "Needs attention",
+        "events": "Events",
+        "routine": "Routine & done"
+      }
     },
     "shortcuts": "Shortcuts: D, W, M, Y switch views. T jumps to today. Arrow keys page. / searches. N adds an event.",
     "topbar": {

@@ -6,7 +6,7 @@ import { ArrowRight, ChevronDown, ChevronRight, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { dayKey } from "@/lib/calendar/dates";
-import { actionCount, agendaSections, itemAction, type AgendaSection } from "@/lib/calendar/day-agenda";
+import { actionCount, agendaSections, type AgendaSection } from "@/lib/calendar/day-agenda";
 import { groupStats, needsAction } from "@/lib/calendar/grouping";
 import { isPast } from "@/lib/calendar/layout";
 import { peopleByRole, viewerIsCreator } from "@/lib/calendar/toolbox-write";
@@ -14,7 +14,7 @@ import type { CalendarEvent } from "@/lib/calendar/types";
 import { useCalendarClock } from "./calendar-clock";
 import { AssigneeLabel, useViewer } from "./assignee-label";
 import { EmptyState } from "./calendar-empty-state";
-import { EVENT_FOCUS, EventDot } from "./event-parts";
+import { EVENT_FOCUS } from "./event-parts";
 import { usePeek } from "./event-peek";
 import { EventSigns } from "./event-signs";
 import { RowStatus, useCountsLine } from "./peek-cards";
@@ -35,17 +35,6 @@ function useRowOpen(ev: CalendarEvent, onSelect: OnSelect) {
 function RowChevron() {
   return (
     <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors duration-150 group-hover/row:text-foreground rtl:rotate-180" />
-  );
-}
-
-/** The "needs attention" count: just a red number — the one colour on this panel. */
-function ActionCount({ n }: { n: number }) {
-  const t = useTranslations("calendar");
-  return (
-    <span className="shrink-0 text-xs font-medium tabular-nums text-destructive">
-      {n}
-      <span className="sr-only">{t("group.needsAction", { n })}</span>
-    </span>
   );
 }
 
@@ -75,9 +64,12 @@ function PanelRow({ ev, day, onSelect, detailed }: { ev: CalendarEvent; day: Dat
         : null;
   const past = !ev.allDay && isPast(ev, now);
   const place = ev.companyWide ? null : ev.store.name || ev.store.code;
+  // The sections are by importance, not by type, so each row names its own type, in words: "Maintenance ·
+  // 16:14 · Chatterton" (or what a super admin typed for it, "Inspection").
+  const typeName = ev.typeLabel ?? t(`categories.${ev.category}`);
   const sub = detailed
-    ? [f.when(ev, day), place].filter(Boolean).join(" · ")
-    : [ev.allDay ? null : f.timeRange(ev.start, ev.end), ev.store.name].filter(Boolean).join(" · ");
+    ? [typeName, f.when(ev, day), place].filter(Boolean).join(" · ")
+    : [typeName, ev.allDay ? null : f.timeRange(ev.start, ev.end), ev.store.name].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
@@ -172,7 +164,6 @@ function GroupItem({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) 
     [ev.members],
   );
   const { stores } = groupStats(members);
-  const action = itemAction(ev);
   const label = ev.title ?? ev.typeLabel ?? t(`categories.${ev.category}`);
 
   return (
@@ -196,9 +187,11 @@ function GroupItem({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) 
           <span dir="auto" className="block truncate text-start text-sm font-medium leading-snug">
             {label}
           </span>
+          {/* What it is made of. (Its section says whether it needs attention: no red here.) */}
           <span className="block text-xs tabular-nums text-muted-foreground">{t("group.stores", { n: stores })}</span>
         </span>
-        {action > 0 && <ActionCount n={action} />}
+        {/* Says what a tap does. */}
+        <span className="shrink-0 text-xs text-muted-foreground">{open ? t("group.hideStores") : t("group.showStores")}</span>
       </button>
       {open && (
         <ul id={listId} aria-label={t("group.listLabel")} className="ms-4 border-s ps-1.5">
@@ -211,10 +204,25 @@ function GroupItem({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) 
   );
 }
 
-/** One category: a header with its counts, and its items. Collapsible. */
-function Section({ section, day, onSelect, detailed }: { section: AgendaSection; day: Date; onSelect: OnSelect; detailed?: boolean }) {
+/**
+ * One section ("Needs attention", "Events", "Routine & done"): a plain header with its count, and its
+ * items. Collapsible. No colour here: the red is kept for the status marks on the rows themselves.
+ */
+function Section({
+  section,
+  day,
+  onSelect,
+  detailed,
+  defaultOpen,
+}: {
+  section: AgendaSection;
+  day: Date;
+  onSelect: OnSelect;
+  detailed?: boolean;
+  defaultOpen: boolean;
+}) {
   const t = useTranslations("calendar");
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
 
   return (
@@ -234,10 +242,8 @@ function Section({ section, day, onSelect, detailed }: { section: AgendaSection;
         ) : (
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180" />
         )}
-        <EventDot category={section.category} />
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold">{t(`categories.${section.category}`)}</span>
-        {section.action > 0 && <ActionCount n={section.action} />}
-        <span className="text-xs tabular-nums text-muted-foreground">{section.total}</span>
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold">{t(`pop.sections.${section.key}`)}</span>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("group.events", { n: section.total })}</span>
       </button>
       {open && (
         <div id={bodyId} className="space-y-0.5 pt-0.5">
@@ -255,8 +261,9 @@ function Section({ section, day, onSelect, detailed }: { section: AgendaSection;
 }
 
 /**
- * A day's events grouped by category, the same kind of event across stores
- * rolled up into one row, what needs attention first (`agendaSections`).
+ * A day's events in up to three sections — what needs attention, the events, and the routine —
+ * the same kind of event across stores rolled up into one row (`agendaSections`). The routine
+ * section starts folded when there is other content above it.
  * Renders nothing for an empty list — the caller says what that means.
  */
 export function DayAgendaList({
@@ -275,7 +282,14 @@ export function DayAgendaList({
   return (
     <>
       {sections.map((s) => (
-        <Section key={s.category} section={s} day={day} onSelect={onSelect} detailed={detailed} />
+        <Section
+          key={s.key}
+          section={s}
+          day={day}
+          onSelect={onSelect}
+          detailed={detailed}
+          defaultOpen={s.key !== "routine" || sections.length === 1}
+        />
       ))}
     </>
   );

@@ -26,6 +26,16 @@ interface Chip {
   count?: number;
 }
 
+/**
+ * The types the chips and the Filter list offer right now: all of them, but "Other" (new types a
+ * super admin made up) only while the range has events of it or it is the filter in use — so a
+ * quiet month doesn't show an "Other 0" (user-requested removal, 2026-11-18; back 2026-11-30).
+ */
+function offeredKeys(counts: Record<CategoryKey, number>, filters: readonly CategoryKey[]): readonly CategoryKey[] {
+  const showOther = (counts.other ?? 0) > 0 || (filters.length === 1 && filters[0] === "other");
+  return showOther ? FILTER_CATEGORY_KEYS : FILTER_CATEGORY_KEYS.filter((k) => k !== "other");
+}
+
 /** One chip's look. Quiet when off, a soft pill when on; the same classes style the hidden measuring copy. */
 const chipClass = (active: boolean) =>
   cn(
@@ -83,9 +93,10 @@ export function CategoryTabs({
   const filters = useCalendarStore((s) => s.filters);
   const showAll = useCalendarStore((s) => s.showAll);
   const onlyCategory = useCalendarStore((s) => s.onlyCategory);
-  // Only the offered types count ("other" isn't one — it rides along with All).
-  const offered = filters.filter((k) => FILTER_CATEGORY_KEYS.includes(k));
-  const all = allFiltersOn(filters);
+  // Only the types offered now count (see `offeredKeys`).
+  const keys = offeredKeys(counts, filters);
+  const offered = filters.filter((k) => keys.includes(k));
+  const all = allFiltersOn(filters, keys);
   const single = offered.length === 1 ? offered[0] : null;
   const custom = !all && !single && offered.length > 0;
 
@@ -93,14 +104,14 @@ export function CategoryTabs({
     () => [
       { key: "all", label: t("tabs.all"), active: all, count: hideCounts ? undefined : total },
       ...(custom ? [{ key: "custom" as const, label: t("tabs.custom", { n: offered.length }), active: true }] : []),
-      ...FILTER_CATEGORIES.map((c) => ({
+      ...FILTER_CATEGORIES.filter((c) => keys.includes(c.key)).map((c) => ({
         key: c.key,
         label: tc(c.key),
         active: single === c.key,
         count: hideCounts ? undefined : counts[c.key],
       })),
     ],
-    [t, tc, all, custom, offered.length, single, total, counts, hideCounts],
+    [t, tc, all, custom, offered.length, single, total, counts, hideCounts, keys],
   );
 
   /* ── Fit: which chips stay on the row; the rest go to "N more". `null` = not measured yet (all). ── */
@@ -250,8 +261,9 @@ export function FilterPopover({
   const tc = useTranslations("calendar.categories");
   const scopeId = useId();
   const { filters, toggleCategory, onlyCategory, showAll, hideAll, showCancelled, toggleCancelled } = useCalendarStore();
-  const all = allFiltersOn(filters);
-  const offeredOn = filters.filter((k) => FILTER_CATEGORY_KEYS.includes(k)).length;
+  const keys = offeredKeys(counts, filters);
+  const all = allFiltersOn(filters, keys);
+  const offeredOn = filters.filter((k) => keys.includes(k)).length;
 
   return (
     <Popover>
@@ -278,7 +290,7 @@ export function FilterPopover({
           </button>
         </div>
         <div className="space-y-px">
-          {FILTER_CATEGORIES.map((c) => {
+          {FILTER_CATEGORIES.filter((c) => keys.includes(c.key)).map((c) => {
             const on = filters.includes(c.key);
             const id = `${scopeId}-${c.key}`;
             return (

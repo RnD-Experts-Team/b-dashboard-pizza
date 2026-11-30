@@ -53,6 +53,44 @@ const SUMMARY_TYPES = new Set(["shift_day", "cleaning_day_summary", "cleaning_pe
 
 const isStatus = (s: unknown): s is EventStatus => (EVENT_STATUSES as readonly unknown[]).includes(s);
 
+/**
+ * The names a super admin may type as an event's own Type that mean one of the types we already
+ * have (compared ignoring case, spaces, "_" and "-"). Tasks and reminders are left out on purpose:
+ * they are things you act on, not a label to give an event.
+ */
+const TYPE_ALIASES: Readonly<Record<string, CategoryKey>> = {
+  maintenance: "maintenance",
+  staff: "shift",
+  shift: "shift",
+  shifts: "shift",
+  cleaning: "cleaning",
+  dough: "dough",
+  data: "data",
+  "data entry": "data",
+  inventory: "inventory",
+  sales: "sales",
+  birthday: "birthday",
+  birthdays: "birthday",
+  team: "milestone",
+  milestone: "milestone",
+  milestones: "milestone",
+  meeting: "meeting",
+  meetings: "meeting",
+  company: "meeting",
+};
+
+/**
+ * Where an event with its own Type goes (the "Type" a super admin types in "Add to the calendar",
+ * `extra.category`; user-requested 2026-11-30): a name that is one of our types (Cleaning, Meeting…)
+ * files it there; any NEW name files it under "other", labelled with what they typed. No Type → null:
+ * the event keeps its usual place.
+ */
+export function customTypeOf(raw: unknown): { category: CategoryKey; label: string | null } | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const known = TYPE_ALIASES[raw.normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, " ").trim()];
+  return known ? { category: known, label: null } : { category: "other", label: humanize(raw.trim()) };
+}
+
 /** "deep_clean" → "Deep clean". */
 function humanize(value: string): string {
   const s = value.replace(/[_-]+/g, " ").trim();
@@ -99,8 +137,8 @@ function createdByOf(ev: FeedEvent, extra: Record<string, unknown> | undefined):
 }
 
 export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapContext): CalendarEvent | null {
-  const category = CATEGORY_BY_TYPE[ev.type];
-  if (!category || typeof ev.id !== "string") return null;
+  const base = CATEGORY_BY_TYPE[ev.type];
+  if (!base || typeof ev.id !== "string") return null;
   const t = times(ev, ctx.now);
   if (!t) return null;
 
@@ -110,9 +148,10 @@ export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapC
   const companyWide = ev.store == null;
   const code = ev.store ?? "";
 
-  // Toolbox events may name their own kind ("inspection") — show that instead
-  // of the generic category, like a user event's `typeLabel`.
-  const kind = ev.type === "calendar_event" && typeof extra?.category === "string" ? extra.category : null;
+  // A Toolbox event may carry its own Type ("Inspection"): a new one is filed under "Other" and shown
+  // by that name (like a user event's `typeLabel`); one of our own names files it there.
+  const custom = ev.type === "calendar_event" ? customTypeOf(extra?.category) : null;
+  const category: CategoryKey = custom?.category ?? base;
 
   // People that are dashboard users (not employees/technicians), keeping their ids and roles.
   const users = (ev.people ?? []).flatMap((p) =>
@@ -138,7 +177,7 @@ export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapC
     // so the day's dots point at what still needs someone (CALENDAR-EVENT-PRIORITY.md).
     // A summary stops being routine the moment it carries an overdue/missed item.
     routine: ev.type === "daily_sales" || status === "done" || (SUMMARY_TYPES.has(ev.type) && !needsAction) || undefined,
-    typeLabel: kind ? humanize(kind) : undefined,
+    typeLabel: custom?.label ?? undefined,
     scope,
     users: users.length ? users : undefined,
     assignee: scope === "people" ? assigneeOf(ev.id, users) : undefined,

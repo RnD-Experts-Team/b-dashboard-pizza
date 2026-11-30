@@ -29,23 +29,27 @@ export const CATEGORY_KEYS = [
   "birthday",
   "milestone",
   "meeting",
-  /** Anything else; an event may carry its own name for it (`typeLabel`). */
+  /**
+   * A type a super admin made up: an event whose own Type (`extra.category`) is not one of the
+   * types above lands here, named with what they typed (`typeLabel`) — see `customTypeOf` in
+   * `feed-map.ts`. The old events people made in this browser can carry it too.
+   */
   "other",
 ] as const;
 export type CategoryKey = (typeof CATEGORY_KEYS)[number];
 
 /**
- * The types offered as filters (the type chips and the Filter list): every type
- * but "other". No feed and no Toolbox write makes an "other" event — only the old
- * events people created in this browser (`source: "user"`) can carry it — so as a
- * chip it only ever said 0 (user-requested removal, 2026-11-18). Those events
- * still show under "All": the store keeps "other" on whenever every offered type
- * is on (`withOther` in `calendar.store.ts`).
+ * The types offered as filters (the type chips and the Filter list): every type.
+ * "Other" was left out on 2026-11-18 because nothing made an "other" event, so its chip
+ * only ever said 0. Since 2026-11-30 a super admin's own new types land there, so it is a
+ * real type again — but its chip and Filter row are only drawn while the range has such
+ * events (or it is the active filter), so a quiet month doesn't bring the "Other 0" back.
  */
-export const FILTER_CATEGORY_KEYS: readonly CategoryKey[] = CATEGORY_KEYS.filter((k) => k !== "other");
+export const FILTER_CATEGORY_KEYS: readonly CategoryKey[] = CATEGORY_KEYS;
 
-/** Every offered type is on — what "All" means now that "other" isn't offered. */
-export const allFiltersOn = (filters: readonly CategoryKey[]): boolean => FILTER_CATEGORY_KEYS.every((k) => filters.includes(k));
+/** Every type in `keys` is on (default: all of them) — what "All" means. */
+export const allFiltersOn = (filters: readonly CategoryKey[], keys: readonly CategoryKey[] = FILTER_CATEGORY_KEYS): boolean =>
+  keys.every((k) => filters.includes(k));
 
 /** The feed's unified statuses (computed by each source, never here). */
 export const EVENT_STATUSES = [

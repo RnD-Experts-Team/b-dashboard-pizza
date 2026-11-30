@@ -57,7 +57,7 @@ const BY_KEY = new Map<CategoryKey, CalendarCategory>(
 /** In `CATEGORY_KEYS` order (the legacy event editor's type picker). */
 export const CALENDAR_CATEGORIES: readonly CalendarCategory[] = CATEGORY_KEYS.map((k) => BY_KEY.get(k)!);
 
-/** The types offered as filters — the type chips and the Filter list (no "other", see `FILTER_CATEGORY_KEYS`). */
+/** The types offered as filters — the type chips and the Filter list ("other" only while it has events, see `FILTER_CATEGORY_KEYS`). */
 export const FILTER_CATEGORIES: readonly CalendarCategory[] = FILTER_CATEGORY_KEYS.map((k) => BY_KEY.get(k)!);
 
 export function categoryOf(key: CategoryKey): CalendarCategory {

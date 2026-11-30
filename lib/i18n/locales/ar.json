@@ -3753,7 +3753,9 @@
       "listLabel": "أحداث هذه المجموعة",
       "expand": "عرض كل أحداث اليوم الكامل",
       "collapse": "عرض أقل من أحداث اليوم الكامل",
-      "backToList": "رجوع إلى القائمة"
+      "backToList": "رجوع إلى القائمة",
+      "showStores": "عرض المتاجر",
+      "hideStores": "إخفاء المتاجر"
     },
     "eventCount": "{n, plural, =0 {لا توجد أحداث} one {حدث واحد} two {حدثان} few {# أحداث} many {# حدثًا} other {# حدث}}",
     "empty": {
@@ -3817,7 +3819,19 @@
       "filterDay": "تصفية هذا اليوم",
       "turns": "يبلغ {n}",
       "years": "{n, plural, one {سنة واحدة مع الفريق} two {سنتان مع الفريق} few {# سنوات مع الفريق} other {# سنة مع الفريق}}",
-      "days": "{n} أيام"
+      "days": "{n} أيام",
+      "needsAttention": "يحتاج إلى متابعة",
+      "showing": "المعروض {n}",
+      "openDayView": "فتح عرض اليوم",
+      "nothingHere": "لا شيء في هذا اليوم يطابق.",
+      "showEverything": "عرض الكل",
+      "viewLabel": "عرض",
+      "allTypes": "كل الأنواع",
+      "sections": {
+        "attention": "يحتاج إلى متابعة",
+        "events": "الأحداث",
+        "routine": "الروتين والمنجز"
+      }
     },
     "shortcuts": "الاختصارات: D وW وM وY لتبديل العرض. T لليوم. الأسهم للتنقل. / للبحث. N لإضافة حدث.",
     "topbar": {
