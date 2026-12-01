@@ -31,6 +31,13 @@ export const isScope = (value: unknown): value is Scope => (SCOPES as readonly u
 export const TASK_CREATE_RULE = { service: "Toolbox", method: "POST", path: "/v1/calendar/tasks" } as const;
 
 /**
+ * The pizzasys rule behind managing the event Type list (FRONTEND_UPDATE_2026-11-30): add, rename and delete are
+ * the permission `administer calendar types`, held by no role, so super admin only (everyone else gets 403).
+ * Reading the list (`GET /v1/calendar/types`) is for everyone. With `canAccessRoute`, no store.
+ */
+export const TYPES_ADMIN_RULE = { service: "Toolbox", method: "POST", path: "/v1/calendar/types" } as const;
+
+/**
  * Store tasks move start → submit → approve/return (§8.3). A private task is
  * only done or not done (`done` / `reopen`, §8.3.1).
  */
@@ -56,8 +63,11 @@ interface Shared {
   /** "YYYY-MM-DD". */
   date: string;
   description?: string;
-  /** Free text ("inspection"); shown as the event's own type name. */
-  category?: string;
+  /**
+   * The event's Type, an id from `GET /calendar/types` (FRONTEND_UPDATE_2026-11-30); none = no type. Never free text:
+   * the old `category` field is refused with a 422. Showing a type is unchanged: the feed carries its NAME.
+   */
+  calendarTypeId?: number;
   priority: Priority;
 }
 
@@ -119,7 +129,7 @@ export function toCreatePayload(input: CreateItemInput): Record<string, unknown>
     date: input.date,
     priority: input.priority,
     ...put("description", input.description?.trim()),
-    ...put("category", input.category?.trim()),
+    ...put("calendar_type_id", input.calendarTypeId),
     ...put("start_time", input.startTime),
   };
   if (input.type === "event") return { ...base, ...put("end_time", input.endTime) };

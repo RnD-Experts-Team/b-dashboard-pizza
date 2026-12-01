@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { CATEGORY_KEYS, type CategoryKey } from "@/lib/calendar/types";
+import { isCustomFilterKey, type FilterKey } from "@/lib/calendar/calendar-types";
 import { isStoreCode } from "@/lib/calendar/feed-types";
 
 /**
@@ -13,8 +14,12 @@ import { isStoreCode } from "@/lib/calendar/feed-types";
  * page-local and never persisted.
  */
 interface CalendarPrefsState {
-  /** Visible event categories. All of them = no filter. */
-  filters: CategoryKey[];
+  /**
+   * Visible event types. `null` = every type (no filter) — and stays so when a new type appears, which a list of
+   * keys could not: a super admin's new type must show up without anyone re-ticking it. A list = exactly these
+   * (the calendar's own categories, and `type:<name>` for a super admin's own type).
+   */
+  filters: FilterKey[] | null;
   /** "YYYY-MM-DD" the topbar badge was last cleared ("Mark all seen"). */
   seenDay: string | null;
   /**
@@ -35,11 +40,12 @@ interface CalendarPrefsState {
    */
   revision: number;
 
-  toggleCategory: (key: CategoryKey) => void;
+  /** Flip one type; `offered` = the types on offer right now (so turning one off from "every type" knows the rest). */
+  toggleCategory: (key: FilterKey, offered: readonly FilterKey[]) => void;
   toggleRail: () => void;
   toggleDayPanel: () => void;
   toggleCancelled: () => void;
-  onlyCategory: (key: CategoryKey) => void;
+  onlyCategory: (key: FilterKey) => void;
   showAll: () => void;
   hideAll: () => void;
   markSeen: (day: string) => void;
@@ -50,7 +56,7 @@ interface CalendarPrefsState {
 export const useCalendarStore = create<CalendarPrefsState>()(
   persist(
     (set) => ({
-      filters: [...CATEGORY_KEYS],
+      filters: null,
       seenDay: null,
       storeCodes: null,
       railOpen: true,
@@ -58,14 +64,15 @@ export const useCalendarStore = create<CalendarPrefsState>()(
       showCancelled: false,
       revision: 0,
 
-      toggleCategory: (key) =>
-        set((s) => ({
-          filters: s.filters.includes(key)
-            ? s.filters.filter((k) => k !== key)
-            : CATEGORY_KEYS.filter((k) => k === key || s.filters.includes(k)),
-        })),
+      toggleCategory: (key, offered) =>
+        set((s) => {
+          const current = s.filters ?? offered;
+          const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+          // Everything on again is "every type", not a list that new types would be missing from.
+          return { filters: offered.every((k) => next.includes(k)) ? null : next };
+        }),
       onlyCategory: (key) => set({ filters: [key] }),
-      showAll: () => set({ filters: [...CATEGORY_KEYS] }),
+      showAll: () => set({ filters: null }),
       hideAll: () => set({ filters: [] }),
       markSeen: (day) => set({ seenDay: day }),
       setStoreCodes: (codes) => set({ storeCodes: codes && codes.length ? [...codes] : null }),
@@ -82,11 +89,16 @@ export const useCalendarStore = create<CalendarPrefsState>()(
       // store" switch (`scope`) with the store selection (`storeCodes`); v4
       // added the mini calendar's `railOpen` and the Day view's `dayPanelOpen`
       // (missing = shown, see `merge`); v5 made "other" a real filter again (until then
-      // it rode along with All, so a saved "every type but Other" meant All).
+      // it rode along with All, so a saved "every type but Other" meant All); v6 made
+      // `filters` `null` for "every type" (a super admin's own types come and go, so a
+      // list of keys could not stay "all"): a saved list that has every named type, or
+      // that includes Other (which used to hold all of those types), becomes `null`; v7 took
+      // the Other filter away (an event whose type is not on the list shows under All only),
+      // so a list that still names Other becomes `null` too (e.g. a saved "only Other").
       // Someone who had every type on (the default) should see new categories
       // too, not have them silently filtered out. An old `scope: "all"` is
       // dropped: it only ever meant "load everything", not a chosen set.
-      version: 5,
+      version: 7,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<CalendarPrefsState> & { scope?: unknown };
         const v0: CategoryKey[] = ["birthday", "cleaning", "shift", "milestone", "maintenance", "meeting"];
@@ -101,6 +113,11 @@ export const useCalendarStore = create<CalendarPrefsState>()(
           const named = CATEGORY_KEYS.filter((k) => k !== "other");
           if (named.every((k) => p.filters!.includes(k))) p.filters = [...CATEGORY_KEYS];
         }
+        if (version < 6 && Array.isArray(p.filters)) {
+          const named = CATEGORY_KEYS.filter((k) => k !== "other");
+          if (p.filters.includes("other") || named.every((k) => p.filters!.includes(k))) p.filters = null;
+        }
+        if (version < 7 && Array.isArray(p.filters) && p.filters.includes("other")) p.filters = null;
         delete p.scope;
         return p as CalendarPrefsState;
       },
@@ -119,7 +136,12 @@ export const useCalendarStore = create<CalendarPrefsState>()(
         const codes = Array.isArray(p.storeCodes) ? p.storeCodes.filter(isStoreCode) : [];
         return {
           ...current,
-          filters: Array.isArray(p.filters) ? CATEGORY_KEYS.filter((k) => p.filters!.includes(k)) : current.filters,
+          filters:
+            p.filters === null
+              ? null
+              : Array.isArray(p.filters)
+                ? p.filters.filter((k): k is FilterKey => typeof k === "string" && ((CATEGORY_KEYS as readonly string[]).includes(k) || isCustomFilterKey(k)))
+                : current.filters,
           seenDay: typeof p.seenDay === "string" ? p.seenDay : current.seenDay,
           storeCodes: codes.length ? codes : null,
           railOpen: typeof p.railOpen === "boolean" ? p.railOpen : current.railOpen,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { motion, useReducedMotion } from "framer-motion";
-import { CloudOff, Plus, RotateCw, Search, X } from "lucide-react";
+import { CloudOff, Plus, RotateCw, Search, Tags, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,11 @@ import { addDays, dayKey, fromKey, isDayKey, rangeContains, sameRange, step, sug
 import { shiftAttentionToNextDay } from "@/lib/calendar/day-counts";
 import { isHeavyMonth } from "@/lib/calendar/feed-plan";
 import { parseGroupPeekId } from "@/lib/calendar/grouping";
-import { byDay, countByCategory } from "@/lib/calendar/layout";
+import { byDay, countByFilter } from "@/lib/calendar/layout";
+import { customFilterTypes, filterKeyOf } from "@/lib/calendar/calendar-types";
 import { CALENDAR_VIEWS, isCancelled, type CalendarEvent, type CalendarView } from "@/lib/calendar/types";
 import { useCalendarStore } from "@/lib/store/calendar.store";
+import { useCalendarTypesStore } from "@/lib/store/calendar-types.store";
 import {
   useCalendarEvents,
   useCalendarMutations,
@@ -40,6 +42,8 @@ import { ReminderTargetsProvider } from "./event-signs";
 import { ShowStoreProvider } from "./store-label";
 import { StorePicker } from "./store-picker";
 import { useCalendarFormat } from "./use-calendar-format";
+import { TypesManagerDialog } from "./types-manager-dialog";
+import { useCanManageTypes } from "./use-calendar-permissions";
 import { useIsCompact } from "./use-compact";
 import { useFitHeight } from "./use-fit-height";
 import { DayView } from "./views/day-view";
@@ -239,12 +243,29 @@ function CalendarPageInner({ now }: { now: number }) {
   const searched = useMemo(() => events.filter((e) => matches(e, query)), [events, matches, query]);
   const cancelledCount = useMemo(() => searched.filter(isCancelled).length, [searched]);
   const viewAll = useMemo(() => (showCancelled ? searched : searched.filter((e) => !isCancelled(e))), [searched, showCancelled]);
-  const viewEvents = useMemo(() => viewAll.filter((e) => filters.includes(e.category)), [viewAll, filters]);
-  const counts = useMemo(() => countByCategory(viewAll), [viewAll]);
-  const categoryFilter = useCallback((list: CalendarEvent[]) => list.filter((e) => filters.includes(e.category)), [filters]);
+  // The types a super admin added get a chip and a Filter row of their own (user-requested 2026-12-01), from
+  // the same list the add dialog's Type dropdown reads. An event whose type name is not on that list stays
+  // under "Other". Asked for everyone (reading the list is open); if it can't load there are simply no extra chips.
+  const typesList = useCalendarTypesStore((s) => s.types);
+  const loadTypes = useCalendarTypesStore((s) => s.load);
+  useEffect(() => {
+    void loadTypes();
+  }, [loadTypes]);
+  const customTypes = useMemo(() => customFilterTypes(typesList), [typesList]);
+  const managed = useMemo<ReadonlySet<string>>(() => new Set(customTypes.map((c) => c.key)), [customTypes]);
+  const keyOf = useCallback((e: CalendarEvent) => filterKeyOf(e, managed), [managed]);
+  const categoryFilter = useCallback(
+    (list: CalendarEvent[]) => (filters === null ? list : list.filter((e) => filters.includes(keyOf(e)))),
+    [filters, keyOf],
+  );
+  const viewEvents = useMemo(() => categoryFilter(viewAll), [viewAll, categoryFilter]);
+  const counts = useMemo(() => countByFilter(viewAll, keyOf), [viewAll, keyOf]);
 
   /* ── Create / edit / delete (events created here only) ── */
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  // The event Type list is managed by a super admin only (FRONTEND_UPDATE_2026-11-30).
+  const canManageTypes = useCanManageTypes();
+  const [typesOpen, setTypesOpen] = useState(false);
   const { remove, restore } = useCalendarMutations();
   const tEditor = useTranslations("calendar.editor");
 
@@ -473,6 +494,12 @@ function CalendarPageInner({ now }: { now: number }) {
           never scrolls, only the calendar body does. Phones flow naturally. */}
       <div ref={pageRef} className="cal-scroll @container/calpage flex flex-col gap-5 pb-4 sm:pb-0">
         <PageHeader title={t("title")} description={t("description")}>
+          {canManageTypes && (
+            <Button variant="outline" size="sm" onClick={() => setTypesOpen(true)} title={t("types.title")}>
+              <Tags className="size-4" />
+              {t("types.button")}
+            </Button>
+          )}
           <Button size="sm" onClick={() => openCreate()} title={`${t("newEvent")} (N)`}>
             <Plus className="size-4" />
             {t("newEvent")}
@@ -484,7 +511,7 @@ function CalendarPageInner({ now }: { now: number }) {
             themselves to the room (what doesn't fit goes into "N more"), so nothing is clipped. */}
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
           <div className="min-w-0 xl:flex-1">
-            <CategoryTabs counts={counts} total={viewAll.length} hideCounts={isYear} disabled={isYear} />
+            <CategoryTabs counts={counts} customTypes={customTypes} total={viewAll.length} hideCounts={isYear} disabled={isYear} />
           </div>
           <div className="order-first flex items-center justify-between gap-2 xl:order-none xl:shrink-0">
             {/* The label carries the width, so the clear button and "/" hint stay inside the field. */}
@@ -526,7 +553,7 @@ function CalendarPageInner({ now }: { now: number }) {
               )}
             </label>
             <StorePicker />
-            <FilterPopover counts={counts} cancelled={cancelledCount} disabled={isYear} />
+            <FilterPopover counts={counts} customTypes={customTypes} cancelled={cancelledCount} disabled={isYear} />
           </div>
         </div>
 
@@ -615,6 +642,7 @@ function CalendarPageInner({ now }: { now: number }) {
         onSaved={revealSaved}
         onDelete={setPendingDelete}
       />
+      {canManageTypes && <TypesManagerDialog open={typesOpen} onOpenChange={setTypesOpen} />}
       <DeleteEventDialog
         event={pendingDelete}
         onOpenChange={(open) => !open && setPendingDelete(null)}

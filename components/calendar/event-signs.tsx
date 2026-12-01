@@ -53,6 +53,11 @@ export function signsOf(ev: CalendarEvent, reminders: ReadonlyMap<string, readon
   return out;
 }
 
+/** The signs of an event (for code that must know them, e.g. to avoid saying "done" next to "approved"). */
+export function useSigns(ev: CalendarEvent): Sign[] {
+  return signsOf(ev, useContext(ReminderTargetsContext));
+}
+
 export function EventSigns({
   ev,
   words = false,

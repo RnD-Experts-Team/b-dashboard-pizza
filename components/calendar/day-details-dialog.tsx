@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, ChevronDown, Search, X } from "lucide-react";
+import { ArrowRight, CalendarRange, ChevronDown, Search, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -17,6 +17,7 @@ import { fromKey } from "@/lib/calendar/dates";
 import { actionCount } from "@/lib/calendar/day-agenda";
 import { needsAction } from "@/lib/calendar/grouping";
 import { CATEGORY_KEYS, type CalendarEvent, type CategoryKey } from "@/lib/calendar/types";
+import { useCalendarClock } from "./calendar-clock";
 import { DayAgendaList } from "./day-agenda";
 import { EmptyState } from "./calendar-empty-state";
 import { useCalendarFormat } from "./use-calendar-format";
@@ -209,7 +210,16 @@ function DayDetails({
   const t = useTranslations("calendar");
   const tc = useTranslations("calendar.categories");
   const f = useCalendarFormat();
+  const now = useCalendarClock();
   const date = useMemo(() => fromKey(dayKey), [dayKey]);
+  // "Today", "Tomorrow", "In 3 days", "2 days ago" for a day close to now: the first thing to know about a day.
+  const relative = useMemo(() => {
+    const n = new Date(now);
+    const diff = Math.round((+date - +new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86_400_000);
+    if (Math.abs(diff) > 14) return null;
+    const text = new Intl.RelativeTimeFormat(f.locale, { numeric: "auto" }).format(diff, "day");
+    return { diff, text: text.charAt(0).toLocaleUpperCase(f.locale) + text.slice(1) };
+  }, [now, date, f.locale]);
   const [selectedId, setSelectedId] = useState<string | null>(initialEventId ?? null);
   const [filter, setFilter] = useState("");
   const [view, setView] = useState<View>("all");
@@ -249,22 +259,32 @@ function DayDetails({
             <DialogTitle className="text-xl leading-tight">
               {f.format(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
             </DialogTitle>
-            <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums">
-              <span title={f.fiscalLabel(date)}>{f.fiscalBadge(date)}</span>
-              <span aria-hidden>·</span>
-              <span>{f.countLabel(events.length)}</span>
-              {action > 0 && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span className="font-medium text-destructive">{t("group.needsAction", { n: action })}</span>
-                </>
-              )}
-              {!selected && narrowed && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>{t("pop.showing", { n: shown.length })}</span>
-                </>
-              )}
+            {/* The day at a glance, as small chips (user-requested 2026-12-02: the plain "Week 49 · P13 · 113 events" line said too little). */}
+            <DialogDescription asChild>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
+                {relative && (
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 font-medium",
+                      relative.diff === 0 ? "bg-foreground text-background" : "border text-foreground",
+                    )}
+                  >
+                    {relative.text}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-muted-foreground" title={f.fiscalLabel(date)}>
+                  <CalendarRange className="size-3" aria-hidden />
+                  {f.fiscalBadge(date)}
+                </span>
+                <span className="rounded-full border px-2 py-0.5 text-muted-foreground">{f.countLabel(events.length)}</span>
+                {action > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive">
+                    <TriangleAlert className="size-3" aria-hidden />
+                    {t("group.needsAction", { n: action })}
+                  </span>
+                )}
+                {!selected && narrowed && <span className="rounded-full border px-2 py-0.5 text-muted-foreground">{t("pop.showing", { n: shown.length })}</span>}
+              </div>
             </DialogDescription>
           </div>
           <div className="-me-2 -mt-1 flex shrink-0 items-center gap-1">

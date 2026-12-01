@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, BellRing, CalendarPlus, Check, Globe, ListChecks, Loader2, Lock, Play, Send, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, CalendarPlus, Check, Globe, ListChecks, Loader2, Lock, Play, RotateCw, Send, UsersRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -14,14 +14,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { TimePicker } from "@/components/ui/time-picker";
 import { cn } from "@/lib/utils";
 import { MINUTE, addDays, dayKey, fromKey, isDayKey } from "@/lib/calendar/dates";
+import { splitTypes } from "@/lib/calendar/calendar-types";
 import { FEED_MAX_STORES } from "@/lib/calendar/feed-types";
 import { PRIORITIES, SCOPES, type CalendarPerson, type CreateItemInput, type Priority, type Scope } from "@/lib/calendar/toolbox-write";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { CalendarWriteError } from "@/lib/api/services/calendar-toolbox.service";
 import { useCalendarStoreOptions, useCalendarStores, useCalendarToolbox } from "@/lib/hooks/use-calendar-events";
+import { useCalendarTypesStore } from "@/lib/store/calendar-types.store";
 import { PEOPLE_MAX, PeopleMultiSelect, runsAnyOf } from "./people-multi-select";
 import { StoreMultiSelect } from "./store-multi-select";
-import { useCanCreateTasks } from "./use-calendar-permissions";
+import { TypePicker } from "./type-picker";
+import { TypesManagerDialog } from "./types-manager-dialog";
+import { useCanCreateTasks, useCanManageTypes } from "./use-calendar-permissions";
 import { useCalendarFormat } from "./use-calendar-format";
 
 type Kind = "event" | "task" | "reminder";
@@ -39,7 +43,6 @@ const MAX_REMIND_MINUTES = 525_600;
 
 const TITLE_MAX = 120;
 const NOTES_MAX = 500;
-const CATEGORY_MAX = 40;
 
 interface FormState {
   kind: Kind;
@@ -63,7 +66,8 @@ interface FormState {
   endTime: string;
   /** Task: a deadline time at all (else end of day). */
   hasDeadline: boolean;
-  category: string;
+  /** The event's Type: an id from the types list, or null (none). Sent as `calendar_type_id`, never as text. */
+  typeId: number | null;
   priority: Priority;
   notes: string;
   proof: "none" | "note";
@@ -99,7 +103,7 @@ function initialState(start: Date, allDay: boolean, stores: string[]): FormState
     startTime: hhmm(start),
     endTime: hhmm(end),
     hasDeadline: false,
-    category: "",
+    typeId: null,
     priority: "medium",
     notes: "",
     proof: "none",
@@ -198,8 +202,22 @@ export function NewItemForm({
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   /** Toolbox's 422 per-field messages ("Not a store manager: 30."), shown under their field. */
-  const [serverFields, setServerFields] = useState<Partial<Record<"people" | "stores", string>>>({});
+  const [serverFields, setServerFields] = useState<Partial<Record<"people" | "stores" | "type", string>>>({});
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((s) => ({ ...s, [k]: v }));
+
+  // The Type list: asked when the dialog opens (FRONTEND_UPDATE_2026-11-30); only a super admin manages it.
+  const { types, status: typesStatus, load: loadTypes } = useCalendarTypesStore();
+  // Standard types first (always all twelve), then the super admin's own.
+  const split = useMemo(() => splitTypes(types), [types]);
+  const canManageTypes = useCanManageTypes();
+  const [typesOpen, setTypesOpen] = useState(false);
+  useEffect(() => {
+    void loadTypes();
+  }, [loadTypes]);
+  // A type picked and then deleted (in the manager, or by someone else): back to "no type".
+  useEffect(() => {
+    if (form.typeId != null && typesStatus === "ready" && !types.some((x) => x.id === form.typeId)) setForm((s) => ({ ...s, typeId: null }));
+  }, [types, typesStatus, form.typeId]);
 
   const withStores = form.kind !== "reminder";
   /** Proof + approval apply to store tasks only. */
@@ -260,7 +278,7 @@ export function NewItemForm({
       people: form.people.map((p) => p.id),
       date: form.date,
       description: form.notes,
-      category: form.category,
+      calendarTypeId: form.typeId ?? undefined,
       priority: form.priority,
     };
     const landed = isDayKey(form.date) ? atTime(form.date, form.kind === "event" && !form.allDay ? form.startTime : "00:00") : null;
@@ -306,8 +324,20 @@ export function NewItemForm({
       onSaved({ start: result.landed });
     } catch (err) {
       const e = err instanceof CalendarWriteError ? err : null;
+      // When the ONLY thing wrong is the Type, the sentence under the field says it all: no banner with the
+      // server's technical wording on top of it.
+      let typeOnly = false;
       // A 422 about the picked people or stores also goes under that field.
-      if (e?.kind === "invalid") setServerFields({ people: e.fields.people?.[0], stores: e.fields.stores?.[0] });
+      if (e?.kind === "invalid") {
+        // A type another super admin deleted since the list was loaded: say so, ask the list again, and drop it.
+        const typeGone = !!e.fields.calendar_type_id?.length;
+        setServerFields({ people: e.fields.people?.[0], stores: e.fields.stores?.[0], type: typeGone ? t("fields.typeGone") : undefined });
+        if (typeGone) {
+          typeOnly = Object.keys(e.fields).every((k) => k === "calendar_type_id");
+          set("typeId", null);
+          void loadTypes();
+        }
+      }
       // Toolbox's own 422 text says what is wrong ("Unknown store: …"); the rest get a plain sentence.
       // A 403 on "all stores" / "only me" / "chosen people" means the right to make those is missing.
       // On a task, a 403 first means the permission to create tasks is missing.
@@ -321,11 +351,13 @@ export function NewItemForm({
       // so the exact missing permission is visible instead of only our summary.
       const said = e?.kind === "forbidden" && e.message && e.message !== "Not allowed." ? e.message : null;
       setServerError(
-        e?.kind === "invalid" && e.message
-          ? e.message
-          : said
-            ? `${t(`saveFailed.${kind}`)} ${t("saveFailed.serverSaid", { message: said })}`
-            : t(`saveFailed.${kind}`),
+        typeOnly
+          ? null
+          : e?.kind === "invalid" && e.message
+            ? e.message
+            : said
+              ? `${t(`saveFailed.${kind}`)} ${t("saveFailed.serverSaid", { message: said })}`
+              : t(`saveFailed.${kind}`),
       );
       setSaving(false);
     }
@@ -342,6 +374,7 @@ export function NewItemForm({
   const storeNames = useMemo(() => new Map(options.map((o) => [o.code, o.name])), [options]);
 
   return (
+    <>
     <form onSubmit={submit} noValidate>
       <DialogHeader className="flex flex-col gap-4 border-b px-6 pb-4 pt-5 text-start sm:flex-row sm:items-center sm:justify-between sm:pe-14">
         <div className="min-w-0 space-y-1">
@@ -487,17 +520,38 @@ export function NewItemForm({
               {/* The type takes what the priority switch leaves, so the four priorities stay on one line. */}
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="space-y-1.5">
-                  <Label htmlFor={`${ids}-category`}>
+                  {/* "Manage types" (super admin only) is a row at the bottom of the picker, not here: this column is narrow. */}
+                  <Label htmlFor={`${ids}-type`} className="flex-wrap">
                     {t("fields.category")} <span className="font-normal text-muted-foreground">({tc("editor.optional")})</span>
                   </Label>
-                  <Input
-                    id={`${ids}-category`}
-                    dir="auto"
-                    maxLength={CATEGORY_MAX}
-                    value={form.category}
-                    placeholder={t("fields.categoryPlaceholder")}
-                    onChange={(e) => set("category", e.target.value)}
-                  />
+                  {typesStatus === "error" && !types.length ? (
+                    <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground">
+                      <span className="truncate">{t("fields.typesFailed")}</span>
+                      <button
+                        type="button"
+                        onClick={() => void loadTypes()}
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                      >
+                        <RotateCw className="size-3" aria-hidden />
+                        {t("fields.typesRetry")}
+                      </button>
+                    </div>
+                  ) : (
+                    <TypePicker
+                      id={`${ids}-type`}
+                      value={form.typeId}
+                      onChange={(typeId) => {
+                        set("typeId", typeId);
+                        setServerFields((s) => ({ ...s, type: undefined }));
+                      }}
+                      split={split}
+                      loading={typesStatus === "loading"}
+                      invalid={!!serverFields.type}
+                      // Only a super admin changes the list.
+                      onManage={canManageTypes ? () => setTypesOpen(true) : undefined}
+                    />
+                  )}
+                  {fieldError(serverFields.type)}
                 </div>
                 <Segmented
                   label={t("fields.priority")}
@@ -674,5 +728,8 @@ export function NewItemForm({
         </Button>
       </DialogFooter>
     </form>
+    {/* Beside the form, not in it: a submit inside this dialog would bubble through React to the form above. */}
+    {canManageTypes && <TypesManagerDialog open={typesOpen} onOpenChange={setTypesOpen} />}
+    </>
   );
 }

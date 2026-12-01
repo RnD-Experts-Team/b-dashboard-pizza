@@ -1,7 +1,7 @@
 import { addDays, fromKey, isDayKey, MINUTE } from "./dates";
 import type { FeedEvent, FeedSource } from "./feed-types";
 import { isScope } from "./toolbox-write";
-import { EVENT_STATUSES, type CalendarEvent, type CategoryKey, type EventStatus } from "./types";
+import { EVENT_STATUSES, HIDDEN_CATEGORIES, type CalendarEvent, type CategoryKey, type EventStatus } from "./types";
 
 /**
  * Feed event (wire shape) → `CalendarEvent` (what the views draw). Pure.
@@ -54,11 +54,18 @@ const SUMMARY_TYPES = new Set(["shift_day", "cleaning_day_summary", "cleaning_pe
 const isStatus = (s: unknown): s is EventStatus => (EVENT_STATUSES as readonly unknown[]).includes(s);
 
 /**
- * The names a super admin may type as an event's own Type that mean one of the types we already
- * have (compared ignoring case, spaces, "_" and "-"). Tasks and reminders are left out on purpose:
- * they are things you act on, not a label to give an event.
+ * The names of an event's own Type that mean one of the types we already have (compared ignoring
+ * case, spaces, "_" and "-"): the twelve standard types (`DEFAULT_TYPES`, which the server holds by
+ * default) plus a few spellings people type. "Tasks" and "My reminders" are standard types too since
+ * 2026-12-01: an EVENT labelled that way files under that chip (a real task or reminder is never
+ * affected — only `calendar_event` goes through here).
  */
 const TYPE_ALIASES: Readonly<Record<string, CategoryKey>> = {
+  tasks: "tasks",
+  task: "tasks",
+  "my reminders": "reminders",
+  reminders: "reminders",
+  reminder: "reminders",
   maintenance: "maintenance",
   staff: "shift",
   shift: "shift",
@@ -152,6 +159,8 @@ export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapC
   // by that name (like a user event's `typeLabel`); one of our own names files it there.
   const custom = ev.type === "calendar_event" ? customTypeOf(extra?.category) : null;
   const category: CategoryKey = custom?.category ?? base;
+  // A category switched off for now (`HIDDEN_CATEGORIES`) never reaches any view, the Today panel or the badge.
+  if (HIDDEN_CATEGORIES.includes(category)) return null;
 
   // People that are dashboard users (not employees/technicians), keeping their ids and roles.
   const users = (ev.people ?? []).flatMap((p) =>

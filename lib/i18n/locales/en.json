@@ -3764,7 +3764,8 @@
       "collapse": "Show fewer all-day events",
       "backToList": "Back to list",
       "showStores": "Show stores",
-      "hideStores": "Hide stores"
+      "hideStores": "Hide stores",
+      "doneCount": "{n} done"
     },
     "eventCount": "{n, plural, =0 {No events} one {1 event} other {# events}}",
     "empty": {
@@ -3840,6 +3841,11 @@
         "attention": "Needs attention",
         "events": "Events",
         "routine": "Routine & done"
+      },
+      "sectionHints": {
+        "attention": "Overdue or missed. Look at these first.",
+        "events": "Planned for this day",
+        "routine": "Daily summaries and finished items"
       }
     },
     "shortcuts": "Shortcuts: D, W, M, Y switch views. T jumps to today. Arrow keys page. / searches. N adds an event.",
@@ -3993,7 +3999,6 @@
       "fields": {
         "stores": "Stores",
         "category": "Type",
-        "categoryPlaceholder": "e.g. Inspection",
         "priority": "Priority",
         "date": "Date",
         "time": "Time",
@@ -4007,7 +4012,18 @@
         "scope": "Who sees it",
         "people": "Store managers",
         "requiresReviewHintPeople": "Off: it counts as done as soon as the person submits it.",
-        "peopleStores": "Stores"
+        "peopleStores": "Stores",
+        "typeNone": "No type",
+        "typesLoading": "Loading types…",
+        "typesFailed": "Couldn't load the types.",
+        "typesRetry": "Retry",
+        "typeGone": "That type is no longer in the list. Pick another, or none.",
+        "typesStandard": "Standard types",
+        "typesStandardMissing": "Standard types · {n} not set up yet",
+        "typesCustom": "Your types",
+        "typesSearch": "Search types",
+        "typesNoMatch": "No type matches “{q}”",
+        "typesManage": "Manage types"
       },
       "priorities": {
         "low": "Low",
@@ -4187,6 +4203,62 @@
       "removeAll": "Remove all",
       "noManagers": "No store manager at the stores picked.",
       "apply": "Apply"
+    },
+    "types": {
+      "title": "Event types",
+      "description": "The list people pick from when they add an event or task. Only a super admin can change it.",
+      "addPlaceholder": "New type, e.g. Inspection",
+      "addLabel": "New type name",
+      "add": "Add",
+      "button": "Types",
+      "loading": "Loading types…",
+      "retry": "Try again",
+      "empty": "Type a name above and press Add. It then shows in the type list next to the standard ones.",
+      "rename": "Rename",
+      "renameLabel": "Rename {name}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteLabel": "Delete {name}",
+      "deleteHint": "It leaves the list. Events that used it keep showing its name.",
+      "done": "Done",
+      "count": "{n, plural, one {# type of your own} other {# types of your own}}",
+      "added": "Added “{name}”",
+      "renamed": "Renamed to “{name}”",
+      "deleted": "Deleted “{name}”",
+      "errors": {
+        "required": "Type a name.",
+        "tooLong": "At most {n} characters.",
+        "duplicate": "There is already a type with that name.",
+        "forbidden": "Only a super admin can change the types.",
+        "notFound": "That type no longer exists.",
+        "network": "Couldn't reach the server. Try again.",
+        "auth": "Your session expired. Sign in again.",
+        "other": "Couldn't save. Try again.",
+        "notLive": "This server does not have the type list yet.",
+        "loadFailed": "Couldn't load the types."
+      },
+      "yourTypes": "Your types",
+      "standardTitle": "Standard types",
+      "standardHint": "They come with the calendar and can't be renamed or deleted.",
+      "notOnServer": "Not on the server yet",
+      "missingNotice": "{n, plural, one {# standard type isn't} other {# standard types aren't}} on the server yet, so nobody can pick {n, plural, one {it} other {them}}.",
+      "seed": "Add the standard types",
+      "seeded": "{n, plural, one {Added # standard type} other {Added # standard types}}",
+      "addHint": "Up to {n} characters. Each name can only be used once.",
+      "searchLabel": "Search your types",
+      "searchPlaceholder": "Search",
+      "noMatch": "No type matches “{q}”.",
+      "clearSearch": "Clear search",
+      "emptyTitle": "No types of your own yet",
+      "show": "Show",
+      "hide": "Hide",
+      "shownOf": "{shown} of {n}",
+      "deleteAgain": "Click again to delete",
+      "deleteAgainLabel": "Click again to delete {name}",
+      "deleteTitle": "Double-click to delete",
+      "undo": "Undo",
+      "restored": "Restored “{name}”"
     }
   },
   "bottomNav": {

@@ -2,21 +2,22 @@
 
 import { useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, ChevronDown, ChevronRight, Users } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, CheckCheck, ChevronDown, ChevronRight, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { categoryOf } from "@/lib/calendar/categories";
 import { dayKey } from "@/lib/calendar/dates";
-import { actionCount, agendaSections, type AgendaSection } from "@/lib/calendar/day-agenda";
+import { actionCount, agendaSections, type AgendaKey, type AgendaSection } from "@/lib/calendar/day-agenda";
 import { groupStats, needsAction } from "@/lib/calendar/grouping";
 import { isPast } from "@/lib/calendar/layout";
 import { peopleByRole, viewerIsCreator } from "@/lib/calendar/toolbox-write";
-import type { CalendarEvent } from "@/lib/calendar/types";
+import type { CalendarEvent, CategoryKey } from "@/lib/calendar/types";
 import { useCalendarClock } from "./calendar-clock";
 import { AssigneeLabel, useViewer } from "./assignee-label";
 import { EmptyState } from "./calendar-empty-state";
 import { EVENT_FOCUS } from "./event-parts";
 import { usePeek } from "./event-peek";
-import { EventSigns } from "./event-signs";
+import { EventSigns, useSigns } from "./event-signs";
 import { RowStatus, useCountsLine } from "./peek-cards";
 import { useCalendarFormat } from "./use-calendar-format";
 
@@ -39,10 +40,57 @@ function RowChevron() {
 }
 
 /**
+ * The type's icon in a quiet square (the Month day dialog, user-requested 2026-12-02: "so basic and unclear"):
+ * it says WHAT a row is before its words are read. Monochrome — the calendar keeps colour for what needs attention.
+ */
+function TypeTile({ category }: { category: CategoryKey }) {
+  const Icon = categoryOf(category).icon;
+  return (
+    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+/**
+ * Where an event stands, in WORDS under its name (the Month day popup, user-requested 2026-12-02: two ✓ marks side by
+ * side — a circled one and a plain one — could not be told apart). The circled ✓ was the task step "Approved", the plain
+ * ✓ the status "Done": so the steps are spelled out ("Started", "Sent for review", "Returned", "Approved", "Reminder set")
+ * and "Done" is said as a word too — and not at all next to "Approved", which already means done. Overdue/missed and
+ * the neutral "In progress" stay at the end of the row (`RowStatus`), where the eye looks for red.
+ */
+function StatePills({ ev }: { ev: CalendarEvent }) {
+  const t = useTranslations("calendar.status");
+  const signs = useSigns(ev);
+  const showDone = ev.status === "done" && !signs.includes("approved");
+  if (!signs.length && !showDone) return null;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1.5">
+      <EventSigns ev={ev} words />
+      {showDone && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-foreground/10 px-2 py-0.5 text-[11px] font-medium text-foreground/80">
+          <Check className="size-3" aria-hidden />
+          {t("done")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** "All day", "Day 2/28", "09:00 - 11:00": WHEN, in a small chip at the end of a row. */
+function WhenChip({ children }: { children: string }) {
+  return (
+    <span dir="auto" className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/**
  * One event: its name, then the time and store under it. Only what needs a look
  * gets a mark on the right (`RowStatus`). The category is the section's, so the row
- * doesn't repeat it. `detailed` (the Month day popup) adds everything else the
- * event carries — its numbers, people and notes — and lets the title wrap.
+ * doesn't repeat it. `detailed` (the Month day popup) is the full row: the type's icon, the name (it may wrap),
+ * "type · store" under it, the event's numbers, people and notes, and WHEN as a chip at the end.
  */
 function PanelRow({ ev, day, onSelect, detailed }: { ev: CalendarEvent; day: Date; onSelect: OnSelect; detailed?: boolean }) {
   const t = useTranslations("calendar");
@@ -65,11 +113,62 @@ function PanelRow({ ev, day, onSelect, detailed }: { ev: CalendarEvent; day: Dat
   const past = !ev.allDay && isPast(ev, now);
   const place = ev.companyWide ? null : ev.store.name || ev.store.code;
   // The sections are by importance, not by type, so each row names its own type, in words: "Maintenance ·
-  // 16:14 · Chatterton" (or what a super admin typed for it, "Inspection").
+  // Chatterton" (or what a super admin typed for it, "Inspection").
   const typeName = ev.typeLabel ?? t(`categories.${ev.category}`);
-  const sub = detailed
-    ? [typeName, f.when(ev, day), place].filter(Boolean).join(" · ")
-    : [typeName, ev.allDay ? null : f.timeRange(ev.start, ev.end), ev.store.name].filter(Boolean).join(" · ");
+
+  if (detailed) {
+    const sub = [typeName, place].filter(Boolean).join(" · ");
+    return (
+      <button
+        type="button"
+        {...open}
+        className={cn(
+          "group/row flex w-full items-start gap-3 px-3 py-2.5 text-start transition-colors duration-150 hover:bg-muted/60",
+          EVENT_FOCUS,
+          past && "opacity-70",
+        )}
+      >
+        <TypeTile category={ev.category} />
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-start gap-1.5">
+            {/* A "Chosen people" copy: who it is for (hidden for that person themselves). */}
+            <AssigneeLabel ev={ev} className="mt-0.5" />
+            <span dir="auto" className="line-clamp-2 block min-w-0 text-start text-sm font-medium leading-snug">
+              {f.title(ev)}
+            </span>
+          </span>
+          {sub && (
+            <span dir="auto" className="block truncate text-start text-xs text-muted-foreground">
+              {sub}
+            </span>
+          )}
+          {countsLine && <span className="block truncate text-xs tabular-nums text-muted-foreground">{countsLine}</span>}
+          {peopleLine && (
+            <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <Users className="size-3 shrink-0" aria-hidden />
+              <span dir="auto" className="truncate text-start">
+                {peopleLine}
+              </span>
+            </span>
+          )}
+          {ev.notes && (
+            <span dir="auto" className="mt-0.5 line-clamp-2 block text-start text-xs text-muted-foreground">
+              {ev.notes}
+            </span>
+          )}
+          <StatePills ev={ev} />
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5 self-start pt-0.5">
+          {/* "Done" is a word under the name now; what is left here is what needs a look (red) or is running. */}
+          <RowStatus status={ev.status === "done" ? undefined : ev.status} />
+          <WhenChip>{f.when(ev, day)}</WhenChip>
+          {onSelect && <RowChevron />}
+        </span>
+      </button>
+    );
+  }
+
+  const sub = [typeName, ev.allDay ? null : f.timeRange(ev.start, ev.end), ev.store.name].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
@@ -82,29 +181,14 @@ function PanelRow({ ev, day, onSelect, detailed }: { ev: CalendarEvent; day: Dat
     >
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-start gap-1.5">
-          {/* A "Chosen people" copy: who it is for (hidden for that person themselves). */}
           <AssigneeLabel ev={ev} className="mt-0.5" />
-          <span dir="auto" className={cn("block min-w-0 text-start text-sm font-medium leading-snug", detailed ? "line-clamp-2" : "truncate")}>
+          <span dir="auto" className="block min-w-0 truncate text-start text-sm font-medium leading-snug">
             {f.title(ev)}
           </span>
         </span>
         {sub && (
           <span dir="auto" className="block truncate text-start text-xs tabular-nums text-muted-foreground">
             {sub}
-          </span>
-        )}
-        {detailed && countsLine && <span className="block truncate text-xs tabular-nums text-muted-foreground">{countsLine}</span>}
-        {detailed && peopleLine && (
-          <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <Users className="size-3 shrink-0" aria-hidden />
-            <span dir="auto" className="truncate text-start">
-              {peopleLine}
-            </span>
-          </span>
-        )}
-        {detailed && ev.notes && (
-          <span dir="auto" className="mt-0.5 line-clamp-2 block text-start text-xs text-muted-foreground">
-            {ev.notes}
           </span>
         )}
       </span>
@@ -150,9 +234,10 @@ function MemberRow({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) 
 /**
  * The same kind of event in several stores as ONE row ("Cleaning · 38 stores"),
  * opening to the stores — needs-attention ones first. A store's row opens that
- * event's own card.
+ * event's own card. In the Month day popup (`detailed`) the row also says how the stores are
+ * doing ("39 stores · 12 done") and its button reads as a button.
  */
-function GroupItem({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) {
+function GroupItem({ ev, onSelect, detailed }: { ev: CalendarEvent; onSelect: OnSelect; detailed?: boolean }) {
   const t = useTranslations("calendar");
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -163,8 +248,48 @@ function GroupItem({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) 
       ),
     [ev.members],
   );
-  const { stores } = groupStats(members);
+  const { stores, action } = groupStats(members);
+  const done = useMemo(() => members.filter((m) => m.status === "done").length, [members]);
   const label = ev.title ?? ev.typeLabel ?? t(`categories.${ev.category}`);
+
+  if (detailed) {
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls={listId}
+          className={cn("group/row flex w-full items-center gap-3 px-3 py-2.5 text-start transition-colors duration-150 hover:bg-muted/60", EVENT_FOCUS)}
+        >
+          <TypeTile category={ev.category} />
+          <span className="min-w-0 flex-1">
+            <span dir="auto" className="block truncate text-start text-sm font-medium leading-snug">
+              {label}
+            </span>
+            {/* What it is made of and how it is going. (Its section says whether it needs attention: red only says how many.) */}
+            <span className="block text-xs tabular-nums text-muted-foreground">
+              {t("group.stores", { n: stores })}
+              {done > 0 && ` · ${t("group.doneCount", { n: done })}`}
+              {action > 0 && <span className="font-medium text-destructive">{` · ${t("group.needsAction", { n: action })}`}</span>}
+            </span>
+          </span>
+          {/* Says what a tap does, and looks like something to tap. */}
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 group-hover/row:bg-background group-hover/row:text-foreground">
+            {open ? t("group.hideStores") : t("group.showStores")}
+            <ChevronDown className={cn("size-3.5 transition-transform duration-200", open && "rotate-180")} aria-hidden />
+          </span>
+        </button>
+        {open && (
+          <ul id={listId} aria-label={t("group.listLabel")} className="space-y-px border-t bg-muted/20 px-2 py-1.5">
+            {members.map((m) => (
+              <MemberRow key={m.id} ev={m} onSelect={onSelect} />
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -204,9 +329,17 @@ function GroupItem({ ev, onSelect }: { ev: CalendarEvent; onSelect: OnSelect }) 
   );
 }
 
+const SECTION_ICON: Record<AgendaKey, LucideIcon> = {
+  attention: TriangleAlert,
+  events: CalendarClock,
+  routine: CheckCheck,
+};
+
 /**
- * One section ("Needs attention", "Events", "Routine & done"): a plain header with its count, and its
- * items. Collapsible. No colour here: the red is kept for the status marks on the rows themselves.
+ * One section ("Needs attention", "Events", "Routine & done"), collapsible. In the Month day popup
+ * (`detailed`) it is a CARD: a heading with an icon, what the section is ("Overdue or missed. Look at these
+ * first."), its count, and its rows divided by thin lines. Elsewhere (the phone list) it stays a plain header. The only
+ * colour is the attention icon: the red is kept for what needs attention.
  */
 function Section({
   section,
@@ -224,6 +357,44 @@ function Section({
   const t = useTranslations("calendar");
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
+  const Icon = SECTION_ICON[section.key];
+
+  const items = section.items.map((ev) =>
+    ev.members ? (
+      <GroupItem key={ev.id} ev={ev} onSelect={onSelect} detailed={detailed} />
+    ) : (
+      <PanelRow key={ev.id} ev={ev} day={day} onSelect={onSelect} detailed={detailed} />
+    ),
+  );
+
+  if (detailed) {
+    return (
+      <section className="overflow-hidden rounded-xl border bg-card/40">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className={cn("flex w-full items-center gap-3 bg-muted/40 px-3 py-2.5 text-start transition-colors duration-150 hover:bg-muted/70", EVENT_FOCUS)}
+        >
+          <Icon className={cn("size-4 shrink-0", section.key === "attention" ? "text-destructive" : "text-muted-foreground")} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{t(`pop.sections.${section.key}`)}</span>
+            <span className="block truncate text-xs text-muted-foreground">{t(`pop.sectionHints.${section.key}`)}</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground ring-1 ring-border">
+            {t("group.events", { n: section.total })}
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", !open && "-rotate-90 rtl:rotate-90")} aria-hidden />
+        </button>
+        {open && (
+          <div id={bodyId} className="divide-y divide-border/60 border-t">
+            {items}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="py-1">
@@ -247,13 +418,7 @@ function Section({
       </button>
       {open && (
         <div id={bodyId} className="space-y-0.5 pt-0.5">
-          {section.items.map((ev) =>
-            ev.members ? (
-              <GroupItem key={ev.id} ev={ev} onSelect={onSelect} />
-            ) : (
-              <PanelRow key={ev.id} ev={ev} day={day} onSelect={onSelect} detailed={detailed} />
-            ),
-          )}
+          {items}
         </div>
       )}
     </section>
@@ -280,7 +445,7 @@ export function DayAgendaList({
 }) {
   const sections = useMemo(() => agendaSections(events), [events]);
   return (
-    <>
+    <div className={cn(detailed && "space-y-3")}>
       {sections.map((s) => (
         <Section
           key={s.key}
@@ -291,7 +456,7 @@ export function DayAgendaList({
           defaultOpen={s.key !== "routine" || sections.length === 1}
         />
       ))}
-    </>
+    </div>
   );
 }
 

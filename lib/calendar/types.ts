@@ -39,17 +39,23 @@ export const CATEGORY_KEYS = [
 export type CategoryKey = (typeof CATEGORY_KEYS)[number];
 
 /**
- * The types offered as filters (the type chips and the Filter list): every type.
- * "Other" was left out on 2026-11-18 because nothing made an "other" event, so its chip
- * only ever said 0. Since 2026-11-30 a super admin's own new types land there, so it is a
- * real type again — but its chip and Filter row are only drawn while the range has such
- * events (or it is the active filter), so a quiet month doesn't bring the "Other 0" back.
+ * Categories switched OFF for now (user-requested 2026-12-01: "remove Data entry from the calendar for now"):
+ * their events are dropped as the feed is read (`toCalendarEvent`), and they have no chip, no Filter row and
+ * no entry in the Type list. Empty this list to bring them back — nothing else needs to change. (The Year
+ * view's daily shading still counts them: the server's daily counts are not split by type.)
  */
-export const FILTER_CATEGORY_KEYS: readonly CategoryKey[] = CATEGORY_KEYS;
+export const HIDDEN_CATEGORIES: readonly CategoryKey[] = ["data"];
 
-/** Every type in `keys` is on (default: all of them) — what "All" means. */
-export const allFiltersOn = (filters: readonly CategoryKey[], keys: readonly CategoryKey[] = FILTER_CATEGORY_KEYS): boolean =>
-  keys.every((k) => filters.includes(k));
+/**
+ * The types offered as filters (the type chips and the Filter list): the calendar's own types that are not
+ * hidden. A super admin's own types follow them (`customFilterTypes`). There is no "Other" chip since
+ * 2026-12-01: an event whose type name is not on the list shows under "All" only.
+ */
+export const FILTER_CATEGORY_KEYS: readonly CategoryKey[] = CATEGORY_KEYS.filter((k) => k !== "other" && !HIDDEN_CATEGORIES.includes(k));
+
+/** Every type in `keys` is on (default: all of them) — what "All" means. `null` filters = every type. */
+export const allFiltersOn = (filters: readonly string[] | null, keys: readonly string[] = FILTER_CATEGORY_KEYS): boolean =>
+  filters === null || keys.every((k) => filters.includes(k));
 
 /** The feed's unified statuses (computed by each source, never here). */
 export const EVENT_STATUSES = [

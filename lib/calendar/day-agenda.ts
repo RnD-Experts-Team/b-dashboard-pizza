@@ -1,5 +1,5 @@
 import { groupAllDay, needsAction } from "./grouping";
-import type { CalendarEvent } from "./types";
+import { CATEGORY_KEYS, type CalendarEvent } from "./types";
 
 /**
  * A day's full list, for the Month view's day dialog. Pure — no React, no DOM.
@@ -53,9 +53,16 @@ export function agendaSections(events: readonly CalendarEvent[]): AgendaSection[
 
   return AGENDA_KEYS.filter((k) => byKey.has(k)).map((key) => {
     const list = byKey.get(key)!;
-    // All-day events roll up; a timed event keeps its own row (and its time).
+    // All-day events roll up; a timed event keeps its own row (and its time). The all-day ones come first and
+    // sit TOGETHER BY TYPE (all the Cleaning, then all the Dough, then the Birthdays…), so a long list reads in
+    // blocks instead of jumping between types (user-requested 2026-12-02: "unclear"); the timed ones follow in time order.
+    const typeOrder = (e: CalendarEvent) => CATEGORY_KEYS.indexOf(e.category);
     const items = [...groupAllDay(list.filter((e) => e.allDay)), ...list.filter((e) => !e.allDay)].sort(
-      (a, b) => Number(b.allDay) - Number(a.allDay) || +a.start - +b.start || (a.title ?? "").localeCompare(b.title ?? ""),
+      (a, b) =>
+        Number(b.allDay) - Number(a.allDay) ||
+        (a.allDay && b.allDay ? typeOrder(a) - typeOrder(b) : 0) ||
+        +a.start - +b.start ||
+        (a.title ?? "").localeCompare(b.title ?? ""),
     );
     return {
       key,

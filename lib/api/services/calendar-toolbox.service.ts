@@ -10,6 +10,7 @@ import {
   type TaskAction,
   type WriteTarget,
 } from "@/lib/calendar/toolbox-write";
+import { parseType, parseTypeList, type CalendarType } from "@/lib/calendar/calendar-types";
 import { invalidateFeedSource } from "./calendar-feed.service";
 
 /**
@@ -213,6 +214,57 @@ export const calendarToolboxService = {
       },
     );
     return promise;
+  },
+
+  /**
+   * The event Type list (`GET /calendar/types`, FRONTEND_UPDATE_2026-11-30): everyone may read it, sorted
+   * by name, deleted types left out. Asked when "Add to the calendar" opens; the form's Type dropdown
+   * is filled from it and the type is sent as `calendar_type_id`.
+   */
+  async listTypes(opts: { signal?: AbortSignal } = {}): Promise<CalendarType[]> {
+    try {
+      const { data } = await axios.get(`${BASE}/types`, { headers: headers(), timeout: TIMEOUT_MS, signal: opts.signal });
+      return parseTypeList(data);
+    } catch (err) {
+      throw toError(err);
+    }
+  },
+
+  /** Add a type (`POST /calendar/types`). Super admin only; a duplicate name (ignoring case) is a 422 with `fields.name`. A deleted name comes back with its old id. */
+  async createType(name: string): Promise<CalendarType> {
+    try {
+      const { data } = await axios.post(`${BASE}/types`, { name }, { headers: headers(), timeout: TIMEOUT_MS });
+      const type = parseType(data);
+      if (!type) throw new CalendarWriteError("other", "Unexpected answer.");
+      return type;
+    } catch (err) {
+      throw toError(err);
+    }
+  },
+
+  /** Rename a type (`POST /calendar/types/{id}`): every event using it shows the new name, so the Toolbox feed is asked again. 404 = it is gone. */
+  async renameType(id: number, name: string): Promise<CalendarType> {
+    try {
+      const { data } = await axios.post(`${BASE}/types/${id}`, { name }, { headers: headers(), timeout: TIMEOUT_MS });
+      const type = parseType(data);
+      if (!type) throw new CalendarWriteError("other", "Unexpected answer.");
+      return type;
+    } catch (err) {
+      throw toError(err);
+    } finally {
+      invalidateFeedSource("toolbox");
+    }
+  },
+
+  /** Delete a type (`DELETE /calendar/types/{id}` → 204): it leaves the list, events that used it keep its name. 404 = already gone. */
+  async deleteType(id: number): Promise<void> {
+    try {
+      await axios.delete(`${BASE}/types/${id}`, { headers: headers(), timeout: TIMEOUT_MS });
+    } catch (err) {
+      throw toError(err);
+    } finally {
+      invalidateFeedSource("toolbox");
+    }
   },
 
   /**
