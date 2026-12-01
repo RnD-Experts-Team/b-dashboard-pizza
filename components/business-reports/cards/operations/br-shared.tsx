@@ -312,6 +312,8 @@ export interface ShareRow {
   /** Bar colour (defaults to the list's colour). */
   color?: string;
   title?: string;
+  /** The % shown on the right when it is not the row's share of the list (e.g. % of sales); the bar still shows the share. */
+  share?: number;
 }
 
 const SHARE_SIZES = {
@@ -319,7 +321,7 @@ const SHARE_SIZES = {
   lg: { row: "gap-3 py-1.5", label: "text-sm", value: "text-sm", share: "text-xs w-16", bar: "h-2.5 w-40" },
 } as const;
 
-/** A ranked list: label, a share-of-total bar, the count and its share. */
+/** A ranked list: label, a share-of-total bar, the count and its share (or the row's own `share`). */
 export function ShareBars({
   rows,
   color,
@@ -351,7 +353,7 @@ export function ShareBars({
               />
             </span>
             <span className={cn("shrink-0 text-end font-semibold tabular-nums", cls.value)}>{r.display ?? fmtNum(r.value)}</span>
-            <span className={cn("shrink-0 text-end tabular-nums text-muted-foreground", cls.share)}>{fmtPct(pct)}</span>
+            <span className={cn("shrink-0 text-end tabular-nums text-muted-foreground", cls.share)}>{fmtPct(r.share ?? pct)}</span>
           </div>
         );
       })}

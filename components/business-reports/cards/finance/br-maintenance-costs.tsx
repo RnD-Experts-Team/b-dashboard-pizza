@@ -6,8 +6,8 @@ import { V1Card } from "@/components/dashboard-v1/v1-card";
 import { V1Empty, V1Metric, V1MetricGrid, V1SubLabel } from "@/components/dashboard-v1/v1-ui";
 import { PagedTable, type PagedColumn } from "@/components/business-reports/paged-table";
 import { ReportBlock, ReportDialog, type ReportTab } from "@/components/business-reports/report-dialog";
-import { useReport } from "@/components/business-reports/report-context";
-import { fmt$2, fmt$Compact, fmtDay, fmtNum } from "@/components/business-reports/report-format";
+import { useReport, useSection } from "@/components/business-reports/report-context";
+import { fmt$2, fmt$Compact, fmtDay, fmtNum, fmtPct, share } from "@/components/business-reports/report-format";
 import type { MaintenanceFinances, PaymentLineType } from "@/types/maintenance-system";
 import { DialogEmpty, Money, ShareBars, TrendChart, plural, storeSearch, useStoreFocus } from "@/components/business-reports/cards/operations/br-shared";
 
@@ -15,7 +15,8 @@ import { DialogEmpty, Money, ShareBars, TrendChart, plural, storeSearch, useStor
  *  Maintenance costs and payments for the loaded stores over the range
  *  (Maintenance GET /maintenance-analytics/finances). Mistaken payments are
  *  left out by the server; refunds net the spend. Unpaid work is what is
- *  owed NOW, not limited to the range.
+ *  owed NOW, not limited to the range. "% of sales" divides the spend by
+ *  the loaded stores' sales (a store's own sales for a store row).
  * ────────────────────────────────────────────────────────────────────────── */
 
 /** One hue per payment line type, in the order the server lists them. */
@@ -28,8 +29,11 @@ const TYPE_HEX: Record<PaymentLineType, string> = {
   other: "#94a3b8",
 };
 const STORE_COLOR = "#f43f5e";
+const ISSUE_COLOR = "#8b5cf6";
 const CARD_ROWS = 5;
 const DIALOG_ROWS = 12;
+/** Bars in the by-issue and by-store charts (the tabs list every one). */
+const CHART_BARS = 15;
 const MINUTES_PER_HOUR = 60;
 
 const num = (m: string | null | undefined): number => Number(m ?? 0) || 0;
@@ -39,6 +43,8 @@ interface StoreCost {
   store: string;
   name: string;
   amount: number;
+  /** Spend ÷ the store's own sales, in %; null without sales. */
+  pctOfSales: number | null;
 }
 interface NamedCost {
   key: string;
@@ -70,6 +76,13 @@ interface RecurringCost {
 const STORE_COLUMNS: PagedColumn<StoreCost>[] = [
   { key: "store", header: "Store", sortValue: (r) => r.name, render: (r) => r.name },
   { key: "amount", header: "Spent", numeric: true, sortValue: (r) => r.amount, render: (r) => fmt$2(r.amount) },
+  {
+    key: "pct",
+    header: "% of sales",
+    numeric: true,
+    sortValue: (r) => r.pctOfSales,
+    render: (r) => (r.pctOfSales === null ? "—" : fmtPct(r.pctOfSales)),
+  },
 ];
 const namedColumns = (who: string): PagedColumn<NamedCost>[] => [
   { key: "name", header: who, sortValue: (r) => r.name, render: (r) => r.name },
@@ -108,20 +121,33 @@ function categoryName(c: MaintenanceFinances["byTechnician"][number]["category"]
   return typeof c === "string" ? c : c.name;
 }
 
-/** The finances block as rows the card and dialog share. */
+/** The finances block as rows the card and dialog share, with % of sales once sales has loaded. */
 function useCosts(data: MaintenanceFinances) {
   const { storeName } = useReport();
+  const salesData = useSection("sales").data;
   return useMemo(() => {
+    const totalSales = salesData?.totals.sales ?? 0;
+    const ofSales = (value: number): number | undefined => (totalSales > 0 ? share(value, totalSales) : undefined);
+    const ofStoreSales = (store: string | null, value: number): number | null => {
+      const storeSales = store ? (salesData?.by_store[store]?.sales ?? 0) : 0;
+      return storeSales > 0 ? share(value, storeSales) : null;
+    };
     const label = (store: string | null, other?: string | null) => {
       if (store) return storeName(store);
       return other === "storage" ? "Storage (bought for the shelf)" : "Other stores";
     };
     const types = data.byType
-      .map((t) => ({ key: t.type, label: t.label, value: num(t.amount), color: TYPE_HEX[t.type] }))
+      .map((t) => ({ key: t.type, label: t.label, value: num(t.amount), color: TYPE_HEX[t.type], share: ofSales(num(t.amount)) }))
       .filter((t) => t.value !== 0)
       .sort((a, b) => b.value - a.value);
     const stores: StoreCost[] = data.byStore
-      .map((s, i) => ({ key: `${s.storeNumber ?? s.other ?? "other"}-${i}`, store: s.storeNumber ?? "", name: label(s.storeNumber, s.other), amount: num(s.amount) }))
+      .map((s, i) => ({
+        key: `${s.storeNumber ?? s.other ?? "other"}-${i}`,
+        store: s.storeNumber ?? "",
+        name: label(s.storeNumber, s.other),
+        amount: num(s.amount),
+        pctOfSales: ofStoreSales(s.storeNumber, num(s.amount)),
+      }))
       .sort((a, b) => b.amount - a.amount);
     const technicians: NamedCost[] = data.byTechnician
       .map((t) => ({ key: String(t.id), name: t.name, sub: categoryName(t.category), amount: num(t.amount) }))
@@ -149,8 +175,9 @@ function useCosts(data: MaintenanceFinances) {
       tickets: r.tickets,
       amount: num(r.amount),
     }));
-    return { types, stores, technicians, suppliers, categories, issues, tickets, recurring };
-  }, [data, storeName]);
+    const spent = num(data.totals.spent);
+    return { types, stores, technicians, suppliers, categories, issues, tickets, recurring, ofSales, spentPct: ofSales(spent) };
+  }, [data, storeName, salesData]);
 }
 
 type Costs = ReturnType<typeof useCosts>;
@@ -174,6 +201,10 @@ function MaintenanceCostsDialog({ data, costs, onClose }: { data: MaintenanceFin
     [costs.types, data.trend],
   );
   const loadedStores = costs.stores.filter((s) => s.store !== "");
+  const issueChart = useMemo(() => costs.issues.slice(0, CHART_BARS), [costs.issues]);
+  const storeChart = useMemo(() => loadedStores.slice(0, CHART_BARS), [loadedStores]);
+  const issueSeries = useMemo(() => [{ name: "Spent", data: issueChart.map((r) => r.amount), color: ISSUE_COLOR }], [issueChart]);
+  const storeSeries = useMemo(() => [{ name: "Spent", data: storeChart.map((r) => r.amount), color: STORE_COLOR }], [storeChart]);
 
   const table = <T,>(rows: T[], columns: PagedColumn<T>[], rowKey: (r: T) => string, sort: string, search: (r: T) => string, empty: string) =>
     rows.length === 0 ? (
@@ -191,12 +222,12 @@ function MaintenanceCostsDialog({ data, costs, onClose }: { data: MaintenanceFin
           <ReportBlock title={monthly ? "Spent per month" : "Spent per week"} description="By payment line type." className="lg:col-span-3">
             <TrendChart kind="bar" stacked categories={categories} series={series} format={fmt$Compact} tooltipFormat={fmt$2} />
           </ReportBlock>
-          <ReportBlock title="By type" className="lg:col-span-2">
+          <ReportBlock title="By type" description="% = of sales." className="lg:col-span-2">
             <ShareBars
               size="lg"
               color={STORE_COLOR}
               total={spent}
-              rows={costs.types.map((t) => ({ key: t.key, label: t.label, value: t.value, color: t.color, display: fmt$Compact(t.value), title: fmt$2(t.value) }))}
+              rows={costs.types.map((t) => ({ key: t.key, label: t.label, value: t.value, color: t.color, display: fmt$Compact(t.value), title: fmt$2(t.value), share: t.share }))}
             />
             <V1SubLabel className="mb-1 mt-4">By category</V1SubLabel>
             <ShareBars
@@ -204,8 +235,30 @@ function MaintenanceCostsDialog({ data, costs, onClose }: { data: MaintenanceFin
               color={STORE_COLOR}
               limit={DIALOG_ROWS}
               total={spent}
-              rows={costs.categories.map((c) => ({ key: c.key, label: c.name, value: c.amount, display: fmt$Compact(c.amount), title: fmt$2(c.amount) }))}
+              rows={costs.categories.map((c) => ({ key: c.key, label: c.name, value: c.amount, display: fmt$Compact(c.amount), title: fmt$2(c.amount), share: costs.ofSales(c.amount) }))}
             />
+          </ReportBlock>
+          <ReportBlock
+            title="By issue"
+            description={costs.issues.length > CHART_BARS ? `The ${CHART_BARS} costliest issues; By issue lists every one.` : "What the ticket costs went to."}
+            className="lg:col-span-5"
+          >
+            {issueChart.length === 0 ? (
+              <DialogEmpty>No ticket costs in this range.</DialogEmpty>
+            ) : (
+              <TrendChart kind="bar" categories={issueChart.map((r) => r.title)} series={issueSeries} format={fmt$Compact} tooltipFormat={fmt$2} />
+            )}
+          </ReportBlock>
+          <ReportBlock
+            title="By store"
+            description={loadedStores.length > CHART_BARS ? `The ${CHART_BARS} stores that spent most; By store lists every one.` : "Spent at each store."}
+            className="lg:col-span-5"
+          >
+            {storeChart.length === 0 ? (
+              <DialogEmpty>No maintenance spent at these stores in this range.</DialogEmpty>
+            ) : (
+              <TrendChart kind="bar" categories={storeChart.map((r) => r.name)} series={storeSeries} format={fmt$Compact} tooltipFormat={fmt$2} />
+            )}
           </ReportBlock>
         </div>
       ),
@@ -267,7 +320,12 @@ function MaintenanceCostsDialog({ data, costs, onClose }: { data: MaintenanceFin
       title="Maintenance Costs"
       category="finance"
       stats={[
-        { label: "Spent", value: fmt$Compact(spent), sub: fmt$2(spent), tone: "text-rose-600 dark:text-rose-400" },
+        {
+          label: "Spent",
+          value: fmt$Compact(spent),
+          sub: costs.spentPct === undefined ? fmt$2(spent) : `${fmt$2(spent)} · ${fmtPct(costs.spentPct)} of sales`,
+          tone: "text-rose-600 dark:text-rose-400",
+        },
         { label: "Payments", value: fmtNum(data.totals.payments), sub: plural(data.totals.lines, "line") },
         { label: "Per ticket", value: perTicket === null ? "—" : fmt$2(perTicket), sub: "average cost" },
         { label: "Technicians paid", value: fmtNum(costs.technicians.length) },
@@ -307,7 +365,13 @@ export function BrMaintenanceCostsCard({ data }: { data: MaintenanceFinances }) 
     >
       <div className="space-y-2">
         <V1MetricGrid cols={4}>
-          <V1Metric label="Spent" value={<Money value={spent} />} accent="text-rose-600 dark:text-rose-400" size="sm" />
+          <V1Metric
+            label="Spent"
+            value={<Money value={spent} />}
+            sub={costs.spentPct === undefined ? undefined : `${fmtPct(costs.spentPct)} of sales`}
+            accent="text-rose-600 dark:text-rose-400"
+            size="sm"
+          />
           <V1Metric label="Payments" value={fmtNum(data.totals.payments)} sub={plural(data.totals.lines, "line")} size="sm" />
           <V1Metric label="Per Ticket" value={perTicket === null ? "—" : <Money value={perTicket} />} size="sm" />
           <V1Metric
@@ -322,21 +386,21 @@ export function BrMaintenanceCostsCard({ data }: { data: MaintenanceFinances }) 
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <V1SubLabel className="mb-0.5">By type</V1SubLabel>
+              <V1SubLabel className="mb-0.5">By type · % of sales</V1SubLabel>
               <ShareBars
                 total={spent}
                 color={STORE_COLOR}
                 limit={CARD_ROWS}
-                rows={costs.types.map((t) => ({ key: t.key, label: t.label, value: t.value, color: t.color, display: fmt$Compact(t.value), title: fmt$2(t.value) }))}
+                rows={costs.types.map((t) => ({ key: t.key, label: t.label, value: t.value, color: t.color, display: fmt$Compact(t.value), title: fmt$2(t.value), share: t.share }))}
               />
             </div>
             <div>
-              <V1SubLabel className="mb-0.5">Top stores</V1SubLabel>
+              <V1SubLabel className="mb-0.5">Top stores · % of their sales</V1SubLabel>
               <ShareBars
                 total={spent}
                 color={STORE_COLOR}
                 limit={CARD_ROWS}
-                rows={costs.stores.map((s) => ({ key: s.key, label: s.name, value: s.amount, display: fmt$Compact(s.amount), title: fmt$2(s.amount) }))}
+                rows={costs.stores.map((s) => ({ key: s.key, label: s.name, value: s.amount, display: fmt$Compact(s.amount), title: fmt$2(s.amount), share: s.pctOfSales ?? undefined }))}
               />
             </div>
           </div>
