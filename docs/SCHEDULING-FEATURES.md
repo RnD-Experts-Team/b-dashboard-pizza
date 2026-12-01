@@ -1,6 +1,6 @@
 # Scheduling page — complete feature reference
 
-_Last updated: 2026-11-13_
+_Last updated: 2026-12-01_
 
 Route: `/{locale}/dashboard/scheduling` · Entry component: `components/scheduling/scheduling-manager-new.tsx` (`SchedulingManager`)
 Backend: OperationsPizza API through the internal proxy `app/api/scheduling/**` (see §10).
@@ -98,6 +98,10 @@ Every feature in the document, with its side and where it is described. `P` = Pl
 | 60 | Setup-error panel | Admin set-up | — | 5.9 |
 | 61 | Actions menu (every item and when it is enabled) | Both | All | 5.7 |
 | 62 | Move a shift by dragging it onto another cell, or copy it with Ctrl (both are staged until Save) | Manage | P | 5.1.7 |
+| 63 | "Who can cover?" — find who is free on a day between two times | View | P, A | 4.20 |
+| 64 | Sort rows by clicking the Employee, day or Hours header | View | All | 4.21 |
+| 65 | Colored employee screenshot (choice of Standard / Colored) | Output | All | 5.3.3 |
+| 66 | Full-screen planning view (all 7 days at once, the picked day large above the grid) | View/Manage | P | 4.22 |
 
 `P*` = the Actions-menu item is Planned-only; the footer "Clear All Shifts" button is not mode-gated (see §12).
 
@@ -462,6 +466,43 @@ Toolbar button **On the clock** (radio icon). **Enabled only on the current week
 - **Reduced motion** is honoured for the fold animations, the plan-row transitions and the odd-day bar growth.
 - Known keyboard/screen-reader gaps are listed in §12.
 
+### 4.20 "Who can cover?" (`data-guide-id="sched-cover"`)
+
+Toolbar button (icon + "Who can cover?", icon only on a narrow toolbar), Planned and Actual, disabled in Compare. A dialog with **Day** (defaults to today when it's in the week), **From / To** (defaults to the next full hour → +4 h; an end at or before the start runs past midnight) and a search box. It lists:
+- **Free** — not scheduled at any moment of the window, no leave, no block; fewest hours this week first; "Near overtime" within 4 h of the threshold; a note like "Off all day" or "Also works 4 PM – 10 PM".
+- **Working then** — with the overlapping shift ("Working 10 PM – 2 AM (from the day before)" for an overnight shift).
+- **Off or unavailable** — the leave or block reason.
+- **Not set up yet**.
+
+"Scheduled" means what the planned grid shows: saved shifts plus drafts, minus staged moves. View only — nothing is created from here. Only the list scrolls; the dialog fits a 360 px screen. Logic: `lib/scheduling/cover-finder.ts`.
+
+### 4.21 Sorting the rows
+
+Click **Employee** (A–Z, then Z–A), a **day** (who starts first that day, then who starts last; people not working that day stay at the bottom; small hours count as late night) or **Hours** (most first, then least). A third click restores the normal order. An arrow shows the active sort (`aria-sort` on the header); arrows never appear in screenshots. Works in every view, on that view's shifts and hours. The colored employee screenshot follows the same order. Page state only (resets on reload). Logic: `lib/scheduling/roster-sort.ts`.
+
+### 4.22 Full-screen planning (`data-guide-id="sched-full-screen"`)
+
+A **Full screen** button beside Compare, shown only in **Planned** and only from 1024 px wide (`lg`). It opens the same schedule in a view that covers the whole app and asks the browser for its own full screen (if the browser refuses, the view still covers the app). Nothing on the page changes: it is the same week, the same drafts and staged moves, the same handlers, so whatever is done inside is on the page when you leave, and Save works from either place.
+
+- **Top bar** (pinned): week arrows, week label, Today; the store name (from 1280 px); search; department; Who can cover?; **Exit full screen**.
+- **The day bar** (one card above the grid; scrolls away with the page). One line on a laptop: `‹ Tue, Dec 1 › │ $7.3k sales · 100h / 77h · Short 1 · 1–2a +2 · ✦ 2 odd │ WEEK $57k sales · 685h / 600h · 113 shifts · 25 staff · $10,275 labor · 18% │ ⌄`. Around 1024 px the week's numbers move to a second line.
+  - **The day**: the pill is drawn in the highlighted column header's own solid colour (with a **Today** tag), so the two read as the same day. Change it with ‹ ›, a click on any day header, or ← → (when no field or switch has focus).
+  - **That day's numbers**: expected sales, hours planned / usually worked, and the first gap against a usual day ("+N" for the rest — every gap in its tooltip; "✓ Matches usual", "Nothing planned yet", "No history for this day"). **✦ N odd** (only when that weekday had odd days) opens the chart on Odd days.
+  - **The week's numbers**: expected sales (busiest days in the tooltip), hours planned / usually worked, shifts, staff, est. labor with % of expected sales (usual % in the tooltip) — the page tiles' numbers. They move as shifts are added, moved or removed.
+  - A muted part after a number is what it is measured against; every number's tooltip says it in words. History loading shows skeletons; a failed load shows "—" and "History didn't load · Retry" (the week's schedule numbers still show).
+- **The day chart**: the arrow button at the end of the bar (or a click anywhere on the bar outside its own controls) opens it under the bar, in the same card; **closed every time the view opens**. Its header has the day's date and the Left out / Included switch. From 1280 px (`xl`) its two halves sit **side by side**, 60 / 40, with a line between them — **Hour by hour** on the left, **Odd days** (the last 4 weeks' window, e.g. "Nov 3 – Nov 30") on the right; narrower, they become the tabs **Day plan | Odd days (n)** and only the chosen one shows (the bar's "✦ N odd" switches to Odd days):
+  - **Day plan** — small on purpose (about 80 px of bars). One line on top: the day in words ("Nothing planned yet · busiest at 5 PM, usually 7.5 people", "✓ Matches a usual Tuesday") or its gaps as chips ("Short 2 · 5–7p"), and the legend. Slim bars, one per hour and at most 36 px wide: grey = who usually works, colour inside it = your plan (short / ok / extra; no colour until the day has a plan), on a scale shared by the whole week (its top value is shown); heights animate as shifts are added or moved. The chart covers that day's own hours (from its first to its last hour with someone usually on, a shift planned or sales — not the whole week's range the page's plan row uses). At most 12 hours fit across; a longer day scrolls sideways, with the scale and the row labels pinned on the left. Under the bars a compact table, column for column: Usual / Plan / Sales (plan numbers coloured only once the day has a plan). Hover or focus a chip or a legend item to light its hours (the rest fade), click to keep it lit; hovering an hour tints its column and shows the hour card. Whatever is lit also fades the shifts in that day's column of the grid that work in none of those hours, so "Short 2 · 5–7p" shows who is on then. No totals footer — the day's totals are in the bar above.
+  - **Odd days** — the last 4 weeks as a calendar across the column (up to 34rem, so cells stay near-square; `focus-odd-days.tsx`, full screen only — the page's card is unchanged), the selected day's weekday marked in its header as a small pill in the selected-day colour. The heading line "Odd days · Nov 3 – Nov 30" carries the legend — Above usual / Below usual / Both / Normal, no counts; hover or click one to light those days. Clicking a date replaces the calendar with that date: its kind and a Usual / This day key, then the tabs **Sales per hour | People on the clock** (opening on the one that was odd), one 112 px chart at a time: grey ghost = usual, coloured bar inside = that day, odd hours on a faint band with their number above ("1.8×", "35%"), hours labelled every two; a tab with nothing odd says so. Then the whole-day figures ("Day sales $9,800 vs $6,900 +42%"). The arrow or Esc brings the calendar back. No instruction text.
+  - Loading shows a skeleton; a failed history load shows the message with **Try again**.
+- **Grid**: a fixed table at full width, so all seven days fit at 1280 px without sideways scrolling; the day header sticks under the top bar. **No plan row.** Clicking a day header picks that day (solid header, tinted column); sorting by a day moves to the small arrow in its corner; Employee and Hours sort as on the page. Cards, Add Shift, drag move / Ctrl copy and every warning work as on the page; a narrow card shows its time short ("12 PM - 5 PM", and from about 1024 px without the clock icon), and the chart's hour labels shorten to "11a" when the chart is narrow.
+- **Draft bar**: pinned at the bottom while there are unsaved changes (the same Save / Cancel).
+- **Errors**: the page's alerts (a refused delete, a failed refresh…) also show at the top of the view.
+- **Leaving**: Exit, the browser's **Back** (opening adds a `#plan` history entry), or **Esc** when no dialog or menu is open. In browser full screen the first Esc only leaves the browser's full screen; the view stays. Narrower than 1024 px it closes with a toast. Focus returns to the Full screen button.
+- **Motion**: fades and scales in from 98.5 % (≈200 ms); the chart slides open and shut and its content cross-fades, the day's numbers fade in on a new day; reduced motion turns it down to a plain fade.
+
+Files: `plan-focus-view.tsx`, `day-focus-panel.tsx`, `day-plan-detail.tsx`, `focus-odd-days.tsx`, `shift-time-text.tsx`, `lib/hooks/use-document-fullscreen.ts`; the grid's `layout="focus"`.
+
+
 ---
 
 ## 5. ADMIN / MANAGER SIDE — features that change data
@@ -557,7 +598,9 @@ The Department and Search filters are applied by the server, so the shifts and r
 Inside the history dialog: **Delete** under each card — **immediate, no confirmation**; toast "Published schedule deleted". Hidden in Compare.
 
 #### 5.3.3 Employee Screenshot (all views)
-Downloads `schedule-employees-{week-label}.png` — the grid re-rendered in **employee view**: no Hours column, no Daily Totals, no sticky chrome, no plan row, no time-off/availability pills, no block reasons, no draft cards, no Add button, no skills chip. Toast "Employee schedule screenshot downloaded".
+Actions → **Employee Screenshot** opens a small chooser with two versions (side by side, stacked on a phone):
+- **Standard** — `schedule-employees-{week-label}.png`, the grid re-rendered in **employee view**: no Hours column, no Daily Totals, no sticky chrome, no plan row, no time-off/availability pills, no block reasons, no draft cards, no Add button, no skills chip, and **no shift labels** (times only). Publish Week uses this same view, so its image has no labels either.
+- **Colored** — `schedule-employees-colored-{week-label}.png`, a dedicated timetable (`colored-schedule-sheet.tsx`) rendered off-screen at 1400 px only while it is captured: a blue-grey page, the store name with "Weekly schedule" and the week in a dark pill, then a table on tinted (not white) cells with a clear line around every cell, a dark header row, a slightly darker employee column, every row the same color, and one navy block per shift (the header's color) with large white times ("8 AM – 4 PM"). A day off is simply empty. Fixed print colors, so it looks the same in any theme. Saved shifts only (no drafts), current filters and row order. No hours, labels, notes, legend or internal markers.
 *(Some indicators still appear in that image — see §12.)*
 
 ### 5.4 Availability and time off (`data-guide-id="sched-availability"`)
@@ -771,6 +814,7 @@ Routes that exist but the page never calls: `/health`, `/schedule/departments`, 
 | Grid & cards | `schedule-grid-new.tsx`, `shift-card.tsx`, `draft-shift-card.tsx`, `actual-shift-card.tsx`, `timeclock-review-card.tsx`, `comparison-shift-card.tsx`, `shift-segments.tsx`, `shift-legend.tsx`, `shift-tooltip.tsx`, `shift-sync-badge.tsx`, `shift-pending.tsx`, `day-plan-cell.tsx` |
 | Dialogs & panels | `add-shift-dialog-new.tsx`, `edit-actual-shift-dialog.tsx`, `adjust-shift-dialog.tsx`, `availability-time-off-dialog.tsx`, `employee-profile-dialog.tsx`, `on-the-clock-dialog.tsx`, `published-schedules.tsx`, `bulk-operation-progress.tsx`, `schedule-warning-dialog.tsx`, `employee-sync-notice.tsx`, `schedule-error-alert.tsx`, `schedule-setup-error.tsx`, `unsaved-shifts-guard.tsx`, `draft-action-bar.tsx`, `data-freshness.tsx`, `employee-skills-summary.tsx` |
 | Usual numbers | `week-outlook.tsx`, `odd-days-window.tsx`, `odd-calendar.tsx`, `odd-day-chart.tsx`, `odd-days-kinds.tsx`, `segmented.tsx`, `collapse.tsx` |
+| Full screen | `plan-focus-view.tsx`, `day-focus-panel.tsx`, `day-plan-detail.tsx`, `focus-odd-days.tsx`, `shift-time-text.tsx`, `lib/hooks/use-document-fullscreen.ts` |
 | Tour | `scheduling-guide-config.ts`, `components/shared/page-guide/` |
 | Logic | `lib/scheduling/` (`week`, `week-cache`, `adapters`, `errors`, `utils`, `draft.store`, `constants`, `accents`, `day-plan`, `hourly-coverage`, `insights`, `odd-days`, `plan-row.store`, `week-outlook.store`) |
 | Hooks | `lib/hooks/use-schedule-week`, `use-shift-mutations`, `use-actual-shift-mutations`, `use-availability-mutations`, `use-bulk-operation`, `use-clock-punch`, `use-employee-sync`, `use-on-the-clock`, `use-published-schedules`, `use-schedule-templates`, `use-scheduling-insights`, `use-skills-overview`, `use-error-announcer` |

@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Users,
+  UserSearch,
 } from "lucide-react";
 import type { GuideStep } from "@/components/shared/page-guide";
 
@@ -97,6 +98,7 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       bullets: [
         "Compare shows both at once, and cannot be edited",
         "Switching is instant, and nothing you have done is lost",
+        "Full screen (Planned, on a laptop or bigger) gives the week the whole screen: all seven days at once, with the picked day's and the week's numbers in one bar above them, and the day's chart one click away",
       ],
       placement: "bottom",
     },
@@ -113,6 +115,7 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       bullets: [
         "Click an empty cell to add a shift there",
         "Hover over a shift to edit or delete it",
+        "Click a day header to sort by who comes in first that day, Hours for most or least hours, or Employee for A–Z. Click again to flip, a third time to undo",
         "Drag a shift onto another cell to move it — to the same person on another day, or to someone else. Hold Ctrl while you drag to copy its time and label instead. Either way it waits for Save, and you are warned if that person is unavailable then",
         "New shifts are held as drafts until you press Save, so you can lay out a whole week before committing to any of it",
         "Publish the week once you are happy with it — that is what your team sees",
@@ -239,6 +242,23 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       title: "When people cannot work",
       description:
         "Blocked times and time off for this week. Scheduling someone over one of these does not stop you — it flags the shift so you can decide.",
+      placement: "bottom",
+    },
+    view: PLANNED,
+  },
+
+  {
+    step: {
+      id: "sched-cover",
+      icon: UserSearch,
+      title: "Who can cover?",
+      description:
+        "When someone doesn't come in, pick the day and the hours to cover and see who is free then.",
+      bullets: [
+        "Free people come first, with the fewest hours this week at the top",
+        "Near overtime is marked, so you don't push someone over",
+        "You also see who is already working, on leave or unavailable then",
+      ],
       placement: "bottom",
     },
     view: PLANNED,

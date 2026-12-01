@@ -49,14 +49,14 @@ import type { WeekInfo } from "@/types/scheduling.types";
  * `usePlanRowStore`.
  */
 
-const FILL: Record<HourStatus, string> = {
+export const FILL: Record<HourStatus, string> = {
   short: "bg-amber-500 dark:bg-amber-400",
   ok: "bg-emerald-500 dark:bg-emerald-400",
   extra: "bg-sky-500 dark:bg-sky-400",
   closed: "bg-muted-foreground/40",
 };
 
-const TEXT: Record<HourStatus, string> = {
+export const TEXT: Record<HourStatus, string> = {
   short: "text-amber-700 dark:text-amber-400",
   ok: "text-emerald-700 dark:text-emerald-400",
   extra: "text-sky-700 dark:text-sky-400",
@@ -68,7 +68,7 @@ const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 /* ── One hour, in full ──────────────────────────────────────────────────── */
 
-function HourDetail({ day, h }: { day: DayPlan; h: PlanHour }) {
+export function HourDetail({ day, h }: { day: DayPlan; h: PlanHour }) {
   const diff = h.usual !== null ? h.planned - h.usual : null;
   const rows: [string, React.ReactNode][] = [];
 
@@ -295,7 +295,7 @@ function HourTable({ day, hoverIdx, onHover, listRef, onListScroll }: HourTableP
 
 /* ── Status in words ────────────────────────────────────────────────────── */
 
-function StatusLines({ day }: { day: DayPlan }) {
+export function StatusLines({ day }: { day: DayPlan }) {
   if (day.state === "no-history") {
     return <p className="text-[10px] text-muted-foreground">No history for this day</p>;
   }

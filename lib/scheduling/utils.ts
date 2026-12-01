@@ -102,6 +102,16 @@ export function offClockMinutes(
   return total;
 }
 
+/**
+ * Whether a shift is being worked at any moment of a clock hour. The hour is
+ * checked on the shift's own day and in the small hours after it, so an
+ * overnight 22:00–02:00 shift works hour 1, and a 04:00–08:00 shift works hour 5.
+ */
+export function worksDuringHour(start: string, end: string, hour: number): boolean {
+  const [s, e] = normaliseRange(start, end);
+  return [hour * 60, hour * 60 + 1440].some((h) => s < h + 60 && h < e);
+}
+
 /** Check if two time ranges overlap */
 export function timesOverlap(
   aStart: string,

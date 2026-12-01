@@ -223,11 +223,13 @@ export function DraggableShift({
   id,
   source,
   disabled,
+  className,
   children,
 }: {
   id: string;
   source: ShiftDragSource;
   disabled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({
@@ -239,7 +241,7 @@ export function DraggableShift({
     <div
       ref={setNodeRef}
       {...listeners}
-      className={cn(isDragging && "opacity-40")}
+      className={cn("transition-opacity duration-150", className, isDragging && "opacity-40")}
     >
       {children}
     </div>

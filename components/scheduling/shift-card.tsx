@@ -9,6 +9,7 @@ import {
 } from "./delayed-tooltip";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/scheduling/constants";
+import { FIT_TIME_CONTAINER, FIT_TIME_ICON, ShiftTimeText } from "./shift-time-text";
 import {
   SHIFT_ACCENT,
   SHIFT_CARD_SURFACE,
@@ -78,9 +79,13 @@ interface ShiftCardProps {
    * only be noise. Once published, a draft is a change staff cannot see yet.
    */
   weekPublished?: boolean;
+  /** Leave the label line out — the staff-facing image shows times only. */
+  hideLabel?: boolean;
+  /** Shorten the time when the card is narrow (the full-screen view). */
+  fitTime?: boolean;
 }
 
-export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPublished = true, onEdit, onDelete }: ShiftCardProps) {
+export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPublished = true, onEdit, onDelete, hideLabel, fitTime }: ShiftCardProps) {
   const hours = shift.durationMinutes / 60;
   const showSync = shift.syncStatus !== "synced" && (weekPublished || shift.syncStatus !== "draft");
   // An overlap is the louder problem, so it owns the rail; the block still gets
@@ -110,7 +115,8 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPu
             SHIFT_CARD_SURFACE,
             isPending && PENDING_CARD_CLASS,
             shift.isRecurring && "border-dashed",
-            shift.syncStatus === "pending" && "opacity-90"
+            shift.syncStatus === "pending" && "opacity-90",
+            fitTime && FIT_TIME_CONTAINER
           )}
           onClick={() => onEdit(shift)}
         >
@@ -186,13 +192,12 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPu
             "flex items-center gap-1 font-semibold leading-tight text-foreground",
             MARKER_RESERVE[topMarkers]
           )}>
-            <Clock className="h-3 w-3 shrink-0" />
-            <span className="truncate">
-              {formatTime(shift.startTime)} - {formatTime(shift.endTime)}
-            </span>
+            <Clock className={cn("h-3 w-3 shrink-0", fitTime && FIT_TIME_ICON)} />
+            <ShiftTimeText start={shift.startTime} end={shift.endTime} fit={fitTime} />
           </div>
 
-          {/* Label */}
+          {/* Label — left out of the staff-facing image */}
+          {!hideLabel && (
           <p className={cn(
             "mt-0.5 truncate text-[9px] sm:text-[10px] leading-tight text-muted-foreground",
             MARKER_RESERVE[bottomMarkers]
@@ -200,6 +205,7 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPu
             {shift.label}
             {shift.isRecurring && " ↻"}
           </p>
+          )}
         </div>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-60 text-xs">

@@ -32,7 +32,23 @@ import {
   GitCompare,
   HelpCircle,
   Radio,
+  UserSearch,
+  Maximize2,
 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { CoverFinderDialog } from "./cover-finder-dialog";
+import { PlanFocusView } from "./plan-focus-view";
+import {
+  EmployeeScreenshotDialog,
+  type EmployeeShotKind,
+} from "./employee-screenshot-dialog";
+import { ColoredScheduleSheet } from "./colored-schedule-sheet";
+import {
+  businessMinutes,
+  sortRoster,
+  type RosterSort,
+} from "@/lib/scheduling/roster-sort";
+import type { CoverShift } from "@/lib/scheduling/cover-finder";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -104,7 +120,7 @@ import {
 } from "@/lib/api/services/scheduling.service";
 import { adaptScheduleWeek } from "@/lib/scheduling/adapters";
 import { parseSchedulingError } from "@/lib/scheduling/errors";
-import { ScheduleGrid } from "./schedule-grid-new";
+import { ScheduleGrid, type ScheduleGridProps } from "./schedule-grid-new";
 import { AddShiftDialogNew } from "./add-shift-dialog-new";
 import { EditActualShiftDialog } from "./edit-actual-shift-dialog";
 import { PublishedSchedules } from "./published-schedules";
@@ -320,6 +336,22 @@ export function SchedulingManager() {
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
+  /** "Who can cover?" */
+  const [coverOpen, setCoverOpen] = useState(false);
+  /**
+   * Planning in full screen (`PlanFocusView`). Planned view, laptop and up.
+   * The button keeps a ref so focus goes back to it when the view closes.
+   */
+  const [focusOpen, setFocusOpen] = useState(false);
+  const focusButtonRef = useRef<HTMLButtonElement>(null);
+  /** The Standard / Colored choice for Employee Screenshot. */
+  const [shotChooserOpen, setShotChooserOpen] = useState(false);
+  const [shotBusy, setShotBusy] = useState<EmployeeShotKind | null>(null);
+  /** The colored sheet exists only while it is being captured. */
+  const [coloredSheetOn, setColoredSheetOn] = useState(false);
+  const coloredSheetRef = useRef<HTMLDivElement>(null);
+  /** The grid's row order, owned here so the colored sheet can follow it. */
+  const [rosterSort, setRosterSort] = useState<RosterSort>(null);
   const [publishedOpen, setPublishedOpen] = useState(false);
   /**
    * Deleting an actual now deletes the employee's TCP work segment with it —
@@ -827,6 +859,47 @@ export function SchedulingManager() {
     // `guard` is a fresh object each render; `requestAction` is the stable part.
     [isPlannedOnly, guard.requestAction]
   );
+
+  /** What "Who can cover?" counts as scheduled: the planned grid, drafts included. */
+  const coverShifts = useMemo<CoverShift[]>(
+    () => [
+      ...plannedShifts.map((s) => ({
+        employeeId: s.employeeId,
+        dayIndex: s.dayIndex,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        minutes: s.durationMinutes,
+      })),
+      ...drafts.map((d) => ({
+        employeeId: d.employeeId,
+        dayIndex: d.dayIndex,
+        startTime: d.startTime,
+        endTime: d.endTime,
+        minutes: Math.round(calcHours(d.startTime, d.endTime) * 60),
+      })),
+    ],
+    [plannedShifts, drafts]
+  );
+
+  /**
+   * The colored sheet shows the SAVED week (no drafts, like Publish), in the
+   * same row order the manager sorted the grid into.
+   */
+  const coloredRoster = useMemo(() => {
+    if (!rosterSort) return filteredEmployees;
+    const starts: Record<string, number> = {};
+    const hours: Record<string, number> = {};
+    for (const s of shifts) {
+      const key = `${s.employeeId}-${s.dayIndex}`;
+      const m = businessMinutes(s.startTime);
+      if (starts[key] === undefined || m < starts[key]) starts[key] = m;
+      hours[s.employeeId] = (hours[s.employeeId] ?? 0) + s.durationMinutes / 60;
+    }
+    return sortRoster(filteredEmployees, rosterSort, {
+      startOn: (id, day) => starts[`${id}-${day}`] ?? null,
+      hours,
+    });
+  }, [filteredEmployees, rosterSort, shifts]);
 
   const stats = useMemo<ScheduleStats>(() => {
     // The server's figures describe SAVED shifts only, so once drafts exist
@@ -1919,6 +1992,44 @@ export function SchedulingManager() {
     }
   }, [week.label]);
 
+  /**
+   * The colored version: a dedicated timetable rendered off-screen just for the
+   * capture, then removed again.
+   */
+  const handleColoredScreenshot = useCallback(async () => {
+    setColoredSheetOn(true);
+    // Let React mount and the browser lay the sheet out before capturing it.
+    await new Promise((r) => setTimeout(r, 150));
+    try {
+      const target = coloredSheetRef.current;
+      if (!target) { toast.error("Could not build the colored schedule"); return; }
+      const canvas = await captureFullElement(target, { backgroundColor: "#ffffff" });
+      const a = document.createElement("a");
+      a.download = `schedule-employees-colored-${week.label.replace(/[^a-z0-9]/gi, "-")}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      toast.success("Colored schedule downloaded");
+    } catch {
+      toast.error("Screenshot failed");
+    } finally {
+      setColoredSheetOn(false);
+    }
+  }, [week.label]);
+
+  const handlePickEmployeeShot = useCallback(
+    async (kind: EmployeeShotKind) => {
+      setShotBusy(kind);
+      try {
+        if (kind === "colored") await handleColoredScreenshot();
+        else await handleEmployeeScreenshot();
+      } finally {
+        setShotBusy(null);
+        setShotChooserOpen(false);
+      }
+    },
+    [handleColoredScreenshot, handleEmployeeScreenshot]
+  );
+
   const pageHeader = (
     <PageHeader
       title="Employee Schedule"
@@ -2040,9 +2151,178 @@ export function SchedulingManager() {
     );
   }
 
+  /**
+   * Every page-level failure, as one fragment. It renders in the alerts area
+   * on the page AND at the top of the full-screen view, where the page is out
+   * of sight: a refused delete from a card there would otherwise show nowhere.
+   */
+  const pageAlerts = (
+    <>
+      {/*
+        A bulk operation that never started. `operation` stays null in that
+        case, so the progress dialog cannot report it — without this the
+        manager confirms an action and sees nothing happen at all.
+      */}
+      {bulk.error && !bulk.operation && (
+        <ScheduleErrorAlert
+          error={bulk.error}
+          title="Couldn't start that operation"
+          onDismiss={bulk.dismiss}
+          compact
+        />
+      )}
+
+      {/* A refetch failed but we still have a usable week on screen. */}
+      {weekError && data && (
+        <ScheduleErrorAlert
+          error={weekError}
+          title="Couldn't refresh this week"
+          onRetry={refetch}
+          compact
+        />
+      )}
+
+      {/*
+        Failed writes from the cell-level actions.
+        Planned-shift errors have always had the dialog to surface them, but
+        these two hooks are driven straight from the grid, so a refusal had
+        nowhere to appear — the card simply went back to how it was and the
+        manager was left to guess. The card's busy state made that worse, not
+        better: it now clearly does something and then clearly undoes it.
+      */}
+      {actualMutations.error && (
+        <ScheduleErrorAlert
+          error={actualMutations.error}
+          title="Couldn't record that"
+          onDismiss={actualMutations.clearError}
+          compact
+        />
+      )}
+      {availabilityMutations.error && (
+        <ScheduleErrorAlert
+          error={availabilityMutations.error}
+          title="Couldn't save that entry"
+          onDismiss={availabilityMutations.clearError}
+          compact
+        />
+      )}
+
+      {/*
+        Planned-shift writes, when there is no dialog to carry the message.
+        The add/edit dialog shows this error itself, so it is suppressed while
+        that is open — but deleting happens straight from a card in the grid,
+        and a refused delete had nowhere at all to appear. The shift simply
+        stayed where it was, which reads as a click that never registered.
+      */}
+      {mutations.error && !shiftDialogOpen && (
+        <ScheduleErrorAlert
+          error={mutations.error}
+          title="Couldn't change that shift"
+          onDismiss={mutations.clearError}
+          compact
+        />
+      )}
+
+      {/*
+        Publishing, same reasoning. Publish Week runs from the Actions menu
+        with nothing open, while the history dialog below renders this error
+        for the deletes taken inside it — hence the gate, so one failure is
+        never announced twice.
+      */}
+      {published.error && !publishedOpen && (
+        <ScheduleErrorAlert
+          error={published.error}
+          title="Couldn't publish this week"
+          onDismiss={published.clearError}
+          compact
+        />
+      )}
+
+      {data && week.end >= todayIso() && (
+        <PublishStatusNotice
+          isPublished={!!data.published}
+          hasShifts={shifts.length > 0}
+          unpublished={data.unpublished}
+          canPublish={shifts.length > 0 && isPlannedOnly}
+          isPublishing={published.isPublishing}
+          onPublish={() => void handlePublishWeek()}
+        />
+      )}
+    </>
+  );
+
+  /**
+   * The grid's props, built once for both grids: the page's and the full-screen
+   * view's. Same shifts, drafts and handlers, so whatever is done in one is in
+   * the other.
+   */
+  const gridProps: ScheduleGridProps = {
+    employees: filteredEmployees,
+    shifts: isPlannedOnly ? plannedShifts : shifts,
+    week,
+    weekPublished: !!data?.published,
+    conflictIds,
+    overtimeEmpIds,
+    overtimeThreshold,
+    availability,
+    timeOff,
+    onAddShift: handleAddShift,
+    onEditShift: handleEditShift,
+    onDeleteShift: handleDeleteShift,
+    employeeView: isEmployeeScreenshot,
+    scheduleMode,
+    comparisonMode,
+    actualShifts,
+    displayShifts,
+    onConfirmActual: handleConfirmActualShift,
+    onAgreeClockIn: handleAgreeClockIn,
+    onMarkReviewed: handleMarkReviewed,
+    attentionOnly,
+    onAdjustActual: setAdjustingActual,
+    pendingIds,
+    onEditActual: handleOpenActualDialog,
+    onDeleteActual: handleDeleteActualShift,
+    onAddCoverage: handleAddCoverage,
+    draftShifts: drafts,
+    onEditDraft: handleEditDraft,
+    onDeleteDraft: handleDeleteDraft,
+    onDropShift: handleDropShift,
+    weekPlan: isPlannedOnly ? weekPlan : null,
+    weekPlanLoading: isPlannedOnly && insights.isLoading && !weekPlan,
+    skillsByEmployee,
+    skills: skillsOverview.data?.skills,
+    sort: rosterSort,
+    onSortChange: setRosterSort,
+  };
+
+  /** Save / Cancel for unsaved shifts, on the page and in the full-screen view. */
+  const draftBar = (
+    <DraftActionBar
+      count={changeCount}
+      moved={removals.length}
+      saveMode={draftSaveMode}
+      isSaving={bulk.isStarting || removal.isRunning}
+      onSave={handleSaveDrafts}
+      onCancel={() => setCancelDraftsOpen(true)}
+    />
+  );
+
+  const focusVisible = focusOpen && isPlannedOnly;
+
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
-      <div className="space-y-4">
+      {/*
+        While planning in full screen the page underneath is out of reach: no
+        focus, no screen reader. Its dialogs are portalled out of this box, so
+        they still open above the view.
+      */}
+      <div
+        // Covered by the full-screen view: skip its layout and paint too (the
+        // browser's full screen resizes the window, which re-laid out the whole page).
+        className={cn("space-y-4", focusVisible && "[content-visibility:hidden]")}
+        inert={focusVisible || undefined}
+        aria-hidden={focusVisible || undefined}
+      >
         {/* Page header */}
         {pageHeader}
 
@@ -2053,96 +2333,7 @@ export function SchedulingManager() {
           announced that is not here.
         */}
         <div ref={alertsRef} className="scroll-mt-4 empty:hidden space-y-4">
-        {/*
-          A bulk operation that never started. `operation` stays null in that
-          case, so the progress dialog cannot report it — without this the
-          manager confirms an action and sees nothing happen at all.
-        */}
-        {bulk.error && !bulk.operation && (
-          <ScheduleErrorAlert
-            error={bulk.error}
-            title="Couldn't start that operation"
-            onDismiss={bulk.dismiss}
-            compact
-          />
-        )}
-
-        {/* A refetch failed but we still have a usable week on screen. */}
-        {weekError && data && (
-          <ScheduleErrorAlert
-            error={weekError}
-            title="Couldn't refresh this week"
-            onRetry={refetch}
-            compact
-          />
-        )}
-
-        {/*
-          Failed writes from the cell-level actions.
-          Planned-shift errors have always had the dialog to surface them, but
-          these two hooks are driven straight from the grid, so a refusal had
-          nowhere to appear — the card simply went back to how it was and the
-          manager was left to guess. The card's busy state made that worse, not
-          better: it now clearly does something and then clearly undoes it.
-        */}
-        {actualMutations.error && (
-          <ScheduleErrorAlert
-            error={actualMutations.error}
-            title="Couldn't record that"
-            onDismiss={actualMutations.clearError}
-            compact
-          />
-        )}
-        {availabilityMutations.error && (
-          <ScheduleErrorAlert
-            error={availabilityMutations.error}
-            title="Couldn't save that entry"
-            onDismiss={availabilityMutations.clearError}
-            compact
-          />
-        )}
-
-        {/*
-          Planned-shift writes, when there is no dialog to carry the message.
-          The add/edit dialog shows this error itself, so it is suppressed while
-          that is open — but deleting happens straight from a card in the grid,
-          and a refused delete had nowhere at all to appear. The shift simply
-          stayed where it was, which reads as a click that never registered.
-        */}
-        {mutations.error && !shiftDialogOpen && (
-          <ScheduleErrorAlert
-            error={mutations.error}
-            title="Couldn't change that shift"
-            onDismiss={mutations.clearError}
-            compact
-          />
-        )}
-
-        {/*
-          Publishing, same reasoning. Publish Week runs from the Actions menu
-          with nothing open, while the history dialog below renders this error
-          for the deletes taken inside it — hence the gate, so one failure is
-          never announced twice.
-        */}
-        {published.error && !publishedOpen && (
-          <ScheduleErrorAlert
-            error={published.error}
-            title="Couldn't publish this week"
-            onDismiss={published.clearError}
-            compact
-          />
-        )}
-
-        {data && week.end >= todayIso() && (
-          <PublishStatusNotice
-            isPublished={!!data.published}
-            hasShifts={shifts.length > 0}
-            unpublished={data.unpublished}
-            canPublish={shifts.length > 0 && isPlannedOnly}
-            isPublishing={published.isPublishing}
-            onPublish={() => void handlePublishWeek()}
-          />
-        )}
+        {pageAlerts}
         </div>
 
         {/*
@@ -2283,6 +2474,32 @@ export function SchedulingManager() {
                 Comparison always shows both planned and actual times side by side
               </TooltipContent>
             </Tooltip>
+
+            {/*
+              Planning in full screen: Planned only (it is a planning view) and
+              laptop and up (lg), where all seven days fit without scrolling.
+            */}
+            {isPlannedOnly && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    ref={focusButtonRef}
+                    variant="outline"
+                    size="sm"
+                    className="hidden h-8 gap-1.5 text-xs lg:inline-flex"
+                    data-guide-id="sched-full-screen"
+                    onClick={() => setFocusOpen(true)}
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    Full screen
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-60 text-xs">
+                  Plan the week in full screen: all seven days at once, and the
+                  day you pick shown large above the schedule
+                </TooltipContent>
+              </Tooltip>
+            )}
             </div>
           </div>
 
@@ -2319,6 +2536,28 @@ export function SchedulingManager() {
                 {comparisonMode
                   ? "Not available while comparing — switch to Planned or Actual"
                   : "Manage blocked times and time off for this week"}
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-sm"
+                  data-guide-id="sched-cover"
+                  disabled={comparisonMode}
+                  onClick={() => setCoverOpen(true)}
+                  aria-label="Who can cover?"
+                >
+                  <UserSearch className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="hidden @xl:inline">Who can cover?</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-56 text-xs">
+                {comparisonMode
+                  ? "Not available while comparing — switch to Planned or Actual"
+                  : "Find who is free to cover a day and time"}
               </TooltipContent>
             </Tooltip>
 
@@ -2578,8 +2817,8 @@ export function SchedulingManager() {
                   Screenshot
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  disabled={isEmployeeScreenshot}
-                  onSelect={handleEmployeeScreenshot}
+                  disabled={isEmployeeScreenshot || shotBusy !== null}
+                  onSelect={() => setShotChooserOpen(true)}
                   className="gap-2 cursor-pointer"
                 >
                   {isEmployeeScreenshot ? (
@@ -2843,55 +3082,11 @@ export function SchedulingManager() {
           button in Actual or Compare would act on shifts that view does not
           render — which is exactly what it used to do.
         */}
-        {isPlannedOnly && (
-          <DraftActionBar
-            count={changeCount}
-            moved={removals.length}
-            saveMode={draftSaveMode}
-            isSaving={bulk.isStarting || removal.isRunning}
-            onSave={handleSaveDrafts}
-            onCancel={() => setCancelDraftsOpen(true)}
-          />
-        )}
+        {isPlannedOnly && draftBar}
 
         {/* The schedule view — week grid */}
         <div ref={gridRef} data-guide-id="sched-grid">
-          <ScheduleGrid
-            employees={filteredEmployees}
-            shifts={isPlannedOnly ? plannedShifts : shifts}
-            week={week}
-            weekPublished={!!data?.published}
-            conflictIds={conflictIds}
-            overtimeEmpIds={overtimeEmpIds}
-            overtimeThreshold={overtimeThreshold}
-            availability={availability}
-            timeOff={timeOff}
-            onAddShift={handleAddShift}
-            onEditShift={handleEditShift}
-            onDeleteShift={handleDeleteShift}
-            employeeView={isEmployeeScreenshot}
-            scheduleMode={scheduleMode}
-            comparisonMode={comparisonMode}
-            actualShifts={actualShifts}
-            displayShifts={displayShifts}
-            onConfirmActual={handleConfirmActualShift}
-            onAgreeClockIn={handleAgreeClockIn}
-            onMarkReviewed={handleMarkReviewed}
-            attentionOnly={attentionOnly}
-            onAdjustActual={setAdjustingActual}
-            pendingIds={pendingIds}
-            onEditActual={handleOpenActualDialog}
-            onDeleteActual={handleDeleteActualShift}
-            onAddCoverage={handleAddCoverage}
-            draftShifts={drafts}
-            onEditDraft={handleEditDraft}
-            onDeleteDraft={handleDeleteDraft}
-            onDropShift={handleDropShift}
-            weekPlan={isPlannedOnly ? weekPlan : null}
-            weekPlanLoading={isPlannedOnly && insights.isLoading && !weekPlan}
-            skillsByEmployee={skillsByEmployee}
-            skills={skillsOverview.data?.skills}
-          />
+          <ScheduleGrid {...gridProps} />
 
         </div>
 
@@ -3387,6 +3582,42 @@ export function SchedulingManager() {
           onMerge={handleMergeActuals}
         />
 
+        <CoverFinderDialog
+          open={coverOpen}
+          onOpenChange={setCoverOpen}
+          week={week}
+          employees={employees}
+          shifts={coverShifts}
+          availability={availability}
+          timeOff={timeOff}
+          overtimeThreshold={overtimeThreshold}
+        />
+
+        <EmployeeScreenshotDialog
+          open={shotChooserOpen}
+          onOpenChange={setShotChooserOpen}
+          busy={shotBusy}
+          onPick={(kind) => void handlePickEmployeeShot(kind)}
+        />
+
+        {/* The colored sheet, off-screen and only while it is being captured. */}
+        {coloredSheetOn &&
+          createPortal(
+            <div
+              aria-hidden
+              style={{ position: "fixed", left: -10000, top: 0, pointerEvents: "none" }}
+            >
+              <ColoredScheduleSheet
+                ref={coloredSheetRef}
+                storeName={store?.name || selectedStore?.name || ""}
+                week={week}
+                employees={coloredRoster}
+                shifts={shifts}
+              />
+            </div>,
+            document.body
+          )}
+
         <PageGuide
           steps={guideSteps}
           isOpen={guideOpen}
@@ -3394,6 +3625,40 @@ export function SchedulingManager() {
           onStepChange={handleGuideStep}
         />
       </div>
+
+      <PlanFocusView
+        open={focusVisible}
+        onClose={() => {
+          setFocusOpen(false);
+          // Back to the button that opened it, once the page is reachable again.
+          requestAnimationFrame(() => focusButtonRef.current?.focus({ preventScroll: true }));
+        }}
+        storeName={store?.name || selectedStore?.name || ""}
+        week={week}
+        isCurrentWeek={isCurrentWeek}
+        isRefetching={isRefetching}
+        onPrevWeek={() => guard.requestAction(() => setWeekStart((w) => shiftIsoDate(w, -7)))}
+        onNextWeek={() => guard.requestAction(() => setWeekStart((w) => shiftIsoDate(w, 7)))}
+        onToday={() => guard.requestAction(handleGoToToday)}
+        search={search}
+        onSearchChange={setSearch}
+        department={department}
+        departmentOptions={departmentOptions}
+        onDepartmentChange={setDepartment}
+        onFindCover={() => setCoverOpen(true)}
+        stats={stats}
+        weekIsSettling={weekIsSettling}
+        plan={weekPlan}
+        planLoading={insights.isLoading}
+        planError={insights.error}
+        onPlanRetry={insights.retry}
+        basis={insightsBasis}
+        onBasisChange={setInsightsBasis}
+        gridProps={gridProps}
+        alerts={pageAlerts}
+        draftCount={changeCount}
+        draftBar={draftBar}
+      />
     </TooltipProvider>
   );
 }
