@@ -261,12 +261,12 @@ export function TypesManagerDialog({ open, onOpenChange }: { open: boolean; onOp
           )}
         </form>
 
-        {/* ── Your types: the part that scrolls ── */}
+        {/* ── Custom types (the ones a super admin added): the part that scrolls ── */}
         <div className="flex min-h-0 flex-1 flex-col">
           {loaded && (
             <div className="flex shrink-0 items-center gap-2 px-6 pb-1 pt-3">
               <h3 className="flex items-center gap-1.5 text-sm font-medium">
-                {t("yourTypes")}
+                {t("customTypes")}
                 <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
                   {split.custom.length}
                 </span>

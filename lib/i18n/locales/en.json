@@ -4020,7 +4020,7 @@
         "typeGone": "That type is no longer in the list. Pick another, or none.",
         "typesStandard": "Standard types",
         "typesStandardMissing": "Standard types · {n} not set up yet",
-        "typesCustom": "Your types",
+        "typesCustom": "Custom types",
         "typesSearch": "Search types",
         "typesNoMatch": "No type matches “{q}”",
         "typesManage": "Manage types"
@@ -4222,7 +4222,7 @@
       "deleteLabel": "Delete {name}",
       "deleteHint": "It leaves the list. Events that used it keep showing its name.",
       "done": "Done",
-      "count": "{n, plural, one {# type of your own} other {# types of your own}}",
+      "count": "{n, plural, one {# custom type} other {# custom types}}",
       "added": "Added “{name}”",
       "renamed": "Renamed to “{name}”",
       "deleted": "Deleted “{name}”",
@@ -4238,7 +4238,6 @@
         "notLive": "This server does not have the type list yet.",
         "loadFailed": "Couldn't load the types."
       },
-      "yourTypes": "Your types",
       "standardTitle": "Standard types",
       "standardHint": "They come with the calendar and can't be renamed or deleted.",
       "notOnServer": "Not on the server yet",
@@ -4246,11 +4245,11 @@
       "seed": "Add the standard types",
       "seeded": "{n, plural, one {Added # standard type} other {Added # standard types}}",
       "addHint": "Up to {n} characters. Each name can only be used once.",
-      "searchLabel": "Search your types",
+      "searchLabel": "Search custom types",
       "searchPlaceholder": "Search",
       "noMatch": "No type matches “{q}”.",
       "clearSearch": "Clear search",
-      "emptyTitle": "No types of your own yet",
+      "emptyTitle": "No custom types yet",
       "show": "Show",
       "hide": "Hide",
       "shownOf": "{shown} of {n}",
@@ -4258,7 +4257,8 @@
       "deleteAgainLabel": "Click again to delete {name}",
       "deleteTitle": "Double-click to delete",
       "undo": "Undo",
-      "restored": "Restored “{name}”"
+      "restored": "Restored “{name}”",
+      "customTypes": "Custom types"
     }
   },
   "bottomNav": {

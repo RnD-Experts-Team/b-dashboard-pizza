@@ -23,8 +23,8 @@
 > |---|---|
 > | the twelve names, in the chips' order (`DEFAULT_TYPES`); each name files under its own chip | `lib/calendar/calendar-types.ts`; `TYPE_ALIASES` in `lib/calendar/feed-map.ts` (now also `Tasks`, `My reminders`) |
 > | a server row counts as standard when flagged `is_default` OR named like one | `isStandardType`, `parseType` |
-> | the dropdown: "No type", the standard group, then "Your types"; a standard type the server lacks is disabled | `splitTypes` → `components/calendar/new-item-form.tsx` |
-> | the manager: "Your types" with rename/delete, the standard types shown locked; a standard name is taken | `components/calendar/types-manager-dialog.tsx`; `checkTypeName` |
+> | the dropdown: "No type", the standard group, then "Custom types"; a standard type the server lacks is disabled | `splitTypes` → `components/calendar/new-item-form.tsx` |
+> | the manager: "Custom types" with rename/delete, the standard types shown locked; a standard name is taken | `components/calendar/types-manager-dialog.tsx`; `checkTypeName` |
 > | "Add the standard types" (a temporary bridge, super admin's click) | `seedStandard` in `lib/store/calendar-types.store.ts`; it disappears when the server holds all twelve |
 >
 > **Also 2026-12-01 (user-requested; frontend only, no backend change):** a type the super admin adds shows up with the
