@@ -118,6 +118,8 @@ export interface PlanFocusViewProps {
   onPlanRetry: () => void;
   basis: Basis;
   onBasisChange: (basis: Basis) => void;
+  /** Picker for which weeks are averaged, shown beside the odd-days switch. */
+  weeksControl?: ReactNode;
   /** The page grid's props, as-is. */
   gridProps: ScheduleGridProps;
   /** The page's failure alerts: the page is out of sight while this is open. */
@@ -190,6 +192,7 @@ function FocusBody({
   onPlanRetry,
   basis,
   onBasisChange,
+  weeksControl,
   gridProps,
   alerts,
   draftCount,
@@ -440,6 +443,7 @@ function FocusBody({
             onPlanRetry={onPlanRetry}
             basis={basis}
             onBasisChange={onBasisChange}
+            weeksControl={weeksControl}
             stats={stats}
             weekIsSettling={weekIsSettling}
             open={detailsOpen}

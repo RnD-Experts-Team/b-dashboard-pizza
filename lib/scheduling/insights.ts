@@ -20,9 +20,12 @@ import type {
   SchedulingInsights,
 } from "@/types/scheduling.types";
 
-/* ── The window ─────────────────────────────────────────────────────────── */
+/* ── The weeks ──────────────────────────────────────────────────────────────────── */
 
 const DAY_MS = 86_400_000;
+const WEEK_DAYS = 7;
+/** Last year's matching week: 52 whole weeks back, so every weekday lines up. */
+const YEAR_BACK_DAYS = 364;
 
 function toUtc(iso: string): number {
   const [y, m, d] = iso.split("-").map(Number);
@@ -38,26 +41,119 @@ export function addIsoDays(iso: string, days: number): string {
 }
 
 /**
- * The weeks the history is taken from: the `weeks` complete business weeks
- * before the anchor, where the anchor is the EARLIER of the week on screen and
+ * The anchor the history looks back from: the EARLIER of the week on screen and
  * the current week.
  *
  *  - planning a future week  -> the last finished weeks (nothing newer exists);
  *  - looking at an old week  -> the weeks before it, what was known back then.
  *
  * `weekStart` must be a true week start (the grid's `week.start`), which is
- * what keeps the window aligned to whole business weeks.
+ * what keeps every week aligned to whole business weeks.
  */
-export function insightsWindow(
+export function insightsAnchor(weekStart: string, today: string): string {
+  const daysSince = Math.round((toUtc(today) - toUtc(weekStart)) / DAY_MS);
+  const currentWeekStart = addIsoDays(weekStart, WEEK_DAYS * Math.floor(daysSince / WEEK_DAYS));
+  return weekStart <= currentWeekStart ? weekStart : currentWeekStart;
+}
+
+/** How many complete weeks before the anchor a manager can pick from. */
+export const RECENT_WEEKS = 12;
+
+/** The weeks averaged unless the manager chooses others: the last four. */
+const DEFAULT_RECENT_WEEKS = 4;
+const DEFAULT_RECENT = Array.from({ length: DEFAULT_RECENT_WEEKS }, (_, i) => i + 1);
+
+/** The start of each of the last `count` complete weeks before the anchor, most recent first. */
+export function recentWeekStarts(weekStart: string, today: string, count = RECENT_WEEKS): string[] {
+  const anchor = insightsAnchor(weekStart, today);
+  return Array.from({ length: count }, (_, i) => addIsoDays(anchor, -WEEK_DAYS * (i + 1)));
+}
+
+/** Last year's matching week: 364 days (52 weeks) back, so every weekday lines up. */
+export function lastYearWeekStart(weekStart: string): string {
+  return addIsoDays(weekStart, -YEAR_BACK_DAYS);
+}
+
+/** Last year's week, or the one either side of it, as a start date. */
+export type LastYearOffset = -1 | 0 | 1;
+export const LAST_YEAR_OFFSETS: readonly LastYearOffset[] = [-1, 0, 1];
+
+/**
+ * Which weeks are averaged, as OFFSETS rather than dates, so the choice follows
+ * the week on screen: `recent` counts weeks back from the anchor (1 = the week
+ * before it, up to 12), `lastYear` is the week either side of last year's
+ * matching one (0 = that week).
+ */
+export interface InsightSelection {
+  recent: number[];
+  lastYear: LastYearOffset[];
+}
+
+export const DEFAULT_INSIGHT_SELECTION: InsightSelection = { recent: DEFAULT_RECENT, lastYear: [] };
+
+export function isDefaultSelection(s: InsightSelection): boolean {
+  return (
+    s.lastYear.length === 0 &&
+    s.recent.length === DEFAULT_RECENT.length &&
+    DEFAULT_RECENT.every((n) => s.recent.includes(n))
+  );
+}
+
+/** A stored or typed-in selection made safe: known offsets only, never empty. */
+export function normalizeSelection(raw: unknown): InsightSelection {
+  const input = (raw ?? {}) as { recent?: unknown; lastYear?: unknown };
+  const recent = Array.isArray(input.recent)
+    ? [...new Set(input.recent.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= RECENT_WEEKS))]
+    : [];
+  const lastYear = Array.isArray(input.lastYear)
+    ? [...new Set(input.lastYear.filter((n): n is LastYearOffset => LAST_YEAR_OFFSETS.includes(n as LastYearOffset)))]
+    : [];
+  if (recent.length === 0 && lastYear.length === 0) return DEFAULT_INSIGHT_SELECTION;
+  return { recent: recent.sort((a, b) => a - b), lastYear: lastYear.sort((a, b) => a - b) };
+}
+
+/** The week starts a selection means for the week on screen, oldest first. */
+export function selectedWeekStarts(
+  selection: InsightSelection,
   weekStart: string,
   today: string,
-  weeks = 4,
-): { start: string; end: string } {
-  const daysSince = Math.round((toUtc(today) - toUtc(weekStart)) / DAY_MS);
-  const currentWeekStart = addIsoDays(weekStart, 7 * Math.floor(daysSince / 7));
-  const anchor = weekStart <= currentWeekStart ? weekStart : currentWeekStart;
+): string[] {
+  const anchor = insightsAnchor(weekStart, today);
+  const lastYear = lastYearWeekStart(weekStart);
+  const starts = [
+    ...selection.recent.map((n) => addIsoDays(anchor, -WEEK_DAYS * n)),
+    ...selection.lastYear.map((n) => addIsoDays(lastYear, WEEK_DAYS * n)),
+  ];
+  return [...new Set(starts)].sort();
+}
 
-  return { start: addIsoDays(anchor, -7 * weeks), end: addIsoDays(anchor, -1) };
+/** One row of the picker. */
+export interface WeekOption {
+  start: string;
+  /** The week's last day. */
+  end: string;
+}
+
+export function recentWeekOptions(weekStart: string, today: string): (WeekOption & { offset: number })[] {
+  return recentWeekStarts(weekStart, today).map((start, i) => ({
+    offset: i + 1,
+    start,
+    end: addIsoDays(start, WEEK_DAYS - 1),
+  }));
+}
+
+export function lastYearWeekOptions(weekStart: string): (WeekOption & { offset: LastYearOffset })[] {
+  const centre = lastYearWeekStart(weekStart);
+  return LAST_YEAR_OFFSETS.map((offset) => {
+    const start = addIsoDays(centre, WEEK_DAYS * offset);
+    return { offset, start, end: addIsoDays(start, WEEK_DAYS - 1) };
+  });
+}
+
+/** Whether `week` is one of last year's three weeks around the one on screen. */
+export function isLastYearWeek(weekStart: string, week: string): boolean {
+  const centre = toUtc(lastYearWeekStart(weekStart));
+  return Math.abs(toUtc(week) - centre) <= WEEK_DAYS * DAY_MS;
 }
 
 /* ── Raw feed shapes (snake_case, as the two services send them) ─────────── */
@@ -190,7 +286,10 @@ export function businessHourIndex(hour: number, cutoff: number): number {
 export function mergeInsights(
   sales: RawSalesInsights | null,
   staffing: RawStaffingInsights | null,
-  window: { start: string; end: string },
+  weeks: string[],
+  /** Last year's matching week, from the sales feed alone; null when that call failed. */
+  lastYearSales: RawSalesInsights | null,
+  lastYearStart: string,
 ): SchedulingInsights {
   const cutoff = staffing?.store?.business_day_cutoff ?? DEFAULT_CUTOFF;
 
@@ -200,7 +299,7 @@ export function mergeInsights(
   // The store's own week order comes from whichever feed has it; both list
   // weekdays in that order.
   const order = (staffing?.weekdays ?? sales?.weekdays ?? []).map((d) => d.weekday);
-  const weekdayOrder = order.length === 7 ? order : DEFAULT_WEEK_ORDER;
+  const weekdayOrder = order.length === WEEK_DAYS ? order : DEFAULT_WEEK_ORDER;
 
   const weekdays: InsightDay[] = weekdayOrder.map((weekday) => {
     const s = salesByDay.get(weekday);
@@ -268,11 +367,39 @@ export function mergeInsights(
   });
 
   return {
-    window,
+    weeks,
+    lastYear: mergeLastYear(lastYearSales, lastYearStart, weekdayOrder),
     sources: { sales: sales ? "ok" : "error", staffing: staffing ? "ok" : "error" },
     businessDayCutoff: cutoff,
     weekdays,
     anomalies: mergeAnomalies(sales?.anomalies ?? [], staffing?.anomalies ?? []),
+  };
+}
+
+/**
+ * Last year's one week: each weekday's sales, dated. Each date comes from the
+ * weekday itself, not its position in the feed: the sales feed lists its own
+ * (Tuesday-first) order, which need not be the store's.
+ */
+function mergeLastYear(
+  raw: RawSalesInsights | null,
+  weekStart: string,
+  weekdayOrder: number[],
+): SchedulingInsights["lastYear"] {
+  if (!raw) return null;
+  const byDay = new Map(raw.weekdays.map((d) => [d.weekday, d]));
+  const firstWeekday = new Date(toUtc(weekStart)).getUTCDay();
+
+  return {
+    weekStart,
+    days: weekdayOrder.map((weekday) => {
+      const day = byDay.get(weekday);
+      return {
+        weekday,
+        date: addIsoDays(weekStart, (weekday - firstWeekday + WEEK_DAYS) % WEEK_DAYS),
+        sales: day && day.days_sampled > 0 ? day.daily.sales.avg : null,
+      };
+    }),
   };
 }
 

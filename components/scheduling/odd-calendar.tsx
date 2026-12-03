@@ -82,7 +82,7 @@ export function OddCalendar({
             ))}
           </div>
 
-          <div role="group" aria-label="Odd days in the last four weeks" className="grid grid-cols-7 gap-1">
+          <div role="group" aria-label="Odd days in the chosen weeks" className="grid grid-cols-7 gap-1">
             {calendar.cells.flatMap((row, r) =>
               row.map((cell, c) => {
                 if (!cell) return <div key={`${r}-${c}`} aria-hidden />;

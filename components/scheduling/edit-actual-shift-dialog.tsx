@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { UserX, Clock, User } from "lucide-react";
 import type { ScheduleEmployee, Shift, ActualShift } from "@/types/scheduling.types";
 import { SHIFT_PRESETS, calcHours, formatTime } from "@/lib/scheduling/constants";
+import { useShiftPresets } from "@/lib/hooks/use-shift-presets";
+import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
 
 interface EditActualShiftDialogProps {
   open: boolean;
@@ -64,6 +66,21 @@ export function EditActualShiftDialog({
   const [label, setLabel] = useState("Morning");
   const [type, setType] = useState<Shift["type"]>("morning");
   const [note, setNote] = useState("");
+
+  // The store's own saved labels, listed ahead of the built-in ones.
+  const { selectedStore } = useSelectedStoreStore();
+  const { presets: storePresets } = useShiftPresets(
+    selectedStore?.storeId ?? selectedStore?.id ?? null,
+  );
+  const labelChoices = useMemo(
+    () => [
+      ...new Set([
+        ...storePresets.map((p) => p.label),
+        ...SHIFT_PRESETS.map((p) => p.label),
+      ]),
+    ],
+    [storePresets],
+  );
 
   const isAddCoverage = !plannedShift;
   const isNewCoverage = isAddCoverage && !editingActual;
@@ -218,11 +235,11 @@ export function EditActualShiftDialog({
                 <SelectValue placeholder="Choose a label" />
               </SelectTrigger>
               <SelectContent>
-                {/* From the shared presets — this list was duplicated from the
-                    add dialog and could drift out of step with it. */}
-                {SHIFT_PRESETS.map((preset) => (
-                  <SelectItem key={preset.label} value={preset.label}>
-                    {preset.label}
+                {/* The store's saved presets, then the shared built-in ones —
+                    the same list the add dialog offers. */}
+                {labelChoices.map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
                   </SelectItem>
                 ))}
                 <SelectItem value="Custom">Custom</SelectItem>

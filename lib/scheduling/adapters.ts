@@ -44,6 +44,7 @@ import type {
   Shift,
   ShiftConflict,
   ShiftOrigin,
+  ShiftPreset,
   ShiftSyncStatus,
   UnpublishedChanges,
   ShiftType,
@@ -493,6 +494,20 @@ export function adaptTemplate(raw: unknown): ScheduleTemplate {
     shifts: Array.isArray(t.shifts) ? arr(t.shifts).map(adaptTemplateShift) : undefined,
     shiftCount: num(t.shift_count),
     totalHours: num(t.total_hours),
+  };
+}
+
+/** Length of "HH:mm". */
+const HHMM_LENGTH = 5;
+
+/** A store's saved shift label. The API sends "HH:mm"; tolerate "HH:mm:ss". */
+export function adaptShiftPreset(raw: unknown): ShiftPreset {
+  const p = rec(raw);
+  return {
+    id: id(p.id),
+    label: str(p.label),
+    startTime: str(p.start_time).slice(0, HHMM_LENGTH),
+    endTime: str(p.end_time).slice(0, HHMM_LENGTH),
   };
 }
 
