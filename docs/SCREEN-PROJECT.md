@@ -1078,6 +1078,22 @@ and on `pagehide`:
 | `audio` | `heard` / `silent` | acoustic check, below; `silent` at once when there is no audio output device or the manager muted the station speaker |
 | `camera` | `ok` / `covered` / `missing` | same dark/flat test as the manager probe; `missing` = no live camera track for 10 s |
 | `mic` | `missing` / `dead` | trouble only; `dead` = no signal at all for 20 s |
+| `manager` | the manager's user id | open while a `supervisor:` participant is in the room; the id is the `user_id` attribute ScreensPizza puts in the supervisor token |
+
+**Where it is stored.** There is no separate table. ScreensPizza files every station segment in
+`screen_usage_segments` under the manager connected at that time: surface `station`, kinds
+`st_online` (from `manager`), `st_display`, `st_audio`, `st_camera`, `st_mic`, with that manager's
+`user_id`. A state segment that spans two managers becomes one row per manager; time with no
+manager connected is not stored. The manager's own endpoint (`POST /{storeId}/usage/segments`)
+accepts neither those kinds nor that surface and cannot extend a row that is not its sender's.
+
+**What it changes in the numbers.** Everywhere (monitoring report, Boots on the Ground, the CSV
+exports, the stored daily table, the report builder dataset): **Present** = a face on camera minus
+the time the watched station reported its page hidden (`present_blocked`), and **Talking** =
+speech minus the part said while the station's speaker was silent (`talking_unheard`). Time no
+station reported on is left as it was, so stations still on the old page change nothing. The
+exports and `screen_usage_daily` gained `present_blocked` and `talking_unheard`. The manager's own
+Today view does not see station rows, so it can show more than the report.
 
 **Acoustic check** (`pilot-audio.ts` + `public/station-witness/pilot-meter.worklet.js`). Every 30 s
 the page plays a 0.4 s burst of two tones (17 and 18 kHz) through the normal output and listens with

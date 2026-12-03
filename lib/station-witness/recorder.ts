@@ -22,12 +22,14 @@
  * nothing is awaited by callers.
  */
 
-export type WitnessKind = "online" | "display" | "audio" | "camera" | "mic";
+export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" | "mic";
 /**
  * display: shown | hidden — audio: heard | silent — camera: ok | covered | missing —
- * mic: missing | dead (only trouble is recorded: no segment while the mic is fine) — online: null
+ * mic: missing | dead (only trouble is recorded: no segment while the mic is fine) — online: null —
+ * manager: the user id of the manager connected to the station (digits). The backend files every
+ * other segment under the manager connected during it; time with no manager is not stored.
  */
-export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | null;
+export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | `${number}` | null;
 
 /** What the browser sends (the shared contract's `WitnessSegment`). */
 export interface WitnessSegment {

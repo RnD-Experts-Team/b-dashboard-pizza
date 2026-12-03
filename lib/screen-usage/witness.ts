@@ -16,7 +16,7 @@ export const orZero = (value: number | null | undefined): number => value ?? 0;
 export interface DeliveryTimes {
   /** Present while the station's page was really shown. */
   delivered: number;
-  /** Present while the station's page was hidden or covered by another window. */
+  /** A face on camera while the station's page was hidden or covered by another window: not counted as present. */
   blocked: number;
   /** Present with no station report either way: not confirmed, not refuted. */
   presentNotVerified: number;
@@ -34,10 +34,11 @@ export function deliveryOf(row: UsageWitnessFields & { present: number; talking:
   return {
     delivered,
     blocked,
-    presentNotVerified: Math.max(0, row.present - delivered - blocked),
+    // `present` and `talking` already leave blocked and unheard time out (the backend nets them).
+    presentNotVerified: Math.max(0, row.present - delivered),
     heard,
     unheard,
-    talkingNotVerified: Math.max(0, row.talking - heard - unheard),
+    talkingNotVerified: Math.max(0, row.talking - heard),
   };
 }
 

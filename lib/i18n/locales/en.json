@@ -2280,7 +2280,7 @@
       },
       "present": {
         "term": "Present",
-        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device. If the face check cannot run, the time is \"not verified\", never present."
+        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device. If the face check cannot run, the time is \"not verified\", never present. Time the station being watched reported its page was not on its screen (Blocked) is taken off: the manager was there, but the store could not see them. Time no station reported on still counts."
       },
       "noFace": {
         "term": "No face",
@@ -2304,7 +2304,7 @@
       },
       "talking": {
         "term": "Talking",
-        "how": "LiveKit's speech detection on the manager's mic: the exact moments speech starts and stops are recorded and added up."
+        "how": "LiveKit's speech detection on the manager's mic: the exact moments speech starts and stops are recorded and added up. Talking while the station's sound check found its speaker silent (Unheard) is taken off: nobody in the store could hear it."
       },
       "silent": {
         "term": "Silent",
@@ -2352,7 +2352,7 @@
       },
       "blocked": {
         "term": "Blocked",
-        "how": "Present time during which the station being watched reported its page hidden: covered by another window, minimised, not full screen, or its monitor unplugged. The manager was there, but the store could not see them."
+        "how": "Time with a face on camera, not counted as Present (here, in the exports and on the store dashboards), during which the station being watched reported its page hidden: covered by another window, minimised, not full screen, or its monitor unplugged. The manager was there, but the store could not see them."
       },
       "heard": {
         "term": "Heard",
@@ -2360,7 +2360,7 @@
       },
       "unheard": {
         "term": "Unheard",
-        "how": "Talking time during which the station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+        "how": "Talking time, not counted as Talking, during which the station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
       },
       "notVerified": {
         "term": "Not verified",

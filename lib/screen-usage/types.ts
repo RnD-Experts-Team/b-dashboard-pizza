@@ -178,7 +178,7 @@ export interface UsageReport {
   days: UsageDayRow[];
   /** [weekday 0=Mon..6=Sun][hour 0..23] → seconds, viewer's clock. */
   hours: { present: number[][]; away: number[][] };
-  camera: { present: number; no_face: number; covered: number; off: number; unverified?: number };
+  camera: { present: number; no_face: number; covered: number; off: number; unverified?: number; blocked?: number };
   mic: { talking: number; silent: number; dead: number; off: number };
   /** Everyone seen in these stores and dates — the manager filter's options. */
   managers: { user_id: number; name: string }[];

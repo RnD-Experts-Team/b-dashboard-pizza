@@ -298,7 +298,7 @@ export function MonitoringReport({
     // Station witness: managers the store could not see or hear, stations hidden or silent, links another device tried.
     const deliveries = report.users.map((u) => ({ u, d: deliveryOf(u) }));
     const blocked = deliveries
-      .filter(({ u, d }) => d.blocked >= BLOCKED_MIN_SECONDS && share(d.blocked, u.present) >= BLOCKED_MIN_SHARE)
+      .filter(({ u, d }) => d.blocked >= BLOCKED_MIN_SECONDS && share(d.blocked, u.present + d.blocked) >= BLOCKED_MIN_SHARE)
       .sort((a, b) => b.d.blocked - a.d.blocked);
     if (blocked.length > 0) {
       out.push({
@@ -308,7 +308,7 @@ export function MonitoringReport({
       });
     }
     const unheard = deliveries
-      .filter(({ u, d }) => d.unheard >= BLOCKED_MIN_SECONDS && share(d.unheard, u.talking) >= BLOCKED_MIN_SHARE)
+      .filter(({ u, d }) => d.unheard >= BLOCKED_MIN_SECONDS && share(d.unheard, u.talking + d.unheard) >= BLOCKED_MIN_SHARE)
       .sort((a, b) => b.d.unheard - a.d.unheard);
     if (unheard.length > 0) {
       out.push({
@@ -431,6 +431,7 @@ export function MonitoringReport({
   const totalLabel = t(byOpen ? "columns.openHours" : "columns.onScreen");
   const cameraSlices = [
     { label: t("legend.present"), seconds: report.camera.present, color: USAGE_COLORS.good },
+    { label: t("how.blocked.term"), seconds: orZero(report.camera.blocked), color: USAGE_COLORS.blocked },
     { label: t("legend.noFace"), seconds: report.camera.no_face, color: USAGE_COLORS.attention },
     { label: t("legend.covered"), seconds: report.camera.covered, color: USAGE_COLORS.problem },
     { label: t("legend.unverified"), seconds: orZero(report.camera.unverified), color: USAGE_COLORS.unverified },

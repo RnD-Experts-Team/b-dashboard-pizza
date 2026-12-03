@@ -25,7 +25,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useConnectionState, useLocalParticipant, useRoomContext } from "@livekit/components-react";
+import { useConnectionState, useLocalParticipant, useRemoteParticipants, useRoomContext } from "@livekit/components-react";
 import { ConnectionState, RoomEvent, Track, type Room } from "livekit-client";
 import { witnessRecorder, type WitnessKind, type WitnessState } from "@/lib/station-witness/recorder";
 import {
@@ -180,6 +180,42 @@ function frameLuma(px: Uint8ClampedArray): { mean: number; stddev: number } {
 }
 
 /* ── Hooks ─────────────────────────────────────────────────────────────── */
+
+/** A debug overlay line is keyed by its first words (its label). */
+const DEBUG_KEY_WORDS = 2;
+/** A manager's LiveKit identity (shared by a store's managers; the user id is in the token's attributes). */
+const MANAGER_IDENTITY_PREFIX = "supervisor:";
+/**
+ * A user id as the manager's token carries it: digits only.
+ * Matches "42" and "1007". Rejects "", "4a" and "-1".
+ * Tester: https://regex101.com/?regex=%5E%5Cd%2B%24
+ */
+const USER_ID_PATTERN = /^\d+$/;
+
+/**
+ * The manager connected to this station, as a witness state (their user id) and the moment
+ * they were first seen. Null with no manager in the room, or one whose token carries no user
+ * id (a dashboard page opened before the update).
+ */
+function useConnectedManager(): Timed<WitnessState> | null {
+  const participants = useRemoteParticipants();
+  const userId =
+    participants
+      .filter((participant) => participant.identity.startsWith(MANAGER_IDENTITY_PREFIX))
+      .map((participant) => participant.attributes?.user_id ?? "")
+      .find((id) => USER_ID_PATTERN.test(id)) ?? null;
+  const [manager, setManager] = useState<Timed<WitnessState> | null>(null);
+
+  useEffect(() => {
+    // On the next tick: the moment is read outside render, and state is set from a callback.
+    const timer = setTimeout(() => {
+      setManager(userId === null ? null : { value: userId as `${number}`, since: Date.now() });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [userId]);
+
+  return manager;
+}
 
 /**
  * Keeps one witness segment open while `active`. A change of `state` doesn't
@@ -449,7 +485,7 @@ function DebugOverlay({ read }: { read: () => StationWitnessDebug }) {
       className="pointer-events-none fixed left-2 top-2 z-50 max-w-[92vw] select-none rounded-md bg-black/75 px-2.5 py-2 font-mono text-[0.65rem] leading-relaxed text-white/90 shadow-lg"
     >
       {lines.map((line) => (
-        <div key={line.split(" ", 2).join(" ")} className="whitespace-pre-wrap">
+        <div key={line.split(" ", DEBUG_KEY_WORDS).join(" ")} className="whitespace-pre-wrap">
           {line}
         </div>
       ))}
@@ -507,6 +543,10 @@ export function StationWitnessProbe({
 
   const onlineId = useWitnessSegment(connected, "online");
 
+  // Which manager is connected: every other segment is filed under them by the backend.
+  const manager = useConnectedManager();
+  const managerId = useWitnessSegment(connected && manager !== null, "manager", manager);
+
   const display = useDisplayState();
   const displayId = useWitnessSegment(connected, "display", display);
 
@@ -537,13 +577,13 @@ export function StationWitnessProbe({
   useEffect(() => {
     const onDisconnected = () => {
       const at = Date.now();
-      [audioId, micId, cameraId, displayId, onlineId].forEach((ref) => witnessRecorder.close(ref.current, { at }));
+      [audioId, micId, cameraId, displayId, managerId, onlineId].forEach((ref) => witnessRecorder.close(ref.current, { at }));
     };
     room.on(RoomEvent.Disconnected, onDisconnected);
     return () => {
       room.off(RoomEvent.Disconnected, onDisconnected);
     };
-  }, [room, audioId, micId, cameraId, displayId, onlineId]);
+  }, [room, audioId, micId, cameraId, displayId, managerId, onlineId]);
 
   // Tell the managers in the room: every 5 s and on every change.
   const displayValue = display.value;
