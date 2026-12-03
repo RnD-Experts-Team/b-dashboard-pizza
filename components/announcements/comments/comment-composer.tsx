@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
 import { ImagePlus, Loader2, Send, Smile, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,18 @@ import {
   formatBytes,
   safeMediaUrl,
 } from "@/lib/announcements/media";
+import {
+  MENTION_MAX,
+  addMention,
+  insertMention,
+  mentionQueryAt,
+  presentMentions,
+} from "@/lib/announcements/mentions";
 import { useAnnouncementCommentsStore } from "@/lib/store/announcement-comments.store";
-import type { CommentMediaType, GifResult } from "@/types/announcement.types";
+import type { AnnouncementMention, CommentMediaType, GifResult } from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
 import { ExpressionPanel } from "../pickers/expression-panel";
+import { MentionSuggestions, useMentionPicker } from "../mentions/mention-picker";
 
 /** The contract documents no limit for a comment; this keeps one reasonable. */
 export const COMMENT_MAX_LENGTH = 2000;
@@ -35,6 +43,8 @@ interface Attachment {
 
 export interface CommentComposerProps {
   announcementId: number;
+  /** false: the post's author turned @mentions off (the server would 422 them). */
+  mentionsEnabled?: boolean;
   /** After a comment was posted (the thread scrolls to it, say). */
   onPosted?: () => void;
   autoFocus?: boolean;
@@ -57,6 +67,7 @@ function initialsOf(name: string | null | undefined): string {
  */
 export function CommentComposer({
   announcementId,
+  mentionsEnabled = true,
   onPosted,
   autoFocus = false,
   className,
@@ -79,6 +90,41 @@ export function CommentComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const caretRef = useRef<{ start: number; end: number } | null>(null);
   const lastFileRef = useRef<File | null>(null);
+
+  /* ── @mentions ─────────────────────────────────────────────────────── */
+  const [picked, setPicked] = useState<AnnouncementMention[]>([]);
+  const mentionStart = useRef<number | null>(null);
+
+  const insertPicked = useCallback(
+    (mention: AnnouncementMention) => {
+      const el = textareaRef.current;
+      const start = mentionStart.current;
+      if (!el || start === null) return;
+      const next = insertMention(el.value, start, el.selectionStart, mention.name);
+      setText(next.text);
+      setPicked((list) => addMention(list, mention));
+      caretRef.current = { start: next.caret, end: next.caret };
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(next.caret, next.caret);
+      });
+    },
+    [],
+  );
+  const picker = useMentionPicker({ onPick: insertPicked, enabled: mentionsEnabled });
+
+  /** Is the caret inside an `@query`? Opens / updates / closes the picker. */
+  const syncMention = () => {
+    const el = textareaRef.current;
+    if (!el || !mentionsEnabled || el.selectionStart !== el.selectionEnd) {
+      picker.update(null);
+      return;
+    }
+    const found = mentionQueryAt(el.value, el.selectionStart);
+    const full = presentMentions(el.value, picked).length >= MENTION_MAX;
+    mentionStart.current = found && !full ? found.start : null;
+    picker.update(found && !full ? found.query : null);
+  };
 
   const trimmed = text.trim();
   const tooLong = text.length > COMMENT_MAX_LENGTH;
@@ -146,15 +192,20 @@ export function CommentComposer({
 
   const send = async () => {
     if (!canSend) return;
+    picker.close();
+    // Only the people whose @Name is still in the text.
+    const mentioned = mentionsEnabled ? presentMentions(trimmed, picked) : [];
     const result = await post(announcementId, {
       ...(trimmed ? { body: trimmed } : {}),
       ...(attachment
         ? { media_path: attachment.media_path, media_type: attachment.media_type }
         : {}),
+      ...(mentioned.length ? { mention_user_ids: mentioned.map((m) => m.id) } : {}),
     });
     if (result.ok) {
       setText("");
       setAttachment(null);
+      setPicked([]);
       caretRef.current = null;
       onPosted?.();
     }
@@ -168,7 +219,10 @@ export function CommentComposer({
     }
   };
 
-  const bodyError = fieldError(postError, "body");
+  const mentionKeys = postError
+    ? Object.keys(postError.fieldErrors).filter((key) => key.startsWith("mention_user_ids"))
+    : [];
+  const bodyError = fieldError(postError, "body", ...mentionKeys);
   const mediaError = fieldError(postError, "media_path", "media_type", "media");
   const inlineOnly = postError?.kind === "validation" && !!(bodyError || mediaError);
 
@@ -266,6 +320,9 @@ export function CommentComposer({
         )}
 
         {/* The box: text + tools */}
+        <MentionSuggestions
+          picker={picker}
+          anchor={
         <div
           className={cn(
             "rounded-2xl border bg-background transition-[box-shadow,border-color] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30",
@@ -286,11 +343,16 @@ export function CommentComposer({
               touchEdit();
               setText(event.target.value);
               rememberCaret();
+              syncMention();
             }}
-            onSelect={rememberCaret}
+            onSelect={() => {
+              rememberCaret();
+              syncMention();
+            }}
             onBlur={rememberCaret}
             onPaste={onPaste}
             onKeyDown={(event) => {
+              if (picker.handleKeyDown(event)) return;
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
               // No Shift key on a touch keyboard: Enter is a new line there.
               if (window.matchMedia("(pointer: coarse)").matches) return;
@@ -369,6 +431,8 @@ export function CommentComposer({
             </Button>
           </div>
         </div>
+          }
+        />
 
         {bodyError && (
           <p role="alert" className="text-xs text-destructive">

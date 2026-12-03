@@ -1,10 +1,22 @@
-import type {
-  Announcement,
-  AnnouncementMediaType,
-  CreateAnnouncementPayload,
-  UpdateAnnouncementPayload,
+import {
+  ANNOUNCEMENT_SETTING_KEYS,
+  DEFAULT_ANNOUNCEMENT_SETTINGS,
+  type Announcement,
+  type AnnouncementMediaType,
+  type AnnouncementMention,
+  type AnnouncementSettings,
+  type CreateAnnouncementPayload,
+  type UpdateAnnouncementPayload,
 } from "@/types/announcement.types";
 import { normalizeHex, pairRule } from "./colors";
+import { presentMentions, sameMentionIds } from "./mentions";
+import {
+  buildPollCreate,
+  buildPollUpdate,
+  pollFormFromPoll,
+  type PollFormState,
+} from "./poll-form";
+import { htmlToText } from "./text";
 
 /**
  * Turning the composer's form state into API payloads.
@@ -123,6 +135,14 @@ export interface AnnouncementFormState {
   colorStart: string;
   /** "" or a hex colour. Meaningful only with a start colour. */
   colorEnd: string;
+  settings: AnnouncementSettings;
+  /** null = no poll. */
+  poll: PollFormState | null;
+  /**
+   * People picked with @ in the body (the editor adds them). Only the ones
+   * whose `@Name` is still in the text are sent.
+   */
+  mentions: AnnouncementMention[];
 }
 
 /** A blank form. A new announcement starts now and runs until it is switched off. */
@@ -139,7 +159,20 @@ export function emptyFormState(): AnnouncementFormState {
     media: null,
     colorStart: "",
     colorEnd: "",
+    settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS },
+    poll: null,
+    mentions: [],
   };
+}
+
+/** Someone already voted: the options are frozen (the server 422s a change). */
+export function isPollLocked(original: Announcement | null): boolean {
+  return (original?.poll?.total_voters ?? 0) > 0;
+}
+
+/** The people mentioned in the body as it stands now. */
+export function bodyMentions(form: AnnouncementFormState): AnnouncementMention[] {
+  return presentMentions(htmlToText(form.body), form.mentions);
 }
 
 /** The form for editing an existing announcement. */
@@ -159,6 +192,9 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
         : null,
     colorStart: normalizeHex(a.color_start) ?? "",
     colorEnd: normalizeHex(a.color_end) ?? "",
+    settings: { ...a.settings },
+    poll: a.poll ? pollFormFromPoll(a.poll) : null,
+    mentions: a.mentions.map((m) => ({ ...m })),
   };
 }
 
@@ -210,6 +246,10 @@ export function buildCreatePayload(form: AnnouncementFormState): CreateAnnouncem
   if (start) payload.color_start = start;
   if (end) payload.color_end = end;
   if (form.media?.source === "new") Object.assign(payload, newMediaFields(form.media));
+  payload.settings = { ...form.settings };
+  if (form.poll) payload.poll = buildPollCreate(form.poll);
+  const mentions = bodyMentions(form);
+  if (mentions.length) payload.mention_user_ids = mentions.map((m) => m.id);
   return payload;
 }
 
@@ -259,6 +299,26 @@ export function buildUpdatePayload(
     Object.assign(payload, newMediaFields(form.media));
   }
   // form.media.source === "existing": untouched, send nothing.
+
+  // Settings: only the keys that changed (the others keep their value).
+  const settings: Partial<AnnouncementSettings> = {};
+  for (const key of ANNOUNCEMENT_SETTING_KEYS) {
+    if (form.settings[key] !== original.settings[key]) settings[key] = form.settings[key];
+  }
+  if (Object.keys(settings).length) payload.settings = settings;
+
+  const poll = buildPollUpdate(original.poll, form.poll, isPollLocked(original));
+  if (poll !== undefined) payload.poll = poll;
+
+  // Mentions: the FULL list, and only when the set changed (leaving it out
+  // keeps them). Untouched body + untouched picks = send nothing, even if the
+  // stored text doesn't spell every `@Name` exactly.
+  if (form.body !== original.body || !sameMentionIds(form.mentions, original.mentions)) {
+    const mentions = bodyMentions(form);
+    if (!sameMentionIds(mentions, original.mentions)) {
+      payload.mention_user_ids = mentions.map((m) => m.id);
+    }
+  }
 
   return payload;
 }

@@ -11,6 +11,7 @@ import {
 import { useReducedMotion } from "framer-motion";
 import { Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -49,6 +50,8 @@ import {
   localInputToIso,
   type AnnouncementFormState,
 } from "@/lib/announcements/payload";
+import { isPollLocked } from "@/lib/announcements/payload";
+import { pollProblems } from "@/lib/announcements/poll-form";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
@@ -225,6 +228,7 @@ function ComposerSession({
   onSaved,
 }: ComposerSessionProps) {
   const tc = useTranslations("announcements.composer");
+  const dir = useLocaleDir();
   const reduceMotion = useReducedMotion();
 
   const createAnnouncement = useAnnouncementStore((s) => s.createAnnouncement);
@@ -301,6 +305,15 @@ function ComposerSession({
     return out;
   }, [clientErrors, submitError, dismissed]);
 
+  /* ── Poll ───────────────────────────────────────────────────────────── */
+  const pollLocked = isPollLocked(original);
+  // Problems show once a save was tried, and then follow every edit live.
+  const [pollChecked, setPollChecked] = useState(false);
+  const livePollProblems = useMemo(
+    () => (pollChecked && form.poll ? pollProblems(form.poll, { optionsLocked: pollLocked }) : []),
+    [pollChecked, form.poll, pollLocked],
+  );
+
   const windowWarning = isWindowValid(localInputToIso(form.startsAt), localInputToIso(form.endsAt))
     ? null
     : tc("errors.windowInvalid");
@@ -321,8 +334,12 @@ function ComposerSession({
     );
     if (el) {
       el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
-      el.querySelector<HTMLElement>(
-        'input:not([type="hidden"]):not(:disabled), [contenteditable="true"], button:not(:disabled), [tabindex="0"]',
+      // The first control marked invalid (a poll has several), else the first control.
+      (
+        el.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)') ??
+        el.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not(:disabled), [contenteditable="true"], button:not(:disabled), [tabindex="0"]',
+        )
       )?.focus({ preventScroll: true });
     }
     setScrollTarget(null);
@@ -339,10 +356,14 @@ function ComposerSession({
     setSubmitError(null);
     setDismissed(new Set());
 
-    // The two things the server would refuse for sure get an inline message first.
+    // What the server would refuse for sure gets an inline message first.
     const problems: ComposerErrors = {};
     if (!form.title.trim()) problems.title = tc("errors.titleRequired");
     if (isBodyEmpty(form.body)) problems.body = tc("errors.bodyRequired");
+    setPollChecked(true);
+    if (form.poll && pollProblems(form.poll, { optionsLocked: pollLocked }).length) {
+      problems.poll = tc("errors.pollInvalid");
+    }
     setClientErrors(problems);
     const firstClient = FIELD_ORDER.find((field) => problems[field]);
     if (firstClient) {
@@ -437,7 +458,7 @@ function ComposerSession({
         </div>
 
         {!wide && (
-          <Tabs value={tab} onValueChange={(value) => setTab(value as "write" | "preview")}>
+          <Tabs dir={dir} value={tab} onValueChange={(value) => setTab(value as "write" | "preview")}>
             <TabsList className="h-8">
               <TabsTrigger value="write" className="px-3 text-xs">
                 {tc("write")}
@@ -490,6 +511,8 @@ function ComposerSession({
               windowWarning={windowWarning}
               disabled={saving}
               onMediaBusyChange={setBusy}
+              pollProblems={livePollProblems}
+              pollLocked={pollLocked}
             />
           )}
         </div>

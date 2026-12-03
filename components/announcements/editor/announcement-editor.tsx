@@ -53,7 +53,10 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { mentionQueryAt } from "@/lib/announcements/mentions";
+import type { AnnouncementMention } from "@/types/announcement.types";
 import { ExpressionPanel } from "../pickers/expression-panel";
+import { MentionSuggestions, useMentionPicker } from "../mentions/mention-picker";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Links                                                                     */
@@ -392,6 +395,11 @@ export interface AnnouncementEditorProps {
   "aria-describedby"?: string;
   "aria-label"?: string;
   disabled?: boolean;
+  /**
+   * Typing `@` opens the people picker; the picked person is inserted as
+   * `@Name ` text and handed here (the form keeps the ids). Leave unset for no picker.
+   */
+  onMention?: (mention: AnnouncementMention) => void;
   className?: string;
 }
 
@@ -419,9 +427,73 @@ export function AnnouncementEditor({
   "aria-describedby": ariaDescribedBy,
   "aria-label": ariaLabel,
   disabled = false,
+  onMention,
   className,
 }: AnnouncementEditorProps) {
   const t = useTranslations("announcements.editor");
+
+  /* ── @mentions ──────────────────────────────────────────────────────── */
+  const onMentionRef = useRef(onMention);
+  useEffect(() => {
+    onMentionRef.current = onMention;
+  }, [onMention]);
+  /** Document position of the `@` being typed, or null. */
+  const mentionAtRef = useRef<number | null>(null);
+  /** The caret's rectangle, for the picker to hang from. */
+  const caretRectRef = useRef({ getBoundingClientRect: () => new DOMRect() });
+  const editorRef = useRef<Editor | null>(null);
+
+  const pickMention = useCallback((mention: AnnouncementMention) => {
+    const current = editorRef.current;
+    const at = mentionAtRef.current;
+    if (!current || current.isDestroyed || at === null) return;
+    const to = current.state.selection.from;
+    current
+      .chain()
+      .focus()
+      // A text node, never parsed as HTML: a name can't inject markup.
+      .insertContentAt({ from: at, to }, { type: "text", text: `@${mention.name} ` })
+      .run();
+    mentionAtRef.current = null;
+    onMentionRef.current?.(mention);
+  }, []);
+  const picker = useMentionPicker({ onPick: pickMention, enabled: !!onMention });
+  const pickerKeyRef = useRef(picker.handleKeyDown);
+  const pickerUpdateRef = useRef(picker.update);
+  useEffect(() => {
+    pickerKeyRef.current = picker.handleKeyDown;
+    pickerUpdateRef.current = picker.update;
+  }, [picker.handleKeyDown, picker.update]);
+
+  /** Is the caret right after an `@query` in this paragraph? */
+  const syncMention = useCallback((current: Editor) => {
+    if (!onMentionRef.current) return;
+    const { selection } = current.state;
+    if (!selection.empty || current.isActive("code") || current.isActive("codeBlock")) {
+      mentionAtRef.current = null;
+      pickerUpdateRef.current(null);
+      return;
+    }
+    const $from = selection.$from;
+    const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "￼");
+    const found = mentionQueryAt(before, before.length);
+    if (!found) {
+      mentionAtRef.current = null;
+      pickerUpdateRef.current(null);
+      return;
+    }
+    mentionAtRef.current = $from.pos - (before.length - found.start);
+    try {
+      const coords = current.view.coordsAtPos($from.pos);
+      caretRectRef.current = {
+        getBoundingClientRect: () =>
+          new DOMRect(coords.left, coords.top, 1, Math.max(1, coords.bottom - coords.top)),
+      };
+    } catch {
+      // Not laid out yet: the picker keeps its last place.
+    }
+    pickerUpdateRef.current(found.query);
+  }, []);
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -501,6 +573,7 @@ export function AnnouncementEditor({
           return true;
         },
         handleKeyDown: (_view, event) => {
+          if (pickerKeyRef.current(event)) return true;
           if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
             event.preventDefault();
             setLinkOpenRef.current(true);
@@ -513,10 +586,16 @@ export function AnnouncementEditor({
         const html = current.isEmpty ? "" : current.getHTML();
         lastEmitted.current = html;
         onChangeRef.current(html);
+        syncMention(current);
       },
+      onSelectionUpdate: ({ editor: current }) => syncMention(current),
+      onBlur: () => pickerUpdateRef.current(null),
     },
     [extensions],
   );
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   // An outside change (the edit form loading an announcement, a reset) replaces
   // the document; our own echo does not, so the caret is never disturbed.
@@ -945,6 +1024,7 @@ export function AnnouncementEditor({
 
       {/* Content */}
       <div className="relative">
+        {onMention && <MentionSuggestions picker={picker} virtualAnchor={caretRectRef} side="bottom" />}
         {editor ? (
           <EditorContent editor={editor} />
         ) : (

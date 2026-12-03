@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Loader2, MessageCircle } from "lucide-react";
+import { Loader2, MessageCircle, MessageCircleOff } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,12 +12,23 @@ import {
   selectThread,
   useAnnouncementCommentsStore,
 } from "@/lib/store/announcement-comments.store";
+import {
+  DEFAULT_ANNOUNCEMENT_SETTINGS,
+  type AnnouncementSettings,
+} from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
 import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
 
 export interface CommentThreadProps {
   announcementId: number;
+  /** The post's settings: comments off hides the box, likes off hides the hearts, mentions off the @ picker. */
+  settings?: AnnouncementSettings;
+  /**
+   * A notification pointed at this comment: load pages until it shows up
+   * (a few at most), scroll it into view and ring it once.
+   */
+  focusCommentId?: number | null;
   /**
    * A height cap for the LIST (a Tailwind class such as `max-h-[40dvh]`); it
    * scrolls inside while the composer stays in reach. The popup uses it.
@@ -52,8 +63,14 @@ function CommentSkeletons() {
  * next ten), a new comment slides in, and a delete is optimistic with a
  * rollback in the store. Open it inline under a post.
  */
+/** How many extra pages a deep link may load while looking for its comment. */
+const FOCUS_MAX_PAGES = 10;
+const FOCUS_RING_MS = 2600;
+
 export function CommentThread({
   announcementId,
+  settings = DEFAULT_ANNOUNCEMENT_SETTINGS,
+  focusCommentId = null,
   listClassName,
   hideHeader = false,
   autoFocusComposer = false,
@@ -92,6 +109,40 @@ export function CommentThread({
   }, [announcementId, load]);
 
   const { items, status, total } = thread;
+
+  /* ── Deep link to one comment ───────────────────────────────────────── */
+  const [ringId, setRingId] = useState<number | null>(null);
+  const [focusMissing, setFocusMissing] = useState(false);
+  const focusPages = useRef(0);
+  const focusDone = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (focusCommentId === null || focusDone.current === focusCommentId) return;
+    if (status !== "success" || thread.loadingMore) return;
+    if (items.some((c) => c.id === focusCommentId)) {
+      focusDone.current = focusCommentId;
+      setRingId(focusCommentId);
+      requestAnimationFrame(() =>
+        listRef.current
+          ?.querySelector<HTMLElement>(`[data-comment-id="${focusCommentId}"]`)
+          ?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }),
+      );
+      return;
+    }
+    if (thread.page < thread.lastPage && focusPages.current < FOCUS_MAX_PAGES) {
+      focusPages.current += 1;
+      void loadMore(announcementId);
+      return;
+    }
+    focusDone.current = focusCommentId;
+    setFocusMissing(true);
+  }, [focusCommentId, status, items, thread.page, thread.lastPage, thread.loadingMore, loadMore, announcementId, reduceMotion]);
+
+  useEffect(() => {
+    if (ringId === null) return;
+    const timer = window.setTimeout(() => setRingId(null), FOCUS_RING_MS);
+    return () => window.clearTimeout(timer);
+  }, [ringId]);
   const remaining = Math.max(0, total - items.length);
   const canLoadMore = status === "success" && thread.page < thread.lastPage;
   const isMine = (userId: number | string | undefined, authorId: number | string | undefined) =>
@@ -149,6 +200,11 @@ export function CommentThread({
               {items.map((comment) => (
                 <motion.li
                   key={comment.id}
+                  data-comment-id={comment.id}
+                  className={cn(
+                    "rounded-2xl transition-shadow duration-500",
+                    ringId === comment.id && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
+                  )}
                   layout={reduceMotion ? false : "position"}
                   initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -157,6 +213,7 @@ export function CommentThread({
                 >
                   <CommentItem
                     comment={comment}
+                    likesEnabled={settings.likes_enabled}
                     isMine={isMine(comment.user_id, comment.user?.id)}
                     onToggleLike={(id) => toggleLike(announcementId, id)}
                     onDelete={(id) => void remove(announcementId, id)}
@@ -195,11 +252,25 @@ export function CommentThread({
         )}
       </div>
 
-      <CommentComposer
-        announcementId={announcementId}
-        autoFocus={autoFocusComposer}
-        onPosted={scrollToEnd}
-      />
+      {focusMissing && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("focusMissing")}
+        </p>
+      )}
+
+      {settings.comments_enabled ? (
+        <CommentComposer
+          announcementId={announcementId}
+          mentionsEnabled={settings.mentions_enabled}
+          autoFocus={autoFocusComposer}
+          onPosted={scrollToEnd}
+        />
+      ) : (
+        <p className="flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+          <MessageCircleOff className="size-3.5 shrink-0" aria-hidden />
+          {t("turnedOff")}
+        </p>
+      )}
     </section>
   );
 }

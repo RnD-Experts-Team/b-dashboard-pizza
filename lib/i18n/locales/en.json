@@ -8724,7 +8724,9 @@
       "attachImage": "Attach an image",
       "sending": "Sending…",
       "send": "Send comment",
-      "tooLong": "This comment is longer than the {max} characters allowed."
+      "tooLong": "This comment is longer than the {max} characters allowed.",
+      "turnedOff": "Comments are turned off for this post.",
+      "focusMissing": "The comment you were mentioned in is no longer here."
     },
     "pickers": {
       "panelTitle": "Emoji and GIFs",
@@ -8850,7 +8852,8 @@
       "sentGif": "sent a GIF",
       "sentImage": "sent a picture",
       "openComments": "Open the comments",
-      "moreComments": "+{count} more"
+      "moreComments": "+{count} more",
+      "voteFirst": "Vote in the poll first"
     },
     "popup": {
       "gotIt": "Got it",
@@ -8858,7 +8861,14 @@
       "previewBadge": "Preview",
       "position": "Announcement {current} of {total}",
       "description": "New announcement. Choose Got it to continue.",
-      "previewDescription": "A preview of how this announcement looks to people when they open the dashboard."
+      "previewDescription": "A preview of how this announcement looks to people when they open the dashboard.",
+      "lock": {
+        "vote": "Vote in the poll to continue",
+        "scroll": "Scroll to the end to continue",
+        "wait": "You can continue in {seconds}s",
+        "waitSr": "You can continue in a few seconds",
+        "ready": "You can continue now"
+      }
     },
     "admin": {
       "noMedia": "No media",
@@ -8897,7 +8907,12 @@
         "confirm": "Delete",
         "deleting": "Deleting…",
         "success": "Announcement deleted."
-      }
+      },
+      "views": "{count, plural, one {Seen by # person} other {Seen by # people}}",
+      "comments": "{count, plural, one {# comment} other {# comments}}",
+      "poll": "Poll",
+      "pollVotes": "{count, plural, one {Poll · # vote} other {Poll · # votes}}",
+      "report": "Report"
     },
     "page": {
       "title": "Announcements",
@@ -8952,7 +8967,8 @@
       "noMatchHint": "Try a different word, or clear the search and filters.",
       "clearFilters": "Clear filters",
       "showMore": "Show more ({count} left)",
-      "results": "{count, plural, one {# announcement} other {# announcements}}"
+      "results": "{count, plural, one {# announcement} other {# announcements}}",
+      "markAllSkipped": "{count, plural, one {# post waits for your vote} other {# posts wait for your vote}}"
     },
     "composer": {
       "createTitle": "New announcement",
@@ -8973,7 +8989,9 @@
         "content": "Content",
         "media": "Media",
         "style": "Style",
-        "details": "Details"
+        "details": "Details",
+        "poll": "Poll",
+        "interactions": "Interactions"
       },
       "fields": {
         "title": "Title",
@@ -8996,13 +9014,17 @@
         "active": "Active",
         "activeHint": "Inactive announcements are hidden from everyone.",
         "pinned": "Pinned",
-        "pinnedHint": "Keeps it at the top of the list."
+        "pinnedHint": "Keeps it at the top of the list.",
+        "mentionHint": "Type @ to mention someone. They get a notification.",
+        "pollHint": "Optional. One poll per post; readers vote in the feed.",
+        "interactionsHint": "What readers can do with this post."
       },
       "errors": {
         "titleRequired": "Enter a title.",
         "bodyRequired": "Write the message.",
         "windowInvalid": "The end is before the start. The server will refuse this.",
-        "saveFailed": "Couldn't save the announcement"
+        "saveFailed": "Couldn't save the announcement",
+        "pollInvalid": "Fix the poll before saving."
       },
       "actions": {
         "cancel": "Cancel",
@@ -9023,6 +9045,216 @@
         "uploadNote": "An upload is still running and will be cancelled.",
         "keep": "Keep editing",
         "discard": "Discard"
+      },
+      "settings": {
+        "notify_enabled": "Send notification",
+        "notify_enabledHint": "Everyone gets a notification when it is posted or updated.",
+        "comments_enabled": "Allow comments",
+        "comments_enabledHint": "Off: old comments stay readable, nobody can add one.",
+        "likes_enabled": "Allow likes",
+        "likes_enabledHint": "Off: no like button on the post or its comments.",
+        "mentions_enabled": "Allow mentions in comments",
+        "mentions_enabledHint": "Readers can @mention people in their comments.",
+        "show_likes_count": "Show like count",
+        "show_likes_countHint": "Off: readers can like it but don't see the number."
+      },
+      "poll": {
+        "add": "Add a poll",
+        "title": "Poll",
+        "hint": "Readers pick an answer in the feed and the popup.",
+        "remove": "Remove poll",
+        "question": "Question",
+        "questionPlaceholder": "What do you want to ask?",
+        "options": "Options",
+        "optionsCount": "{count} / {max}",
+        "optionsLocked": "People already voted, so the options can't change. The question and the other settings still can.",
+        "optionPlaceholder": "Option {n}",
+        "optionLabel": "Option {n}",
+        "moveUp": "Move option {n} up",
+        "moveDown": "Move option {n} down",
+        "removeOption": "Remove option {n}",
+        "addOption": "Add option",
+        "choices": "How many can be picked",
+        "min": "At least",
+        "max": "At most",
+        "noLimit": "No limit",
+        "choicesHint": "1 and 1 = a single choice. Leave “At most” empty for no limit.",
+        "showResults": "Show results",
+        "showResultsHint": "Readers see the counts after they vote. Off: only you see them until the poll closes.",
+        "beforeVote": "Show results before voting",
+        "beforeVoteHint": "Readers see the counts even before they vote.",
+        "beforeVoteDisabled": "Turn on “Show results” first.",
+        "showVoters": "Show who voted",
+        "showVotersHint": "Readers who can see results can also see the voters' names.",
+        "allowChange": "Allow changing the vote",
+        "allowChangeHint": "Off: a vote is final; it can't be changed or removed.",
+        "neverCloses": "Never closes",
+        "neverClosesHint": "Off: pick a date. After it nobody can vote and everyone sees the results.",
+        "closesAt": "Closes at",
+        "errors": {
+          "questionRequired": "Write the question.",
+          "optionsTooFew": "Add at least {min} options.",
+          "optionsTooMany": "A poll can have at most {max} options.",
+          "optionEmpty": "Write this option or remove it.",
+          "optionDuplicate": "This option is already in the list.",
+          "minInvalid": "“At least” must be a whole number, 1 or more.",
+          "maxInvalid": "“At most” must be a whole number, 1 or more, or empty.",
+          "minOverMax": "“At least” can't be more than “At most”.",
+          "choicesOverOptions": "You can't ask for more choices than there are options.",
+          "beforeVoteNeedsResults": "“Show results before voting” needs “Show results”.",
+          "closesInPast": "Pick a time in the future."
+        },
+        "removeConfirm": {
+          "title": "Remove this poll?",
+          "withVotes": "{count, plural, =0 {Nobody has voted yet.} one {Its # vote will be deleted too.} other {All # votes will be deleted too.}} This happens when you save.",
+          "noVotes": "It happens when you save.",
+          "keep": "Keep poll",
+          "remove": "Remove poll"
+        }
+      }
+    },
+    "poll": {
+      "resultsAfterVote": "Results after you vote",
+      "resultsWhenClosed": "Results when the poll closes",
+      "resultsPrivate": "Results are private",
+      "removed": "This poll was removed.",
+      "yourChoice": "Your choice",
+      "closed": "Closed",
+      "hint": {
+        "single": "Pick one",
+        "exactly": "Pick exactly {count}",
+        "upTo": "Pick up to {count}",
+        "atLeast": "Pick at least {count}",
+        "between": "Pick {min} to {max}"
+      },
+      "votes": "{count, plural, one {# vote} other {# votes}}",
+      "closes": "Closes {date}",
+      "final": "Your vote is final.",
+      "seeVoters": "See voters",
+      "removeVote": "Remove vote",
+      "changeVote": "Change vote",
+      "vote": "Vote",
+      "voters": {
+        "title": "Voters",
+        "loadError": "Could not load the voters.",
+        "filter": "Filter by option",
+        "allOptions": "All options",
+        "forbidden": "Voter names are not shown for this poll.",
+        "empty": "No votes yet.",
+        "count": "{count, plural, one {# voter} other {# voters}}",
+        "loadMore": "Load more",
+        "searchOption": "Search options",
+        "noOption": "No option found"
+      }
+    },
+    "mentions": {
+      "title": "Mention someone",
+      "label": "People you can mention",
+      "typeName": "Type a name after @",
+      "searching": "Searching…",
+      "noMatch": "No one matches “{query}”.",
+      "forbidden": "You can't mention people here."
+    },
+    "reports": {
+      "loadError": "Could not load the report.",
+      "downloadError": "Could not download the file.",
+      "back": "Back to announcements",
+      "eyebrow": "Report",
+      "untitled": "(no title)",
+      "active": "Active",
+      "inactive": "Inactive",
+      "posted": "Posted {date}",
+      "notFoundTitle": "Announcement not found",
+      "notFoundText": "It may have been deleted, or the link is wrong.",
+      "forbiddenTitle": "You can't see this report",
+      "forbiddenText": "Reports are for announcement admins. Ask an admin if you need access.",
+      "filters": {
+        "label": "Filters",
+        "from": "From",
+        "to": "To",
+        "store": "Store",
+        "allStores": "All stores",
+        "apply": "Apply",
+        "clear": "Clear",
+        "rangeInvalid": "“From” must be on or before “To”.",
+        "searchStore": "Search name or number",
+        "noStore": "No store found"
+      },
+      "summary": {
+        "label": "Summary",
+        "audience": "Audience",
+        "views": "Seen",
+        "viewRate": "Seen rate",
+        "likes": "Likes",
+        "comments": "Comments",
+        "commenters": "Commenters",
+        "mentions": "Mentions",
+        "pollVoters": "Poll voters"
+      },
+      "poll": {
+        "tally": "{voted} voted · {notVoted} didn't vote · {audience} in the audience",
+        "closed": "Closed",
+        "filterOption": "Filter voters by option",
+        "allOptions": "All options",
+        "searchOption": "Search options",
+        "noOption": "No option found"
+      },
+      "lists": {
+        "viewers": "Seen",
+        "unseen": "Not seen",
+        "likers": "Liked",
+        "comments": "Comments",
+        "voters": "Voted",
+        "not_voted": "Didn't vote"
+      },
+      "empty": {
+        "viewers": "Nobody has seen it yet.",
+        "unseen": "Everyone in the audience has seen it.",
+        "likers": "No likes yet.",
+        "comments": "No comments yet.",
+        "voters": "No votes yet.",
+        "not_voted": "Everyone has voted."
+      },
+      "topCommenters": "Top commenters",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "seenAt": "Seen",
+        "likedAt": "Liked",
+        "comment": "Comment",
+        "image": "Image",
+        "likes": "Likes",
+        "date": "Date",
+        "choice": "Choice",
+        "votedAt": "Voted"
+      },
+      "table": {
+        "total": "{count, plural, one {# person} other {{formatted} people}}",
+        "csv": "CSV",
+        "pager": "{caption}: pages",
+        "page": "Page {page} of {last}",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "overview": {
+        "label": "Announcements overview",
+        "loadError": "Could not load the overview.",
+        "title": "{count, plural, one {# announcement} other {# announcements}}",
+        "counts": {
+          "live": "Live",
+          "scheduled": "Scheduled",
+          "ended": "Ended",
+          "inactive": "Off"
+        },
+        "engagement": {
+          "views": "Seen",
+          "likes": "Likes",
+          "comments": "Comments",
+          "pollVoters": "Poll voters",
+          "mentions": "Mentions"
+        },
+        "top": "Top announcements",
+        "noTop": "Nothing to rank yet."
       }
     }
   },

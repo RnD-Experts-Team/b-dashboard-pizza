@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckCheck, Heart, Loader2, MessageCircle } from "lucide-react";
+import { CheckCheck, Heart, Loader2, MessageCircle, Vote } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,8 @@ const BURST_RADIUS = 15;
 
 export interface LikeButtonProps {
   liked: boolean;
-  count: number;
+  /** null / undefined: the author hid the count, so no number is shown (never "0"). */
+  count: number | null | undefined;
   onToggle: () => void;
   disabled?: boolean;
   /** `md` on a post, `sm` on a comment. */
@@ -49,7 +50,8 @@ export function LikeButton({
     onToggle();
   };
 
-  const shown = count > 0 ? new Intl.NumberFormat(locale).format(count) : "";
+  const shown =
+    typeof count === "number" && count > 0 ? new Intl.NumberFormat(locale).format(count) : "";
   const roll = reduceMotion ? 0 : liked ? 8 : -8;
 
   return (
@@ -130,9 +132,12 @@ export function LikeButton({
 
 export interface ReactionsBarProps {
   liked: boolean;
-  likesCount: number;
+  /** null / undefined: hidden by the author (show_likes_count off). */
+  likesCount: number | null | undefined;
   onToggleLike: () => void;
   likeDisabled?: boolean;
+  /** false: the author turned likes off, so there is no heart at all. */
+  showLike?: boolean;
 
   /** `undefined` while the backend sends none (the number then simply isn't shown). */
   commentsCount?: number | null;
@@ -144,6 +149,13 @@ export interface ReactionsBarProps {
   seen?: boolean | null;
   onMarkSeen?: () => void;
   markingSeen?: boolean;
+  /**
+   * Why it can't be marked as read yet (e.g. "Vote in the poll first"). The
+   * button stays visible and focusable but does not mark; a click calls
+   * `onMarkSeenBlocked` instead (the post then shows what is missing).
+   */
+  markSeenBlocked?: string | null;
+  onMarkSeenBlocked?: () => void;
 
   className?: string;
 }
@@ -157,12 +169,15 @@ export function ReactionsBar({
   likesCount,
   onToggleLike,
   likeDisabled,
+  showLike = true,
   commentsCount,
   onToggleComments,
   commentsOpen = false,
   seen,
   onMarkSeen,
   markingSeen = false,
+  markSeenBlocked = null,
+  onMarkSeenBlocked,
   className,
 }: ReactionsBarProps) {
   const t = useTranslations("announcements.display");
@@ -171,18 +186,21 @@ export function ReactionsBar({
 
   const showMarkRead = seen === false && !!onMarkSeen;
   const showSeen = seen === true;
+  const blockedId = useId();
 
   return (
     <div
       data-slot="reactions-bar"
       className={cn("flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1", className)}
     >
-      <LikeButton
-        liked={liked}
-        count={likesCount}
-        onToggle={onToggleLike}
-        disabled={likeDisabled}
-      />
+      {showLike && (
+        <LikeButton
+          liked={liked}
+          count={likesCount}
+          onToggle={onToggleLike}
+          disabled={likeDisabled}
+        />
+      )}
 
       {onToggleComments && (
         <Button
@@ -219,16 +237,27 @@ export function ReactionsBar({
                 variant="outline"
                 size="sm"
                 disabled={markingSeen}
-                onClick={onMarkSeen}
-                className="h-8 gap-1.5 text-xs"
+                // Blocked: still focusable and clickable, so it can say why.
+                aria-disabled={markSeenBlocked ? true : undefined}
+                aria-describedby={markSeenBlocked ? blockedId : undefined}
+                title={markSeenBlocked ?? undefined}
+                onClick={markSeenBlocked ? onMarkSeenBlocked : onMarkSeen}
+                className={cn("h-8 gap-1.5 text-xs", markSeenBlocked && "opacity-60")}
               >
                 {markingSeen ? (
                   <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : markSeenBlocked ? (
+                  <Vote className="size-3.5" aria-hidden />
                 ) : (
                   <CheckCheck className="size-3.5" aria-hidden />
                 )}
                 {t("markAsRead")}
               </Button>
+              {markSeenBlocked && (
+                <span id={blockedId} className="sr-only">
+                  {markSeenBlocked}
+                </span>
+              )}
             </motion.div>
           )}
           {showSeen && (

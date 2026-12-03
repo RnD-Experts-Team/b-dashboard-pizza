@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, CalendarDays, ChevronUp, Pin } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
+import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { useAnnouncementCommentSummary } from "@/lib/hooks/use-announcement-comment-summary";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
@@ -14,6 +15,7 @@ import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
+import { PollCard } from "../display/poll-card";
 import { ReactionsBar } from "../display/reactions-bar";
 import { CommentPreview } from "../comments/comment-preview";
 import { CommentThread } from "../comments/comment-thread";
@@ -41,6 +43,9 @@ export type AnnouncementPostData = Pick<
   | "color_start"
   | "color_end"
   | "created_at"
+  | "settings"
+  | "poll"
+  | "mentions"
 > &
   Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count">>;
 
@@ -53,6 +58,8 @@ export interface AnnouncementPostProps {
   preview?: boolean;
   /** The deep-link ring: a notification brought the reader straight here. */
   highlight?: boolean;
+  /** A mention notification: open the comments on this comment. */
+  focusCommentId?: number | null;
   /** Position in the list. The first six posts fade up one after another. */
   index?: number;
   /** Adds a round up-arrow in the top corner (a read post that was opened from its compact row). */
@@ -74,6 +81,7 @@ function AnnouncementPostBase({
   announcement,
   preview = false,
   highlight = false,
+  focusCommentId = null,
   index,
   onCollapse,
   className,
@@ -88,10 +96,16 @@ function AnnouncementPostBase({
   const markSeen = useAnnouncementStore((s) => s.markSeen);
   const isMarkingSeen = useAnnouncementStore((s) => s.isMarkingSeen);
 
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(focusCommentId !== null);
+  useEffect(() => {
+    if (focusCommentId !== null && !preview) setCommentsOpen(true);
+  }, [focusCommentId, preview]);
   // The newest comment and the count, fetched once this post is on screen.
   const summary = useAnnouncementCommentSummary(announcement.id, !preview);
   const commentsTotal = announcement.comments_count ?? summary.total;
+  const { settings } = announcement;
+  // Comments off: the button stays only while there are old comments to read.
+  const showComments = settings.comments_enabled || (commentsTotal ?? 0) > 0;
 
   const accent = useMemo(
     () => accentOf({ color_start: announcement.color_start, color_end: announcement.color_end }),
@@ -106,6 +120,21 @@ function AnnouncementPostBase({
 
   const staggered = !preview && index !== undefined && index < STAGGER_COUNT;
   const unread = !preview && announcement.seen === false;
+  // An open poll must be answered before the post can be marked as read.
+  const voteFirst = unread && pollNeedsVote(announcement.poll);
+
+  // "Mark as read" pressed before voting: bring the poll into view and ring it once.
+  const pollRef = useRef<HTMLDivElement>(null);
+  const [pollNudge, setPollNudge] = useState(false);
+  useEffect(() => {
+    if (!pollNudge) return;
+    const timer = window.setTimeout(() => setPollNudge(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [pollNudge]);
+  const nudgePoll = () => {
+    pollRef.current?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    setPollNudge(true);
+  };
 
   return (
     <motion.article
@@ -194,7 +223,19 @@ function AnnouncementPostBase({
             </span>
           </div>
 
-          <AnnouncementBody html={announcement.body} maxLines={6} />
+          <AnnouncementBody html={announcement.body} maxLines={6} mentions={announcement.mentions} />
+
+          {announcement.poll && (
+            <div
+              ref={pollRef}
+              className={cn(
+                "scroll-mt-24 rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
+                pollNudge && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
+              )}
+            >
+              <PollCard announcementId={announcement.id} poll={announcement.poll} preview={preview} />
+            </div>
+          )}
 
           <p className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
             <CalendarDays className="mt-px size-3.5 shrink-0" aria-hidden />
@@ -209,19 +250,22 @@ function AnnouncementPostBase({
         <div className="border-t px-2 py-1.5 sm:px-3" inert={preview || undefined}>
           <ReactionsBar
             liked={announcement.liked_by_me ?? false}
-            likesCount={announcement.likes_count ?? 0}
+            likesCount={settings.show_likes_count ? announcement.likes_count : null}
             onToggleLike={() => toggleLike(announcement.id)}
             likeDisabled={preview}
+            showLike={settings.likes_enabled}
             commentsCount={commentsTotal ?? undefined}
-            onToggleComments={() => setCommentsOpen((open) => !open)}
+            onToggleComments={showComments ? () => setCommentsOpen((open) => !open) : undefined}
             commentsOpen={commentsOpen && !preview}
             seen={preview ? undefined : announcement.seen}
             onMarkSeen={() => void markSeen([announcement.id])}
             markingSeen={isMarkingSeen}
+            markSeenBlocked={voteFirst ? tPost("voteFirst") : null}
+            onMarkSeenBlocked={nudgePoll}
           />
         </div>
 
-        {!preview && !commentsOpen && summary.latest && (
+        {!preview && !commentsOpen && showComments && summary.latest && (
           <CommentPreview
             comment={summary.latest}
             total={commentsTotal ?? null}
@@ -242,6 +286,8 @@ function AnnouncementPostBase({
               <div className="p-4 sm:p-5">
                 <CommentThread
                   announcementId={announcement.id}
+                  settings={settings}
+                  focusCommentId={focusCommentId}
                   hideHeader
                   listClassName="h-[min(20rem,50dvh)]"
                 />

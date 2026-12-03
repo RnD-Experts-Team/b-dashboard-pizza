@@ -1,6 +1,8 @@
 import { createElement, type ReactNode } from "react";
 import DOMPurify, { type DOMPurify as DOMPurifyInstance } from "dompurify";
 import { find } from "linkifyjs";
+import type { AnnouncementMention } from "@/types/announcement.types";
+import { splitMentions } from "./mentions";
 
 /**
  * Rendering announcement text safely.
@@ -199,19 +201,62 @@ function linkifyTextNodes(fragment: DocumentFragment): void {
   }
 }
 
+/** The class of a mention chip (styled in globals.css). */
+export const ANNOUNCEMENT_MENTION_CLASS = "ann-mention";
+
+/**
+ * Wrap each `@Name` of `mentions` in TEXT NODES (never inside a, code or pre)
+ * in `<span class="ann-mention">`, longest names first. The spans are built
+ * with createElement + textContent: no markup comes from the names.
+ */
+function highlightMentions(fragment: DocumentFragment, mentions: readonly AnnouncementMention[]): void {
+  const doc = fragment.ownerDocument;
+  const walker = doc.createTreeWalker(fragment, 4 /* NodeFilter.SHOW_TEXT */);
+  const textNodes: Text[] = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
+
+  for (const node of textNodes) {
+    const text = node.nodeValue ?? "";
+    if (!text.includes("@")) continue;
+    if (node.parentElement?.closest(`a, code, pre, .${ANNOUNCEMENT_MENTION_CLASS}`)) continue;
+    const parts = splitMentions(text, mentions);
+    if (parts.length === 1 && typeof parts[0] === "string") continue;
+
+    const replacement = doc.createDocumentFragment();
+    for (const part of parts) {
+      if (typeof part === "string") {
+        if (part) replacement.appendChild(doc.createTextNode(part));
+        continue;
+      }
+      const span = doc.createElement("span");
+      span.setAttribute("class", ANNOUNCEMENT_MENTION_CLASS);
+      span.textContent = part.text;
+      replacement.appendChild(span);
+    }
+    node.parentNode?.replaceChild(replacement, node);
+  }
+}
+
 const CACHE_LIMIT = 200;
 const cache = new Map<string, string>();
 
 /**
- * Sanitized, linkified HTML for an announcement body. Safe to hand to
- * `dangerouslySetInnerHTML`. Returns "" on the server.
+ * Sanitized, linkified HTML for an announcement body, with its `mentions`
+ * shown as chips. Safe to hand to `dangerouslySetInnerHTML`. Returns "" on the
+ * server.
  */
-export function renderAnnouncementHtml(html: string | null | undefined): string {
+export function renderAnnouncementHtml(
+  html: string | null | undefined,
+  mentions: readonly AnnouncementMention[] = [],
+): string {
   if (!html) return "";
   const purify = getPurifier();
   if (!purify) return "";
 
-  const cached = cache.get(html);
+  const key = mentions.length
+    ? `${html} ${mentions.map((m) => m.name).sort().join("")}`
+    : html;
+  const cached = cache.get(key);
   if (cached !== undefined) return cached;
 
   // Pass 1: sanitize into a DOM fragment, then linkify the text nodes in it.
@@ -227,13 +272,23 @@ export function renderAnnouncementHtml(html: string | null | undefined): string 
   // attributes to the anchors pass 1 created.
   const holder = fragment.ownerDocument.createElement("div");
   holder.appendChild(fragment);
-  const result = purify.sanitize(holder.innerHTML, SANITIZE_CONFIG);
+  let result = purify.sanitize(holder.innerHTML, SANITIZE_CONFIG);
+
+  // Mentions last: their class would not survive another sanitize pass, and
+  // they only add <span class="ann-mention"> + text to the sanitized tree.
+  if (mentions.length && result.includes("@")) {
+    const clean = purify.sanitize(result, { ...SANITIZE_CONFIG, RETURN_DOM_FRAGMENT: true });
+    highlightMentions(clean, mentions);
+    const out = clean.ownerDocument.createElement("div");
+    out.appendChild(clean);
+    result = out.innerHTML;
+  }
 
   if (cache.size >= CACHE_LIMIT) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
-  cache.set(html, result);
+  cache.set(key, result);
   return result;
 }
 

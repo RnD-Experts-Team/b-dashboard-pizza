@@ -554,6 +554,20 @@ a.ann-link:focus-visible {
   outline: 2px solid var(--ann-link);
   outline-offset: 2px;
 }
+/* A person mentioned in a post or a comment: a quiet chip in the link colour. */
+.ann-mention {
+  --ann-mention: oklch(0.546 0.245 262.881); /* blue-600 */
+  color: var(--ann-mention);
+  font-weight: 600;
+  background-color: color-mix(in oklab, var(--ann-mention) 10%, transparent);
+  border-radius: 0.3em;
+  padding: 0 0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.dark .ann-mention {
+  --ann-mention: oklch(0.707 0.165 254.624); /* blue-400 */
+}
 /* A small "opens in a new tab" arrow; mirrored in right-to-left layouts. */
 .announcement-body a[target="_blank"]::after,
 a.ann-link[target="_blank"]::after {
