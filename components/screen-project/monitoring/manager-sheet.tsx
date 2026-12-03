@@ -3,6 +3,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, Star } from "lucide-react";
+import { deliveryOf, flagTotal, flagsOf, orZero } from "@/lib/screen-usage/witness";
+import { UsageFlags } from "./usage-flags";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,11 +52,27 @@ export function ManagerSheet({
             { label: t("legend.present"), seconds: user.present, color: USAGE_COLORS.good },
             { label: t("legend.noFace"), seconds: user.no_face, color: USAGE_COLORS.attention },
             { label: t("legend.covered"), seconds: user.covered, color: USAGE_COLORS.problem },
+            { label: t("legend.unverified"), seconds: orZero(user.unverified), color: USAGE_COLORS.unverified },
             { label: t("legend.cameraOff"), seconds: user.camera_off, color: USAGE_COLORS.off },
           ]
         : [],
     [user, t],
   );
+
+  // What the watched stations confirmed of this manager's present and talking time.
+  const delivery = user ? deliveryOf(user) : null;
+  const flags = user ? flagsOf(user) : null;
+  const reached: { label: string; value: string; note: string; warn?: boolean }[] =
+    user && delivery
+      ? [
+          { label: t("columns.delivered"), value: formatDuration(delivery.delivered), note: t("ofPresent", { share: percent(delivery.delivered, user.present) }) },
+          { label: t("columns.blocked"), value: formatDuration(delivery.blocked), note: t("ofPresent", { share: percent(delivery.blocked, user.present) }), warn: delivery.blocked > 0 },
+          { label: t("columns.presentNotVerified"), value: formatDuration(delivery.presentNotVerified), note: t("noStationReport") },
+          { label: t("columns.heard"), value: formatDuration(delivery.heard), note: t("ofTalking", { share: percent(delivery.heard, user.talking) }) },
+          { label: t("columns.unheard"), value: formatDuration(delivery.unheard), note: t("ofTalking", { share: percent(delivery.unheard, user.talking) }), warn: delivery.unheard > 0 },
+          { label: t("columns.talkingNotVerified"), value: formatDuration(delivery.talkingNotVerified), note: t("noStationReport") },
+        ]
+      : [];
 
   const stats: { label: string; value: string; note?: string; warn?: boolean }[] = user
     ? [
@@ -122,12 +140,48 @@ export function ManagerSheet({
                 </div>
               </SheetSection>
 
+              <SheetSection title={t("sections.reached")}>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {reached.map((s) => (
+                    <div key={s.label} className="rounded-lg border bg-muted/20 px-3 py-2.5">
+                      <p className="truncate text-xs font-medium text-muted-foreground">{s.label}</p>
+                      <p className={cn("mt-1 font-heading text-xl font-semibold tabular-nums", s.warn && "text-red-600 dark:text-red-400")}>
+                        {s.value}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.note}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 space-y-1.5 border-t pt-4">
+                  <MetricNote metric="delivered" />
+                  <MetricNote metric="blocked" />
+                  <MetricNote metric="heard" />
+                  <MetricNote metric="unheard" />
+                  <MetricNote metric="notVerified" />
+                </div>
+              </SheetSection>
+
+              <SheetSection title={t("sections.flags")}>
+                {flags && flagTotal(flags) > 0 ? (
+                  <UsageFlags flags={flags} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("flags.none")}</p>
+                )}
+                <div className="mt-4 space-y-1.5 border-t pt-4">
+                  <MetricNote metric="unverified" />
+                  <MetricNote metric="tabHidden" />
+                  <MetricNote metric="virtualCam" />
+                  <MetricNote metric="staticFace" />
+                </div>
+              </SheetSection>
+
               <SheetSection title={t("sections.camera")}>
                 <BreakdownChart slices={camera} totalLabel={t("columns.onScreen")} />
                 <div className="mt-4 space-y-1.5 border-t pt-4">
                   <MetricNote metric="present" />
                   <MetricNote metric="noFace" />
                   <MetricNote metric="covered" />
+                  <MetricNote metric="unverified" />
                 </div>
               </SheetSection>
 

@@ -1973,7 +1973,52 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "noStreams": "No active streams",
-    "participant": "Participant"
+    "participant": "Participant",
+    "stationLinks": {
+      "title": "Station links",
+      "hint": "Each station opens from its own secret link. The first device that opens the link becomes the station; any other device is refused.",
+      "refresh": "Refresh station links",
+      "retry": "Try again",
+      "loadError": "Couldn't load the station links.",
+      "actionError": "That didn't work. Try again.",
+      "empty": "This store has no stations yet.",
+      "status": {
+        "none": "No link",
+        "waiting": "Waiting for a device",
+        "bound": "Device set"
+      },
+      "boundSince": "Device set",
+      "lastSeen": "Last seen",
+      "never": "never",
+      "deviceLabel": "Device",
+      "device": {
+        "mobile": "phone or tablet",
+        "touch": "touch screen"
+      },
+      "rejected": "Another device tried this link {count, plural, one {# time} other {# times}}.",
+      "rejectedLast": "Last: {at}.",
+      "rejectedDevice": "It was: {device}.",
+      "create": "Create link",
+      "replace": "Replace link",
+      "allowNewDevice": "Allow a new device",
+      "linkFor": "Link for {name}",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "shownOnce": "Copy it now and open it on the station PC. It is shown only this once and is not saved anywhere.",
+      "cancel": "Cancel",
+      "confirm": {
+        "replace": {
+          "title": "Replace the link for {name}?",
+          "body": "The old link stops working right away and the station goes offline. The station PC must be set up again with the new link.",
+          "action": "Replace link"
+        },
+        "reset": {
+          "title": "Allow a new device for {name}?",
+          "body": "The link stays the same, but the device it is tied to is forgotten. The next device that opens the link becomes the station, so make sure it is the station PC.",
+          "action": "Allow a new device"
+        }
+      }
+    }
   },
   "screenMonitoring": {
     "title": "Screen Monitoring",
@@ -2028,7 +2073,17 @@
       "ofOpenSoFar": "Of open hours so far",
       "ofConnected": "Of connected",
       "partOf": "{part} of {whole}",
-      "noOpenHours": "No opening hours set"
+      "noOpenHours": "No opening hours set",
+      "reached": "Reached the store",
+      "delivered": "Delivered",
+      "blocked": "Blocked",
+      "ofPresent": "{part} of {whole} present",
+      "blockedNote": "{blocked} · {notVerified} not verified",
+      "heardInStore": "Heard in the store",
+      "heard": "Heard",
+      "unheard": "Unheard",
+      "ofTalking": "{part} of {whole} talking",
+      "noWitness": "No station report yet"
     },
     "glance": {
       "mostPresent": "{name} is the most present: a face on camera {share} of the time.",
@@ -2038,7 +2093,17 @@
       "topScreenAll": "Over all {stores} stores, {name} is watched the most: {duration} in the main tile, present {share} of open hours.",
       "neglected": "{count, plural, one {# screen was} other {# screens were}} never in the main tile (of {total}).",
       "cameraTrouble": "Cameras were on with no one in front, or covered, for {duration}.",
-      "deadMic": "Mics were open with no sound at all (muted or covered) for {duration}."
+      "deadMic": "Mics were open with no sound at all (muted or covered) for {duration}.",
+      "blocked": "{count, plural, one {# manager was} other {# managers were}} present but the store could not see them for {share}% or more of that time. Most: {name}, {duration} blocked.",
+      "unheard": "{count, plural, one {# manager} other {# managers}} talked without being heard in the store for {share}% or more of their talking time. Most: {name}, {duration} unheard.",
+      "stationsHidden": "{count, plural, one {# station had its page} other {# stations had their page}} hidden for most of the time online. Worst: {name} ({store}), hidden {share} of the time.",
+      "stationsSilent": "{count, plural, one {# station had its speaker} other {# stations had their speaker}} silent for most of the time online. Worst: {name} ({store}), silent {share} of the time.",
+      "linksTried": "Another device tried {count, plural, one {# station's link} other {the links of # stations}} ({attempts, plural, one {# attempt} other {# attempts}}). Latest: {name} ({store}).",
+      "staticFace": "{count, plural, one {# manager} other {# managers}} showed a face that did not move at all for 3 minutes or more ({duration}): it may be a photo.",
+      "virtualCam": "{count, plural, one {# manager} other {# managers}} used a camera that looks like a virtual camera ({duration}).",
+      "unverified": "Cameras could not be checked for a face for {duration}. That time is not counted as present.",
+      "cameraMissing": "{count, plural, one {# station had its camera} other {# stations had their camera}} unplugged. Longest: {name} ({store}), {duration}.",
+      "micMissing": "{count, plural, one {# station had its microphone} other {# stations had their microphone}} unplugged or dead. Longest: {name} ({store}), {duration}."
     },
     "sections": {
       "daily": "Presence by day",
@@ -2065,12 +2130,17 @@
       "screensHint": "{watched} of {total} screens were in the main tile at least once.",
       "screensAllHint": "Each screen added up over every store that has it; open hours are those stores' together. {watched} of {total} screens were in the main tile at least once. Click a screen to see it store by store.",
       "dayTimeline": "Day timeline",
-      "figures": "Figures"
+      "figures": "Figures",
+      "reached": "Reached the store",
+      "flags": "Flags",
+      "witness": "Stations: shown and heard",
+      "witnessHint": "What each station reported about itself. {reporting} of {total} reported in this range; {bound} of {total} have a device set."
     },
     "units": {
       "managers": "managers",
       "screens": "screens",
-      "hours": "hours"
+      "hours": "hours",
+      "stations": "stations"
     },
     "columns": {
       "manager": "Manager",
@@ -2110,7 +2180,25 @@
       "ofStores": "{watched} of {total}",
       "storeRange": "Present % by store",
       "rangeValue": "{low} ({lowStore}) to {high} ({highStore})",
-      "rangeSame": "{share} in every store"
+      "rangeSame": "{share} in every store",
+      "delivered": "Delivered",
+      "blocked": "Blocked",
+      "heard": "Heard",
+      "unheard": "Unheard",
+      "flags": "Flags",
+      "presentNotVerified": "Present, not verified",
+      "talkingNotVerified": "Talking, not verified",
+      "device": "Device",
+      "rejected": "Other devices tried",
+      "stationOnline": "Station online",
+      "shownShare": "Shown % of online",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "stationHeard": "Speaker heard",
+      "stationSilent": "Speaker silent",
+      "stationCovered": "Station cam covered",
+      "cameraMissing": "Camera unplugged",
+      "micMissing": "Microphone unplugged or dead"
     },
     "screenView": {
       "label": "Screens",
@@ -2131,7 +2219,8 @@
       "silent": "Silent",
       "deadMic": "Dead mic",
       "micOff": "Mic off",
-      "notConnected": "Not connected"
+      "notConnected": "Not connected",
+      "unverified": "Not verified"
     },
     "charts": {
       "basis": "Charts show shares",
@@ -2164,7 +2253,8 @@
       "main": "Main screen",
       "camera": "Camera",
       "mic": "Mic",
-      "talkAll": "Talk to All"
+      "talkAll": "Talk to All",
+      "flags": "Flags"
     },
     "states": {
       "page": "Screen Project",
@@ -2175,18 +2265,22 @@
       "covered": "Camera covered",
       "open": "Mic open",
       "dead": "Mic dead",
-      "talkAll": "Talk to All"
+      "talkAll": "Talk to All",
+      "unverified": "Camera not verified",
+      "tabHidden": "Tab hidden",
+      "virtualCam": "Virtual camera",
+      "staticFace": "Face not moving"
     },
     "how": {
       "title": "How each number is calculated",
-      "subtitle": "What counts as present, away, talking or a dead mic — and when the data is saved.",
+      "subtitle": "What counts as present, away, talking or a dead mic, what the store's station confirms, and when the data is saved.",
       "connected": {
         "term": "Connected",
         "how": "Time with at least one station open in Screen Project (the page or the mini-player). Several stations open at once count once."
       },
       "present": {
         "term": "Present",
-        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device."
+        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device. If the face check cannot run, the time is \"not verified\", never present."
       },
       "noFace": {
         "term": "No face",
@@ -2202,7 +2296,7 @@
       },
       "away": {
         "term": "Away",
-        "how": "Connected but not present: the camera is off, covered, or shows no face."
+        "how": "Connected but not present: the camera is off, covered, shows no face, or could not be verified."
       },
       "micOpen": {
         "term": "Mic open",
@@ -2247,6 +2341,86 @@
       "saving": {
         "term": "When data is saved",
         "how": "Every change is recorded with the exact time it began, kept safely in the browser, and sent every 5 minutes, right after a station disconnects, and when the page closes. If the browser crashes, the next visit sends what was left."
+      },
+      "unverified": {
+        "term": "Camera not verified",
+        "how": "The camera is on and not covered, but the face check could not run: it failed to load (it is tried again every 60 seconds), was still loading after 20 seconds, or gave no answer for more than 20 seconds. Never counted as present."
+      },
+      "delivered": {
+        "term": "Delivered",
+        "how": "Present time during which the station being watched reported that its page was really on its screen: the tab visible, the window in front, and covering at least 90% of the screen."
+      },
+      "blocked": {
+        "term": "Blocked",
+        "how": "Present time during which the station being watched reported its page hidden: covered by another window, minimised, not full screen, or its monitor unplugged. The manager was there, but the store could not see them."
+      },
+      "heard": {
+        "term": "Heard",
+        "how": "Talking time during which the station's own sound check found its speaker audible."
+      },
+      "unheard": {
+        "term": "Unheard",
+        "how": "Talking time during which the station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+      },
+      "notVerified": {
+        "term": "Not verified",
+        "how": "Present or talking time with no report from the station either way (a station not yet on its new link, a station offline, or days before 2 Dec 2026). It is in neither Delivered nor Blocked, neither Heard nor Unheard."
+      },
+      "tabHidden": {
+        "term": "Tab hidden while present",
+        "how": "Counted as present while the Screen Project browser tab was hidden: another tab in front, or the window minimised. The camera saw a face, but the screens were not on the manager's display."
+      },
+      "virtualCam": {
+        "term": "Virtual camera",
+        "how": "Camera on while its device name looks like virtual-camera software (OBS, ManyCam, Snap Camera, XSplit, DroidCam, Iriun, EpocCam, NDI, vMix, mmhmm, Camo, or any name with \"virtual\"). A flag to look into; it changes no other number."
+      },
+      "staticFace": {
+        "term": "Face not moving",
+        "how": "A face is detected, but for 3 minutes its position moved less than 0.4% of the picture's width and its size changed less than 0.4%: a photo, not a person. Counted from the start of those 3 minutes until the face moves. A flag only: the time still counts as present."
+      },
+      "stationOnline": {
+        "term": "Station online",
+        "how": "The station page was open and connected to its room, as the station itself reported."
+      },
+      "stationShown": {
+        "term": "Shown",
+        "how": "The station page was really on the station's screen: the tab visible, the window in front, and covering at least 90% of the screen."
+      },
+      "stationHidden": {
+        "term": "Hidden",
+        "how": "The station was online but its page was not on its screen: covered by another window, minimised, not full screen, or the monitor unplugged or swapped."
+      },
+      "stationHeard": {
+        "term": "Speaker heard",
+        "how": "The station's sound check found its speaker audible. Time when it could not check is in neither Heard nor Silent."
+      },
+      "stationSilent": {
+        "term": "Speaker silent",
+        "how": "The station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+      },
+      "stationCovered": {
+        "term": "Station camera covered",
+        "how": "The station's own camera picture was very dark (average brightness below 20 of 255) or flat (contrast below 3), the same test as for a manager's camera."
+      },
+      "deviceBound": {
+        "term": "Device set",
+        "how": "A station opens from its own secret link, tied to the first device that opened it. Any other device that opens the link is refused. HQ sets this up under Screens, Stations."
+      },
+      "rejectedJoins": {
+        "term": "Other devices tried",
+        "how": "How many times a different device (for example a phone) opened a station's link and was refused, and when it last happened."
+      },
+      "stationCameraMissing": {
+        "term": "Camera unplugged",
+        "how": "The station was online but had no camera: unplugged or removed."
+      },
+      "stationMicMissing": {
+        "term": "Microphone unplugged or dead",
+        "how": "The station was online but had no working microphone: unplugged, removed, or giving no signal at all."
+      },
+      "stationUnchecked": {
+        "term": "Not checked",
+        "how": "The station was online but its page check or its speaker check gave no answer. That time is in neither Shown nor Hidden, neither Heard nor Silent."
       }
     },
     "debug": {
@@ -2274,7 +2448,8 @@
       "cameraStates": {
         "visible": "Present",
         "no_face": "No face",
-        "covered": "Covered"
+        "covered": "Covered",
+        "unverified": "Not verified"
       },
       "micStates": {
         "open": "Open",
@@ -2289,7 +2464,7 @@
         "ready": "ready",
         "unavailable": "unavailable"
       },
-      "detectorRule": "without it, an uncovered camera counts as present",
+      "detectorRule": "without it, an uncovered camera is not verified",
       "coveredIfBelow": "covered below {value}",
       "faceIfAtLeast": "face at {value}% or more",
       "pending": "Changing to “{state}”: {streak} of {samples} checks",
@@ -2335,20 +2510,37 @@
         "main": "Main tile",
         "camera": "Camera",
         "mic": "Mic",
-        "talk_all": "Talk to All"
+        "talk_all": "Talk to All",
+        "tab": "Tab",
+        "device": "Camera device",
+        "liveness": "Face movement"
       },
       "segStates": {
         "visible": "present",
         "no_face": "no face",
         "covered": "covered",
         "open": "open",
-        "dead": "dead"
+        "dead": "dead",
+        "unverified": "not verified",
+        "hidden": "hidden",
+        "virtual": "virtual",
+        "static": "not moving"
       },
       "talkS": "talking {s}s",
       "now": "now",
       "statusSaved": "saved",
       "statusOpen": "open",
-      "statusWaiting": "waiting"
+      "statusWaiting": "waiting",
+      "tabHidden": "Tab hidden",
+      "cantTellFor": "No verdict for",
+      "unverifiedAfter": "not verified after {seconds}s",
+      "cameraName": "Camera device",
+      "virtualYes": "looks like a virtual camera",
+      "virtualNo": "not a known virtual camera",
+      "faceMoved": "Face moved · resized",
+      "staticIfBelow": "not moving below {value}",
+      "stillFor": "Face still for",
+      "staticAfter": "flagged at {seconds}s"
     },
     "mine": {
       "chipLabel": "Today",
@@ -2361,13 +2553,15 @@
         "no_face": "Not counted: no face in front of the camera",
         "covered": "Not counted: your camera is covered",
         "off": "Not counted: your camera is off",
-        "notConnected": "Not connected to a station: nothing is counted"
+        "notConnected": "Not connected to a station: nothing is counted",
+        "unverified": "Not counted: your camera can't be checked for a face. Reload the page"
       },
       "nowShort": {
         "visible": "Present",
         "no_face": "No face",
         "covered": "Covered",
-        "off": "Camera off"
+        "off": "Camera off",
+        "unverified": "Not verified"
       },
       "nowMic": {
         "talking": "Talking",
@@ -2388,7 +2582,26 @@
       "savedNotYet": "Not saved yet",
       "nextSave": "next save in {in}",
       "savedFailed": "Today's saved time couldn't be loaded, so this shows this visit only.",
-      "sameAsReport": "Counted the same way as the monitoring report."
+      "sameAsReport": "Counted the same way as the monitoring report.",
+      "unverified": "Not verified"
+    },
+    "ofPresent": "{share} of present",
+    "ofTalking": "{share} of talking",
+    "noStationReport": "no station report",
+    "flags": {
+      "unverified": "Camera not verified",
+      "tabHidden": "Tab hidden while present",
+      "virtualCam": "Virtual camera",
+      "staticFace": "Face not moving",
+      "none": "Nothing flagged in this range."
+    },
+    "witness": {
+      "bound": "Set {at}",
+      "notBound": "No device",
+      "noReport": "No report",
+      "rejected": "{count, plural, one {# try} other {# tries}}",
+      "rejectedTitle": "Another device tried this station's link and was refused.",
+      "unchecked": "{duration} not checked"
     }
   },
   "cleaningChart": {

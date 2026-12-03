@@ -10,10 +10,18 @@
  * Segments per tile:
  *  - session   connected to the station room (ends with the disconnect reason)
  *  - main      the station is in the big main tile (PiP: always)
- *  - camera    the manager's camera is on: visible (a face is there) | no_face | covered
+ *  - camera    the manager's camera is on: visible (a face is there) | no_face | covered | unverified
  *              (brightness check + on-device MediaPipe face detection, see lib/screen-usage/face-detector.ts)
  *  - mic       the manager's mic is on: open | dead (no signal at all); exact talking time
  *  - talk_all  same as mic, but while "Talk to All" is held — recorded by the main tile only
+ * Anti-cheat flags (docs/SCREEN-PROJECT.md §17) — they never change present or talking time:
+ *  - tab       hidden: the browser tab is hidden while the tile is connected
+ *  - device    virtual: the camera's name looks like a virtual camera
+ *  - liveness  static: a face is detected but has not moved at all for 3 minutes (a photo)
+ *
+ * PRESENT IS FAIL-CLOSED. Only a face the detector actually found counts. When the
+ * detector can't load or run, or the camera gives no picture, an uncovered camera is
+ * `unverified`, which is never present.
  *
  * Every state change is recorded at the moment it actually began: a camera or
  * mic state confirmed after a few samples is back-dated to the first sample
@@ -21,12 +29,18 @@
  * not from sampling (background tabs throttle timers to once a minute).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useConnectionState, useLocalParticipant, useRoomContext } from "@livekit/components-react";
 import { ConnectionState, DisconnectReason, ParticipantEvent, RoomEvent } from "livekit-client";
-import type { FaceDetector } from "@mediapipe/tasks-vision";
-import { usageDebug, usageRecorder } from "@/lib/screen-usage/recorder";
-import { FACE_MIN_CONFIDENCE, detectFace, loadFaceDetector } from "@/lib/screen-usage/face-detector";
+import { usageDebug, usageRecorder, type LivenessDiagnostics } from "@/lib/screen-usage/recorder";
+import {
+  FACE_MIN_CONFIDENCE,
+  detectFace,
+  faceDetectorNow,
+  type FaceBox,
+  type FaceDetectorStatus,
+  type FaceReading,
+} from "@/lib/screen-usage/face-detector";
 import type { UsageKind, UsageState, UsageSurface } from "@/lib/screen-usage/types";
 
 export interface UsageProbeProps {
@@ -38,14 +52,64 @@ export interface UsageProbeProps {
   talkAll?: boolean;
 }
 
+/**
+ * Virtual cameras (software that feeds a video or a picture instead of a real lens),
+ * recognised by the camera's device name, case-insensitive. A match only FLAGS the time
+ * (`device` / `virtual` segment); it changes no other number.
+ */
+/** Matched anywhere in the name: "OBS Virtual Camera", "ManyCam Virtual Webcam", "Iriun Webcam". */
+const VIRTUAL_CAMERA_NAMES = [
+  "virtual", "manycam", "snap camera", "snapcamera", "xsplit", "droidcam", "iriun", "epoccam", "vmix", "mmhmm",
+  "splitcam", "sparkocam", "e2esoft", "chromacam", "altercam", "webcamoid", "camtwist", "youcam", "ivcam", "newtek",
+  "v4l2loopback", "dummy video", "streamlabs", "nvidia broadcast", "avatarify", "deepfacelive",
+];
+/** Short names, matched as whole words only: "OBS Camera" and "NDI Webcam" match, "Jobs Cam" does not. */
+const VIRTUAL_CAMERA_WORDS = ["obs", "ndi", "camo", "vcam"];
+// Splits a device name into words: "OBS-Camera (v2)" -> "obs", "camera", "v2".
+// https://regex101.com/?regex=%5B%5Ea-z0-9%5D%2B&flags=g&testString=obs-camera%20(v2)
+const NOT_A_WORD = /[^a-z0-9]+/;
+
+export function isVirtualCameraLabel(label: string): boolean {
+  const name = label.toLowerCase();
+  if (!name) return false;
+  const words = name.split(NOT_A_WORD);
+  return VIRTUAL_CAMERA_NAMES.some((n) => name.includes(n)) || VIRTUAL_CAMERA_WORDS.some((w) => words.includes(w));
+}
+
 /** Covered camera = very dark, or a flat image (a finger, tape, a shutter). */
 const CAMERA_SAMPLE_MS = 3_000;
 const COVERED_MEAN_LUMA = 20;
 const COVERED_LUMA_STDDEV = 3;
 /** Consecutive identical readings needed before the camera state changes. */
 const CAMERA_FLIP_SAMPLES = 2;
+/**
+ * No verdict possible (no picture from the camera, the detector failing on every frame):
+ * the previous state is kept this long, then an uncovered camera is `unverified`. The
+ * detector's own loading has the same limit (FACE_DETECTOR_GRACE_MS in face-detector.ts).
+ */
+const CANT_TELL_GRACE_MS = 20_000;
+/** The size of the frame the brightness check reads. */
+const SAMPLE_WIDTH = 32;
+const SAMPLE_HEIGHT = 18;
+/** HTMLMediaElement.HAVE_CURRENT_DATA: the video has a frame to read. */
+const HAVE_CURRENT_DATA = 2;
 
-type CameraState = "visible" | "no_face" | "covered";
+/**
+ * Static face (a photo held to the camera, a frozen picture): over LIVENESS_WINDOW_MS of
+ * samples the detected face's box centre moved less than LIVENESS_MAX_CENTRE_MOVE of the
+ * frame width on both axes AND its width and height changed less than
+ * LIVENESS_MAX_SIZE_CHANGE of the frame width. A living person breathes and shifts more
+ * than that. A flag only: the camera state stays `visible`.
+ */
+const LIVENESS_WINDOW_MS = 180_000; // 3 minutes
+const LIVENESS_MAX_CENTRE_MOVE = 0.004;
+const LIVENESS_MAX_SIZE_CHANGE = 0.004;
+/** At a 3 s cadence the window holds 60 samples; fewer than this many is too thin to call. */
+const LIVENESS_MIN_SAMPLES = 30;
+/** Samples further apart than this (a throttled or frozen page) are not one continuous look: the window starts over. */
+const LIVENESS_MAX_GAP_MS = 15_000;
+
+type CameraState = "visible" | "no_face" | "covered" | "unverified";
 
 /** Dead mic = no signal at all (≈ -70 dBFS) for this long — muted at the device or covered. */
 const MIC_SAMPLE_MS = 1_000;
@@ -57,6 +121,10 @@ interface Timed<T> {
   value: T;
   since: number;
 }
+
+/** The fixed states of the flag segments. */
+const TAB_HIDDEN: Timed<UsageState> = { value: "hidden", since: 0 };
+const DEVICE_VIRTUAL: Timed<UsageState> = { value: "virtual", since: 0 };
 
 function endReasonOf(reason?: DisconnectReason): string {
   if (reason === DisconnectReason.DUPLICATE_IDENTITY) return "duplicate_identity";
@@ -113,80 +181,199 @@ function useSegment(
   }, [idRef, value, since]);
 }
 
+/* ── Camera: what one sample says ───────────────────────────────────────── */
+
+interface FrameLuma {
+  mean: number;
+  stddev: number;
+}
+
+/** Mean brightness (0-255) and its spread over a small copy of the current frame. */
+function measureFrame(ctx: CanvasRenderingContext2D, video: HTMLVideoElement): FrameLuma {
+  ctx.drawImage(video, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
+  const px = ctx.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT).data;
+  let sum = 0;
+  let sumSq = 0;
+  const n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) {
+    const y = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    sum += y;
+    sumSq += y * y;
+  }
+  const mean = sum / n;
+  return { mean, stddev: Math.sqrt(Math.max(0, sumSq / n - mean * mean)) };
+}
+
 /**
- * Samples the local camera every few seconds: covered (dark/flat frame), else
- * face / no face from the on-device detector. Until the detector has loaded —
- * or if it can't load at all — an uncovered camera counts as visible.
+ * What one sample proves; null = it can't tell this time (the caller keeps the current
+ * state, for CANT_TELL_GRACE_MS at most). Never "visible" without a face the detector found.
  */
-function useCameraState(track: MediaStreamTrack | undefined, enabled: boolean, debugKey: string): Timed<CameraState> {
-  const [state, setState] = useState<Timed<CameraState>>(() => ({ value: "visible", since: 0 }));
+function verdictOf(sample: {
+  frame: FrameLuma | null;
+  detector: FaceDetectorStatus;
+  face: FaceReading | null;
+}): CameraState | null {
+  const { frame, detector, face } = sample;
+  if (!frame) return null;
+  if (frame.mean < COVERED_MEAN_LUMA || frame.stddev < COVERED_LUMA_STDDEV) return "covered";
+  if (detector === "unavailable") return "unverified";
+  if (detector === "loading" || !face) return null;
+  return face.score >= FACE_MIN_CONFIDENCE ? "visible" : "no_face";
+}
+
+/** The stretch over which the detected face has stayed inside the "has not moved" limits. */
+interface StillWindow {
+  since: number;
+  lastAt: number;
+  samples: number;
+  min: FaceBox;
+  max: FaceBox;
+}
+
+const BOX_FIELDS = ["cx", "cy", "w", "h"] as const;
+
+function boxOf(pick: (field: (typeof BOX_FIELDS)[number]) => number): FaceBox {
+  return { cx: pick("cx"), cy: pick("cy"), w: pick("w"), h: pick("h") };
+}
+
+/** How far the face's centre has moved and how much its size has changed over the window. */
+function spreadOf(w: StillWindow): { dx: number; dy: number; dSize: number } {
+  return { dx: w.max.cx - w.min.cx, dy: w.max.cy - w.min.cy, dSize: Math.max(w.max.w - w.min.w, w.max.h - w.min.h) };
+}
+
+/**
+ * Adds a face sample to the window. If the face moved (or the samples are too far apart
+ * to be one look), the window starts over at this sample and `restarted` is true.
+ */
+function nextStill(prev: StillWindow | null, box: FaceBox, at: number): { window: StillWindow; restarted: boolean } {
+  const fresh: StillWindow = { since: at, lastAt: at, samples: 1, min: box, max: box };
+  if (!prev) return { window: fresh, restarted: false };
+  if (at - prev.lastAt > LIVENESS_MAX_GAP_MS) return { window: fresh, restarted: true };
+  const grown: StillWindow = {
+    since: prev.since,
+    lastAt: at,
+    samples: prev.samples + 1,
+    min: boxOf((f) => Math.min(prev.min[f], box[f])),
+    max: boxOf((f) => Math.max(prev.max[f], box[f])),
+  };
+  const { dx, dy, dSize } = spreadOf(grown);
+  const moved = dx >= LIVENESS_MAX_CENTRE_MOVE || dy >= LIVENESS_MAX_CENTRE_MOVE || dSize >= LIVENESS_MAX_SIZE_CHANGE;
+  return moved ? { window: fresh, restarted: true } : { window: grown, restarted: false };
+}
+
+const isStaticFace = (w: StillWindow | null, at: number): boolean =>
+  w !== null && w.samples >= LIVENESS_MIN_SAMPLES && at - w.since >= LIVENESS_WINDOW_MS;
+
+function livenessDiagnostics(w: StillWindow | null, at: number): LivenessDiagnostics {
+  const spread = w ? spreadOf(w) : { dx: 0, dy: 0, dSize: 0 };
+  return { stillSince: w?.since ?? null, samples: w?.samples ?? 0, ...spread, isStatic: isStaticFace(w, at) };
+}
+
+interface CameraSegments {
+  storeId: string;
+  room: string;
+  surface: UsageSurface;
+  cameraIdRef: React.RefObject<string | null>;
+  livenessIdRef: React.RefObject<string | null>;
+}
+
+/**
+ * While the camera is on: samples it every few seconds and keeps the `camera` segment
+ * (visible | no_face | covered | unverified) and the `liveness` flag segment up to date.
+ *
+ * The segments are opened and cut here, not through React state, so a verdict is
+ * recorded the moment it is made and with its own back-dated start.
+ *
+ *  - covered (dark or flat frame) always wins;
+ *  - a face / no face needs the detector's answer on this frame;
+ *  - detector unavailable (load failed, or still loading after its grace period) -> unverified;
+ *  - no verdict possible (detector still loading, no picture, detector error): the
+ *    current state is kept for CANT_TELL_GRACE_MS, then -> unverified.
+ */
+function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean, debugKey: string, seg: CameraSegments) {
+  const { storeId, room, surface, cameraIdRef, livenessIdRef } = seg;
 
   useEffect(() => {
-    if (!enabled || !track) return;
+    if (!enabled) return;
     let disposed = false;
-    let current: CameraState = "visible";
-    let pending: CameraState = "visible";
+    // A known-broken detector must not grant even the first seconds as present.
+    let current: CameraState = faceDetectorNow().status === "unavailable" ? "unverified" : "visible";
+    let pending: CameraState = current;
     let pendingSince = 0;
     let streak = 0;
-    let detector: FaceDetector | null = null;
-    let detectorStatus: "loading" | "ready" | "unavailable" = "loading";
-    loadFaceDetector().then((d) => {
-      detector = d;
-      detectorStatus = d ? "ready" : "unavailable";
+    let cantTellSince: number | null = null;
+    let still: StillWindow | null = null;
+    const label = track?.label ?? "";
+    const virtual = isVirtualCameraLabel(label);
+
+    cameraIdRef.current = usageRecorder.open({ storeId, room, kind: "camera", surface, state: current });
+    usageDebug.setProbe(debugKey, {
+      camera: {
+        on: true, state: current, mean: null, stddev: null, faceScore: null, detector: faceDetectorNow().status,
+        pending: null, streak: 0, sampledAt: null, cantTellSince: null, label, virtual, liveness: null,
+      },
     });
-    usageDebug.setProbe(debugKey, { camera: { on: true, state: "visible", mean: null, stddev: null, faceScore: null, detector: detectorStatus, pending: null, streak: 0, sampledAt: null } });
+
     const video = document.createElement("video");
     const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 18;
+    canvas.width = SAMPLE_WIDTH;
+    canvas.height = SAMPLE_HEIGHT;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-
     try {
-      video.muted = true;
-      video.playsInline = true;
-      video.srcObject = new MediaStream([track]);
-      video.play().catch(() => {});
+      if (track) {
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = new MediaStream([track]);
+        video.play().catch(() => {});
+      }
     } catch {
-      return;
+      /* no picture: the sampler reports "can't tell", which ends as unverified */
     }
 
-    const timer = setInterval(() => {
-      try {
-        if (disposed || !ctx || video.readyState < 2) return;
-        const sampledAt = Date.now();
-        ctx.drawImage(video, 0, 0, 32, 18);
-        const px = ctx.getImageData(0, 0, 32, 18).data;
-        let sum = 0;
-        let sumSq = 0;
-        const n = px.length / 4;
-        for (let i = 0; i < px.length; i += 4) {
-          const y = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-          sum += y;
-          sumSq += y * y;
-        }
-        const mean = sum / n;
-        const stddev = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
-        let reading: CameraState;
-        let faceScore: number | null = null;
-        if (mean < COVERED_MEAN_LUMA || stddev < COVERED_LUMA_STDDEV) {
-          reading = "covered";
-        } else if (detector) {
-          faceScore = detectFace(detector, video, track.id);
-          if (faceScore === null) return; // can't tell this time — keep the current state
-          reading = faceScore >= FACE_MIN_CONFIDENCE ? "visible" : "no_face";
-        } else {
-          reading = "visible"; // no face detector (yet): an uncovered camera counts as visible
-        }
-        const publish = () =>
-          usageDebug.setProbe(debugKey, {
-            camera: { on: true, state: current, mean, stddev, faceScore, detector: detectorStatus, pending: reading === current ? null : pending, streak, sampledAt },
-          });
+    const endLiveness = (at: number) => {
+      usageRecorder.close(livenessIdRef.current, { at });
+      livenessIdRef.current = null;
+    };
 
-        if (reading === current) {
-          streak = 0;
-          publish();
-          return;
+    /** Follows the face for the static-face flag. Hidden tabs are skipped: their frames may be stale. */
+    const followFace = (verdict: CameraState | null, face: FaceReading | null, at: number) => {
+      const hidden = document.visibilityState === "hidden";
+      const box = verdict === "visible" && !hidden ? (face?.box ?? null) : null;
+      if (box) {
+        const step = nextStill(still, box, at);
+        still = step.window;
+        if (step.restarted) endLiveness(at);
+        else if (isStaticFace(still, at) && !livenessIdRef.current) {
+          // Back-dated: the face has been still since the window began.
+          livenessIdRef.current = usageRecorder.open({ storeId, room, kind: "liveness", surface, state: "static", at: still.since });
         }
+        return;
+      }
+      // A verdict without a face, or a hidden tab: nothing to follow. "Can't tell" keeps the window (the gap limit bounds it).
+      if (verdict !== null || hidden) {
+        still = null;
+        endLiveness(at);
+      }
+    };
+
+    const sample = () => {
+      if (disposed) return;
+      const sampledAt = Date.now();
+      const frame = track && ctx && video.readyState >= HAVE_CURRENT_DATA ? measureFrame(ctx, video) : null;
+      const fd = faceDetectorNow();
+      const covered = frame !== null && (frame.mean < COVERED_MEAN_LUMA || frame.stddev < COVERED_LUMA_STDDEV);
+      const face = track && frame && !covered && fd.detector ? detectFace(fd.detector, video, track.id) : null;
+      const verdict = verdictOf({ frame, detector: fd.status, face });
+      followFace(verdict, face, sampledAt);
+
+      const waitingSince = verdict === null ? (cantTellSince ?? sampledAt) : null;
+      cantTellSince = waitingSince;
+      const expired = waitingSince !== null && sampledAt - waitingSince > CANT_TELL_GRACE_MS;
+      const reading: CameraState | null = verdict ?? (expired ? "unverified" : null);
+
+      if (reading === current) {
+        streak = 0;
+      } else if (reading !== null) {
         if (reading === pending && streak > 0) {
           streak += 1;
         } else {
@@ -197,9 +384,32 @@ function useCameraState(track: MediaStreamTrack | undefined, enabled: boolean, d
         if (streak >= CAMERA_FLIP_SAMPLES) {
           current = reading;
           streak = 0;
-          setState({ value: current, since: pendingSince });
+          cameraIdRef.current = usageRecorder.transition(cameraIdRef.current, current, pendingSince);
         }
-        publish();
+      }
+
+      usageDebug.setProbe(debugKey, {
+        camera: {
+          on: true,
+          state: current,
+          mean: frame?.mean ?? null,
+          stddev: frame?.stddev ?? null,
+          faceScore: face?.score ?? null,
+          detector: fd.status,
+          pending: streak > 0 ? pending : null,
+          streak,
+          sampledAt,
+          cantTellSince,
+          label,
+          virtual,
+          liveness: livenessDiagnostics(still, sampledAt),
+        },
+      });
+    };
+
+    const timer = setInterval(() => {
+      try {
+        sample();
       } catch {
         /* never break the call */
       }
@@ -208,7 +418,10 @@ function useCameraState(track: MediaStreamTrack | undefined, enabled: boolean, d
     return () => {
       disposed = true;
       clearInterval(timer);
-      setState({ value: "visible", since: 0 });
+      usageRecorder.close(livenessIdRef.current);
+      livenessIdRef.current = null;
+      usageRecorder.close(cameraIdRef.current);
+      cameraIdRef.current = null;
       usageDebug.setProbe(debugKey, { camera: { on: false } });
       try {
         video.pause();
@@ -217,9 +430,7 @@ function useCameraState(track: MediaStreamTrack | undefined, enabled: boolean, d
         /* ignore */
       }
     };
-  }, [track, enabled, debugKey]);
-
-  return state;
+  }, [track, enabled, debugKey, storeId, room, surface, cameraIdRef, livenessIdRef]);
 }
 
 /**
@@ -293,6 +504,18 @@ function useMicState(track: MediaStreamTrack | undefined, enabled: boolean, debu
   return state;
 }
 
+function subscribeVisibility(onChange: () => void): () => void {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+const isTabHidden = () => document.visibilityState === "hidden";
+const notHiddenOnServer = () => false;
+
+/** The browser tab is hidden. The page and the cross-page mini-player live in the same tab, so this covers both. */
+function useTabHidden(): boolean {
+  return useSyncExternalStore(subscribeVisibility, isTabHidden, notHiddenOnServer);
+}
+
 export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: UsageProbeProps) {
   const lkRoom = useRoomContext();
   const connectionState = useConnectionState(lkRoom);
@@ -309,6 +532,9 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   const mainId = useRef<string | null>(null);
   const cameraId = useRef<string | null>(null);
   const micId = useRef<string | null>(null);
+  const tabId = useRef<string | null>(null);
+  const deviceId = useRef<string | null>(null);
+  const livenessId = useRef<string | null>(null);
 
   useSegment(sessionId, connected, storeId, room, "session", surface);
   useSegment(mainId, connected && (isMain || surface === "pip"), storeId, room, "main", surface);
@@ -317,9 +543,7 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   useEffect(() => {
     const onDisconnected = (reason?: DisconnectReason) => {
       const at = Date.now();
-      usageRecorder.close(micId.current, { at });
-      usageRecorder.close(cameraId.current, { at });
-      usageRecorder.close(mainId.current, { at });
+      [micId, cameraId, livenessId, deviceId, tabId, mainId].forEach((id) => usageRecorder.close(id.current, { at }));
       usageRecorder.close(sessionId.current, { endReason: endReasonOf(reason), at });
     };
     lkRoom.on(RoomEvent.Disconnected, onDisconnected);
@@ -328,16 +552,22 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
     };
   }, [lkRoom]);
 
+  // Flag: the tab is hidden while this tile is connected.
+  const tabHidden = useTabHidden();
+  useSegment(tabId, connected && tabHidden, storeId, room, "tab", surface, TAB_HIDDEN);
+
   // What this tile measures, for the live debug panel.
   const debugKey = `${surface}:${room}`;
   useEffect(() => {
-    usageDebug.setProbe(debugKey, { room, surface, isMain, connected, talkAll });
-  }, [debugKey, room, surface, isMain, connected, talkAll]);
-  useEffect(() => () => usageDebug.removeProbe(debugKey), [debugKey]);
+    usageDebug.setProbe(debugKey, { room, surface, isMain, connected, talkAll, tabHidden });
+  }, [debugKey, room, surface, isMain, connected, talkAll, tabHidden]);
 
   const camOn = connected && isCameraEnabled;
-  const camera = useCameraState(cameraTrack?.track?.mediaStreamTrack, camOn, debugKey);
-  useSegment(cameraId, camOn, storeId, room, "camera", surface, camOn ? camera : null);
+  const camTrack = cameraTrack?.track?.mediaStreamTrack;
+  useCameraSampler(camTrack, camOn, debugKey, { storeId, room, surface, cameraIdRef: cameraId, livenessIdRef: livenessId });
+
+  // Flag: the camera is on and its name looks like a virtual camera.
+  useSegment(deviceId, camOn && isVirtualCameraLabel(camTrack?.label ?? ""), storeId, room, "device", surface, DEVICE_VIRTUAL);
 
   // Talk to All publishes the mic into every room: only the main tile records it, once, as talk_all.
   const micKind: UsageKind = talkAll ? "talk_all" : "mic";
@@ -356,6 +586,9 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
       localParticipant.off(ParticipantEvent.IsSpeakingChanged, onSpeaking);
     };
   }, [localParticipant, debugKey]);
+
+  // Declared last so it runs after the camera and mic cleanups, which still write to this tile's entry.
+  useEffect(() => () => usageDebug.removeProbe(debugKey), [debugKey]);
 
   return null;
 }

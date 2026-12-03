@@ -41,6 +41,8 @@ export const USAGE_COLORS = {
   attention: "#d97706",
   problem: "#dc2626",
   info: "#2563eb",
+  /** Could not be checked (camera on, face check not running): not good, not a proven problem. Violet: at least 3:1 on the light and dark cards. */
+  unverified: "#8b5cf6",
   off: "#94a3b8",
   /** Open hours nobody was connected for: lighter than "off", which is time connected with the device off. */
   gap: "#cbd5e1",

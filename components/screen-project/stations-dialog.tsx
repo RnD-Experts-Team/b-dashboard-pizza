@@ -31,6 +31,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { screenProjectService } from "@/lib/api/services/screen-project.service";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Station } from "@/types/screen-project.types";
+import { StationLinksSection } from "./station-links-section";
 
 /* ─────────────────────────────────────────────────────────────────────────── */
 
@@ -140,7 +141,7 @@ export function StationsDialog({ storeId, stations, onRefetch }: StationsDialogP
           </Button>
         </DialogTrigger>
 
-        <DialogContent className="sm:max-w-md overflow-hidden p-0">
+        <DialogContent className="sm:max-w-lg overflow-hidden p-0">
           <DialogHeader className="px-6 pt-6 pb-4">
             <DialogTitle>Stations</DialogTitle>
           </DialogHeader>
@@ -194,6 +195,9 @@ export function StationsDialog({ storeId, stations, onRefetch }: StationsDialogP
                   <AlertDescription>{deleteError}</AlertDescription>
                 </Alert>
               )}
+
+              {/* ── Station links (HQ only; renders nothing for anyone else) ── */}
+              <StationLinksSection storeId={storeId} />
 
               {isSuperAdmin() && (
                 <>

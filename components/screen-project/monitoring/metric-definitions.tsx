@@ -9,13 +9,15 @@ import { cn } from "@/lib/utils";
  * How every monitoring number is measured, in plain words. One list, used by
  * the report page, the manager sheet and the live debug panel, so the rules
  * read the same everywhere. The thresholds quoted here are the recorder's
- * (components/screen-project/usage/usage-probe.tsx, lib/screen-usage/face-detector.ts).
+ * (components/screen-project/usage/usage-probe.tsx, lib/screen-usage/face-detector.ts)
+ * and, for the station's own numbers, the station witness's (docs/SCREEN-PROJECT.md §17).
  */
 export const METRIC_KEYS = [
   "connected",
   "present",
   "noFace",
   "covered",
+  "unverified",
   "cameraOff",
   "away",
   "micOpen",
@@ -27,6 +29,25 @@ export const METRIC_KEYS = [
   "favorite",
   "visits",
   "kicked",
+  "delivered",
+  "blocked",
+  "heard",
+  "unheard",
+  "notVerified",
+  "tabHidden",
+  "virtualCam",
+  "staticFace",
+  "stationOnline",
+  "stationShown",
+  "stationHidden",
+  "stationHeard",
+  "stationSilent",
+  "stationCovered",
+  "stationCameraMissing",
+  "stationMicMissing",
+  "stationUnchecked",
+  "deviceBound",
+  "rejectedJoins",
   "timeZone",
   "saving",
 ] as const;

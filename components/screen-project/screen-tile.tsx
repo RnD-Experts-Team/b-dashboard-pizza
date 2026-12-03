@@ -13,6 +13,8 @@ import {
 import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, type UsageProbeProps } from "./usage/usage-probe";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
+import { StationWitnessProbe } from "./station/station-witness-probe";
+import { StationWitnessBadges, useStationWitness } from "./station/station-witness-badges";
 import { Video, VideoOff, Volume2, VolumeX, Camera, CameraOff, AlertTriangle, RefreshCw, SlidersHorizontal, UserCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -253,6 +255,26 @@ export interface ScreenTileProps {
    * station, observer and drive-thru tiles.
    */
   usage?: Omit<UsageProbeProps, "room">;
+  /**
+   * Station side only, secret-link page, standard stations: turns the station
+   * into a witness (components/screen-project/station/station-witness-probe.tsx).
+   * It reports to ScreensPizza whether the page is really on screen, the speaker
+   * really audible and the camera uncovered, and tells the managers in the room.
+   * `key` is the link's secret, `device` this PC's secret; `debug` shows the
+   * live readings as an overlay.
+   */
+  stationWitness?: { key: string; device: string; debug?: boolean };
+  /**
+   * Unattended devices: fired when the LiveKit connection fails (bad or expired
+   * token, unreachable server). When provided, the error card shows no Retry
+   * button: nobody is there to press it, the caller recovers by itself.
+   */
+  onConnectError?: (message: string) => void;
+  /**
+   * How many other participants are in the room (0 while not connected). Lets
+   * an unattended station pick a quiet moment to reload itself.
+   */
+  onRemoteParticipantsChange?: (count: number) => void;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -311,6 +333,8 @@ interface InnerProps {
   onStationVolumeChange?:   (target: "speaker" | "media", level: number) => void;
   onStationStateReceived?:  (state: StationStateMsg) => void;
   onActiveDeviceChange?:    (kind: "audioinput" | "videoinput" | "audiooutput", deviceId: string, label?: string) => void;
+  stationWitness?: { key: string; device: string; debug?: boolean };
+  onRemoteParticipantsChange?: (count: number) => void;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -410,6 +434,8 @@ function ScreenTileInner({
   onStationVolumeChange,
   onStationStateReceived,
   onActiveDeviceChange,
+  stationWitness,
+  onRemoteParticipantsChange,
 }: InnerProps) {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
 
@@ -459,11 +485,12 @@ function ScreenTileInner({
   });
 
   // Falls back to the always-present logo if the media asset fails to load.
-  // Reset whenever the displayed media changes so a new asset gets a fresh try.
-  const [mediaError, setMediaError] = useState(false);
-  useEffect(() => {
-    setMediaError(false);
-  }, [displayedMedia?.id]);
+  // The failure is remembered per media id, so a new asset gets a fresh try
+  // (derived during render instead of being reset from an effect).
+  const [mediaErrorId, setMediaErrorId] = useState<StationMedia["id"] | null>(null);
+  const displayedMediaId = displayedMedia?.id ?? null;
+  const mediaError = displayedMediaId !== null && mediaErrorId === displayedMediaId;
+  const markMediaError = () => setMediaErrorId(displayedMediaId);
 
   const allTracks = useTracks([
     Track.Source.ScreenShare,
@@ -487,6 +514,22 @@ function ScreenTileInner({
       t.publication.source === Track.Source.Camera,
   );
   const videoTrack = screenShareTrack ?? cameraTrack;
+
+  // Station side (standard stations): while a manager's screen share fills the
+  // screen, that same manager's camera stays visible as a fixed inset, so the
+  // store still sees who is talking to them. An audio-only share publishes no
+  // ScreenShare video track, so it never gets here.
+  const stationShowsShare =
+    viewerOnly && publishNetworkStatus && !driveThruMic && !observerMode && isVideoEnabled && !!screenShareTrack;
+  const sharerCameraTrack = stationShowsShare
+    ? allTracks.find(
+        (t) =>
+          !t.participant.isLocal &&
+          !t.publication.isMuted &&
+          t.publication.source === Track.Source.Camera &&
+          t.participant.identity === screenShareTrack?.participant.identity,
+      )
+    : undefined;
 
   // Station side: the local participant's own camera track, for the fixed
   // self-view overlay — reuses the same LiveKit track already being
@@ -544,6 +587,24 @@ function ScreenTileInner({
   // (re)auth / reload). Supervisor tiles never render the fallback and never
   // fetch media either; the media library sheet fetches on its own when opened.
 
+  // Unattended station: how many others are in the room (to reload at a quiet moment).
+  useEffect(() => {
+    if (!onRemoteParticipantsChange) return;
+    const report = () =>
+      onRemoteParticipantsChange(connectionState === ConnectionState.Connected ? room.remoteParticipants.size : 0);
+    report();
+    room.on(RoomEvent.ParticipantConnected, report);
+    room.on(RoomEvent.ParticipantDisconnected, report);
+    return () => {
+      room.off(RoomEvent.ParticipantConnected, report);
+      room.off(RoomEvent.ParticipantDisconnected, report);
+    };
+  }, [room, connectionState, onRemoteParticipantsChange]);
+
+  // Manager side: what the station says about itself (page covered, speaker
+  // muted, camera covered). Not on the station itself, not for observers.
+  const witnessReport = useStationWitness(room, !publishNetworkStatus && !observerMode);
+
   // Detect if any remote participant is speaking (audio activity)
   const speakingParticipants = useSpeakingParticipants();
   const isRemoteSpeaking = speakingParticipants.some((p) => !p.isLocal);
@@ -555,6 +616,10 @@ function ScreenTileInner({
   // commanded, so the tile keeps its own defaults (voice at the `volume` prop,
   // media silent) and "commanded to zero" stays distinguishable.
   const [stationSpeakerLevel, setStationSpeakerLevel] = useState<number | null>(null);
+  // Station side: the supervisor switched the station's mic / camera off on
+  // purpose — so the witness doesn't report them as unplugged.
+  const [stationMicWanted, setStationMicWanted] = useState(true);
+  const [stationCamWanted, setStationCamWanted] = useState(true);
   const [stationMediaLevel, setStationMediaLevel] = useState<number | null>(null);
 
   // Station side: on-screen confirmation that a remote command arrived and was applied —
@@ -626,9 +691,13 @@ function ScreenTileInner({
   // effects below don't re-run (and the event listener doesn't re-subscribe)
   // on every parent render.
   const onShareStartedRef = useRef(onScreenShareStarted);
-  onShareStartedRef.current = onScreenShareStarted;
   const onShareStoppedRef = useRef(onScreenShareStopped);
-  onShareStoppedRef.current = onScreenShareStopped;
+  // Synced after every render, in an effect declared BEFORE the ones that read
+  // them (effects run in order), never during render.
+  useEffect(() => {
+    onShareStartedRef.current = onScreenShareStarted;
+    onShareStoppedRef.current = onScreenShareStopped;
+  });
 
   /**
    * Audio-only share. Browsers won't hand out display audio without also
@@ -863,11 +932,13 @@ function ScreenTileInner({
 
       switch (msg.type) {
         case "mic-control":
+          setStationMicWanted(msg.enabled);
           room.localParticipant.setMicrophoneEnabled(msg.enabled)
             .then(() => setControlToast({ text: msg.enabled ? "Mic turned on" : "Mic turned off", ok: true }))
             .catch(() => setControlToast({ text: "Mic switch failed", ok: false }));
           break;
         case "cam-control":
+          setStationCamWanted(msg.enabled);
           room.localParticipant.setCameraEnabled(msg.enabled)
             .then(() => setControlToast({ text: msg.enabled ? "Camera turned on" : "Camera turned off", ok: true }))
             .catch(() => setControlToast({ text: "Camera switch failed", ok: false }));
@@ -968,14 +1039,26 @@ function ScreenTileInner({
   // ── Supervisor-side: send commands to station when props change ───────────
   // Refs keep latest prop values so the ParticipantConnected handler (below)
   // can re-send all commands after a station reconnect without stale closures.
-  const stationMicEnabledRef  = useRef(stationMicEnabled);  stationMicEnabledRef.current  = stationMicEnabled;
-  const stationCamEnabledRef  = useRef(stationCamEnabled);  stationCamEnabledRef.current  = stationCamEnabled;
-  const stationAudioInputRef  = useRef(stationAudioInput);  stationAudioInputRef.current  = stationAudioInput;
-  const stationVideoInputRef  = useRef(stationVideoInput);  stationVideoInputRef.current  = stationVideoInput;
-  const stationAudioOutputRef = useRef(stationAudioOutput); stationAudioOutputRef.current = stationAudioOutput;
-  const stationFullscreenRef  = useRef(stationFullscreen);  stationFullscreenRef.current  = stationFullscreen;
-  const stationSpeakerVolumeRef = useRef(stationSpeakerVolume); stationSpeakerVolumeRef.current = stationSpeakerVolume;
-  const stationMediaVolumeRef   = useRef(stationMediaVolume);   stationMediaVolumeRef.current   = stationMediaVolume;
+  const stationMicEnabledRef  = useRef(stationMicEnabled);
+  const stationCamEnabledRef  = useRef(stationCamEnabled);
+  const stationAudioInputRef  = useRef(stationAudioInput);
+  const stationVideoInputRef  = useRef(stationVideoInput);
+  const stationAudioOutputRef = useRef(stationAudioOutput);
+  const stationFullscreenRef  = useRef(stationFullscreen);
+  const stationSpeakerVolumeRef = useRef(stationSpeakerVolume);
+  const stationMediaVolumeRef   = useRef(stationMediaVolume);
+  // Synced after every render (never during it); only read later, from the
+  // ParticipantConnected handler.
+  useEffect(() => {
+    stationMicEnabledRef.current = stationMicEnabled;
+    stationCamEnabledRef.current = stationCamEnabled;
+    stationAudioInputRef.current = stationAudioInput;
+    stationVideoInputRef.current = stationVideoInput;
+    stationAudioOutputRef.current = stationAudioOutput;
+    stationFullscreenRef.current = stationFullscreen;
+    stationSpeakerVolumeRef.current = stationSpeakerVolume;
+    stationMediaVolumeRef.current = stationMediaVolume;
+  });
 
   const publishControl = useCallback((msg: StationControlMsg) => {
     room.localParticipant.publishData(
@@ -1125,6 +1208,10 @@ function ScreenTileInner({
         {remoteNetworkStatus && !publishNetworkStatus && (
           <NetworkBadge status={remoteNetworkStatus} iconOnly={!isMain} />
         )}
+        {/* What the station reports about itself — supervisor side only */}
+        {connectionState === ConnectionState.Connected && (
+          <StationWitnessBadges report={witnessReport} iconOnly={!isMain} />
+        )}
       </div>
 
       {observerMode ? (
@@ -1172,7 +1259,7 @@ function ScreenTileInner({
                 <img
                   src={displayedSrc}
                   alt={displayedMedia.file_name}
-                  onError={() => setMediaError(true)}
+                  onError={markMediaError}
                   className="absolute inset-0 h-full w-full object-contain"
                 />
               ) : (
@@ -1184,7 +1271,7 @@ function ScreenTileInner({
                   muted={(stationMediaLevel ?? 0) === 0}
                   playsInline
                   preload="auto"
-                  onError={() => setMediaError(true)}
+                  onError={markMediaError}
                   onPause={(e) => {
                     // Autoplay policy bounced us after unmuting — survive muted
                     // rather than leaving a frozen frame on the store screen.
@@ -1290,6 +1377,24 @@ function ScreenTileInner({
             <VideoTrack
               trackRef={localCameraTrack}
               className="absolute inset-0 h-full w-full object-cover scale-x-[-1]"
+            />
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-neutral-800">
+              <UserCircle2 className="h-12 w-12 text-white/40" />
+              <span className="text-xs text-white/40">Camera off</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Sharing manager's camera — fixed, bottom-right, while their screen share
+          fills the station screen. Same box as the self-view; not mirrored. */}
+      {stationShowsShare && (
+        <div className="absolute bottom-2 right-2 z-20 h-48 w-72 rounded-lg overflow-hidden ring-2 ring-white/30 shadow-xl bg-neutral-800 pointer-events-none">
+          {sharerCameraTrack ? (
+            <VideoTrack
+              trackRef={sharerCameraTrack}
+              className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-neutral-800">
@@ -1572,6 +1677,20 @@ function ScreenTileInner({
       {/* Network status publisher — renders null, sends data-channel heartbeats */}
       {publishNetworkStatus && <NetworkStatusPublisher />}
 
+      {/* Station witness — records and reports page / speaker / camera state.
+          Standard stations on the secret-link page only; renders nothing
+          (or the ?debug=1 overlay). */}
+      {stationWitness && publishNetworkStatus && !driveThruMic && (
+        <StationWitnessProbe
+          linkKey={stationWitness.key}
+          device={stationWitness.device}
+          debug={stationWitness.debug}
+          speakerMuted={!isAudioEnabled || (stationSpeakerLevel ?? volume) <= 0}
+          micWanted={myMicEnabled && stationMicWanted}
+          cameraWanted={myCamEnabled && stationCamWanted}
+        />
+      )}
+
       {/* Media library trigger — bottom-right, sitting just above the station
           device-picker (sliders) button, supervisor-only. */}
       {!viewerOnly && storeId && stationNumber !== undefined && (
@@ -1737,6 +1856,9 @@ export function ScreenTile({
   onStationStateReceived,
   onActiveDeviceChange,
   usage,
+  stationWitness,
+  onConnectError,
+  onRemoteParticipantsChange,
 }: ScreenTileProps) {
   // Hooks must run unconditionally on every render (rules of hooks) — the
   // token/serverUrl guard below only affects what gets returned, not which
@@ -1825,7 +1947,8 @@ export function ScreenTile({
         variant="error"
         title="Connection failed"
         subtitle={connectError}
-        onRetry={handleRetry}
+        // Unattended (onConnectError): no button, the caller recovers by itself.
+        onRetry={onConnectError ? undefined : handleRetry}
         onClick={onClick}
         className={className}
       />
@@ -1842,7 +1965,11 @@ export function ScreenTile({
       video={false}
       options={roomOptions}
       style={{ display: "contents" }}
-      onError={(err) => setConnectError(err.message || "Unable to connect to the station stream.")}
+      onError={(err) => {
+        const message = err.message || "Unable to connect to the station stream.";
+        setConnectError(message);
+        onConnectError?.(message);
+      }}
     >
       {usage && <UsageProbe {...usage} room={_roomName} />}
       {usage && <UsageDebugSender />}
@@ -1898,6 +2025,8 @@ export function ScreenTile({
         onStationVolumeChange={onStationVolumeChange}
         onStationStateReceived={onStationStateReceived}
         onActiveDeviceChange={onActiveDeviceChange}
+        stationWitness={stationWitness}
+        onRemoteParticipantsChange={onRemoteParticipantsChange}
       />
     </LiveKitRoom>
   );
