@@ -10,6 +10,7 @@ import {
   Grid3x3,
   FileBarChart,
   Lock,
+  MessageSquare,
   Plus,
   RefreshCw,
   Store,
@@ -31,6 +32,8 @@ import {
   canEvaluateCleaning,
   canReopenCleaningEvaluation,
   canManageCleaningSettings,
+  canReadCleaningFeedback,
+  canWriteCleaningFeedback,
   type CleaningTabId,
 } from "@/lib/auth/cleaning-access";
 import { cleaningService, CleaningError } from "@/lib/api/services/cleaning.service";
@@ -38,10 +41,16 @@ import type {
   ChartCell,
   ChartVerdict,
   ChartLockReason,
+  CompleteTaskPayload,
   EvaluationGrid as Grid,
-  DueStatus,
   PeriodType,
 } from "@/types/cleaning.types";
+import {
+  countByStatus,
+  matchesStatusFilter,
+  type DueStatusFilter,
+} from "@/lib/cleaning/status";
+import { useFeedbackUnreadCount } from "@/lib/hooks/use-cleaning-feedback";
 import {
   DueList,
   TasksList,
@@ -50,6 +59,7 @@ import {
   ReportsView,
   MyStoreResults,
   CleaningErrorState,
+  FeedbackTab,
   StorePicker,
   PeriodPicker,
   DueSkeleton,
@@ -65,22 +75,52 @@ interface TabLinkContext {
   dueTaskId: number | null;
 }
 
+/** A graded task to show in the Evaluation tab (Due list → "View in Evaluation"). */
+interface EvaluationFocus {
+  storeId: number;
+  taskId: number;
+  periodType: PeriodType;
+  periodKey: string;
+}
+
+/** What a tab can ask of the page around it. */
+interface TabNav {
+  /** Undefined when this user has no Evaluation tab to open. */
+  openEvaluation?: (focus: EvaluationFocus) => void;
+  evaluationFocus: EvaluationFocus | null;
+  clearEvaluationFocus: () => void;
+}
+
 const TAB_DEFS: {
   id: CleaningTabId;
   labelKey: string;
   icon: LucideIcon;
-  render: (link: TabLinkContext) => React.ReactNode;
+  render: (link: TabLinkContext, nav: TabNav) => React.ReactNode;
 }[] = [
   {
     id: "due",
     labelKey: "due",
     icon: CalendarDays,
-    render: (link) => <DueTab initialDate={link.dueDate} highlightTaskId={link.dueTaskId} />,
+    render: (link, nav) => (
+      <DueTab
+        initialDate={link.dueDate}
+        highlightTaskId={link.dueTaskId}
+        onOpenEvaluation={nav.openEvaluation}
+      />
+    ),
   },
   { id: "tasks", labelKey: "tasks", icon: ClipboardList, render: () => <TasksTab /> },
-  { id: "evaluation", labelKey: "evaluation", icon: Grid3x3, render: () => <EvaluationTab /> },
+  {
+    id: "evaluation",
+    labelKey: "evaluation",
+    icon: Grid3x3,
+    render: (_link, nav) => (
+      <EvaluationTab focus={nav.evaluationFocus} onFocusHandled={nav.clearEvaluationFocus} />
+    ),
+  },
   { id: "reports", labelKey: "reports", icon: FileBarChart, render: () => <ReportsTab /> },
   { id: "my-store", labelKey: "myStore", icon: Store, render: () => <MyStoreResults /> },
+  { id: "feedback", labelKey: "feedback", icon: MessageSquare, render: () => <FeedbackTab /> },
 ];
 
 export default function CleaningChartPage() {
@@ -107,18 +147,49 @@ function CleaningChartScreen() {
     };
   });
   const { selectedStore } = useSelectedStoreStore();
-  const { overviewStores, canAccessRoute, hasAnyRole } = useAuthStore();
+  const { overviewStores, canAccessRoute, hasAnyRole, hasAuthRule, authRules } = useAuthStore();
   const effectiveStoreId = selectedStore?.id ?? overviewStores?.[0]?.id;
 
+  // `authRules` is in the deps on purpose: the rules arrive after the page
+  // mounts, and the (stable) store functions alone would not re-run this.
   const visibleTabs = useMemo(
     () =>
       TAB_DEFS.filter((tab) =>
-        canAccessCleaningTab(tab.id, { canAccessRoute, hasAnyRole }, effectiveStoreId)
+        canAccessCleaningTab(tab.id, { canAccessRoute, hasAnyRole, hasAuthRule }, effectiveStoreId)
       ),
-    [canAccessRoute, hasAnyRole, effectiveStoreId]
+    [canAccessRoute, hasAnyRole, hasAuthRule, authRules, effectiveStoreId]
+  );
+
+  // Unread feedback for the dashboard's selected store - drawn on the Feedback
+  // tab's label, so a manager sees it without opening the tab. Only asked for
+  // someone who can read feedback (no 403 on every page open just for a badge).
+  const feedbackStoreId = effectiveStoreId != null ? Number(effectiveStoreId) : null;
+  const showsFeedbackTab = visibleTabs.some((tab) => tab.id === "feedback");
+  const feedbackUnread = useFeedbackUnreadCount(
+    feedbackStoreId != null && Number.isFinite(feedbackStoreId) ? feedbackStoreId : null,
+    showsFeedbackTab &&
+      canReadCleaningFeedback({ canAccessRoute, hasAnyRole }, effectiveStoreId)
   );
 
   const [activeTab, setActiveTab] = useState<CleaningTabId>(link.tab ?? "due");
+
+  // Due list → Evaluation: the verdict a row just got lives in ONE period
+  // (daily/hourly tasks per day, weekly/monthly per week), so the link carries
+  // that period with it. Asking for the grid here, before the tab mounts, makes
+  // the Evaluation tab open straight on it instead of on whatever it showed last.
+  const [evaluationFocus, setEvaluationFocus] = useState<EvaluationFocus | null>(null);
+  const clearEvaluationFocus = useCallback(() => setEvaluationFocus(null), []);
+  const canOpenEvaluation = visibleTabs.some((tab) => tab.id === "evaluation");
+  const openEvaluation = useCallback((focus: EvaluationFocus) => {
+    void useCleaningStore.getState().fetchGrid(focus.periodType, focus.periodKey);
+    setEvaluationFocus(focus);
+    setActiveTab("evaluation");
+  }, []);
+  const tabNav: TabNav = {
+    openEvaluation: canOpenEvaluation ? openEvaluation : undefined,
+    evaluationFocus,
+    clearEvaluationFocus,
+  };
 
   // If the active tab becomes hidden (e.g. permissions load after mount, or the
   // selected store changes what's scoped-accessible), fall back to the first
@@ -176,6 +247,14 @@ function CleaningChartScreen() {
                 <TabsTrigger key={tab.id} value={tab.id} className="gap-2 whitespace-nowrap">
                   <tab.icon className="h-4 w-4" />
                   <span>{t(`tabs.${tab.labelKey}`)}</span>
+                  {tab.id === "feedback" && feedbackUnread > 0 && (
+                    <span
+                      className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground"
+                      aria-label={t("feedback.inbox.unreadCount", { count: feedbackUnread })}
+                    >
+                      {feedbackUnread}
+                    </span>
+                  )}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -183,7 +262,7 @@ function CleaningChartScreen() {
 
           {visibleTabs.map((tab) => (
             <TabsContent key={tab.id} value={tab.id} className="mt-4">
-              {tab.render(link)}
+              {tab.render(link, tabNav)}
             </TabsContent>
           ))}
         </Tabs>
@@ -196,24 +275,32 @@ function CleaningChartScreen() {
 function DueTab({
   initialDate = null,
   highlightTaskId = null,
+  onOpenEvaluation,
 }: {
   initialDate?: string | null;
   highlightTaskId?: number | null;
+  onOpenEvaluation?: (focus: EvaluationFocus) => void;
 } = {}) {
   const t = useTranslations("cleaningChart");
   // Same store list the sidebar's own switcher uses (overviewStores, loaded once
   // at login from /auth/general-overview) — already scoped to whatever stores
   // THIS user can access (e.g. a store manager's 2 assigned stores), unlike
   // storeService.getStores() which lists every company store regardless of role.
-  const { overviewStores, canAccessRoute } = useAuthStore();
+  const { overviewStores, canAccessRoute, hasAuthRule } = useAuthStore();
   const { selectedStore } = useSelectedStoreStore();
   const { dueData, dueLoading, dueError, fetchDue, setChartCell } = useCleaningStore();
 
   const [store, setStore] = useState<StoreOption | null>(null);
   const [date, setDate] = useState<string>(initialDate ?? todayIso());
-  const [status, setStatus] = useState<"all" | DueStatus>("all");
+  // `done_late` is done, so the "Done" filter includes it (shown with an amber
+  // "late" mark in the row) — four filters, not five.
+  const [status, setStatus] = useState<DueStatusFilter>("all");
 
   const canEvaluate = canEvaluateCleaning({ canAccessRoute });
+  // Auditors can send a message about a task straight from its row.
+  const canSendFeedback = store
+    ? canWriteCleaningFeedback({ canAccessRoute, hasAuthRule }, String(store.id))
+    : false;
 
   /**
    * A chart verdict belongs to a PERIOD, and which period is right depends on
@@ -279,11 +366,7 @@ function DueTab({
   // list — otherwise the lock from a moment ago survives the completion that
   // just cleared it.
   const completeTaskAndRefreshLock = useCallback(
-    async (
-      storeId: number,
-      taskId: number,
-      payload: { date: string; employeeIds: number[]; note?: string; photos?: File[] }
-    ) => {
+    async (storeId: number, taskId: number, payload: CompleteTaskPayload) => {
       await useCleaningStore.getState().completeTask(storeId, taskId, payload);
       await loadDueGrids();
     },
@@ -316,6 +399,24 @@ function DueTab({
     },
     [usesDatePeriod, weekForDate, date, setChartCell, loadDueGrids, t]
   );
+
+  /** Opens the Evaluation tab on the very period this row's verdict lives in. */
+  const openEvaluationFor = useMemo(() => {
+    if (!onOpenEvaluation || !store) return undefined;
+    return (taskId: number) => {
+      const byDate = usesDatePeriod(taskId);
+      if (!byDate && !weekForDate) {
+        toast.error(t("due.toasts.noPeriodForWeek"));
+        return;
+      }
+      onOpenEvaluation({
+        storeId: store.id,
+        taskId,
+        periodType: byDate ? "date" : "week",
+        periodKey: byDate ? date : weekForDate!.key,
+      });
+    };
+  }, [onOpenEvaluation, store, usesDatePeriod, weekForDate, date, t]);
 
   /** Reads each task from whichever grid actually holds its verdict. */
   const cellsForThisStore = useMemo(() => {
@@ -365,13 +466,10 @@ function DueTab({
   );
 
   const allItems = dueData?.items ?? [];
-  const counts = useMemo(() => {
-    const c = { all: allItems.length, pending: 0, done: 0, overdue: 0 };
-    for (const it of allItems) c[it.status]++;
-    return c;
-  }, [allItems]);
+  const counts = useMemo(() => countByStatus(allItems), [allItems]);
+
   const visibleItems = useMemo(
-    () => (status === "all" ? allItems : allItems.filter((i) => i.status === status)),
+    () => (status === "all" ? allItems : allItems.filter((i) => matchesStatusFilter(i.status, status))),
     [allItems, status]
   );
 
@@ -397,7 +495,7 @@ function DueTab({
     if (store) fetchDue(store.id, date);
   }, [store, date, fetchDue]);
 
-  const STATUS_TABS: { key: "all" | DueStatus; labelKey: string }[] = [
+  const STATUS_TABS: { key: DueStatusFilter; labelKey: string }[] = [
     { key: "all", labelKey: "statusAll" },
     { key: "pending", labelKey: "statusPending" },
     { key: "done", labelKey: "statusDone" },
@@ -480,8 +578,11 @@ function DueTab({
               canEvaluate={canEvaluate}
               onEvaluate={evaluateForTask}
               evaluatedVerdicts={evaluatedVerdicts}
+              onOpenEvaluation={openEvaluationFor}
               lockedTaskReasons={lockedTaskReasons}
               highlightTaskId={date === initialDate ? highlightTaskId : null}
+              canSendFeedback={canSendFeedback}
+              storeName={store.name}
             />
           )}
         </>
@@ -524,7 +625,14 @@ function TasksTab() {
 }
 
 /* ── Evaluation ── */
-function EvaluationTab() {
+function EvaluationTab({
+  focus = null,
+  onFocusHandled,
+}: {
+  /** Set when the auditor came from a Due row's "View in Evaluation" link. */
+  focus?: EvaluationFocus | null;
+  onFocusHandled?: () => void;
+} = {}) {
   const t = useTranslations("cleaningChart");
   const { canAccessRoute } = useAuthStore();
   const canReopen = canReopenCleaningEvaluation({ canAccessRoute });
@@ -548,6 +656,7 @@ function EvaluationTab() {
     finalizeStore,
     reopenStore,
   } = useCleaningEvaluation();
+  const refreshGrid = useCleaningStore((s) => s.refreshGrid);
 
   // Radix unmounts inactive tab content, so this remounts every time the
   // Evaluation tab is opened — but the shared store still holds a grid and
@@ -559,13 +668,29 @@ function EvaluationTab() {
   useEffect(() => {
     if (refreshedOnOpen.current || !periodKey) return;
     refreshedOnOpen.current = true;
+    // Coming from a Due row, the page already asked for that period's grid.
+    if (focus) return;
     void fetchGrid(periodType, periodKey);
-  }, [periodType, periodKey, fetchGrid]);
+  }, [periodType, periodKey, fetchGrid, focus]);
 
-  if (gridLoading && !grid) return <EvaluationSkeleton />;
-  if (gridError && !grid)
+  // The link's period is asked for before this tab mounts, but until that
+  // answer lands the store still holds the previous period's grid — drawing it
+  // (and scrolling inside it) would show the wrong days. Wait for the match.
+  const focusReady =
+    focus != null &&
+    !gridLoading &&
+    grid != null &&
+    periodType === focus.periodType &&
+    periodKey === focus.periodKey;
+  const waitingForFocus = focus != null && !focusReady && !gridError;
+
+  if ((gridLoading && !grid) || waitingForFocus) return <EvaluationSkeleton />;
+  if (gridError && (!grid || focus))
     return (
-      <CleaningErrorState error={gridError} onRetry={() => fetchGrid(periodType, periodKey)} />
+      <CleaningErrorState
+        error={gridError}
+        onRetry={() => fetchGrid(focus?.periodType ?? periodType, focus?.periodKey ?? periodKey)}
+      />
     );
   if (!grid)
     return (
@@ -599,7 +724,10 @@ function EvaluationTab() {
       onCopyAllocation={copyAllocation}
       onRemoveAllocations={removeAllocations}
       onRefetchGrid={() => fetchGrid(periodType, periodKey)}
+      onRefreshGrid={() => refreshGrid(periodType, periodKey)}
       canManageSettings={canManageSettings}
+      focusCell={focusReady && focus ? { storeId: focus.storeId, taskId: focus.taskId } : null}
+      onFocusHandled={onFocusHandled}
     />
   );
 }

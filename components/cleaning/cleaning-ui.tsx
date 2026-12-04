@@ -1,15 +1,14 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- lightbox image is served via the
-   same-origin /cleaning-storage proxy; next/image remote config is unnecessary. */
-
-import { useState } from "react";
 import { useTranslations } from "next-intl";
-import Image from "next/image";
-import { X, ZoomIn } from "lucide-react";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { mediaFromPhotos, resolvePhotoUrl } from "@/lib/cleaning/media";
 import type { DueStatus, ItemValue, ChartVerdict } from "@/types/cleaning.types";
+import { MediaThumbs } from "./media-thumbs";
+
+// Kept as a named export of this module — it moved to `lib/cleaning/media` so
+// the media components can share it without a circular import.
+export { resolvePhotoUrl };
 
 /** Shared table cell border — matches across Evaluation and Reports. */
 export const cellBorder = "border-e border-border/70";
@@ -31,27 +30,14 @@ export function formatDate(value: string | null | undefined): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-/*
- * Resolve a photo path from the API into a loadable URL.
- * Relative `/storage/...` paths are routed through the same-origin
- * `/cleaning-storage/...` rewrite (see next.config.ts) so they stay same-origin.
- */
-export function resolvePhotoUrl(path: string): string {
-  if (!path) return path;
-  if (/^https?:\/\//i.test(path)) return path;
-  const normalized = path.startsWith("/") ? path : `/${path}`;
-  // `/storage/cleaning/x.jpg` → `/cleaning-storage/cleaning/x.jpg`
-  if (normalized.startsWith("/storage/")) {
-    return normalized.replace(/^\/storage\//, "/cleaning-storage/");
-  }
-  return `/cleaning-storage${normalized}`;
-}
-
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Shared accent tokens — same recipe as components/maintenance-tickets/     */
-/*  status-accent.ts: a small solid colour bar + coloured text, no filled     */
-/*  background. Keeps the UI low on saturated colour ("less colors") while    */
-/*  still reading clearly at a glance.                                       */
+/*  status-accent.ts: a small solid colour bar beside the label, no filled    */
+/*  background. Calm on purpose (user-requested 2026-12-04, "a lot of colors"):*/
+/*  the BAR carries the colour; the TEXT stays neutral and turns red only      */
+/*  where something is actually wrong (overdue, fail). The normal waiting      */
+/*  state ("pending") has no colour at all, so a long list isn't a wall of     */
+/*  yellow and the few rows that need attention stand out.                    */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 export interface CleaningAccent {
@@ -62,9 +48,13 @@ export interface CleaningAccent {
 }
 
 const DUE_STATUS_ACCENT: Record<DueStatus, CleaningAccent> = {
-  pending: { bar: "bg-yellow-500", text: "text-yellow-700 dark:text-yellow-400" },
-  done: { bar: "bg-green-500", text: "text-green-700 dark:text-green-400" },
-  overdue: { bar: "bg-red-500", text: "text-red-700 dark:text-red-400" },
+  // The normal waiting state — nothing to signal, so no colour.
+  pending: { bar: "bg-muted-foreground/50", text: "text-muted-foreground" },
+  done: { bar: "bg-green-500", text: "text-foreground" },
+  // Done, just after the deadline: the store cleaned, so an amber bar — never
+  // red, which would tell them they lost something they did not.
+  done_late: { bar: "bg-amber-500", text: "text-foreground" },
+  overdue: { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" },
 };
 /** Small accent-bar + text badge, matching the Maintenance Tickets status pill. */
 export function AccentBadge({
@@ -98,10 +88,11 @@ export function StatusPill({ status }: { status: DueStatus }) {
 
 /* ── Evaluation / report value accents (Pass · Fail · Auto · N/A · Empty) ── */
 export const VALUE_ACCENT: Record<ItemValue, CleaningAccent> = {
-  pass: { bar: "bg-green-500", text: "text-green-700 dark:text-green-400" },
-  fail: { bar: "bg-red-500", text: "text-red-700 dark:text-red-400" },
+  pass: { bar: "bg-green-500", text: "text-foreground" },
+  fail: { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" },
   auto_fail: { bar: "bg-foreground/70", text: "text-foreground" },
-  not_applicable: { bar: "bg-blue-400", text: "text-blue-700 dark:text-blue-400" },
+  // "Doesn't apply" is not an outcome — grey, not a third colour.
+  not_applicable: { bar: "bg-muted-foreground/50", text: "text-muted-foreground" },
   empty: { bar: "bg-muted-foreground/40", text: "text-muted-foreground" },
 };
 /** Chart verdicts reuse the item accents minus `auto_fail` — the backend
@@ -268,86 +259,11 @@ export function ScoreOrDash({
 }
 
 /**
- * Full-screen image lightbox — built on the real Dialog primitive (not a
- * hand-rolled overlay) so it nests correctly inside a Sheet's own dismissable
- * layer stack (matches the pattern used by the inventory item-detail sheet).
+ * Legacy thumbnails for a bare URL list (`photos[]`). New screens should render
+ * `media[]` with `MediaThumbs` directly — it knows about video, processing and
+ * archived files. This wrapper just adapts an older URL-only source to it.
  */
-export function ImageLightbox({
-  src,
-  alt,
-  open,
-  onOpenChange,
-}: {
-  src: string;
-  alt: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className="w-fit max-w-none border-0 bg-transparent p-0 shadow-none sm:max-w-none"
-      >
-        <DialogTitle className="sr-only">{alt}</DialogTitle>
-        <DialogClose className="absolute -top-11 end-0 rounded-full bg-white/20 p-1.5 text-white transition-colors hover:bg-white/30">
-          <X className="h-5 w-5" />
-          <span className="sr-only">Close</span>
-        </DialogClose>
-        <img
-          src={src}
-          alt={alt}
-          className="max-h-[85vh] max-w-[85vw] rounded-2xl object-contain shadow-2xl"
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/* ── Photo thumbnails (click to open the lightbox, like the inventory item sheet) ── */
 export function PhotoThumbs({ photos }: { photos: string[] }) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   if (!photos?.length) return null;
-
-  const active = activeIndex != null ? photos[activeIndex] : null;
-
-  return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        {photos.map((p, i) => {
-          const url = resolvePhotoUrl(p);
-          return (
-            <button
-              key={`${p}-${i}`}
-              type="button"
-              onClick={() => setActiveIndex(i)}
-              className="group relative h-16 w-16 overflow-hidden rounded-md border bg-muted"
-            >
-              {/* unoptimized: photos come from an external storage origin */}
-              <Image
-                src={url}
-                alt={`Photo ${i + 1}`}
-                fill
-                unoptimized
-                sizes="64px"
-                className="object-cover"
-              />
-              <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-colors group-hover:bg-black/40 group-hover:opacity-100">
-                <ZoomIn className="h-4 w-4 text-white" />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {active && (
-        <ImageLightbox
-          src={resolvePhotoUrl(active)}
-          alt="Task photo"
-          open={activeIndex != null}
-          onOpenChange={(o) => !o && setActiveIndex(null)}
-        />
-      )}
-    </>
-  );
+  return <MediaThumbs media={mediaFromPhotos(photos)} />;
 }

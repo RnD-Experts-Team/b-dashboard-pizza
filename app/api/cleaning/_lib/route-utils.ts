@@ -239,37 +239,111 @@ function mapCatch(error: unknown): NextResponse {
   );
 }
 
+/** Turn an upstream Response into the module's standard NextResponse. */
+async function toNextResponse(response: Response): Promise<NextResponse> {
+  const text = await response.text();
+  if (response.ok) {
+    // validate JSON (empty body → wrap as {data:null})
+    if (!text.trim()) {
+      return new NextResponse(JSON.stringify({ data: null }), {
+        status: response.status,
+        headers: JSON_HEADERS,
+      });
+    }
+    try {
+      JSON.parse(text);
+    } catch {
+      return errorResponse("UPSTREAM_ERROR", "Upstream returned invalid JSON.", 502);
+    }
+    return new NextResponse(text, {
+      status: response.status,
+      headers: JSON_HEADERS,
+    });
+  }
+  return mapUpstreamError(response.status, text);
+}
+
 /**
  * Forward a request to the cleaning backend and return a JSON NextResponse.
  * Passes through successful bodies verbatim; maps errors to the standard shape.
  */
 export async function forwardJson(
   targetUrl: string,
-  init: RequestInit
+  init: RequestInit,
+  /** `retries: 0` for a write that is NOT idempotent (it would be done twice by
+   *  a retry that follows a 5xx arriving after the upstream already saved it). */
+  options?: { retries?: number }
 ): Promise<NextResponse> {
   try {
-    const response = await fetchWithRetry(targetUrl, init);
-    const text = await response.text();
-    if (response.ok) {
-      // validate JSON (empty body → wrap as {data:null})
-      if (!text.trim()) {
-        return new NextResponse(JSON.stringify({ data: null }), {
-          status: response.status,
-          headers: JSON_HEADERS,
-        });
-      }
-      try {
-        JSON.parse(text);
-      } catch {
-        return errorResponse("UPSTREAM_ERROR", "Upstream returned invalid JSON.", 502);
-      }
-      return new NextResponse(text, {
-        status: response.status,
-        headers: JSON_HEADERS,
-      });
-    }
-    return mapUpstreamError(response.status, text);
+    const response = await fetchWithRetry(
+      targetUrl,
+      init,
+      UPSTREAM_TIMEOUT_MS,
+      options?.retries ?? MAX_RETRIES
+    );
+    return await toNextResponse(response);
   } catch (error) {
+    return mapCatch(error);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  Large uploads (proof photos + videos, up to ~200 MB)                      */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/** A 200 MB video over a slow link takes minutes — far past the 15 s JSON cap. */
+export const UPLOAD_TIMEOUT_MS = Number(process.env.QA_UPLOAD_TIMEOUT_MS) || 10 * 60_000;
+
+/**
+ * Stream a multipart upload straight through to the cleaning backend.
+ *
+ * Unlike `request.formData()` + rebuilding the form, this never holds the file
+ * in this server's memory (a 180 MB video would otherwise sit in it twice), and
+ * the browser's own `Content-Type` — boundary included — is forwarded as is.
+ *
+ * Deliberately NOT retried: a retry would have to re-send hundreds of MB, and a
+ * "5xx" that arrives after the upstream already stored the file would store it
+ * a second time. A failed upload surfaces to the user, who can try again.
+ *
+ * If the browser gives up (closes the dialog, loses connection) the abort
+ * propagates, so the upstream isn't left reading a body that will never end.
+ */
+export async function forwardUpload(
+  targetUrl: string,
+  request: NextRequest
+): Promise<NextResponse> {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!request.body || !/^multipart\/form-data/i.test(contentType)) {
+    return errorResponse("INVALID_PARAM", "Expected a multipart/form-data upload.", 400);
+  }
+
+  const headers = new Headers(getHeaders(request));
+  headers.set("Content-Type", contentType);
+  const contentLength = request.headers.get("content-length");
+  // Lets the upstream (PHP behind a proxy) see an ordinary sized request rather
+  // than a chunked one, which many setups refuse or buffer badly.
+  if (contentLength) headers.set("Content-Length", contentLength);
+
+  try {
+    const response = await fetch(targetUrl, {
+      method: "POST",
+      headers,
+      body: request.body,
+      // Required by Node's fetch whenever the body is a stream.
+      duplex: "half",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)]),
+    } as RequestInit & { duplex: "half" });
+    return await toNextResponse(response);
+  } catch (error) {
+    // `mapCatch` would say the API "did not respond within 15s" — wrong for an
+    // upload that was allowed ten minutes.
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return errorResponse(
+        "TIMEOUT",
+        "The upload took too long and was stopped. Try a shorter video or a faster connection.",
+        504
+      );
+    }
     return mapCatch(error);
   }
 }

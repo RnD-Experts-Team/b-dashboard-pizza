@@ -1,13 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Camera, Check, Database, Paperclip, PenLine, Sparkles, User } from "lucide-react";
+import { Camera, Check, Clock, Database, Paperclip, PenLine, Sparkles, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AccentBadge, StatusPill } from "@/components/cleaning/cleaning-ui";
 import { getValueDisplay } from "@/components/due-keys/due-key-value-format";
 import { formatDateOnly, formatWireDateTime } from "@/lib/utils/date-display";
 import type { DatedEmployeeDebrief } from "@/lib/manager-hub/employee-debriefs";
 import type { MissingEntry } from "@/lib/manager-hub/missing";
+import { isDoneStatus } from "@/lib/cleaning/status";
 import type { DueItem } from "@/types/cleaning.types";
 import type { DueKeyItem } from "@/types/due-key.types";
 import { HubRow, Meta, TONE_BAR, TONE_TEXT, TypePill, type Tone } from "./hub-ui";
@@ -39,7 +40,8 @@ export function debriefTone(item: DueKeyItem, missed: boolean): Tone {
 }
 
 export function taskTone(item: DueItem, missed: boolean): Tone {
-  if (item.status === "done") return "good";
+  // `done_late` is done too — the store cleaned, so it asks for no attention.
+  if (isDoneStatus(item.status)) return "good";
   if (item.status === "overdue" || missed) return "bad";
   return "warn";
 }
@@ -59,10 +61,12 @@ export function DebriefStatusBadge({ item, missed = false }: { item: DueKeyItem;
 export function TaskStatusBadge({ item, missed = false }: { item: DueItem; missed?: boolean }) {
   const t = useTranslations("managerHub.status");
   const tStatus = useTranslations("cleaningChart.status");
-  if (missed && item.status !== "done") {
+  if (missed && !isDoneStatus(item.status)) {
     return <AccentBadge accent={{ bar: TONE_BAR.bad, text: TONE_TEXT.bad }} label={t("missed")} />;
   }
   // StatusPill paints "done" green; the hub keeps done neutral (red/yellow only).
+  // `done_late` deliberately falls through to StatusPill: its amber "Done late"
+  // pill is the one place the hub says the deadline was missed.
   if (item.status === "done") {
     return <AccentBadge accent={{ bar: TONE_BAR.good, text: TONE_TEXT.good }} label={tStatus("done")} />;
   }
@@ -158,7 +162,7 @@ export function TaskRow({
 }) {
   const t = useTranslations("managerHub");
   const tFreq = useTranslations("cleaningChart.frequency");
-  const done = item.status === "done";
+  const done = isDoneStatus(item.status);
   return (
     <HubRow
       tone={taskTone(item, missed)}
@@ -170,6 +174,12 @@ export function TaskRow({
         <>
           <Meta>{tFreq(item.frequency)}</Meta>
           <Meta className="tabular-nums">{formatPeriod(item.period)}</Meta>
+          {item.dueTime && item.frequency !== "hourly" && !done && (
+            <Meta className="tabular-nums">
+              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {item.dueTime}
+            </Meta>
+          )}
           {item.photoRequired && !done && (
             <Meta>
               <Camera className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -186,7 +196,7 @@ export function TaskRow({
           {item.hasPhoto && (
             <Meta>
               <Camera className="h-3 w-3 shrink-0" aria-hidden="true" />
-              {item.photos.length || 1}
+              {item.media.length || 1}
             </Meta>
           )}
         </>

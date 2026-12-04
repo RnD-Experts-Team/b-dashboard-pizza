@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Loader2, Settings } from "lucide-react";
@@ -14,78 +14,92 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cleaningService, CleaningError } from "@/lib/api/services/cleaning.service";
-import { formatScorePct } from "./cleaning-ui";
-import type { ChartCompletionRule, CleaningSettings } from "@/types/cleaning.types";
+import { useAuthStore } from "@/lib/auth/auth.store";
+import { canViewCleaningMediaUsage } from "@/lib/auth/cleaning-access";
+import {
+  API_KEY_OF,
+  buildSettingsPayload,
+  changedFields,
+  draftFromSettings,
+  sectionsWith,
+  validateDraft,
+  type SettingsDraft,
+  type SettingsSection,
+} from "@/lib/cleaning/settings-draft";
+import { useCleaningStore } from "@/lib/store/cleaning.store";
+import type { CleaningSettings } from "@/types/cleaning.types";
+import { DeadlinesSection } from "./settings/deadlines-section";
+import { MediaSection } from "./settings/media-section";
+import { ScoringSection } from "./settings/scoring-section";
+import type { SectionProps } from "./settings/settings-types";
+import { StorageSection } from "./settings/storage-section";
+
+const SECTIONS: SettingsSection[] = ["scoring", "media", "storage", "deadlines"];
 
 /**
- * Purely illustrative numbers for the live example below — never used to
- * score a real evaluation, chosen unequal on purpose so moving the slider
- * visibly changes the example.
- */
-const EXAMPLE_ITEM_SCORE = 85;
-const EXAMPLE_CHART_SCORE = 60;
-
-/**
+ * Cleaning settings — scoring, proof media, storage retention and deadlines —
+ * as four tabs over ONE draft with ONE Save (Dec 2026 guide §6).
+ *
  * Gated by the "cleaning specialist" permission (visibility controlled by the
  * caller via `canManageCleaningSettings`) — confirmed against the live
- * permission registry, not Super Admin only as the migration guide's prose
- * implied.
+ * permission registry, not Super Admin only.
  *
- * The backend still supports a legacy "excel" formula (guide §9), but this
- * dialog deliberately only ever offers/saves "average" — there's no product
- * reason to let anyone switch back to the pre-migration formula from here.
- * If `GET /settings` ever returns "excel" (e.g. set some other way), saving
- * from this dialog corrects it back to "average".
- *
- * `items_share`/`chart_share` are edited as ONE slider rather than two number
- * inputs — moving it always derives the other side so an unbalanced pair
- * (e.g. a `60`/`60` typo) can never be expressed client-side, matching the
- * guide's own suggestion (§9). The server's exact-100 check (422 otherwise)
- * still applies as a backstop, not the only guard.
+ *  - Save sends only what changed (the scoring block as one unit, since the two
+ *    shares must go together); the pure rules live in `lib/cleaning/settings-draft`.
+ *  - Mistakes the server would refuse (archive < 1 day, deleting a preview
+ *    before the file is archived…) are caught here first, and any 422 it still
+ *    sends is shown under the right field.
+ *  - A saved change is pushed into the shared cleaning store, so the task form
+ *    and the upload picker see the new limits without a refetch.
+ *  - The legacy "excel" score formula is never offered; if the server still
+ *    reports it, the next save corrects it to "average".
  */
 export function CleaningSettingsDialog() {
   const t = useTranslations("cleaningChart.settingsDialog");
+  const tErrors = useTranslations("cleaningChart.settingsDialog.errors");
+  const { canAccessRoute } = useAuthStore();
+  const shareSettings = useCleaningStore((s) => s.setSettings);
+  const canSeeUsage = canViewCleaningMediaUsage({ canAccessRoute });
+
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<SettingsSection>("scoring");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<CleaningError | null>(null);
   const [settings, setSettings] = useState<CleaningSettings | null>(null);
-  const [itemsShare, setItemsShare] = useState(50);
-  const [requiresCompletion, setRequiresCompletion] = useState(true);
-  const [completionRule, setCompletionRule] = useState<ChartCompletionRule>("any");
-  const [completionThreshold, setCompletionThreshold] = useState("100");
+  const [draft, setDraft] = useState<SettingsDraft | null>(null);
+  const [serverErrors, setServerErrors] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+
+  // Bumped by "Try again" to ask once more without closing the dialog.
+  const [loadKey, setLoadKey] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    // Start from nothing every time (open or retry). A draft left from the last
+    // visit would otherwise be shown — edits and all — and then silently
+    // replaced when the fresh answer lands, and a failed refresh would leave
+    // the old values on screen looking current.
+    setSettings(null);
+    setDraft(null);
+    setTab("scoring");
     setLoading(true);
     setError(null);
+    setServerErrors({});
     cleaningService
       .getSettings()
       .then((s) => {
         if (cancelled) return;
         setSettings(s);
-        // Belt-and-suspenders: `transformSettings` already guarantees a
-        // finite number, but never let a slider render `NaN` either way.
-        setItemsShare(Number.isFinite(s.itemsShare) ? s.itemsShare : 50);
-        setRequiresCompletion(s.chartRequiresCompletion);
-        setCompletionRule(s.completionRule);
-        setCompletionThreshold(String(s.completionThreshold));
+        setDraft(draftFromSettings(s));
+        shareSettings(s);
       })
       .catch((err) => {
-        if (!cancelled && err instanceof CleaningError) setError(err);
+        // Whatever went wrong, say so — an empty dialog explains nothing.
+        if (!cancelled) setError(err instanceof CleaningError ? err : new CleaningError("", "UNKNOWN"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -93,194 +107,147 @@ export function CleaningSettingsDialog() {
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, loadKey, shareSettings]);
 
-  const chartShare = 100 - itemsShare;
-  const examplePreview =
-    (EXAMPLE_ITEM_SCORE * itemsShare + EXAMPLE_CHART_SCORE * chartShare) / 100;
-  const parsedThreshold = Math.round(Number(completionThreshold));
-  const thresholdValid = Number.isFinite(parsedThreshold) && parsedThreshold >= 1 && parsedThreshold <= 100;
-  const dirty =
-    settings != null &&
-    (settings.scoreFormula !== "average" ||
-      itemsShare !== settings.itemsShare ||
-      requiresCompletion !== settings.chartRequiresCompletion ||
-      completionRule !== settings.completionRule ||
-      (completionRule === "threshold" && parsedThreshold !== settings.completionThreshold));
+  const errors = useMemo(() => (draft ? validateDraft(draft) : {}), [draft]);
+  const changed = useMemo(
+    () => (settings && draft ? changedFields(settings, draft) : []),
+    [settings, draft]
+  );
+  const dirtyBySection = sectionsWith(changed);
+  const errorBySection = sectionsWith(Object.keys(errors) as (keyof SettingsDraft)[]);
+  const hasErrors = Object.keys(errors).length > 0;
+  const dirty = changed.length > 0;
+
+  const set: SectionProps["set"] = useCallback((key, value) => {
+    setDraft((d) => (d ? { ...d, [key]: value } : d));
+    // Editing a field clears what the server last said about it.
+    setServerErrors((prev) => {
+      const apiKey = API_KEY_OF[key];
+      if (!(apiKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[apiKey];
+      return next;
+    });
+  }, []);
+
+  const fieldError: SectionProps["fieldError"] = (key) => {
+    const own = errors[key];
+    if (own) return tErrors(own);
+    return serverErrors[API_KEY_OF[key]]?.[0];
+  };
 
   const handleSave = async () => {
-    if (completionRule === "threshold" && !thresholdValid) return;
+    if (!settings || !draft || hasErrors || !dirty) return;
     setSaving(true);
+    setServerErrors({});
     try {
-      const updated = await cleaningService.updateSettings({
-        score_formula: "average",
-        items_share: itemsShare,
-        chart_share: chartShare,
-        chart_requires_completion: requiresCompletion,
-        completion_rule: completionRule,
-        completion_threshold: parsedThreshold,
-      });
+      const updated = await cleaningService.updateSettings(buildSettingsPayload(settings, draft));
       setSettings(updated);
-      setRequiresCompletion(updated.chartRequiresCompletion);
-      setCompletionRule(updated.completionRule);
-      setCompletionThreshold(String(updated.completionThreshold));
+      setDraft(draftFromSettings(updated));
+      shareSettings(updated);
+      setSavedCount((n) => n + 1);
       toast.success(t("saved"));
     } catch (err) {
+      if (err instanceof CleaningError && err.fieldErrors) setServerErrors(err.fieldErrors);
       toast.error(err instanceof CleaningError ? err.message : t("failed"));
     } finally {
       setSaving(false);
     }
   };
 
+  const sectionProps: SectionProps | null = draft
+    ? { draft, set, fieldError, disabled: saving }
+    : null;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="icon" title={t("trigger")}>
+        <Button variant="outline" size="icon" title={t("trigger")} aria-label={t("trigger")}>
           <Settings className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent
+        className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        // A stray click on the backdrop must not throw away unsaved edits —
+        // Esc and the Close button still close it on purpose.
+        onInteractOutside={(event) => {
+          if (dirty) event.preventDefault();
+        }}
+      >
+        <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
 
-        {loading && !settings ? (
-          <div className="flex items-center justify-center py-10">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        ) : error && !settings ? (
-          <p className="py-6 text-center text-sm text-destructive">{error.message}</p>
-        ) : settings ? (
-          <div className="space-y-6">
-            {/* Deliberately our own copy, not the server's raw `explain` text —
-                that text still describes the "excel" formula this dialog no
-                longer offers, which would confuse rather than clarify. */}
-            <p className="text-xs text-muted-foreground">{t("formulaAverageHint")}</p>
-
-            {/* Items / Chart split */}
-            <div className="space-y-3 border-t pt-5">
-              <Label className="text-sm font-semibold">{t("sharesLabel")}</Label>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg border bg-muted/30 p-3 text-center">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {t("sharesItemsEnd")}
-                  </p>
-                  <p className="text-xl font-bold tabular-nums">{itemsShare}%</p>
-                </div>
-                <div className="rounded-lg border bg-muted/30 p-3 text-center">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {t("sharesChartEnd")}
-                  </p>
-                  <p className="text-xl font-bold tabular-nums">{chartShare}%</p>
-                </div>
-              </div>
-
-              <Slider
-                value={[itemsShare]}
-                onValueChange={([v]) => setItemsShare(v)}
-                min={0}
-                max={100}
-                step={1}
-                disabled={saving}
-              />
-
-              {(settings.explain.items_share || settings.explain.chart_share) && (
-                <p className="text-xs text-muted-foreground">
-                  {settings.explain.items_share ?? settings.explain.chart_share}
-                </p>
-              )}
-
-              {/* Live example — makes the abstract percentage tangible.
-                  Purely illustrative arithmetic, never a real score. */}
-              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">
-                <p className="font-medium text-foreground">{t("previewTitle")}</p>
-                <p className="mt-1 text-muted-foreground">
-                  {t("previewBody", {
-                    itemScore: EXAMPLE_ITEM_SCORE,
-                    chartScore: EXAMPLE_CHART_SCORE,
-                    result: formatScorePct(examplePreview),
-                  })}
-                </p>
-              </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          {loading && !settings ? (
+            <div className="flex items-center justify-center py-10" role="status">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
-
-            {/* Chart completion lock (guide §4) — the numeric threshold stays
-                DISABLED rather than hidden whenever it's irrelevant, so it's
-                still discoverable. */}
-            <div className="space-y-3 border-t pt-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <Label className="text-sm font-semibold">{t("requiresCompletionLabel")}</Label>
-                  <p className="text-xs text-muted-foreground">{t("requiresCompletionHint")}</p>
-                </div>
-                <Switch
-                  checked={requiresCompletion}
-                  onCheckedChange={setRequiresCompletion}
-                  disabled={saving}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs">{t("completionRuleLabel")}</Label>
-                <Select
-                  value={completionRule}
-                  onValueChange={(v) => setCompletionRule(v as ChartCompletionRule)}
-                  disabled={saving || !requiresCompletion}
-                >
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="any">{t("completionRule.any")}</SelectItem>
-                    <SelectItem value="all">{t("completionRule.all")}</SelectItem>
-                    <SelectItem value="threshold">{t("completionRule.threshold")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="completion-threshold" className="text-xs">
-                  {t("completionThresholdLabel")}
-                </Label>
-                <Input
-                  id="completion-threshold"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={completionThreshold}
-                  onChange={(e) => setCompletionThreshold(e.target.value)}
-                  disabled={saving || !requiresCompletion || completionRule !== "threshold"}
-                  className="h-9 w-24"
-                />
-              </div>
-
-              {settings.explain.chart_requires_completion && (
-                <p className="text-xs text-muted-foreground">
-                  {settings.explain.chart_requires_completion}
-                </p>
-              )}
+          ) : error && !settings ? (
+            <div className="flex flex-col items-center gap-3 py-6 text-center" role="alert">
+              <p className="text-sm text-destructive">{error.message || t("loadFailed")}</p>
+              <Button variant="outline" size="sm" onClick={() => setLoadKey((n) => n + 1)}>
+                {t("retry")}
+              </Button>
             </div>
-          </div>
-        ) : null}
+          ) : settings && sectionProps ? (
+            <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsSection)}>
+              <TabsList className="grid h-auto w-full grid-cols-4" aria-label={t("tabsLabel")}>
+                {SECTIONS.map((section) => (
+                  <TabsTrigger key={section} value={section} className="gap-1.5 px-1.5 text-xs sm:text-sm">
+                    {t(`tabs.${section}`)}
+                    {errorBySection[section] ? (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive"
+                        role="img"
+                        aria-label={t("errorMark")}
+                      />
+                    ) : dirtyBySection[section] ? (
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                        role="img"
+                        aria-label={t("unsavedMark")}
+                      />
+                    ) : null}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
-            {t("close")}
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={
-              !settings ||
-              saving ||
-              !dirty ||
-              (completionRule === "threshold" && !thresholdValid)
-            }
-          >
-            {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-            {t("save")}
-          </Button>
+              <TabsContent value="scoring" className="pt-5">
+                <ScoringSection {...sectionProps} explain={settings.explain} />
+              </TabsContent>
+              <TabsContent value="media" className="pt-5">
+                <MediaSection {...sectionProps} />
+              </TabsContent>
+              <TabsContent value="storage" className="pt-5">
+                <StorageSection
+                  {...sectionProps}
+                  showUsage={canSeeUsage}
+                  usageRefreshKey={savedCount}
+                />
+              </TabsContent>
+              <TabsContent value="deadlines" className="pt-5">
+                <DeadlinesSection {...sectionProps} />
+              </TabsContent>
+            </Tabs>
+          ) : null}
+        </div>
+
+        <DialogFooter className="items-center border-t px-6 py-4 sm:justify-between">
+          <p className="text-xs text-destructive" aria-live="polite">
+            {hasErrors ? t("fixErrors") : ""}
+          </p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
+              {t("close")}
+            </Button>
+            <Button onClick={() => void handleSave()} disabled={!settings || saving || !dirty || hasErrors}>
+              {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+              {t("save")}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

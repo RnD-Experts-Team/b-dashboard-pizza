@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarRange, Camera, Loader2, User } from "lucide-react";
 import {
@@ -10,10 +10,17 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { formatWireDateTime } from "@/lib/utils/date-display";
 import { cleaningService, CleaningError } from "@/lib/api/services/cleaning.service";
 import type { HistoryEntry } from "@/types/cleaning.types";
-import { StatusPill, PhotoThumbs } from "./cleaning-ui";
+import { isDoneStatus } from "@/lib/cleaning/status";
+import { processingIds } from "@/lib/cleaning/media";
+import { useMediaPolling } from "@/lib/hooks/use-cleaning-media-polling";
+import { StatusPill } from "./cleaning-ui";
+import { DeadlineLabel } from "./deadline-label";
+import { MediaThumbs } from "./media-thumbs";
 
 interface Props {
   open: boolean;
@@ -41,6 +48,8 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Bumped by "Try again" to ask once more without closing the drawer.
+  const [loadKey, setLoadKey] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -65,7 +74,25 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
       cancelled = true;
       controller.abort();
     };
-  }, [open, storeId, taskId]);
+  }, [open, storeId, taskId, loadKey]);
+
+  // While proof from a recent completion is still being compressed, quietly
+  // re-ask (no skeleton, errors ignored) until it is ready.
+  const reloadSilently = useCallback(async () => {
+    try {
+      setEntries(await cleaningService.getHistory(storeId, taskId));
+    } catch {
+      /* keep what is on screen */
+    }
+  }, [storeId, taskId]);
+  const mediaIds = useMemo(
+    () => processingIds(...(entries ?? []).map((e) => e.media)),
+    [entries]
+  );
+  const { stalled: mediaStalled, retry: retryMedia } = useMediaPolling(
+    open ? mediaIds : [],
+    reloadSilently
+  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -77,7 +104,14 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
 
         <div className="px-6 py-5">
           {loading && <HistorySkeleton />}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <div className="flex flex-col items-start gap-3" role="alert">
+              <p className="text-sm text-destructive">{error}</p>
+              <Button variant="outline" size="sm" onClick={() => setLoadKey((n) => n + 1)}>
+                {t("retry")}
+              </Button>
+            </div>
+          )}
           {entries && entries.length === 0 && (
             <div className="rounded-lg border p-10 text-center text-sm text-muted-foreground">
               {t("empty")}
@@ -86,15 +120,18 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
 
           {entries && entries.length > 0 && (
             <ol className="relative space-y-5 border-s ps-6">
-              {entries.map((e, i) => (
-                <li key={i} className="relative">
+              {entries.map((e) => (
+                // One entry per period, so the period is a stable key — an index
+                // would hand a re-ordered row another row's proof tiles.
+                <li key={`${e.period[0]}_${e.period[1]}`} className="relative">
                   {/* timeline dot */}
                   <span
                     className={cn(
                       "absolute -start-[29px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full ring-4 ring-background",
                       e.status === "done" && "bg-green-500",
+                      e.status === "done_late" && "bg-amber-500",
                       e.status === "overdue" && "bg-red-500",
-                      e.status === "pending" && "bg-amber-500"
+                      e.status === "pending" && "bg-muted-foreground/50"
                     )}
                   />
 
@@ -107,7 +144,9 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
                       <StatusPill status={e.status} />
                     </div>
 
-                    {e.status === "done" ? (
+                    <DeadlineLabel item={e} className="mt-1.5" />
+
+                    {isDoneStatus(e.status) ? (
                       <div className="mt-3 space-y-2.5 text-sm">
                         {e.doneBy.length > 0 && (
                           <p className="flex items-center gap-1.5 text-muted-foreground">
@@ -117,7 +156,11 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
                         )}
                         {e.doneAt && (
                           <p className="text-xs text-muted-foreground">
-                            {t("completedAt", { date: new Date(e.doneAt).toLocaleString() })}
+                            {t("completedAt", {
+                              date: formatWireDateTime(e.doneAt, {
+                                dateTimePattern: "MMM d, yyyy h:mm a",
+                              }),
+                            })}
                           </p>
                         )}
                         {e.note && (
@@ -125,18 +168,23 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
                             “{e.note}”
                           </p>
                         )}
-                        {e.photos.length > 0 && (
+                        {e.media.length > 0 && (
                           <div className="space-y-1.5">
                             <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                               <Camera className="h-3.5 w-3.5" /> {t("photoEvidence")}
                             </p>
-                            <PhotoThumbs photos={e.photos} />
+                            <MediaThumbs
+                              media={e.media}
+                              stalled={mediaStalled}
+                              onRetry={retryMedia}
+                            />
                           </div>
                         )}
                       </div>
                     ) : (
                       <p className="mt-2 text-sm text-muted-foreground">
-                        {t("notCompleted")}
+                        {/* A period that is still open was not "missed" — say so. */}
+                        {e.status === "pending" ? t("notCompletedYet") : t("notCompleted")}
                       </p>
                     )}
                   </div>

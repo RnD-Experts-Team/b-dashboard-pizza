@@ -3,7 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Camera, Check, History, Loader2, Undo2, X } from "lucide-react";
+import {
+  Check,
+  Grid3x3,
+  History,
+  Loader2,
+  MessageSquarePlus,
+  Paperclip,
+  Undo2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -26,9 +35,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
-import type { ChartLockReason, ChartVerdict, DueItem } from "@/types/cleaning.types";
+import { isDoneStatus } from "@/lib/cleaning/status";
+import type {
+  ChartLockReason,
+  ChartVerdict,
+  CompleteTaskPayload,
+  DueItem,
+} from "@/types/cleaning.types";
 import { StatusPill } from "./cleaning-ui";
 import { CompleteTaskDialog } from "./complete-task-dialog";
+import { DeadlineLabel } from "./deadline-label";
+import { FeedbackComposeDialog } from "./feedback-compose";
 import { HistoryDrawer } from "./history-drawer";
 
 interface Props {
@@ -36,11 +53,7 @@ interface Props {
   storeCode: string | null;
   date: string;
   items: DueItem[];
-  onComplete: (
-    storeId: number,
-    taskId: number,
-    payload: { date: string; employeeIds: number[]; note?: string; photos?: File[] }
-  ) => Promise<void>;
+  onComplete: (storeId: number, taskId: number, payload: CompleteTaskPayload) => Promise<void>;
   onUncomplete: (storeId: number, taskId: number, date: string) => Promise<void>;
   /** Cleaning-specialist only — shows the quick Pass/Fail evaluate shortcut. */
   canEvaluate?: boolean;
@@ -50,6 +63,9 @@ interface Props {
   onEvaluate?: (storeId: number, taskId: number, verdict: ChartVerdict | "empty") => Promise<void>;
   /** This task's existing chart verdict for the current period, if already graded. */
   evaluatedVerdicts?: Record<number, ChartVerdict>;
+  /** Opens the Evaluation tab on the period + store this task's verdict lives
+   *  in. Omitted when the user has no Evaluation tab — the link then isn't drawn. */
+  onOpenEvaluation?: (taskId: number) => void;
   /** Cross-referenced from the Evaluation grid's own data for this store +
    *  period (guide §1-2) — proactive knowledge of which tasks are currently
    *  completion-locked, so the row can disable/explain BEFORE a doomed
@@ -59,10 +75,28 @@ interface Props {
   lockedTaskReasons?: Record<number, ChartLockReason>;
   /** Deep-linked task — its row scrolls into view and flashes once. */
   highlightTaskId?: number | null;
+  /** Auditors: show "Send feedback" on each row (a message to the store manager). */
+  canSendFeedback?: boolean;
+  /** For the dialog description ("Sent to the manager of ..."). */
+  storeName?: string | null;
 }
 
 /** How long a deep-linked row stays highlighted. */
 const HIGHLIGHT_MS = 2400;
+
+/*
+ * Column visibility, by the TABLE's width (container queries), with what each
+ * one needs: Task 280 + Status 110 + Actions 195 always; then Frequency 86,
+ * Weight 64, Done by 160, Period 185. Written out in full so Tailwind sees them.
+ */
+const COL_FREQUENCY = "hidden @[700px]:table-cell";
+const COL_WEIGHT = "hidden @3xl:table-cell";
+const COL_DONE_BY = "hidden @[930px]:table-cell";
+const COL_PERIOD = "hidden @[1100px]:table-cell";
+/** Under 640px a row becomes a card: task + status on top, actions below. */
+const CARD_TABLE = "@max-[639px]:block";
+const CARD_HIDE = "@max-[639px]:hidden";
+const CARD_ROW = "@max-[639px]:grid @max-[639px]:grid-cols-[minmax(0,1fr)_auto] @max-[639px]:items-start";
 
 export function DueList({
   storeId,
@@ -74,8 +108,11 @@ export function DueList({
   canEvaluate,
   onEvaluate,
   evaluatedVerdicts,
+  onOpenEvaluation,
   lockedTaskReasons,
   highlightTaskId = null,
+  canSendFeedback = false,
+  storeName = null,
 }: Props) {
   const t = useTranslations("cleaningChart");
   const [flashTaskId, setFlashTaskId] = useState<number | null>(null);
@@ -95,6 +132,7 @@ export function DueList({
   }, [hasHighlightRow, highlightTaskId]);
   const [completeItem, setCompleteItem] = useState<DueItem | null>(null);
   const [historyItem, setHistoryItem] = useState<DueItem | null>(null);
+  const [feedbackItem, setFeedbackItem] = useState<DueItem | null>(null);
   const [undoTarget, setUndoTarget] = useState<DueItem | null>(null);
   const [undoing, setUndoing] = useState<number | null>(null);
   const [evaluating, setEvaluating] = useState<number | null>(null);
@@ -224,23 +262,29 @@ export function DueList({
 
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border">
-        <Table>
-          <TableHeader>
+      {/* The columns that show are decided by THIS table's width, not the
+          screen's (the sidebar takes a third of it), so the row's actions
+          never scroll out of sight. Under 640px the rows stack into cards. */}
+      <div className="@container overflow-x-auto rounded-lg border">
+        <Table className={CARD_TABLE}>
+          <TableHeader className={CARD_HIDE}>
             <TableRow>
               <TableHead>{t("due.table.task")}</TableHead>
               <TableHead>{t("due.table.status")}</TableHead>
-              <TableHead className="hidden sm:table-cell">{t("due.table.frequency")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("due.table.period")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("due.table.weight")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("due.table.doneBy")}</TableHead>
+              <TableHead className={COL_FREQUENCY}>{t("due.table.frequency")}</TableHead>
+              <TableHead className={COL_PERIOD}>{t("due.table.period")}</TableHead>
+              <TableHead className={COL_WEIGHT}>{t("due.table.weight")}</TableHead>
+              <TableHead className={COL_DONE_BY}>{t("due.table.doneBy")}</TableHead>
               <TableHead className="text-end">{t("due.table.actions")}</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className={CARD_TABLE}>
             {items.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-28 text-center text-muted-foreground">
+              <TableRow className={CARD_ROW}>
+                <TableCell
+                  colSpan={7}
+                  className="h-28 text-center text-muted-foreground @max-[639px]:col-span-2"
+                >
                   {t("due.table.empty", { date })}
                 </TableCell>
               </TableRow>
@@ -259,94 +303,152 @@ export function DueList({
                   data-task-id={item.taskId}
                   className={cn(
                     "transition-colors duration-700",
+                    CARD_ROW,
                     flashTaskId === item.taskId && "bg-primary/10 hover:bg-primary/10"
                   )}
                 >
-                  <TableCell className="max-w-[280px]">
+                  <TableCell className="max-w-[280px] @max-[639px]:max-w-none">
                     <div className="flex items-center gap-2 font-medium">
                       <span className="truncate">{item.label}</span>
-                      {item.hasPhoto && (
-                        <Camera className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      )}
                     </div>
                     {item.description && (
                       <p className="truncate text-xs text-muted-foreground">
                         {item.description}
                       </p>
                     )}
-                    {/* compact meta on small screens where columns are hidden */}
-                    <p className="mt-1 text-xs text-muted-foreground sm:hidden">
+                    <DeadlineLabel item={item} className="mt-0.5" />
+                    {/* Proof is only MARKED here — the previews (and the wait
+                        while the server compresses them) live in the History
+                        drawer, so a row stays one calm line however many
+                        files were attached. */}
+                    {item.media.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHistoryItem(item)}
+                        title={t("due.attachmentsOpen")}
+                        className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                      >
+                        <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">
+                          {t("due.attachments", { count: item.media.length })}
+                        </span>
+                      </button>
+                    )}
+                    {/* What a hidden column would have said, kept under the task
+                        so narrow tables lose no information. */}
+                    <p className="mt-1 text-xs text-muted-foreground @[700px]:hidden">
                       {t("due.table.meta", {
                         freq: t(`frequency.${item.frequency}`),
                         from: item.period[0],
                         to: item.period[1],
                       })}
                     </p>
+                    {item.doneBy.length > 0 && (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground @[930px]:hidden">
+                        {t("due.table.doneBy")}: {item.doneBy.join(", ")}
+                      </p>
+                    )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="@max-[639px]:justify-self-end">
                     <StatusPill status={item.status} />
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell className={COL_FREQUENCY}>
                     <Badge variant="secondary" className="font-normal">
                       {t(`frequency.${item.frequency}`)}
                     </Badge>
+                    {/* A one-day period just repeats the date picked above. */}
+                    {item.period[0] !== item.period[1] && (
+                      <p className="mt-1 max-w-[7.5rem] text-[11px] tabular-nums leading-tight text-muted-foreground @[1100px]:hidden">
+                        {item.period[0]} → {item.period[1]}
+                      </p>
+                    )}
                   </TableCell>
-                  <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground md:table-cell">
+                  <TableCell className={cn(COL_PERIOD, "whitespace-nowrap text-sm text-muted-foreground")}>
                     {item.period[0]} → {item.period[1]}
                   </TableCell>
-                  <TableCell className="hidden text-sm lg:table-cell">{item.weight}</TableCell>
-                  <TableCell className="hidden max-w-[160px] truncate text-sm text-muted-foreground lg:table-cell">
+                  <TableCell className={cn(COL_WEIGHT, "text-sm")}>{item.weight}</TableCell>
+                  <TableCell
+                    className={cn(COL_DONE_BY, "max-w-[160px] truncate text-sm text-muted-foreground")}
+                  >
                     {item.doneBy.length > 0 ? item.doneBy.join(", ") : t("due.table.noDoneBy")}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {showHistory(item) && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => setHistoryItem(item)}
-                          title={t("due.viewHistory")}
-                        >
-                          <History className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {item.status === "done" ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setUndoTarget(item)}
-                          disabled={undoing === item.taskId}
-                        >
-                          <Undo2 className="me-1.5 h-4 w-4" />
-                          {t("due.undo")}
-                        </Button>
-                      ) : (
-                        <Button size="sm" onClick={() => setCompleteItem(item)}>
-                          {t("due.complete")}
-                        </Button>
-                      )}
+                  <TableCell className="@max-[639px]:col-span-2">
+                    {/* Two deliberate rows, right-aligned: what you can DO with
+                        the task, then (specialists) how it is GRADED. Wrapping
+                        by luck left the main button off-screen on narrow rows. */}
+                    <div className="flex flex-col items-end gap-1.5">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {canSendFeedback && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setFeedbackItem(item)}
+                            title={t("feedback.sendFromRow")}
+                            aria-label={t("feedback.sendFromRow")}
+                          >
+                            <MessageSquarePlus className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {showHistory(item) && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setHistoryItem(item)}
+                            title={t("due.viewHistory")}
+                          >
+                            <History className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {isDoneStatus(item.status) ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setUndoTarget(item)}
+                            disabled={undoing === item.taskId}
+                          >
+                            <Undo2 className="me-1.5 h-4 w-4" />
+                            {t("due.undo")}
+                          </Button>
+                        ) : (
+                          <Button size="sm" onClick={() => setCompleteItem(item)}>
+                            {t("due.complete")}
+                          </Button>
+                        )}
+                      </div>
 
                       {/* Evaluate — cleaning-specialist only, always last so the
-                          row reads left-to-right as "handle it, then grade it". */}
+                          row reads top-to-bottom as "handle it, then grade it". */}
                       {canEvaluate && !evaluateForbidden && onEvaluate && (
-                        <div className="ms-1 flex items-center gap-1.5 border-s ps-2">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Graded → one click to where that grade is kept
+                              (the Evaluation tab, on this task's period). Kept
+                              neutral: the green/red buttons already carry the
+                              verdict. */}
+                          {verdict && onOpenEvaluation && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenEvaluation(item.taskId)}
+                              title={t("due.viewInEvaluationHint")}
+                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                            >
+                              <Grid3x3 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              {t("due.viewInEvaluation")}
+                            </button>
+                          )}
                           {/* Learned reactively from a 422 (this endpoint has
                               no completion data up front) — once known, stop
                               offering verdict clicks that will just 422
                               again (guide §2: locked means no verdict at
                               all, not just Pass), and show why instead of
-                              only a toast that's already faded. Amber =
-                              period still open, nothing failed yet; red =
-                              deadline passed, auto-failed. */}
+                              only a toast that's already faded. Plain muted
+                              text either way — the status pill already says
+                              overdue, so this line needs no colour (it
+                              repeated down every row as amber/red). */}
                           {lock && (
                             <span
-                              className={cn(
-                                "text-[10px] font-medium",
-                                lock.reason === "period_not_finished"
-                                  ? "text-amber-600 dark:text-amber-400"
-                                  : "text-red-600 dark:text-red-400"
-                              )}
+                              className="text-[10px] font-medium text-muted-foreground"
                               title={t(
                                 lock.reason === "period_not_finished"
                                   ? "due.lockedExplainPending"
@@ -377,7 +479,7 @@ export function DueList({
                             className={cn(
                               "h-8 w-8",
                               verdict === "pass"
-                                ? "border-green-500/30 bg-green-500/15 text-green-600 dark:text-green-400"
+                                ? "border-green-500/40 bg-green-500/15 text-green-600 hover:bg-green-500/20 hover:text-green-600 dark:text-green-400 dark:hover:text-green-400"
                                 : "border-muted-foreground/20 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                             )}
                           >
@@ -400,7 +502,7 @@ export function DueList({
                             className={cn(
                               "h-8 w-8",
                               verdict === "fail"
-                                ? "border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-400"
+                                ? "border-red-500/40 bg-red-500/15 text-red-600 hover:bg-red-500/20 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
                                 : "border-muted-foreground/20 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                             )}
                           >
@@ -437,6 +539,16 @@ export function DueList({
           storeId={storeId}
           taskId={historyItem.taskId}
           taskLabel={historyItem.label}
+        />
+      )}
+
+      {canSendFeedback && (
+        <FeedbackComposeDialog
+          open={feedbackItem != null}
+          onOpenChange={(o) => !o && setFeedbackItem(null)}
+          storeId={storeId}
+          storeName={storeName}
+          task={feedbackItem ? { id: feedbackItem.taskId, name: feedbackItem.label } : null}
         />
       )}
 

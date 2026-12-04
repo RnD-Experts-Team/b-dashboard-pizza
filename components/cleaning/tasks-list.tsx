@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ChevronRight, ClipboardList, Loader2, Pencil, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronRight, ClipboardList, Clock, Loader2, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
+import { useCleaningSettings } from "@/lib/hooks/use-cleaning-settings";
 import type { CleaningTask, UpdateTaskPayload } from "@/types/cleaning.types";
 import { formatDate } from "./cleaning-ui";
 import { TaskDetailSheet } from "./task-detail-sheet";
@@ -42,6 +43,28 @@ export function TasksList({ tasks, onUpdateTask, onDeleteTask }: Props) {
   const [editTaskId, setEditTaskId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CleaningTask | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [togglingProofId, setTogglingProofId] = useState<number | null>(null);
+  const { dueTimeEnabled } = useCleaningSettings();
+
+  /**
+   * One-click proof toggle. Sends ONLY `photo_required` — never `frequency` —
+   * so the server has nothing to re-derive it from and the choice sticks.
+   */
+  const toggleProof = async (task: CleaningTask) => {
+    setTogglingProofId(task.id);
+    try {
+      await onUpdateTask(task.id, { photo_required: !task.photoRequired });
+      toast.success(
+        t(task.photoRequired ? "tasks.toasts.proofNotNeeded" : "tasks.toasts.proofRequired", {
+          name: task.name,
+        })
+      );
+    } catch (err) {
+      toast.error(err instanceof CleaningError ? err.message : t("tasks.toasts.proofFailed"));
+    } finally {
+      setTogglingProofId(null);
+    }
+  };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -81,7 +104,10 @@ export function TasksList({ tasks, onUpdateTask, onDeleteTask }: Props) {
               <TableHead>{t("tasks.table.task")}</TableHead>
               <TableHead className="hidden sm:table-cell">{t("tasks.table.frequency")}</TableHead>
               <TableHead className="hidden lg:table-cell">{t("tasks.table.weight")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("tasks.table.photo")}</TableHead>
+              <TableHead className="hidden md:table-cell">{t("tasks.table.proof")}</TableHead>
+              {dueTimeEnabled && (
+                <TableHead className="hidden md:table-cell">{t("tasks.table.finishBy")}</TableHead>
+              )}
               <TableHead className="hidden md:table-cell">{t("tasks.table.starts")}</TableHead>
               <TableHead className="hidden lg:table-cell">{t("tasks.table.stores")}</TableHead>
               <TableHead className="text-end">{t("tasks.table.actions")}</TableHead>
@@ -116,12 +142,36 @@ export function TasksList({ tasks, onUpdateTask, onDeleteTask }: Props) {
                 </TableCell>
                 <TableCell className="hidden lg:table-cell">{task.weight ?? "—"}</TableCell>
                 <TableCell className="hidden md:table-cell">
-                  <Badge variant={task.photoRequired ? "secondary" : "outline"}>
-                    {task.photoRequired
-                      ? t("tasks.photoRequiredShort")
-                      : t("tasks.photoOptionalShort")}
-                  </Badge>
+                  {/* stopPropagation: the row itself opens the detail sheet. */}
+                  <div
+                    className="flex items-center gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Switch
+                      checked={task.photoRequired}
+                      disabled={togglingProofId === task.id}
+                      onCheckedChange={() => void toggleProof(task)}
+                      aria-label={t("tasks.proofToggleLabel", { name: task.name })}
+                    />
+                    <span className="whitespace-nowrap text-xs text-muted-foreground">
+                      {task.photoRequired
+                        ? t("tasks.photoRequiredShort")
+                        : t("tasks.photoOptionalShort")}
+                    </span>
+                  </div>
                 </TableCell>
+                {dueTimeEnabled && (
+                  <TableCell className="hidden whitespace-nowrap md:table-cell">
+                    {task.dueTime && task.frequency !== "hourly" ? (
+                      <span className="inline-flex items-center gap-1.5 text-sm tabular-nums">
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        {task.dueTime}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                )}
                 <TableCell className="hidden whitespace-nowrap md:table-cell">
                   {formatDate(task.startsAt)}
                 </TableCell>

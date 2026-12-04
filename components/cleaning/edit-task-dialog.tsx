@@ -16,14 +16,17 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cleaningService, CleaningError } from "@/lib/api/services/cleaning.service";
+import { useCleaningSettings } from "@/lib/hooks/use-cleaning-settings";
 import {
   TaskFormFields,
   TaskFormSkeleton,
+  isDeadlineVisible,
   taskFormSchema,
   useTaskStoreOptions,
   num,
   type TaskFormValues,
 } from "./task-form-fields";
+import type { DeadlineMode, ProofMode } from "./task-completion-fields";
 import type {
   CleaningFrequency,
   CleaningTask,
@@ -57,10 +60,23 @@ function buildUpdatePayload(
     startsAt: string;
     endsAt: string;
     storeIds: number[];
+    proofMode: ProofMode;
+    deadlineMode: DeadlineMode;
+    dueTimeEnabled: boolean;
   }
 ): UpdateTaskPayload {
   const payload: UpdateTaskPayload = {};
-  const { values, frequency, weekDays, startsAt, endsAt, storeIds } = current;
+  const {
+    values,
+    frequency,
+    weekDays,
+    startsAt,
+    endsAt,
+    storeIds,
+    proofMode,
+    deadlineMode,
+    dueTimeEnabled,
+  } = current;
 
   if (values.name.trim() !== original.name) payload.name = values.name.trim();
 
@@ -95,8 +111,29 @@ function buildUpdatePayload(
   const endsAtValue = endsAt || null;
   if (endsAtValue !== (original.endsAt ?? null)) payload.ends_at = endsAtValue;
 
-  const dueTimeValue = values.dueTime || null;
-  if (dueTimeValue !== (original.dueTime ?? null)) payload.due_time = dueTimeValue;
+  // Proof. Edit never offers "Auto", so `proofMode` is a concrete choice.
+  // The server RE-DERIVES `photo_required` from the frequency whenever a
+  // request carries `frequency` without it — so whenever the frequency
+  // changed, send the user's choice too, even if the choice itself didn't
+  // change, or it is silently overwritten.
+  if (proofMode !== "auto") {
+    const photoRequired = proofMode === "required";
+    if (photoRequired !== original.photoRequired || frequency !== original.frequency) {
+      payload.photo_required = photoRequired;
+    }
+  }
+
+  // Deadline. Send it whenever it changed — including `null` for "no
+  // deadline": omitting the field would leave the old deadline in place.
+  if (isDeadlineVisible(frequency, dueTimeEnabled)) {
+    const dueTimeValue = deadlineMode === "time" ? values.dueTime || null : null;
+    if (dueTimeValue !== (original.dueTime ?? null)) payload.due_time = dueTimeValue;
+  } else if (frequency === "hourly" && original.dueTime) {
+    // Hourly tasks have no deadline and the control is hidden for them — clear
+    // the old one rather than leave an invisible value on the task. (When the
+    // feature is merely switched off in settings the value is left untouched.)
+    payload.due_time = null;
+  }
 
   const originalStoreIds = original.stores.map((s) => s.id);
   if (!sameNumberSet(storeIds, originalStoreIds)) payload.store_ids = storeIds;
@@ -118,11 +155,18 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
   const [storeIds, setStoreIds] = useState<number[]>([]);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
+  // Initialised from the task itself once it loads — never "Auto" on edit.
+  const [proofMode, setProofMode] = useState<ProofMode>("required");
+  const [deadlineMode, setDeadlineMode] = useState<DeadlineMode>("none");
+  const { dueTimeEnabled } = useCleaningSettings();
 
   const {
     register,
     handleSubmit,
     reset,
+    setError,
+    setFocus,
+    clearErrors,
     formState: { errors },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -150,6 +194,8 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
           intervalHours: t.intervalHours != null ? String(t.intervalHours) : "",
           dueTime: t.dueTime ?? "",
         });
+        setProofMode(t.photoRequired ? "required" : "none");
+        setDeadlineMode(t.dueTime ? "time" : "none");
         setFrequency(t.frequency);
         setWeekDays(t.weekDays ?? []);
         setStartsAt(t.startsAt ?? "");
@@ -180,6 +226,15 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
     if (frequency === "hourly" && !num(values.intervalHours)) {
       return toast.error(t("toasts.hourlyIntervalRequired"));
     }
+    if (
+      isDeadlineVisible(frequency, dueTimeEnabled) &&
+      deadlineMode === "time" &&
+      !values.dueTime
+    ) {
+      setError("dueTime", { type: "required", message: t("toasts.deadlineRequired") });
+      setFocus("dueTime");
+      return;
+    }
 
     const payload = buildUpdatePayload(task, {
       values,
@@ -188,6 +243,9 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
       startsAt,
       endsAt,
       storeIds,
+      proofMode,
+      deadlineMode,
+      dueTimeEnabled,
     });
 
     if (Object.keys(payload).length === 0) {
@@ -239,6 +297,15 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
                   storesLoading={storesLoading}
                   storeIds={storeIds}
                   setStoreIds={setStoreIds}
+                  proofMode={proofMode}
+                  setProofMode={setProofMode}
+                  allowAutoProof={false}
+                  deadlineMode={deadlineMode}
+                  setDeadlineMode={(mode) => {
+                    clearErrors("dueTime");
+                    setDeadlineMode(mode);
+                  }}
+                  dueTimeEnabled={dueTimeEnabled}
                 />
               )
             )}

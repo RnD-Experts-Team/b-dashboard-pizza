@@ -15,6 +15,7 @@ import type {
   AllocationCopyResponse,
   AllocationRemoveRequest,
   AllocationRemoveResponse,
+  CleaningSettings,
 } from "@/types/cleaning.types";
 
 interface AllocationAmount {
@@ -34,6 +35,10 @@ interface CleaningState {
   dueLoading: boolean;
   dueError: CleaningError | null;
   fetchDue: (storeId: number, date: string) => Promise<void>;
+  /** Silent re-fetch for background polling (proof media still compressing):
+   *  never touches `dueLoading`/`dueError`, keeps what is on screen on failure,
+   *  and drops the answer if the screen has moved to another store or date. */
+  refreshDue: (storeId: number, date: string) => Promise<void>;
   completeTask: (
     storeId: number,
     taskId: number,
@@ -58,6 +63,10 @@ interface CleaningState {
   periodKey: string;
   setPeriod: (periodType: PeriodType, periodKey: string) => void;
   fetchGrid: (periodType: PeriodType, periodKey: string) => Promise<void>;
+  /** Silent re-read of the grid on screen (used while proof is still being
+   *  compressed): no loading flag, a failure is swallowed, and the answer is
+   *  dropped if the period changed while it was in flight. */
+  refreshGrid: (periodType: PeriodType, periodKey: string) => Promise<void>;
   setItemCell: (
     storeId: number,
     inspectionItemId: number,
@@ -106,6 +115,19 @@ interface CleaningState {
    *  this resolves. */
   reopenStore: (storeId: number) => Promise<void>;
 
+  /* ── Runtime settings (Dec 2026: deadline + media rules the UI reads) ── */
+  settings: CleaningSettings | null;
+  settingsLoading: boolean;
+  /** True once a load has been attempted — a 403 (the caller may not read
+   *  settings) must not be retried on every mount. */
+  settingsTried: boolean;
+  /** Never throws: the settings are an enhancement for the task form / picker
+   *  hints, so a failure leaves `settings` null and the UI on safe defaults. */
+  fetchSettings: () => Promise<CleaningSettings | null>;
+  /** Called by the Settings dialog after a successful save, so the task form
+   *  and upload picker see the new values without a refetch. */
+  setSettings: (settings: CleaningSettings) => void;
+
   reset: () => void;
 }
 
@@ -125,15 +147,30 @@ export const useCleaningStore = create<CleaningState>((set, get) => ({
     }
   },
 
+  refreshDue: async (storeId, date) => {
+    try {
+      const dueData = await cleaningService.getDue(storeId, date);
+      const shown = get().dueData;
+      // Only apply it if the list on screen is still this store + day.
+      if (shown && (shown.storeId !== storeId || shown.date !== date)) return;
+      set({ dueData });
+    } catch {
+      /* a failed background poll must not replace good data with an error */
+    }
+  },
+
   completeTask: async (storeId, taskId, payload) => {
     await cleaningService.completeTask(storeId, taskId, payload);
-    // Re-fetch the due list so computed statuses refresh.
-    await get().fetchDue(storeId, payload.date);
+    // Re-fetch the due list so computed statuses refresh. The guarded, silent
+    // refresh: a video upload can take minutes, and if the person has moved to
+    // another store or day meanwhile, the answer for THIS one must not replace
+    // the list now on screen.
+    await get().refreshDue(storeId, payload.date);
   },
 
   uncompleteTask: async (storeId, taskId, date) => {
     await cleaningService.uncompleteTask(storeId, taskId, date);
-    await get().fetchDue(storeId, date);
+    await get().refreshDue(storeId, date);
   },
 
   /* ── Tasks ── */
@@ -184,6 +221,18 @@ export const useCleaningStore = create<CleaningState>((set, get) => ({
       set({ grid, gridLoading: false });
     } catch (err) {
       set({ gridError: asError(err), gridLoading: false });
+    }
+  },
+
+  refreshGrid: async (periodType, periodKey) => {
+    try {
+      const grid = await cleaningService.getEvaluations(periodType, periodKey);
+      const shown = get();
+      // Only apply it if the grid on screen is still this period.
+      if (shown.periodType !== periodType || shown.periodKey !== periodKey) return;
+      set({ grid });
+    } catch {
+      /* a failed background poll must not replace good data with an error */
     }
   },
 
@@ -304,6 +353,26 @@ export const useCleaningStore = create<CleaningState>((set, get) => ({
     await fetchGrid(periodType, periodKey);
   },
 
+  /* ── Settings ── */
+  settings: null,
+  settingsLoading: false,
+  settingsTried: false,
+
+  fetchSettings: async () => {
+    if (get().settingsLoading) return get().settings;
+    set({ settingsLoading: true });
+    try {
+      const settings = await cleaningService.getSettings();
+      set({ settings, settingsLoading: false, settingsTried: true });
+      return settings;
+    } catch {
+      set({ settingsLoading: false, settingsTried: true });
+      return null;
+    }
+  },
+
+  setSettings: (settings) => set({ settings, settingsTried: true }),
+
   reset: () =>
     set({
       dueData: null,
@@ -313,6 +382,9 @@ export const useCleaningStore = create<CleaningState>((set, get) => ({
       tasksError: null,
       grid: null,
       gridError: null,
+      settings: null,
+      settingsLoading: false,
+      settingsTried: false,
     }),
 }));
 

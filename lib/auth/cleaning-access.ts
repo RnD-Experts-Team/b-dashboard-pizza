@@ -7,7 +7,7 @@ import { STORE_MANAGER_ROLE } from "./roles";
  * here is fail-open (visible to everyone) — matches the sidebar's default
  * behavior for pages that don't have rules configured yet.
  */
-export type CleaningTabId = "due" | "tasks" | "evaluation" | "reports" | "my-store";
+export type CleaningTabId = "due" | "tasks" | "evaluation" | "reports" | "my-store" | "feedback";
 
 interface CleaningTabRule {
   /** Any ONE of these route checks (via canAccessRoute) grants access. */
@@ -75,7 +75,53 @@ export const CLEANING_TAB_RULES: Partial<Record<CleaningTabId, CleaningTabRule>>
       { service: "QA", method: "GET", path: "/cleaning/evaluations", storeId },
     ],
   },
+
+  // Feedback (Dec 2026) — the auditor writes to a store's manager, the manager
+  // reads it. Both ends live in one tab: a Store Manager (the reader) always
+  // sees it — by role, so the tab can explain "no access yet" instead of
+  // vanishing if the backend rule isn't set up for them — and anyone the rules
+  // let read OR write a store's feedback (the cleaning specialist) sees it too.
+  feedback: {
+    rolesAny: [STORE_MANAGER_ROLE],
+    requirements: (storeId) => [
+      { service: "QA", method: "GET", path: "/cleaning/stores/*/feedback", storeId },
+      { service: "QA", method: "POST", path: "/cleaning/stores/*/feedback", storeId },
+    ],
+  },
 };
+
+/**
+ * INTERIM (2026-12-03): the Dec 2026 feedback routes have no pizzasys auth rule
+ * on the backend yet, so `canAccessRoute` answers "no" to everyone but a super
+ * admin and the cleaning specialist (the auditor who WRITES feedback) would never
+ * see the Feedback tab. Until a rule for `POST /cleaning/stores/{store}/feedback`
+ * exists, a cleaning specialist is offered the tab and the compose box anyway and
+ * the SERVER decides — a refusal shows as an error toast on Send. The moment a
+ * rule exists this stops applying and the rules alone decide, so it can stay in
+ * place (or be deleted) without a coordinated release.
+ *
+ * Deliberately NOT extended to reading the inbox or the unread badge: that would
+ * fire a 403 on every page open for a request nobody asked for.
+ *
+ * The specialist is recognised by the permission that gates the Tasks tab (rule
+ * `none`, "cleaning specialist" only), the same probe the rest of this file uses
+ * instead of hardcoding a role name.
+ */
+const FEEDBACK_WRITE_ROUTE: CanAccessParams = {
+  service: "QA",
+  method: "POST",
+  path: "/cleaning/stores/*/feedback",
+};
+const SPECIALIST_PROBE: CanAccessParams = { service: "QA", method: "GET", path: "/cleaning/tasks" };
+
+function specialistOfferedFeedbackUntilRuled(auth: {
+  canAccessRoute: (params: CanAccessParams) => boolean;
+  hasAuthRule?: (params: CanAccessParams) => boolean;
+}): boolean {
+  // Callers that can't say whether a rule exists get the strict behaviour.
+  if (!auth.hasAuthRule || auth.hasAuthRule(FEEDBACK_WRITE_ROUTE)) return false;
+  return auth.canAccessRoute(SPECIALIST_PROBE);
+}
 
 /**
  * Plain function (not a hook) so it's safe to call inside .filter()/.map() —
@@ -86,13 +132,15 @@ export function canAccessCleaningTab(
   auth: {
     canAccessRoute: (params: CanAccessParams) => boolean;
     hasAnyRole: (roles: string[]) => boolean;
+    hasAuthRule?: (params: CanAccessParams) => boolean;
   },
   storeId?: string
 ): boolean {
   const rule = CLEANING_TAB_RULES[tabId];
   if (!rule) return true;
   if (rule.rolesAny && auth.hasAnyRole(rule.rolesAny)) return true;
-  return rule.requirements(storeId).some((req) => auth.canAccessRoute(req));
+  if (rule.requirements(storeId).some((req) => auth.canAccessRoute(req))) return true;
+  return tabId === "feedback" && specialistOfferedFeedbackUntilRuled(auth);
 }
 
 /**
@@ -155,5 +203,58 @@ export function canManageCleaningSettings(auth: {
     service: "QA",
     method: "PUT",
     path: "/cleaning/settings",
+  });
+}
+
+/**
+ * Whether this user may READ a store's feedback inbox — the Store Manager (by
+ * role, mirroring the tab's own visibility) or anyone the rules allow to GET it.
+ * The backend stays the authority: this only decides what to offer.
+ */
+export function canReadCleaningFeedback(
+  auth: {
+    canAccessRoute: (params: CanAccessParams) => boolean;
+    hasAnyRole: (roles: string[]) => boolean;
+  },
+  storeId?: string
+): boolean {
+  return (
+    auth.hasAnyRole([STORE_MANAGER_ROLE]) ||
+    auth.canAccessRoute({ service: "QA", method: "GET", path: "/cleaning/stores/*/feedback", storeId })
+  );
+}
+
+/**
+ * Whether this user may WRITE feedback to a store's manager (the cleaning
+ * specialist / auditor). A store manager reading their inbox does not get a
+ * compose box just because they can see the tab.
+ */
+export function canWriteCleaningFeedback(
+  auth: {
+    canAccessRoute: (params: CanAccessParams) => boolean;
+    /** Lets a cleaning specialist write while the backend has no rule yet (see above). */
+    hasAuthRule?: (params: CanAccessParams) => boolean;
+  },
+  storeId?: string
+): boolean {
+  return (
+    auth.canAccessRoute({ ...FEEDBACK_WRITE_ROUTE, storeId }) ||
+    specialistOfferedFeedbackUntilRuled(auth)
+  );
+}
+
+/**
+ * Whether this user may read the storage-usage panel in the Settings dialog
+ * (`GET /cleaning/media/usage`). Probed separately from changing settings:
+ * someone who may edit settings isn't guaranteed this read, and a panel that
+ * can only ever answer 403 is better left out than shown.
+ */
+export function canViewCleaningMediaUsage(auth: {
+  canAccessRoute: (params: CanAccessParams) => boolean;
+}): boolean {
+  return auth.canAccessRoute({
+    service: "QA",
+    method: "GET",
+    path: "/cleaning/media/usage",
   });
 }

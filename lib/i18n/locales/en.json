@@ -2411,7 +2411,8 @@
       "tasks": "Tasks",
       "evaluation": "Evaluation",
       "reports": "Reports",
-      "myStore": "My Store"
+      "myStore": "My Store",
+      "feedback": "Feedback"
     },
     "common": {
       "cancel": "Cancel",
@@ -2439,7 +2440,8 @@
     "status": {
       "pending": "Pending",
       "done": "Done",
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "done_late": "Done late"
     },
     "itemValue": {
       "pass": "Pass",
@@ -2473,11 +2475,15 @@
         "noDoneBy": "—"
       },
       "viewHistory": "View history",
+      "attachments": "{count, plural, one {# attachment} other {# attachments}}",
+      "attachmentsOpen": "See the photos and videos in the history",
       "undo": "Undo",
       "complete": "Complete",
       "evaluateHint": "Set this task's cleaning-chart verdict for the selected date",
       "evaluatePass": "Pass",
       "evaluateFail": "Fail",
+      "viewInEvaluation": "View in Evaluation",
+      "viewInEvaluationHint": "Open this grade in the Evaluation tab, on the day or week it belongs to",
       "lockedShortPending": "Waiting — not due yet",
       "lockedExplainPending": "The store hasn't marked this complete yet, but the period is still open — nothing has failed. Grading unlocks once it's logged, or once the deadline passes.",
       "lockedShortBlocked": "Locked — auto-failed",
@@ -2502,16 +2508,17 @@
         "task": "Task",
         "frequency": "Frequency",
         "weight": "Weight",
-        "photo": "Photo",
         "starts": "Starts",
         "stores": "Stores",
-        "actions": "Actions"
+        "actions": "Actions",
+        "proof": "Proof",
+        "finishBy": "Finish by"
       },
       "storeCount": "{count} store",
       "storeCountPlural": "{count} stores",
       "everyHoursSuffix": "· every {hours}h",
       "photoRequiredShort": "Required",
-      "photoOptionalShort": "Optional",
+      "photoOptionalShort": "Not needed",
       "editTitle": "Edit task",
       "deleteTitle": "Delete task",
       "empty": {
@@ -2524,14 +2531,19 @@
       },
       "toasts": {
         "deleted": "“{name}” deleted.",
-        "deleteFailed": "Could not delete task."
-      }
+        "deleteFailed": "Could not delete task.",
+        "proofRequired": "Proof is now required for “{name}”.",
+        "proofNotNeeded": "Proof is no longer needed for “{name}”.",
+        "proofFailed": "Could not change the proof setting."
+      },
+      "proofToggleLabel": "Proof required for {name}"
     },
     "taskForm": {
       "sections": {
         "details": "Task details",
         "schedule": "Schedule",
-        "stores": "Assign to stores"
+        "stores": "Assign to stores",
+        "completion": "Completion rules"
       },
       "name": "Task name",
       "namePlaceholder": "e.g. Clean the oven",
@@ -2539,13 +2551,12 @@
       "descriptionPlaceholder": "What exactly needs to be done?",
       "weight": "Weight (0–100)",
       "weightPlaceholder": "Optional",
-      "dueTime": "Due time",
       "frequency": "Frequency",
       "frequencyHint": {
-        "daily": "Photo required",
-        "weekly": "Photo required",
-        "monthly": "Photo required",
-        "hourly": "Photo optional"
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every period",
+        "hourly": "Several times a day"
       },
       "repeatEvery": "Repeat every",
       "intervalUnit": {
@@ -2566,7 +2577,29 @@
       "storesLoading": "Loading stores…",
       "storesLoadingShort": "Loading…",
       "storesSelectedCount": "{count} store selected",
-      "storesSelectedCountPlural": "{count} stores selected"
+      "storesSelectedCountPlural": "{count} stores selected",
+      "proof": {
+        "label": "Proof on completion",
+        "auto": "Auto",
+        "autoHint": "By frequency: required, except hourly",
+        "required": "Required",
+        "requiredHint": "A photo or video is needed to complete it",
+        "none": "Not needed",
+        "noneHint": "Can be completed without a file"
+      },
+      "deadline": {
+        "label": "Finish by",
+        "none": "No deadline",
+        "noneHint": "On time until the period ends",
+        "time": "By a time",
+        "timeHint": "Late after this time",
+        "timeLabel": "Deadline time",
+        "hint": {
+          "daily": "Due that same day by this time.",
+          "weekly": "Due on the last day of the accounting week (Monday) by this time.",
+          "monthly": "Due on the last day of the accounting period by this time."
+        }
+      }
     },
     "createTaskDialog": {
       "title": "Create cleaning task",
@@ -2578,7 +2611,8 @@
         "storeRequired": "Select at least one store.",
         "hourlyIntervalRequired": "Hourly tasks need an interval (1–24 hours).",
         "created": "Task “{name}” created.",
-        "failed": "Could not create task."
+        "failed": "Could not create task.",
+        "deadlineRequired": "Pick a deadline time, or choose “No deadline”."
       }
     },
     "editTaskDialog": {
@@ -2593,13 +2627,14 @@
         "hourlyIntervalRequired": "Hourly tasks need an interval (1–24 hours).",
         "nothingChanged": "Nothing changed.",
         "updated": "Task “{name}” updated.",
-        "failed": "Could not update task."
+        "failed": "Could not update task.",
+        "deadlineRequired": "Pick a deadline time, or choose “No deadline”."
       }
     },
     "taskDetail": {
       "fallbackTitle": "Task details",
-      "photoRequired": "Photo required",
-      "photoOptional": "Photo optional",
+      "photoRequired": "Proof required",
+      "photoOptional": "Proof not needed",
       "edit": "Edit",
       "deleteTitle": "Delete task",
       "loading": "Loading…",
@@ -2612,7 +2647,7 @@
       "startsOn": "Starts on",
       "endsOn": "Ends on",
       "repeatsForever": "Repeats forever",
-      "dueTime": "Due time",
+      "dueTime": "Finish by",
       "weekdays": "Weekdays",
       "assignedStores": "Assigned stores ({count})",
       "noStoresAssigned": "No stores assigned."
@@ -2621,7 +2656,7 @@
       "title": "Complete: {label}",
       "employeeFallback": "Employee {id}",
       "description": "Record who did this task.",
-      "descriptionWithPhoto": "Record who did this task and attach a photo.",
+      "descriptionWithPhoto": "Record who did this task and attach a photo or video.",
       "who": "Who did it?",
       "loadingEmployees": "Loading employees…",
       "selectEmployees": "Select employees",
@@ -2632,7 +2667,7 @@
       "retry": "Retry",
       "note": "Note (optional)",
       "notePlaceholder": "e.g. done during opening",
-      "photo": "Photo",
+      "photo": "Photo or video",
       "photoHint": "(paste with Ctrl+V too)",
       "choosePhoto": "Choose photo",
       "replace": "Replace",
@@ -2642,15 +2677,27 @@
         "pasted": "Image pasted.",
         "maxReached": "You can add up to {max} photos.",
         "done": "“{label}” marked as done.",
-        "failed": "Could not complete the task."
-      }
+        "failed": "Could not complete the task.",
+        "cancelled": "Upload cancelled. Nothing was saved."
+      },
+      "errors": {
+        "fileTooLarge": "The file is too large for the server to accept. Try a shorter clip or a smaller file.",
+        "timeout": "The upload took too long. Check the task list before trying again — it may have been saved. If not, try a shorter clip or a smaller file.",
+        "interrupted": "The connection dropped during the upload. Check the task list before trying again — it may have been saved."
+      },
+      "cancelUpload": "Cancel upload",
+      "optionalTag": "(optional)",
+      "uploading": "Uploading… {percent}%",
+      "saving": "Saving…"
     },
     "historyDrawer": {
       "description": "Completion history for this task at this store.",
       "empty": "No history yet for this task.",
       "completedAt": "Completed {date}",
-      "photoEvidence": "Photo evidence",
+      "photoEvidence": "Proof",
       "notCompleted": "This period was not completed in time.",
+      "notCompletedYet": "Not completed yet — this period is still open.",
+      "retry": "Try again",
       "loadFailed": "Failed to load history."
     },
     "evaluation": {
@@ -2788,8 +2835,16 @@
       "addMore": "Add more",
       "maxReached": "Up to {max} photos",
       "remove": "Remove {name}",
-      "savedAlt": "Saved photo {n}",
-      "pasted": "Photo pasted from clipboard."
+      "preview": "Preview {name}",
+      "previewHint": "Tap a file to look at it before sending.",
+      "pasted": "Photo pasted from clipboard.",
+      "chooseMedia": "Add photos or videos",
+      "maxReachedFiles": "Up to {max} files",
+      "videoNotAllowed": "“{name}” is a video — videos can't be added here.",
+      "tooLarge": "“{name}” is {size} — the limit is {max} MB.",
+      "tooLong": "“{name}” is {length} long — videos can be up to {max}.",
+      "limitsVideo": "Up to {mb} MB per file · videos up to {length}",
+      "limitsSize": "Up to {mb} MB per file"
     },
     "allocateDialog": {
       "title": "Allocate weight",
@@ -2880,9 +2935,9 @@
       "failed": "Could not copy the allocation."
     },
     "settingsDialog": {
-      "trigger": "Scoring settings",
-      "title": "Scoring settings",
-      "description": "Changes apply to unfinalized evaluations immediately and never affect finalized ones.",
+      "trigger": "Cleaning settings",
+      "title": "Cleaning settings",
+      "description": "Scoring, proof media, storage and deadlines. Each tab says what its changes affect.",
       "formulaAverageHint": "The Final Score is a weighted average of the Item Score and Chart Score, split by the percentages below.",
       "sharesLabel": "Items / Chart split",
       "sharesItemsEnd": "Items",
@@ -2900,8 +2955,128 @@
       "completionThresholdLabel": "Threshold (%)",
       "close": "Close",
       "save": "Save",
-      "saved": "Scoring settings saved.",
-      "failed": "Could not save the settings."
+      "saved": "Settings saved.",
+      "failed": "Could not save the settings.",
+      "loadFailed": "Could not load the settings.",
+      "retry": "Try again",
+      "tabsLabel": "Settings sections",
+      "tabs": {
+        "scoring": "Scoring",
+        "media": "Media",
+        "storage": "Storage",
+        "deadlines": "Deadlines"
+      },
+      "errorMark": "Needs attention",
+      "unsavedMark": "Unsaved changes",
+      "fixErrors": "Fix the highlighted fields to save.",
+      "scoringIntro": "Changes apply to unfinalized evaluations immediately and never affect finalized ones.",
+      "errors": {
+        "wholeNumber": "Enter a whole number.",
+        "atLeastOne": "Must be at least 1.",
+        "thresholdRange": "Enter a whole number from 1 to 100.",
+        "deleteBeforeArchive": "Must be 0 (never) or at least the archive days.",
+        "badTime": "Use HH:MM, like 09:30."
+      },
+      "media": {
+        "intro": "How proof photos and videos are accepted and shrunk. Employees see the limits next to the file picker.",
+        "maxUploadMb": {
+          "label": "Largest upload",
+          "hint": "The biggest single photo or video accepted.",
+          "suffix": "MB"
+        },
+        "videoMaxSeconds": {
+          "label": "Longest video",
+          "hint": "Longer clips are refused at upload — never silently trimmed.",
+          "suffix": "seconds"
+        },
+        "videoCrf": {
+          "label": "Video compression",
+          "hint": "Higher = smaller file, rougher picture. 23–32 is typical.",
+          "suffix": "CRF"
+        },
+        "videoMaxHeight": {
+          "label": "Video height after compression",
+          "hint": "Taller videos are scaled down to this.",
+          "suffix": "px"
+        },
+        "imageMaxEdge": {
+          "label": "Photo size after resize",
+          "hint": "The longest edge of a photo is scaled down to this.",
+          "suffix": "px"
+        },
+        "appliesToNew": "New uploads only. Files already stored keep their current size."
+      },
+      "storage": {
+        "intro": "Full-size files are deleted after a while to save space; a small preview is kept so the record stays complete.",
+        "autoArchive": {
+          "label": "Archive old files automatically",
+          "hint": "The nightly sweep. Turn off to keep every full-size file."
+        },
+        "archiveAfterDays": {
+          "label": "Delete the full-size file after",
+          "hint": "The video or full-size photo is removed; its preview is kept.",
+          "suffix": "days"
+        },
+        "deleteAfterDays": {
+          "label": "Delete the preview after",
+          "hint": "0 = never delete the preview.",
+          "suffix": "days"
+        },
+        "protectFinalizedDays": {
+          "label": "Protect finalized evaluations for",
+          "hint": "Files belonging to an evaluation finalized this recently are skipped.",
+          "suffix": "days"
+        },
+        "deleteWarningTitle": "This deletes files for good",
+        "deleteWarning": "After {days} days even the small preview is removed and can't be recovered. Stores and auditors will see a placeholder instead of the picture.",
+        "usage": {
+          "title": "Storage in use",
+          "refresh": "Refresh storage usage",
+          "loadFailed": "Couldn't load storage usage.",
+          "noAccess": "You don't have access to storage usage.",
+          "files": "Files",
+          "videos": "{count, plural, one {# video} other {# videos}}",
+          "used": "Space used",
+          "saved": "Saved by compression",
+          "savedPercent": "{percent}% smaller than the originals",
+          "archived": "Archived",
+          "purged": "Deleted",
+          "processing": "Processing",
+          "failed": "Failed",
+          "failedHint": "Compression failed — the originals are kept and still viewable.",
+          "bySource": "By source",
+          "sources": {
+            "completions": "Task completions",
+            "items": "Inspection items",
+            "charts": "Chart cells"
+          },
+          "nextSweep": "Next nightly sweep",
+          "sweepOn": "Archives full-size files older than {archive} days.",
+          "sweepOnWithDelete": "Archives full-size files older than {archive} days and deletes previews older than {days} days.",
+          "sweepOff": "Automatic archiving is off — nothing will be removed.",
+          "dueNow": "{count, plural, one {# file would be archived now.} other {# files would be archived now.}}",
+          "noneDue": "Nothing is due right now."
+        }
+      },
+      "deadlines": {
+        "intro": "Optional deadlines a task can carry. A task finished after its deadline is marked “Done late”.",
+        "enabled": {
+          "label": "Allow task deadlines",
+          "hint": "Off hides the deadline control everywhere."
+        },
+        "defaultTime": {
+          "label": "Default deadline time",
+          "hint": "Pre-filled when creating a task. Leave empty for none."
+        },
+        "clearTime": "Clear",
+        "lateCountsAsDone": {
+          "label": "A late task still counts as done",
+          "hint": "On: finishing late keeps the task's full weight. Off: lateness costs the task its weight."
+        },
+        "lateWarningTitle": "This changes the scores stores see",
+        "lateWarning": "With this off, a task finished after its deadline loses its weight in the chart score — so scores a store has already seen may change.",
+        "neverRetroactive": "Changing a deadline never affects tasks that were already completed."
+      }
     },
     "reports": {
       "title": "Cleaning Report",
@@ -2950,8 +3125,8 @@
       "noItems": "No inspection items yet.",
       "cleaningChart": "Cleaning Chart",
       "hasNote": "Note",
-      "hasPhoto": "{count} photo",
-      "hasPhotoPlural": "{count} photos",
+      "hasPhoto": "{count} attachment",
+      "hasPhotoPlural": "{count} attachments",
       "chartGroups": {
         "daily": "Daily",
         "weekly": "Weekly",
@@ -2970,6 +3145,88 @@
       "noPermission": "No permission",
       "somethingWrong": "Something went wrong",
       "retry": "Try again"
+    },
+    "media": {
+      "localCantPreview": "This browser can't show a preview of this file. It will still be sent exactly as it is.",
+      "processing": "Processing…",
+      "processingHint": "Safely saved. A lighter copy is being prepared — this updates by itself.",
+      "stalled": "Taking longer than usual — we'll keep checking",
+      "stalledShort": "Taking longer than usual",
+      "stalledFor": "Taking longer than usual — waiting {duration} so far",
+      "stuck": "Not processed after {duration} — the server may be stuck",
+      "stuckHint": "The file is saved and can still be opened. Ask support to check that file processing is running.",
+      "notReadyYet": "This video can't be played until it has been prepared. Try again in a moment.",
+      "checkAgain": "Check again",
+      "originalNote": "Original file — a lighter copy is still being prepared.",
+      "loading": "Loading…",
+      "loadFailed": "This file couldn't be loaded.",
+      "openInNewTab": "Open in a new tab",
+      "archived": "Archived",
+      "archivedHint": "The full-size file was archived to save space. The record is intact.",
+      "archivedNote": "Full-size file archived — showing the preview.",
+      "openPhoto": "Open photo {n}",
+      "openVideo": "Open video {n}",
+      "photoTitle": "Photo",
+      "videoTitle": "Video",
+      "close": "Close",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "deadline": {
+      "finishBy": "Finish by {time}",
+      "finishByOn": "Finish by {date}, {time}",
+      "dueIn": "Due in {minutes} min",
+      "doneLate": "Finished after the deadline"
+    },
+    "feedback": {
+      "sendFromRow": "Send feedback to the store manager",
+      "noAccess": "You don't have access to read or write feedback for this store.",
+      "writeOnlyNote": "Your messages go to the store's manager. You don't have access to read this inbox.",
+      "compose": {
+        "title": "Write to the store manager",
+        "subtitle": "To the manager of {store}",
+        "aboutLabel": "About",
+        "aboutTask": "About: {task}",
+        "general": "General (not about one task)",
+        "messageLabel": "Message",
+        "placeholder": "What should the manager know or fix?",
+        "notifyHint": "The manager is notified in the dashboard.",
+        "counter": "{count} / {max}",
+        "cancel": "Cancel",
+        "send": "Send feedback"
+      },
+      "dialog": {
+        "title": "Feedback about “{task}”",
+        "titleGeneral": "Feedback to the store manager",
+        "description": "Sent to the manager of {store}. They're notified in the dashboard.",
+        "descriptionNoStore": "Sent to the store's manager. They're notified in the dashboard."
+      },
+      "inbox": {
+        "title": "Messages",
+        "subtitle": "What auditors have written about {store}",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "all": "All",
+        "unread": "Unread",
+        "refresh": "Refresh",
+        "unreadCount": "{count} unread",
+        "unreadBadge": "Unread",
+        "aboutTask": "About {task}",
+        "general": "General",
+        "unknownAuthor": "Unknown author",
+        "markRead": "Mark read",
+        "notReadYet": "Not read by the manager yet",
+        "readOn": "Read {date}",
+        "emptyTitle": "No feedback yet",
+        "emptyBody": "Messages from auditors will appear here.",
+        "emptyUnreadTitle": "You're all caught up",
+        "emptyUnreadBody": "No unread messages."
+      },
+      "toasts": {
+        "sent": "Feedback sent to the store manager.",
+        "sendFailed": "Could not send the feedback.",
+        "readFailed": "Could not mark it as read."
+      }
     }
   },
   "doughSauce": {
@@ -5499,7 +5756,7 @@
       "doneBy": "Done by",
       "doneAt": "Done at",
       "completions": "Times completed",
-      "photos": "{count, plural, one {Photo} other {Photos (#)}}",
+      "photos": "{count, plural, one {Proof} other {Proof (#)}}",
       "noType": "No type",
       "notes": "Notes",
       "noNotes": "No notes were written.",
@@ -5514,7 +5771,8 @@
       "completeInPanel": "Complete in panel",
       "undoInPanel": "Undo in panel",
       "employeeHistory": "Employee history",
-      "addEmployeeDebrief": "Add a debrief"
+      "addEmployeeDebrief": "Add a debrief",
+      "deadline": "Finish by"
     }
   },
   "skills": {

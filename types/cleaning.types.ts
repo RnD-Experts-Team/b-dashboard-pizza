@@ -12,12 +12,53 @@
 /* ── Enums ─────────────────────────────────────────────────────────────── */
 
 export type CleaningFrequency = "daily" | "weekly" | "monthly" | "hourly";
-export type DueStatus = "pending" | "done" | "overdue";
+/** `done_late` is DONE — finished after the task's deadline. Never treat it as
+ *  open/missing: use `isDoneStatus()` from `@/lib/cleaning/status` instead of
+ *  comparing against `"done"` directly. */
+export type DueStatus = "pending" | "done" | "done_late" | "overdue";
 /** Chart cells no longer accept `auto_fail` — it was arithmetically identical
  *  to `fail` there and the backend rejects it with 422. */
 export type ItemValue = "pass" | "fail" | "auto_fail" | "not_applicable" | "empty";
 export type ChartVerdict = "pass" | "fail" | "not_applicable";
 export type PeriodType = "week" | "date";
+
+/* ── Proof attachments (Dec 2026: `media[]` replaces bare `photos[]` URLs) ── */
+
+export type CleaningMediaKind = "image" | "video";
+/** `pending`/`processing` = safely stored, still being compressed (not an
+ *  error). `failed` = compression failed but `url` is still a usable original. */
+export type CleaningMediaStatus = "pending" | "processing" | "ready" | "failed";
+
+export interface ApiCleaningMedia {
+  id: number;
+  kind: CleaningMediaKind;
+  status: CleaningMediaStatus;
+  /** Relative `/storage/…` URL. May be the thumbnail or null once archived. */
+  url: string | null;
+  /** Poster frame for a video; null for images. */
+  thumbnail_url?: string | null;
+  mime?: string | null;
+  size_bytes?: number | null;
+  duration_seconds?: number | null;
+  width?: number | null;
+  height?: number | null;
+  /** The heavy file was swept by retention — the record is intact. */
+  archived?: boolean;
+}
+export interface CleaningMedia {
+  id: number;
+  kind: CleaningMediaKind;
+  status: CleaningMediaStatus;
+  /** Relative `/storage/…` URL — run through `resolvePhotoUrl` before rendering. */
+  url: string | null;
+  thumbnailUrl: string | null;
+  mime: string | null;
+  sizeBytes: number | null;
+  durationSeconds: number | null;
+  width: number | null;
+  height: number | null;
+  archived: boolean;
+}
 
 /* ── Track 1: Due / Complete / History ─────────────────────────────────── */
 
@@ -42,8 +83,16 @@ export interface ApiDueItem {
   done_at: string | null;
   done_by: string[];
   has_photo: boolean;
+  /** Kept for old clients — build new screens against `media`. */
   photos: string[];
+  media?: ApiCleaningMedia[];
   note: string | null;
+  /** `"HH:MM"` the task is configured with, or null (no deadline). */
+  due_time?: string | null;
+  /** ISO moment THIS period's work stops being on time. Frozen on the
+   *  completion once logged — never recompute lateness from `due_time`. */
+  due_at?: string | null;
+  is_late?: boolean;
   completion_id: number | null;
   /** Ever completed, in any period — not just this one. */
   has_history: boolean;
@@ -63,8 +112,13 @@ export interface DueItem {
   doneAt: string | null;
   doneBy: string[];
   hasPhoto: boolean;
+  /** Legacy URL list — prefer `media`. */
   photos: string[];
+  media: CleaningMedia[];
   note: string | null;
+  dueTime: string | null;
+  dueAt: string | null;
+  isLate: boolean;
   hasHistory: boolean;
   completionsCount: number;
   startedAtOrBeforePeriod: boolean;
@@ -107,7 +161,11 @@ export interface ApiHistoryEntry {
   done_by?: string[];
   has_photo?: boolean;
   photos?: string[];
+  media?: ApiCleaningMedia[];
   note?: string | null;
+  due_time?: string | null;
+  due_at?: string | null;
+  is_late?: boolean;
 }
 export interface HistoryEntry {
   taskId?: number;
@@ -118,16 +176,27 @@ export interface HistoryEntry {
   doneAt: string | null;
   doneBy: string[];
   hasPhoto: boolean;
+  /** Legacy URL list — prefer `media`. */
   photos: string[];
+  media: CleaningMedia[];
   note: string | null;
+  dueTime: string | null;
+  dueAt: string | null;
+  isLate: boolean;
 }
 
 export interface CompleteTaskPayload {
   date: string;
   employeeIds: number[];
   note?: string;
-  /** Sent as `photos[]` — one or more files (required unless the task is hourly). */
+  /** Sent as `photos[]` — images and/or videos, uploaded as the originals (the
+   *  server compresses). Required only when the task's `photo_required` is true. */
   photos?: File[];
+  /** Upload progress, 0–100 — a video can take a while to leave the browser. */
+  onUploadProgress?: (percent: number) => void;
+  /** Lets the person stop a long upload (a wrong 200 MB file shouldn't mean
+   *  waiting out the ten-minute timeout). */
+  signal?: AbortSignal;
 }
 
 /* ── Track 1: Task definitions ─────────────────────────────────────────── */
@@ -148,10 +217,12 @@ export interface ApiCleaningTask {
   interval_hours: number | null;
   starts_at: string | null;
   ends_at: string | null;
+  /** `"HH:MM"` deadline on the last day of each period, or null (none). */
   due_time: string | null;
   /** Optional second daily due time. Not yet persisted by the backend — see the
    *  handoff note; reads fall back to null until they add the field. */
   due_time_2?: string | null;
+  /** Proof on completion — now the client's choice per task. */
   photo_required: boolean;
   stores?: ApiTaskStore[];
   created_at?: string;
@@ -184,8 +255,14 @@ export interface CreateTaskPayload {
   interval_hours?: number | null;
   starts_at: string;
   ends_at?: string | null;
+  /** `"HH:MM"` or `null` (no deadline). On an update, ALWAYS send it when it
+   *  changed — including `null` — omitting leaves the old deadline in place. */
   due_time?: string | null;
   due_time_2?: string | null;
+  /** Omit on create for "Auto" (server derives: hourly = false, rest = true).
+   *  On an update that changes `frequency`, ALWAYS send it too — otherwise the
+   *  server re-derives it and silently overwrites the user's choice. */
+  photo_required?: boolean;
   store_ids: number[];
 }
 
@@ -294,6 +371,7 @@ export interface ApiChartCell {
   verdict: ChartVerdict | null;
   note?: string | null;
   photos?: string[];
+  media?: ApiCleaningMedia[];
   /** Graded before this task became absent under the new period rules —
    *  shown and scored, but not editable. */
   historical?: boolean;
@@ -331,8 +409,9 @@ export interface ChartCell {
   allocatedFrom: AllocatedFrom[];
   verdict: ChartVerdict | null;
   note: string | null;
-  /** Relative `/storage/…` URLs — run through `resolvePhotoUrl` before rendering. */
+  /** Relative `/storage/…` URLs — legacy, prefer `media`. */
   photos: string[];
+  media: CleaningMedia[];
   historical: boolean;
 
   verdictSource: ChartVerdictSource | null;
@@ -357,15 +436,22 @@ export interface ItemCell {
   /** Weight snapshotted at grading time — editing the item later never re-scores this cell. */
   weight: number;
   note: string | null;
-  /** Relative `/storage/…` URLs — run through `resolvePhotoUrl` before rendering. */
+  /** Relative `/storage/…` URLs — legacy, prefer `media`. */
   photos: string[];
+  media: CleaningMedia[];
 }
 
 /** The API returns `{value, weight, note, photos}` per item; older deploys
  *  returned a bare value string, which `transformEvalRow` still normalizes. */
 export type ApiItemCell =
   | ItemValue
-  | { value: ItemValue; weight?: number; note?: string | null; photos?: string[] };
+  | {
+      value: ItemValue;
+      weight?: number;
+      note?: string | null;
+      photos?: string[];
+      media?: ApiCleaningMedia[];
+    };
 
 export interface ApiAbsentTask {
   task_id: number;
@@ -747,6 +833,23 @@ export interface ApiCleaningSettings {
   completion_rule?: ChartCompletionRule;
   /** Only meaningful when `completion_rule === "threshold"`. */
   completion_threshold?: number;
+
+  /** Dec 2026: proof media, retention and deadlines — all runtime-editable.
+   *  Every one is optional on the wire; `transformSettings` fills the guide's
+   *  defaults so an older backend can't leave a hole in the UI. */
+  media_max_upload_mb?: number;
+  media_video_max_seconds?: number;
+  media_video_crf?: number;
+  media_video_max_height?: number;
+  media_image_max_edge?: number;
+  media_auto_archive?: boolean;
+  media_archive_after_days?: number;
+  /** `0` = never delete the thumbnail. */
+  media_delete_after_days?: number;
+  media_protect_finalized_days?: number;
+  task_due_time_enabled?: boolean;
+  task_default_due_time?: string | null;
+  task_late_counts_as_done?: boolean;
 }
 export interface CleaningSettings {
   scoreFormula: ScoreFormula;
@@ -757,6 +860,19 @@ export interface CleaningSettings {
   chartRequiresCompletion: boolean;
   completionRule: ChartCompletionRule;
   completionThreshold: number;
+
+  mediaMaxUploadMb: number;
+  mediaVideoMaxSeconds: number;
+  mediaVideoCrf: number;
+  mediaVideoMaxHeight: number;
+  mediaImageMaxEdge: number;
+  mediaAutoArchive: boolean;
+  mediaArchiveAfterDays: number;
+  mediaDeleteAfterDays: number;
+  mediaProtectFinalizedDays: number;
+  taskDueTimeEnabled: boolean;
+  taskDefaultDueTime: string | null;
+  taskLateCountsAsDone: boolean;
 }
 
 export interface UpdateSettingsPayload {
@@ -766,6 +882,148 @@ export interface UpdateSettingsPayload {
   chart_requires_completion?: boolean;
   completion_rule?: ChartCompletionRule;
   completion_threshold?: number;
+
+  media_max_upload_mb?: number;
+  media_video_max_seconds?: number;
+  media_video_crf?: number;
+  media_video_max_height?: number;
+  media_image_max_edge?: number;
+  media_auto_archive?: boolean;
+  media_archive_after_days?: number;
+  media_delete_after_days?: number;
+  media_protect_finalized_days?: number;
+  task_due_time_enabled?: boolean;
+  task_default_due_time?: string | null;
+  task_late_counts_as_done?: boolean;
+}
+
+/* ── Feedback to the store manager (Dec 2026 guide §4) ──────────────────────
+   The auditor's remarks used to travel over WhatsApp; now the message, who wrote
+   it, when, and whether the manager has read it all live in the system. */
+
+export interface ApiFeedbackPerson {
+  id: number;
+  name: string;
+}
+export interface ApiCleaningFeedback {
+  id: number;
+  store_id: number;
+  /** `null` = general feedback, not about one task. */
+  cleaning_task_id: number | null;
+  evaluation_id: number | null;
+  body: string;
+  created_by: number;
+  /** `null` = unread. The FIRST read time is kept — reading twice changes nothing. */
+  read_at: string | null;
+  read_by: number | null;
+  created_at: string;
+  author?: ApiFeedbackPerson | null;
+  /** `null` when general. */
+  task?: ApiFeedbackPerson | null;
+}
+export interface CleaningFeedback {
+  id: number;
+  storeId: number;
+  cleaningTaskId: number | null;
+  evaluationId: number | null;
+  body: string;
+  createdBy: number;
+  readAt: string | null;
+  readBy: number | null;
+  createdAt: string;
+  author: { id: number; name: string } | null;
+  task: { id: number; name: string } | null;
+}
+
+/** NOTE: this response is FLAT — `data` is the array itself, sitting next to
+ *  `unread_count` — so the service's `unwrap()` helper must not be used on it. */
+export interface ApiFeedbackListResponse {
+  store_id: number;
+  unread_count: number;
+  data: ApiCleaningFeedback[];
+}
+export interface FeedbackList {
+  storeId: number;
+  /** Unread messages in the whole store, regardless of any filter on the list. */
+  unreadCount: number;
+  items: CleaningFeedback[];
+}
+
+export interface ListFeedbackQuery {
+  /** Only messages not read yet (`unread=1`). */
+  unreadOnly?: boolean;
+  cleaningTaskId?: number;
+  /** Server default is 100. */
+  limit?: number;
+}
+
+export interface CreateFeedbackPayload {
+  /** Required, at most 5000 characters. */
+  body: string;
+  cleaningTaskId?: number | null;
+  evaluationId?: number | null;
+}
+
+/* ── Storage usage (Dec 2026 guide §6: GET /cleaning/media/usage) ─────────── */
+
+export interface ApiMediaUsageTotals {
+  files: number;
+  videos: number;
+  bytes: number;
+  /** Ready-made, e.g. "2.0 GB". */
+  human: string;
+  /** What background compression + resizing saved against the originals. */
+  saved_bytes: number;
+  saved_human: string;
+  saved_percent: number;
+  /** Heavy file swept, thumbnail kept. */
+  archived: number;
+  /** Thumbnail gone too. */
+  purged: number;
+  processing: number;
+  failed: number;
+}
+/** One bucket of `by_source` (`completions` / `items` / `charts`). The guide
+ *  gives no field list for it, so every field is optional and read leniently. */
+export interface ApiMediaUsageSource {
+  files?: number;
+  videos?: number;
+  bytes?: number;
+  human?: string;
+}
+export interface ApiMediaUsage {
+  totals: ApiMediaUsageTotals;
+  by_source?: Record<string, ApiMediaUsageSource | number>;
+  next_sweep?: {
+    archive_after_days: number;
+    /** `0` = thumbnails are never deleted. */
+    delete_after_days: number;
+    enabled: boolean;
+    /** Files the next nightly sweep would archive right now. */
+    due_now: number;
+  };
+}
+export interface MediaUsage {
+  totals: {
+    files: number;
+    videos: number;
+    bytes: number;
+    human: string;
+    savedBytes: number;
+    savedHuman: string;
+    savedPercent: number;
+    archived: number;
+    purged: number;
+    processing: number;
+    failed: number;
+  };
+  bySource: { key: string; files: number | null; human: string | null }[];
+  nextSweep: {
+    archiveAfterDays: number;
+    deleteAfterDays: number;
+    enabled: boolean;
+    dueNow: number;
+  } | null;
 }
 
 /* ── Shared error shape returned by the proxy routes ───────────────────── */
