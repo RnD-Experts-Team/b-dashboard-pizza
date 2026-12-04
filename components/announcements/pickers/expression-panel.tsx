@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Film, Smile } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Sheet,
@@ -68,6 +69,7 @@ export function ExpressionPanel({
   className,
 }: ExpressionPanelProps) {
   const t = useTranslations("announcements.pickers");
+  const dir = useLocaleDir();
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
   const hasEmoji = !!onEmojiSelect;
@@ -104,6 +106,7 @@ export function ExpressionPanel({
   const body =
     hasEmoji && hasGif ? (
       <Tabs
+        dir={dir}
         value={tab}
         onValueChange={(value) => show(value as ExpressionTab)}
         className="min-h-0 flex-1 gap-0"

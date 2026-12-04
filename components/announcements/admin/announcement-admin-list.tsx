@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Loader2, Megaphone, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -28,6 +29,7 @@ import {
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
+import { ReportsOverview } from "../reports/reports-overview";
 import { AdminRow, AdminRowSkeleton } from "./admin-row";
 
 /** The preview is the popup card in its dismissible mode; its chunk loads when first needed. */
@@ -66,6 +68,7 @@ function useNow(intervalMs = 30_000): number {
 export function AnnouncementAdminList({ onEdit, onCreate, className }: AnnouncementAdminListProps) {
   const t = useTranslations("announcements");
   const tAdmin = useTranslations("announcements.admin");
+  const dir = useLocaleDir();
 
   const admin = useAnnouncementStore((s) => s.admin);
   const loadAdmin = useAnnouncementStore((s) => s.loadAdmin);
@@ -134,9 +137,12 @@ export function AnnouncementAdminList({ onEdit, onCreate, className }: Announcem
 
   return (
     <div data-slot="announcement-admin-list" className={cn("space-y-4", className)}>
+      <ReportsOverview />
+
       {/* Status tabs + search */}
       <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <Tabs
+          dir={dir}
           value={statusFilter}
           onValueChange={(value) => setStatusFilter(value as StatusFilter)}
           className="min-w-0"

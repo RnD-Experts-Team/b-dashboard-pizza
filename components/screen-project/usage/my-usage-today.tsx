@@ -46,6 +46,7 @@ const CAMERA_TONE: Record<MyUsageNow["camera"], Tone> = {
   visible: "good",
   no_face: "attention",
   covered: "problem",
+  unverified: "problem",
   off: "off",
 };
 
@@ -129,6 +130,8 @@ function TodayCard({ today }: { today: MyUsageToday }) {
     { key: "present", seconds: totals.present, color: USAGE_COLORS.good },
     { key: "noFace", seconds: totals.noFace, color: USAGE_COLORS.attention },
     { key: "covered", seconds: totals.covered, color: USAGE_COLORS.problem },
+    // Only when it happened: most people never see it.
+    ...(totals.unverified > 0 ? [{ key: "unverified", seconds: totals.unverified, color: USAGE_COLORS.unverified }] : []),
     { key: "cameraOff", seconds: totals.cameraOff, color: USAGE_COLORS.off },
   ];
   const micParts = [

@@ -26,6 +26,22 @@ const COVERED_STDDEV = 3;
 const DEAD_RMS = 0.0003;
 const DEAD_AFTER_S = 20;
 const FLIP_SAMPLES = 2;
+/** No verdict possible for this long: an uncovered camera becomes "not verified". */
+const CANT_TELL_AFTER_S = 20;
+/** Static face: the face moved and changed size less than this share of the frame width for this long. */
+const STATIC_MAX_MOVE = 0.004;
+const STATIC_AFTER_S = 180;
+const PERCENT = 100;
+const MS_PER_SECOND = 1000;
+/** Kinds and states this build has words for; anything else (a newer recorder) is shown as sent. */
+const KNOWN_KINDS = ["session", "main", "camera", "mic", "talk_all", "tab", "device", "liveness"];
+const KNOWN_STATES = ["visible", "no_face", "covered", "unverified", "open", "dead", "hidden", "virtual", "static"];
+const KNOWN_CAMERA_STATES = ["visible", "no_face", "covered", "unverified"];
+const CAMERA_TONES: Record<string, "good" | "warn" | "bad"> = { visible: "good", no_face: "warn", covered: "bad", unverified: "bad" };
+
+/** A share of the frame width as "0.12%". */
+const movePct = (fraction: number) => `${(fraction * PERCENT).toFixed(2)}%`;
+const secondsSince = (now: number, since: number | null) => (since === null ? 0 : Math.max(0, Math.floor((now - since) / MS_PER_SECOND)));
 /** Segment rows the table shows. */
 const SEGMENT_ROWS = 60;
 
@@ -178,6 +194,7 @@ function TotalsSection({ totals }: { totals: LiveTotals }) {
     { key: "present", how: "present", tone: "text-teal-700 dark:text-teal-400" },
     { key: "noFace", how: "noFace", tone: "text-amber-700 dark:text-amber-400" },
     { key: "covered", how: "covered", tone: "text-red-600 dark:text-red-400" },
+    { key: "unverified", how: "unverified", tone: "text-red-600 dark:text-red-400" },
     { key: "cameraOff", how: "cameraOff" },
     { key: "away", how: "away" },
     { key: "micOpen", how: "micOpen" },
@@ -186,6 +203,9 @@ function TotalsSection({ totals }: { totals: LiveTotals }) {
     { key: "deadMic", how: "deadMic", tone: "text-red-600 dark:text-red-400" },
     { key: "talkAll", how: "talkAll" },
     { key: "pip", how: "pip" },
+    { key: "presentTabHidden", how: "tabHidden", tone: "text-amber-700 dark:text-amber-400" },
+    { key: "virtualCam", how: "virtualCam", tone: "text-amber-700 dark:text-amber-400" },
+    { key: "staticFace", how: "staticFace", tone: "text-amber-700 dark:text-amber-400" },
   ];
 
   return (
@@ -203,7 +223,7 @@ function TotalsSection({ totals }: { totals: LiveTotals }) {
         {rows.map((r) => (
           <div key={r.key} className="grid grid-cols-[1fr_auto] gap-x-3 py-1.5">
             <dt className="text-xs font-medium">{tHow(`${r.how}.term`)}</dt>
-            <dd className={cn("text-end text-xs font-semibold tabular-nums", r.tone)}>{formatDuration(totals[r.key])}</dd>
+            <dd className={cn("text-end text-xs font-semibold tabular-nums", r.tone)}>{formatDuration(totals[r.key] ?? 0)}</dd>
             <p className="col-span-2 text-[11px] leading-snug text-muted-foreground">{tHow(`${r.how}.how`)}</p>
           </div>
         ))}
@@ -255,8 +275,12 @@ function TilesSection({ probes, name, now }: { probes: ProbeDiagnostics[]; name:
         {probes.map((p) => {
           const cam = p.camera;
           const mic = p.mic;
-          const camTone = !cam?.on ? "off" : cam.state === "visible" ? "good" : cam.state === "no_face" ? "warn" : "bad";
+          const camTone = cam?.on ? (CAMERA_TONES[cam.state] ?? "bad") : "off";
+          const camLabel = (state: string) => (KNOWN_CAMERA_STATES.includes(state) ? t(`cameraStates.${state}`) : state);
           const silentFor = mic?.silentSince ? Math.max(0, Math.floor((now - mic.silentSince) / 1000)) : 0;
+          const cantTellFor = secondsSince(now, cam?.cantTellSince ?? null);
+          const live = cam?.liveness ?? null;
+          const stillFor = secondsSince(now, live?.stillSince ?? null);
           return (
             <div key={p.key} className="rounded-md border bg-muted/20 p-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -265,12 +289,13 @@ function TilesSection({ probes, name, now }: { probes: ProbeDiagnostics[]; name:
                 {p.isMain && <StateBadge tone="good">{p.surface === "pip" ? t("pip") : t("main")}</StateBadge>}
                 {p.talkAll && <StateBadge tone="warn">{t("talkAll")}</StateBadge>}
                 {p.speaking && <StateBadge tone="good">{t("speaking")}</StateBadge>}
+                {p.tabHidden && <StateBadge tone="warn">{t("tabHidden")}</StateBadge>}
               </div>
 
               <div className="mt-2 border-t pt-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("camera")}</span>
-                  <StateBadge tone={camTone}>{cam?.on ? t(`cameraStates.${cam.state}`) : t("off")}</StateBadge>
+                  <StateBadge tone={camTone}>{cam?.on ? camLabel(cam.state) : t("off")}</StateBadge>
                 </div>
                 {cam?.on && (
                   <div className="mt-1">
@@ -292,10 +317,46 @@ function TilesSection({ probes, name, now }: { probes: ProbeDiagnostics[]; name:
                       rule={t("faceIfAtLeast", { value: Math.round(FACE_MIN_CONFIDENCE * 100) })}
                       hit={cam.faceScore !== null && cam.faceScore < FACE_MIN_CONFIDENCE}
                     />
-                    <Reading label={t("detector")} value={t(`detectorStates.${cam.detector}`)} rule={t("detectorRule")} />
+                    <Reading
+                      label={t("detector")}
+                      value={t(`detectorStates.${cam.detector}`)}
+                      rule={t("detectorRule")}
+                      hit={cam.detector === "unavailable"}
+                    />
+                    {cam.cantTellSince != null && (
+                      <Reading
+                        label={t("cantTellFor")}
+                        value={`${cantTellFor}s`}
+                        rule={t("unverifiedAfter", { seconds: CANT_TELL_AFTER_S })}
+                        hit={cantTellFor > CANT_TELL_AFTER_S}
+                      />
+                    )}
+                    {cam.label && (
+                      <Reading
+                        label={t("cameraName")}
+                        value={cam.label}
+                        rule={cam.virtual ? t("virtualYes") : t("virtualNo")}
+                        hit={cam.virtual}
+                      />
+                    )}
+                    {live && live.stillSince !== null && (
+                      <>
+                        <Reading
+                          label={t("faceMoved")}
+                          value={`${movePct(Math.max(live.dx, live.dy))} · ${movePct(live.dSize)}`}
+                          rule={t("staticIfBelow", { value: movePct(STATIC_MAX_MOVE) })}
+                        />
+                        <Reading
+                          label={t("stillFor")}
+                          value={`${stillFor}s`}
+                          rule={t("staticAfter", { seconds: STATIC_AFTER_S })}
+                          hit={live.isStatic}
+                        />
+                      </>
+                    )}
                     {cam.pending && (
                       <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
-                        {t("pending", { state: t(`cameraStates.${cam.pending}`), streak: cam.streak, samples: FLIP_SAMPLES })}
+                        {t("pending", { state: camLabel(cam.pending), streak: cam.streak, samples: FLIP_SAMPLES })}
                       </p>
                     )}
                     {cam.sampledAt && <p className="text-[10px] text-muted-foreground">{t("sampledAt", { at: clock(cam.sampledAt) })}</p>}
@@ -406,8 +467,10 @@ function SegmentsSection({ segments, name }: { segments: DebugSegment[]; name: (
                 return (
                   <tr key={s.id} className={cn(s.delivered && "text-muted-foreground")}>
                     <td className="px-3 py-1 whitespace-nowrap">
-                      {t(`kinds.${s.kind}`)}
-                      {s.state && <span className="text-muted-foreground"> · {t(`segStates.${s.state}`)}</span>}
+                      {KNOWN_KINDS.includes(s.kind) ? t(`kinds.${s.kind}`) : s.kind}
+                      {s.state && (
+                        <span className="text-muted-foreground"> · {KNOWN_STATES.includes(s.state) ? t(`segStates.${s.state}`) : s.state}</span>
+                      )}
                       {s.talking_seconds > 0 && <span className="text-muted-foreground"> · {t("talkS", { s: s.talking_seconds })}</span>}
                       {s.speaking && <span className="ms-1 inline-block h-1.5 w-1.5 rounded-full bg-teal-600 align-middle" />}
                     </td>

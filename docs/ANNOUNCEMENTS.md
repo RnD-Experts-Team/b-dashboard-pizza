@@ -1,8 +1,8 @@
 # Announcements (v2)
 
-_Last updated: 2026-11-23_
+_Last updated: 2026-12-03_
 
-The Announcements feature: an admin posts an announcement (title, HTML body, one image / GIF / video, an accent colour). Users see it in a forced on-load popup (every unseen one, queued) and on `/dashboard/announcements`. There they can like it and comment (text + image / GIF; comments can be liked too).
+The Announcements feature: an admin posts an announcement (title, HTML body, one image / GIF / video, an accent colour). Users see it in a forced on-load popup (every unseen one, queued) and on `/dashboard/announcements`. There they can like it, comment (text + image / GIF; comments can be liked too), @mention people and vote in its poll. Each post has its own settings (comments, likes, mentions, like count, notify). Admins get a report per post and an overview of all posts.
 
 - **Backend:** the Notifications service (`NOTIFICATIONS_API_URL`).
 - **Frontend path:** the usual 4 layers. Component → hook / Zustand store → `lib/api/services/announcement*.service.ts` → `app/api/announcements/**` (BFF proxy) → Notifications.
@@ -142,7 +142,31 @@ A comment needs at least one of `body` or media. Both empty → 422.
 - `POST /announcements/{announcement}/like`
 - `POST /announcements/announcement/comments/{comment}/like`
 
-### 1.4 Errors (standard Laravel shapes)
+### 1.4 Settings, polls, mentions, reports (backend update, 2026-12-03)
+
+Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2026-12-03). Nothing older needed migrating: we never built `notify_channels`, `results_visibility` or the old report routes.
+
+**Settings.** Every announcement carries `settings: { notify_enabled, comments_enabled, likes_enabled, mentions_enabled, show_likes_count }`. A missing setting means `true`. Create sends all five; update sends only the changed keys.
+- `likes_enabled` false: no like button on the post or its comments.
+- `comments_enabled` false: the thread stays readable, and the composer is replaced by a "Comments are off" note (the server answers 403 on a new comment).
+- `show_likes_count` false: `likes_count` is left out of `visible` / `unseen`, and the like button shows no number (never "0").
+- The admin list (`GET /announcements`) always has every count: `likes_count`, `comments_count`, `views_count`, `poll.total_voters`.
+
+**Polls.** `poll` is `null` or `{ id, question, allow_multiple, min_choices, max_choices, show_results, show_results_before_vote, show_voters, allow_vote_change, closes_at, is_closed, can_see_results, total_voters, my_option_ids, options: [{ id, label, position, votes_count }] }`. When `can_see_results` is false, `total_voters` and every `votes_count` are `null`.
+- Create / update send `poll: { question, options: [{label}], min_choices, max_choices, show_results, ... }` (2-10 options, question up to 500 chars, option up to 200). `poll: null` removes it. Once someone has voted, the options can't change.
+- `PUT /announcements/{id}/poll/vote` with `{ option_ids: [...] }` votes (or changes the vote); `DELETE` removes it. Both answer with the new poll object. A 422 on `option_ids` means closed, too many / too few, or changes not allowed.
+- `GET /announcements/{id}/poll/voters?option_id=&page=&per_page=` lists the voters when `show_voters` is on and the results are visible (403 otherwise).
+
+**Mentions.** A mention is plain `@Name` text in the body / comment, plus `mention_user_ids: [...]` (max 10) in the create / update / comment body. Responses carry `mentions: [{ id, name }]`.
+- `GET /announcements/mentions/users?q=&limit=` is the @ picker search (q 1-100 chars, limit up to 20).
+- The mentioned person gets a mention notification whose `data` has `announcement_id` (and `comment_id` for a comment mention).
+
+**Reports (admin).**
+- `GET /announcements/reports/overview?from=&to=&store_id=`: totals by status, engagement sums, top posts.
+- `GET /announcements/reports/{id}?from=&to=&store_id=&per_page=`: one post's summary, poll results and six paged lists (`viewers`, `unseen`, `likers`, `comments` (+ top commenters), `voters`, `not_voted`).
+- Add `list=<name>&page=` to get one page of one list (`option_id` filters the voters). Add `format=csv` (with `list`) to download that list as a CSV file.
+
+### 1.5 Errors (standard Laravel shapes)
 
 - **422** validation: `{ message, errors: { field: [msg] } }`.
   - An unknown or expired `upload_uuid` also comes back as 422 with a message. Treat it as "restart from init".
@@ -158,20 +182,22 @@ A comment needs at least one of `body` or media. Both empty → 422.
 | Layer | Files |
 |---|---|
 | Types | `types/announcement.types.ts` |
-| BFF routes | `app/api/announcements/**`, shared helper `app/api/announcements/_lib/proxy.ts` (it holds the one comment-path constant) |
-| Services | `lib/api/services/announcement.service.ts`, `announcement-media.service.ts`, `announcement-comments.service.ts` (bare axios, never `axiosClient`, because a 401 there would log the user out) |
-| Pure logic | `lib/announcements/` (`errors`, `sanitize`, `colors`, `media`, `retry`, `payload`, `status`, plus `normalize`, the tolerant readers the services use) |
-| Hook | `lib/hooks/use-announcement-upload.ts` (image + chunked video) |
-| Stores | `lib/store/announcement.store.ts` (feed / admin / unseen-queue slices, like intents), `lib/store/announcement-comments.store.ts` |
+| BFF routes | `app/api/announcements/**`, shared helper `app/api/announcements/_lib/proxy.ts` (it holds the one comment-path constant), input checks in `_lib/validate.ts`. New: `[id]/poll/vote` (PUT, DELETE), `[id]/poll/voters`, `mentions/users`, `reports/overview`, `reports/[id]` (JSON through `proxyNotifications`; `format=csv` is streamed by the route itself, because `proxyNotifications` only passes JSON) |
+| Services | `lib/api/services/announcement.service.ts` (incl. `vote` / `removeVote` / `listVoters` / `searchMentionUsers`), `announcement-media.service.ts`, `announcement-comments.service.ts`, `announcement-reports.service.ts` (overview, report, one list page, CSV download saved under the server's file name). All bare axios, never `axiosClient`, because a 401 there would log the user out |
+| Pure logic | `lib/announcements/` (`errors`, `sanitize`, `colors`, `media`, `retry`, `payload`, `status`, `poll-form` (poll form state, client checks, create / changed-keys update), `mentions` (`@query` at the caret, insert, keep only the ids still in the text, split text into chips), plus `normalize`, the tolerant readers the services use; a missing count stays missing, never 0) |
+| Hooks | `lib/hooks/use-announcement-upload.ts` (image + chunked video), `use-mention-search.ts` (250 ms debounce, aborts stale requests, 60 s cache), `use-locale-dir.ts` (pass it as `dir` to Radix Tabs, which otherwise write `dir="ltr"` and flip tables and arrow keys in Arabic) |
+| Stores | `lib/store/announcement.store.ts` (feed / admin / unseen-queue slices, like intents, poll votes: one request per poll, the poll is replaced by the server's answer and never recounted, a 404 drops the poll), `lib/store/announcement-comments.store.ts` |
 | Page | `app/[locale]/(dashboard)/dashboard/announcements/page.tsx`: the header with the User / Admin switch (admin only, gated by the `POST /announcements` rule), `?view=admin` and `?announcement=ID` in the URL (inside a Suspense boundary), the Create button, and the composer (loaded with `next/dynamic` on first use) |
 | UI: shared | `components/announcements/shared/` (`type-meta` is the ONE type → icon / colour table, `announcement-error-alert` with its live Retry-After countdown, `relative-time`, `scroll-in-dialog`, `use-media-query`), `kit.ts` (barrel; importing it pulls in the editor, so display surfaces import from the files directly) |
-| UI: display | `display/` (`accent-frame` masked ring, `accent-title`, `announcement-media`, `announcement-body`, `reactions-bar`, `media-lightbox`) |
+| UI: display | `display/` (`accent-frame` masked ring, `accent-title`, `announcement-media`, `announcement-body` (mention chips), `reactions-bar`, `media-lightbox`, `poll-card` (radios / checkboxes, result bars, vote / change / remove, inline 422), `poll-voters-dialog`) |
+| UI: mentions | `mentions/` (`mention-picker`: `useMentionPicker` + `MentionSuggestions`, a popover list driven by the host's keys so focus never leaves the textarea / editor; `mention-text`: comment text with chips and links) |
 | UI: comments, pickers, editor | `comments/` (thread, item, composer), `pickers/` (Emoji \| GIF `expression-panel`, `emoji-picker`, `gif-picker`, `accent-color-picker`), `editor/` (Tiptap `announcement-editor`, `media-field`) |
 | UI: feed | `feed/` (`announcement-post` is the one post, also used by the composer's live preview with `preview`; `announcement-feed` is the user view: All / Unread chips, Mark all as read, the `?announcement=` scroll-and-ring; `post-skeleton`) |
-| UI: composer | `composer/` (`announcement-composer-dialog` is the ONE dialog for create + edit; `composer-form` the form column; `composer-preview` the live preview; `composer-draft` the pure helpers: field mapping, first-error field, draft post) |
+| UI: composer | `composer/` (`announcement-composer-dialog` is the ONE dialog for create + edit; `composer-form` the form column, with the Poll and Interactions (settings) sections and the editor's @ picker; `poll-fields` the poll editor; `composer-preview` the live preview; `composer-draft` the pure helpers: field mapping (`poll.*` / `settings.*` / `mention_user_ids*` 422 keys go to a visible field), first-error field, draft post) |
 | UI: popup | `announcement-onload-popup.tsx` is a thin shell mounted in the dashboard layout: it calls `loadUnseen()` once and `next/dynamic`-loads `popup/announcement-popup-card.tsx` when the queue is non-empty. The card is the forced, queued popup (`mode="queue"`) and the admin's Preview (`mode="preview"`: dismissible, nothing marked seen) |
-| UI: admin | `admin/` (`announcement-admin-list`: status tabs with counts of the loaded items, title search, Load more, the delete dialog and the Preview; `admin-row`) |
-| Deep link | `getAnnouncementNotificationHref` in `lib/notifications/notification-routing.ts`: an `announcement.*` notification carrying `announcement_id` opens `/{locale}/dashboard/announcements?announcement=ID` |
+| UI: admin | `admin/` (`announcement-admin-list`: the reports overview on top, status tabs with counts of the loaded items, title search, Load more, the delete dialog and the Preview; `admin-row`: views / comments / likes counts, poll chip, Report action) |
+| UI: reports | `reports/` (`reports-overview`: totals + top posts, hides itself on 403 / 404; `announcement-report-view`: filters (dates, store), summary tiles, poll results, six tabbed lists; `report-table`: one server-paged table with its own pager and CSV button). Page: `app/[locale]/(dashboard)/dashboard/announcements/reports/[id]/page.tsx` |
+| Deep link | `getAnnouncementNotificationHref` in `lib/notifications/notification-routing.ts`: an `announcement.*` notification carrying `announcement_id` opens `/{locale}/dashboard/announcements?announcement=ID`, plus `&comment=ID` from `data.comment_id`. The post then opens its thread, loads pages until it finds that comment (up to 10 pages), scrolls to it and rings it, or says it couldn't be found |
 | Emoji data | `public/emojibase/` (vendored, because CSP `connect-src 'self'` blocks the jsdelivr CDN frimousse defaults to) |
 
 ### Rules worth knowing
@@ -183,7 +209,25 @@ A comment needs at least one of `body` or media. Both empty → 422.
 - Bare URLs are linkified, but never inside `a` / `code` / `pre`.
 - Never `dangerouslySetInnerHTML` a raw body.
 
-**Comments.** They are plain text, linkified into React nodes. Never HTML.
+**Mentions in the body.** `renderAnnouncementHtml(html, mentions)` wraps each known `@Name` in `<span class="ann-mention">` AFTER sanitizing, on text nodes only (never inside `a` / `code` / `pre`), longest name first. The chip style is in `app/globals.css`. Never write an at-sign followed by a word inside a CSS comment in `globals.css`: the CSS build reads it as an at-rule and silently drops the next rule.
+
+**Comments.** They are plain text, linkified into React nodes, with mention chips (`MentionText`). Never HTML.
+
+**Vote before read.** A post with an open poll the user hasn't answered (`pollNeedsVote` in `lib/announcements/poll-form.ts`: a poll, no `my_option_ids`, not `is_closed`, `closes_at` not past) can't be marked as read:
+- The feed's "Mark as read" stays visible but `aria-disabled`, says "Vote in the poll first", and a click brings the poll into view with a ring.
+- "Mark all as read" marks the others and says (toast) how many wait for a vote.
+- After a vote, "Change vote" is shown only once a DIFFERENT pick is made.
+
+**"Got it" lock (forced popup only, `useGotItLock` in `popup/announcement-popup-card.tsx`).** "Got it" unlocks once, in this order:
+1. The open poll is answered. A vote the server refuses for good (422 / 403, `PollCard`'s `onVoteRejected`) or a removed poll clears this, so nobody is trapped.
+2. The scroll box has been at its end (kept once reached).
+3. The card has been on screen for 10 s of visible time.
+
+The button stays focusable (`aria-disabled`); a press while locked scrolls to what is missing. A fill grows over the 10 s, and one hint line says what it waits for; screen readers hear the reason once, not every second. The admin's Preview is never locked.
+
+**Pickers.** The report's store filter and both voter-option filters use the shared `SearchableSelect` (search + fixed 240px list), like the rest of the app.
+
+**Mention ids on edit.** The update sends `mention_user_ids` only when the body or the picks changed AND the id set differs, so saving an untouched post never clears its mentions.
 
 **Video uploads.**
 - Chunks 0…N‑2 go 3 at a time.
@@ -198,10 +242,12 @@ A comment needs at least one of `body` or media. Both empty → 422.
 
 ## 3. Open backend questions
 
-1. Is the comment delete/like path really `/announcements/announcement/comments/{id}`, with a literal `announcement` segment? It lives in one constant in `app/api/announcements/_lib/proxy.ts`.
-2. Can `comments_count` be added to the announcement payload? Without it, a post can't show its comment count until the thread is opened.
+1. ~~Is the comment delete/like path really `/announcements/announcement/comments/{id}`?~~ Yes, confirmed by the 2026-12-03 guide.
+2. ~~Can `comments_count` be added?~~ Only the admin list has it (with `views_count`); users' posts still don't.
 3. Does PUT accept `media_path: null` / `color_start: null` to clear media or colour?
 4. What are the server's video max size and per-chunk body limit?
 5. Is a comment's `user_id` the same id as the auth service user? The "Delete" button shows only on my own comments by comparing them.
 6. Is `POST /announcements/media/image` the upload to use for comment images?
 7. Which host serves `media_url`, and does it support HTTP Range (iOS video needs 206)?
+8. The report's `store_id` filter: we send the store's numeric auth id (from the user's store list). Is that the id the server expects, or the store number?
+9. The CSV file name comes from the server's `Content-Disposition`, with `announcement-<id>-<list>.csv` as the fallback. Is that fine?

@@ -13,10 +13,12 @@ const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   loading: () => <Skeleton className="h-72 w-full" />,
 });
 
-type Lane = "session" | "main" | "camera" | "mic" | "talkAll";
-type State = "page" | "pip" | "main" | "visible" | "noFace" | "covered" | "open" | "dead" | "talkAll";
+type Lane = "session" | "main" | "camera" | "mic" | "talkAll" | "flags";
+type State =
+  | "page" | "pip" | "main" | "visible" | "noFace" | "covered" | "unverified" | "open" | "dead" | "talkAll"
+  | "tabHidden" | "virtualCam" | "staticFace";
 
-const LANES: Lane[] = ["session", "main", "camera", "mic", "talkAll"];
+const LANES: Lane[] = ["session", "main", "camera", "mic", "talkAll", "flags"];
 
 const STATE_COLORS: Record<State, string> = {
   page: USAGE_COLORS.info,
@@ -25,24 +27,33 @@ const STATE_COLORS: Record<State, string> = {
   visible: USAGE_COLORS.good,
   noFace: USAGE_COLORS.attention,
   covered: USAGE_COLORS.problem,
+  unverified: USAGE_COLORS.unverified,
   open: USAGE_COLORS.good,
   dead: USAGE_COLORS.problem,
   talkAll: "#7c3aed",
+  // The flags lane (docs/SCREEN-PROJECT.md §17): things to look into, not measurements.
+  tabHidden: USAGE_COLORS.off,
+  virtualCam: USAGE_COLORS.attention,
+  staticFace: USAGE_COLORS.problem,
 };
 
-function laneOf(s: UsageTimelineSegment): { lane: Lane; state: State } {
-  switch (s.kind) {
-    case "session":
-      return { lane: "session", state: s.surface === "pip" ? "pip" : "page" };
-    case "main":
-      return { lane: "main", state: "main" };
-    case "camera":
-      return { lane: "camera", state: s.state === "covered" ? "covered" : s.state === "no_face" ? "noFace" : "visible" };
-    case "mic":
-      return { lane: "mic", state: s.state === "dead" ? "dead" : "open" };
-    default:
-      return { lane: "talkAll", state: "talkAll" };
-  }
+/** Camera states by what the recorder sends. Only `visible` is a face; anything unknown is "not verified". */
+const CAMERA_STATES: Record<string, State> = { visible: "visible", no_face: "noFace", covered: "covered", unverified: "unverified" };
+
+/** Where each kind of segment is drawn; a kind (or flag state) this build does not know is left out. */
+const LANE_OF: Record<string, (s: UsageTimelineSegment) => { lane: Lane; state: State } | null> = {
+  session: (s) => ({ lane: "session", state: s.surface === "pip" ? "pip" : "page" }),
+  main: () => ({ lane: "main", state: "main" }),
+  camera: (s) => ({ lane: "camera", state: CAMERA_STATES[s.state ?? ""] ?? "unverified" }),
+  mic: (s) => ({ lane: "mic", state: s.state === "dead" ? "dead" : "open" }),
+  talk_all: () => ({ lane: "talkAll", state: "talkAll" }),
+  tab: (s) => (s.state === "hidden" ? { lane: "flags", state: "tabHidden" } : null),
+  device: (s) => (s.state === "virtual" ? { lane: "flags", state: "virtualCam" } : null),
+  liveness: (s) => (s.state === "static" ? { lane: "flags", state: "staticFace" } : null),
+};
+
+function laneOf(s: UsageTimelineSegment): { lane: Lane; state: State } | null {
+  return Object.hasOwn(LANE_OF, s.kind) ? LANE_OF[s.kind](s) : null;
 }
 
 /** One manager, one day (viewer's clock): every lane minute by minute; kicks are marked. */
@@ -62,7 +73,8 @@ export function DayTimeline({
       .map((s) => {
         const start = Math.max(Date.parse(s.started_at), dayStart);
         const end = Math.min(Date.parse(s.ended_at), dayEnd);
-        return end > start ? { ...laneOf(s), start, end, s } : null;
+        const place = laneOf(s);
+        return place && end > start ? { ...place, start, end, s } : null;
       })
       .filter((b): b is NonNullable<typeof b> => b !== null);
 
@@ -121,7 +133,7 @@ export function DayTimeline({
   }
   return (
     <figure className={CHART_INK}>
-      <ReactApexChart type="rangeBar" height={300} series={series} options={options} />
+      <ReactApexChart type="rangeBar" height={340} series={series} options={options} />
     </figure>
   );
 }

@@ -1,7 +1,22 @@
 "use client";
 
 import { memo, useState } from "react";
-import { CalendarDays, Eye, Heart, Megaphone, Pencil, Pin, Play, Trash2 } from "lucide-react";
+import {
+  BarChart3,
+  CalendarDays,
+  Eye,
+  Heart,
+  Megaphone,
+  MessageCircle,
+  Pencil,
+  Pin,
+  Play,
+  ScanEye,
+  Trash2,
+  Vote,
+  type LucideIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -106,7 +121,22 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
   const status = announcementStatus(announcement, now);
   const statusStyle = STATUS_STYLES[status];
   const meta = typeMetaOf(announcement.type);
-  const likes = announcement.likes_count ?? 0;
+  const router = useRouter();
+  const number = new Intl.NumberFormat(locale);
+
+  // The admin list carries every count, whatever the post hides from readers.
+  const counts: { key: string; Icon: LucideIcon; value: number; label: string }[] = [];
+  if (announcement.views_count !== undefined) {
+    counts.push({ key: "views", Icon: ScanEye, value: announcement.views_count, label: tAdmin("views", { count: announcement.views_count }) });
+  }
+  if (announcement.comments_count !== undefined) {
+    counts.push({ key: "comments", Icon: MessageCircle, value: announcement.comments_count, label: tAdmin("comments", { count: announcement.comments_count }) });
+  }
+  // A missing count is unknown, never "0".
+  if (announcement.likes_count !== undefined) {
+    counts.push({ key: "likes", Icon: Heart, value: announcement.likes_count, label: tAdmin("likes", { count: announcement.likes_count }) });
+  }
+  const voters = announcement.poll?.total_voters;
 
   const windowText = formatWindow(announcement, locale, {
     noStart: tWindow("noStart"),
@@ -119,6 +149,13 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
       label: tAdmin("preview"),
       Icon: Eye,
       run: () => onPreview(announcement),
+      danger: false,
+    },
+    {
+      key: "report",
+      label: tAdmin("report"),
+      Icon: BarChart3,
+      run: () => router.push(`/${locale}/dashboard/announcements/reports/${announcement.id}`),
       danger: false,
     },
     {
@@ -177,11 +214,27 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground tabular-nums">
-              <Heart className="size-3" aria-hidden />
-              <span className="sr-only">{tAdmin("likes", { count: likes })}</span>
-              <span aria-hidden>{new Intl.NumberFormat(locale).format(likes)}</span>
-            </span>
+            {counts.map(({ key, Icon, value, label }) => (
+              <span
+                key={key}
+                title={label}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground tabular-nums"
+              >
+                <Icon className="size-3" aria-hidden />
+                <span className="sr-only">{label}</span>
+                <span aria-hidden>{number.format(value)}</span>
+              </span>
+            ))}
+
+            {announcement.poll && (
+              <span
+                title={tAdmin("poll")}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+              >
+                <Vote className="size-3" aria-hidden />
+                {typeof voters === "number" ? tAdmin("pollVotes", { count: voters }) : tAdmin("poll")}
+              </span>
+            )}
           </div>
 
           <p className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
@@ -192,7 +245,7 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
       </div>
 
       {/* Phones: labelled buttons under the card */}
-      <div className="mt-3 flex gap-2 border-t pt-3 md:hidden">
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-3 min-[420px]:grid-cols-4 md:hidden">
         {actions.map(({ key, label, Icon, run, danger }) => (
           <Button
             key={key}
@@ -201,7 +254,7 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
             size="sm"
             onClick={run}
             className={cn(
-              "min-w-0 flex-1 gap-1.5",
+              "min-w-0 gap-1.5",
               danger && "text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400",
             )}
           >

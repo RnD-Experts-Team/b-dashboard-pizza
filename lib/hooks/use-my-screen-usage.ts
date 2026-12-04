@@ -26,7 +26,8 @@ const SKEW_TOLERANCE_MS = 5_000;
 const HALF = 2;
 const FETCH_MARGIN_MS = 60 * 60_000;
 
-export type CameraNow = "visible" | "no_face" | "covered" | "off";
+/** `unverified`: the camera is on and uncovered but the face check can't run — not counted as present. */
+export type CameraNow = "visible" | "no_face" | "covered" | "unverified" | "off";
 export type MicNow = "talking" | "open" | "dead" | "off";
 
 export interface MyUsageNow {
@@ -58,7 +59,7 @@ function todayWindow(at: number): { from: number; to: number } {
 
 const shiftIso = (iso: string, ms: number) => (ms === 0 ? iso : new Date(Date.parse(iso) + ms).toISOString());
 
-const CAMERA_RANK: Exclude<CameraNow, "off">[] = ["visible", "no_face", "covered"];
+const CAMERA_RANK: Exclude<CameraNow, "off">[] = ["visible", "no_face", "covered", "unverified"];
 
 /** What the camera and mic are counted as at this moment, across this page's tiles. */
 export function nowState(probes: ProbeDiagnostics[]): MyUsageNow {

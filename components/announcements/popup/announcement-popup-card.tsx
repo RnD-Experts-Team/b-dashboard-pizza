@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -9,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, Loader2, Pin, X } from "lucide-react";
+import { ArrowDown, CalendarDays, Check, Hourglass, Loader2, Pin, Vote, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,12 +24,14 @@ import {
 import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
+import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
+import { PollCard } from "../display/poll-card";
 import { ReactionsBar } from "../display/reactions-bar";
 import { CommentThread } from "../comments/comment-thread";
 import { typeMetaOf } from "../shared/type-meta";
@@ -39,7 +43,10 @@ import { typeMetaOf } from "../shared/type-meta";
  *    unseen announcement one after another (oldest first) with a "1 / 3"
  *    counter and dots. It cannot be dismissed: Esc and clicks outside are
  *    blocked, and "Got it" is the only way on. "Got it" marks the item seen
- *    and slides to the next; on the last one the popup closes.
+ *    and slides to the next; on the last one the popup closes. It unlocks
+ *    only once (in this order) an open poll has been answered, the post has
+ *    been scrolled to its end, and it has been on screen for 10 seconds
+ *    (`useGotItLock`).
  *  - `mode="preview"`: the same card for the admin's Preview action. One
  *    announcement, dismissible, nothing is marked seen, like and comment are off.
  *
@@ -70,6 +77,98 @@ export interface AnnouncementPopupCardProps {
 
 /** Past this many items the dots are left out; the counter still tells the position. */
 const MAX_DOTS = 7;
+
+/** How long an announcement must be on screen before "Got it" unlocks. */
+const LOCK_MS = 10_000;
+const LOCK_TICK_MS = 250;
+/** "At the end" allows this much slack (sub-pixel scroll positions, rounding). */
+const END_SLACK_PX = 8;
+
+type LockReason = "vote" | "scroll" | "wait";
+
+/**
+ * The rules "Got it" waits for, one item at a time (the frame is keyed by the
+ * item, so all of this starts over for the next one):
+ *  1. vote: an open poll this user hasn't answered (`pollNeedsVote`). A vote
+ *     the server refuses for good (422 / 403) clears it, and so does a removed
+ *     poll, so a poll nobody can answer never traps anyone in a forced popup;
+ *  2. scroll: the scroll box has been at its end. Scrolling there counts at
+ *     once and is kept; a post that fits (or has grown to fit) counts once the
+ *     10 seconds are over and is then kept too, so opening the comments later
+ *     doesn't lock it again;
+ *  3. wait: 10 seconds of the page being VISIBLE (a hidden tab doesn't count).
+ */
+function useGotItLock({
+  enabled,
+  poll,
+  scrollRef,
+}: {
+  enabled: boolean;
+  poll: Announcement["poll"];
+  scrollRef: RefObject<HTMLDivElement | null>;
+}) {
+  const [elapsed, setElapsed] = useState(0);
+  const [atEnd, setAtEnd] = useState(false);
+  const [endReached, setEndReached] = useState(false);
+  const [voteRejected, setVoteRejected] = useState(false);
+  const timeDone = !enabled || elapsed >= LOCK_MS;
+
+  // The clock: only visible time counts; a long gap (a throttled tab) counts as one tick.
+  useEffect(() => {
+    if (timeDone) return;
+    let last = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const step = Math.min(now - last, LOCK_TICK_MS * 2);
+      last = now;
+      if (document.visibilityState === "visible") {
+        setElapsed((value) => Math.min(LOCK_MS, value + step));
+      }
+    }, LOCK_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [timeDone]);
+
+  const check = useCallback((fromScroll: boolean) => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const bottom = box.scrollHeight - box.scrollTop - box.clientHeight <= END_SLACK_PX;
+    setAtEnd(bottom);
+    // Only a real scroll to the bottom is kept right away (see 2. above).
+    if (bottom && fromScroll && box.scrollHeight > box.clientHeight) setEndReached(true);
+  }, [scrollRef]);
+
+  // Re-check whenever the box or anything in it changes size (media loading, comments opening).
+  useEffect(() => {
+    if (!enabled) return;
+    const box = scrollRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => check(false));
+    observer.observe(box);
+    Array.from(box.children).forEach((child) => observer.observe(child));
+    const frame = requestAnimationFrame(() => check(false));
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [enabled, check, scrollRef]);
+
+  useEffect(() => {
+    if (timeDone && atEnd) setEndReached(true);
+  }, [timeDone, atEnd]);
+
+  const needsVote = enabled && !voteRejected && pollNeedsVote(poll);
+  const scrollOk = !enabled || endReached || atEnd;
+  const reason: LockReason | null = needsVote ? "vote" : !scrollOk ? "scroll" : !timeDone ? "wait" : null;
+
+  return {
+    reason,
+    locked: enabled && reason !== null,
+    secondsLeft: Math.max(0, Math.ceil((LOCK_MS - elapsed) / 1000)),
+    progress: enabled ? Math.min(1, elapsed / LOCK_MS) : 1,
+    onScroll: () => check(true),
+    onVoteRejected: () => setVoteRejected(true),
+  };
+}
 
 const nf = (locale: string, n: number) => new Intl.NumberFormat(locale).format(n);
 
@@ -308,6 +407,29 @@ function PopupFrame({
 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pollRef = useRef<HTMLDivElement>(null);
+
+  // Only the forced queue is locked; the admin's preview closes freely.
+  const lock = useGotItLock({ enabled: !preview, poll: item.poll, scrollRef });
+  const [pollNudge, setPollNudge] = useState(false);
+  useEffect(() => {
+    if (!pollNudge) return;
+    const timer = window.setTimeout(() => setPollNudge(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [pollNudge]);
+
+  /** "Got it" pressed while locked: show what is still missing. */
+  const showWhatIsMissing = () => {
+    const behavior: ScrollBehavior = reduceMotion ? "auto" : "smooth";
+    if (lock.reason === "vote") {
+      pollRef.current?.scrollIntoView({ block: "center", behavior });
+      setPollNudge(true);
+    } else if (lock.reason === "scroll") {
+      const box = scrollRef.current;
+      box?.scrollTo({ top: box.scrollHeight, behavior });
+    }
+  };
 
   const accent = useMemo(
     () => accentOf({ color_start: item.color_start, color_end: item.color_end }),
@@ -396,7 +518,9 @@ function PopupFrame({
 
       {/* The only part that scrolls */}
       <div
+        ref={scrollRef}
         data-slot="popup-scroll"
+        onScroll={preview ? undefined : lock.onScroll}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {item.media_url && item.media_type && (
@@ -433,8 +557,25 @@ function PopupFrame({
             className="ann-stagger"
             style={{ "--ann-stagger-base": `${base + 0.15}s` } as CSSProperties}
           >
-            <AnnouncementBody html={item.body} maxLines={null} size="md" />
+            <AnnouncementBody html={item.body} maxLines={null} size="md" mentions={item.mentions} />
           </div>
+
+          {item.poll && (
+            <div
+              ref={pollRef}
+              className={cn(
+                "rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
+                pollNudge && "ring-2 ring-ring/70 ring-offset-2 ring-offset-card",
+              )}
+            >
+              <PollCard
+                announcementId={item.id}
+                poll={item.poll}
+                preview={preview}
+                onVoteRejected={lock.onVoteRejected}
+              />
+            </div>
+          )}
 
           <motion.p
             initial={{ opacity: 0 }}
@@ -472,6 +613,7 @@ function PopupFrame({
                 <div className="pt-3">
                   <CommentThread
                     announcementId={item.id}
+                    settings={item.settings}
                     hideHeader
                     listClassName="h-[min(18rem,40dvh)]"
                   />
@@ -489,13 +631,15 @@ function PopupFrame({
         transition={{ duration: 0.3, ease: "easeOut", delay: base + 0.35 }}
         className="shrink-0 border-t bg-card"
       >
+        {!preview && <LockHint reason={lock.reason} secondsLeft={lock.secondsLeft} />}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:px-4">
           <div className="min-w-0 flex-1" inert={preview || undefined}>
             <ReactionsBar
               liked={item.liked_by_me ?? false}
-              likesCount={item.likes_count ?? 0}
+              likesCount={item.settings.show_likes_count ? item.likes_count : null}
               onToggleLike={() => toggleLike(item.id)}
               likeDisabled={preview}
+              showLike={item.settings.likes_enabled}
               commentsCount={item.comments_count}
               onToggleComments={() => setCommentsOpen((open) => !open)}
               commentsOpen={commentsOpen && !preview}
@@ -513,23 +657,85 @@ function PopupFrame({
               type="button"
               size="sm"
               disabled={leaving}
+              // Locked: still focusable and clickable, so a press can show what is missing.
+              aria-disabled={lock.locked || undefined}
               onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                if (lock.locked) {
+                  showWhatIsMissing();
+                  return;
+                }
                 event.currentTarget.blur();
                 onGotIt();
               }}
-              className="shrink-0 gap-1.5"
-            >
-              {leaving ? (
-                <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : (
-                <Check aria-hidden />
+              className={cn(
+                "relative shrink-0 gap-1.5 overflow-hidden transition-opacity duration-300 motion-reduce:transition-none",
+                lock.locked && "cursor-not-allowed opacity-70",
               )}
-              {tPopup("gotIt")}
+            >
+              {/* The 10 seconds fill the button from the start edge. */}
+              {lock.locked && !reduceMotion && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 start-0 bg-primary-foreground/20 transition-[width] duration-300 ease-linear"
+                  style={{ width: `${lock.progress * 100}%` }}
+                />
+              )}
+              <span className="relative inline-flex items-center gap-1.5">
+                {leaving ? (
+                  <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : (
+                  <Check aria-hidden />
+                )}
+                {tPopup("gotIt")}
+              </span>
             </Button>
           )}
         </div>
       </motion.div>
     </AccentFrame>
+  );
+}
+
+/**
+ * One quiet line over the footer saying what "Got it" waits for. The seconds
+ * are drawn but not read out every second: screen readers hear the reason
+ * once, and "You can continue now" when it unlocks.
+ */
+function LockHint({ reason, secondsLeft }: { reason: LockReason | null; secondsLeft: number }) {
+  const t = useTranslations("announcements.popup.lock");
+  const reduceMotion = useReducedMotion();
+  const [wasLocked, setWasLocked] = useState(reason !== null);
+  if (reason !== null && !wasLocked) setWasLocked(true);
+
+  const Icon = reason === "vote" ? Vote : reason === "scroll" ? ArrowDown : Hourglass;
+  const spoken = reason === null ? (wasLocked ? t("ready") : "") : reason === "wait" ? t("waitSr") : t(reason);
+
+  return (
+    <>
+      <span className="sr-only" role="status" aria-live="polite">
+        {spoken}
+      </span>
+      <AnimatePresence initial={false}>
+        {reason && (
+          <motion.div
+            key="lock-hint"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0.1 : 0.2, ease: "easeOut" }}
+            className="overflow-hidden"
+            aria-hidden
+          >
+            <p className="flex min-w-0 items-center gap-1.5 px-3 pt-2 text-[11px] font-medium text-muted-foreground sm:px-4">
+              <Icon className="size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">
+                {reason === "wait" ? t("wait", { seconds: secondsLeft }) : t(reason)}
+              </span>
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 

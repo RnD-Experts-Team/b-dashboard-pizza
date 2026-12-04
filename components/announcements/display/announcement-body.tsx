@@ -6,10 +6,13 @@ import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { renderAnnouncementHtml } from "@/lib/announcements/sanitize";
+import type { AnnouncementMention } from "@/types/announcement.types";
 
 export interface AnnouncementBodyProps {
   /** The raw HTML body. It is always sanitized here; never render it yourself. */
   html: string | null | undefined;
+  /** People @mentioned in it: their `@Name` is shown as a chip. */
+  mentions?: readonly AnnouncementMention[];
   /**
    * Lines shown before "Read more". `null` never clamps (the popup, which
    * scrolls instead). Default 6. "Read more" only appears when the text really
@@ -38,8 +41,11 @@ interface Metrics {
  * headings. Text that fits is never clamped, and a body only one line over the
  * limit is shown whole rather than hidden behind a button.
  */
+const NO_MENTIONS: readonly AnnouncementMention[] = [];
+
 export function AnnouncementBody({
   html,
+  mentions = NO_MENTIONS,
   maxLines = 6,
   expanded: expandedProp,
   defaultExpanded = false,
@@ -52,7 +58,7 @@ export function AnnouncementBody({
   const regionId = useId();
   const innerRef = useRef<HTMLDivElement>(null);
 
-  const safeHtml = useMemo(() => renderAnnouncementHtml(html), [html]);
+  const safeHtml = useMemo(() => renderAnnouncementHtml(html, mentions), [html, mentions]);
   // The SAME object between renders: React sets innerHTML again whenever this prop
   // is a new object, even with identical text, which rebuilt the body on every
   // like (replaying the popup's rise-in animation and dropping any text selection).

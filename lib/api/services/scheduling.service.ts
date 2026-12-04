@@ -124,11 +124,13 @@ export const schedulingService = {
    * staffing services together and joins them.
    *
    * `week_start` is the grid's true week start; `today` is the date the page
-   * already treats as today, so the window matches the "Today" button.
+   * already treats as today, so the weeks match the "Today" button. `weeks` is
+   * the comma list of week-start dates to average over; without it the proxy
+   * uses the last four complete weeks.
    */
   async getInsights(
     storeId: string,
-    params: { week_start: string; today: string },
+    params: { week_start: string; today: string; weeks?: string },
     signal?: AbortSignal,
   ): Promise<SchedulingInsights> {
     const { data } = await axios.get<DataEnvelope<SchedulingInsights>>(
@@ -443,6 +445,40 @@ export const schedulingService = {
   async deleteTemplate(storeId: string, templateId: string) {
     await axios.delete(
       `${base(storeId)}/schedule-templates/${encodeURIComponent(templateId)}`,
+      { headers: buildHeaders(), timeout: TIMEOUT_MS },
+    );
+  },
+
+  /* ── Shift presets ───────────────────────────────────────────────────────
+   * A store's own saved shift labels ("Morning 10:00–15:00"). Times are "H:i".
+   * Saving upserts by label within the store, so re-saving a label with new
+   * times replaces it (200) instead of adding a second one (201).
+   */
+
+  /** Ordered by start time. */
+  async listShiftPresets(storeId: string, signal?: AbortSignal): Promise<unknown[]> {
+    const { data } = await axios.get<DataEnvelope<unknown[]>>(
+      `${base(storeId)}/shift-presets`,
+      { headers: buildHeaders(), timeout: TIMEOUT_MS, signal },
+    );
+    return data.data;
+  },
+
+  async saveShiftPreset(
+    storeId: string,
+    payload: { label: string; start_time: string; end_time: string },
+  ): Promise<unknown> {
+    const { data } = await axios.post<DataEnvelope<unknown>>(
+      `${base(storeId)}/shift-presets`,
+      payload,
+      { headers: buildHeaders(), timeout: TIMEOUT_MS },
+    );
+    return data.data;
+  },
+
+  async deleteShiftPreset(storeId: string, presetId: string) {
+    await axios.delete(
+      `${base(storeId)}/shift-presets/${encodeURIComponent(presetId)}`,
       { headers: buildHeaders(), timeout: TIMEOUT_MS },
     );
   },

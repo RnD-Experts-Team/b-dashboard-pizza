@@ -126,6 +126,17 @@ import { EditActualShiftDialog } from "./edit-actual-shift-dialog";
 import { PublishedSchedules } from "./published-schedules";
 import { DataFreshness } from "./data-freshness";
 import { WeekOutlook } from "./week-outlook";
+import { InsightWeeksPicker } from "./insight-weeks-picker";
+import { InsightDelta } from "./insight-delta";
+import {
+  DEFAULT_INSIGHT_SELECTION,
+  selectedWeekStarts,
+  type InsightSelection,
+} from "@/lib/scheduling/insights";
+import {
+  readInsightSelection,
+  writeInsightSelection,
+} from "@/lib/scheduling/insight-selection-storage";
 import { useSchedulingInsights } from "@/lib/hooks/use-scheduling-insights";
 import { useSkillsOverview } from "@/lib/hooks/use-skills-overview";
 import { useAuthStore } from "@/lib/auth/auth.store";
@@ -713,15 +724,43 @@ export function SchedulingManager() {
   const isPlannedOnly = scheduleMode === "planned" && !comparisonMode;
 
   /**
-   * The last four weeks, set against the plan being built. Loads only while
-   * planning, alongside (never ahead of) the grid, and the result is cached by
-   * window, so flipping between future weeks costs nothing.
+   * The chosen weeks (the last four by default), set against the plan being
+   * built. Loads only while planning, alongside (never ahead of) the grid, and
+   * the result is cached by weeks, so flipping back to a week costs nothing.
    *
    * Fed the PLAN — saved shifts plus unsaved drafts — so the plan row under
    * each day moves the moment a shift is placed.
    */
   const [insightsBasis, setInsightsBasis] = useState<Basis>("typical");
-  const insights = useSchedulingInsights(storeId, week.start, isPlannedOnly);
+
+  // Which weeks the averages cover, chosen by the manager and remembered per
+  // store. Offsets, not dates, so the choice follows the week on screen.
+  const [insightChoices, setInsightChoices] = useState<Record<string, InsightSelection>>({});
+  const insightSelection = useMemo(
+    () => (storeId ? (insightChoices[storeId] ?? readInsightSelection(storeId)) : DEFAULT_INSIGHT_SELECTION),
+    [storeId, insightChoices],
+  );
+  const changeInsightSelection = useCallback(
+    (next: InsightSelection) => {
+      if (!storeId) return;
+      setInsightChoices((prev) => ({ ...prev, [storeId]: next }));
+      writeInsightSelection(storeId, next);
+    },
+    [storeId],
+  );
+  const insightWeeks = useMemo(
+    () => selectedWeekStarts(insightSelection, week.start, todayIso()),
+    [insightSelection, week.start],
+  );
+  const insights = useSchedulingInsights(storeId, week.start, insightWeeks, isPlannedOnly);
+  const weeksControl = (
+    <InsightWeeksPicker
+      selection={insightSelection}
+      onChange={changeInsightSelection}
+      weekStart={week.start}
+      today={todayIso()}
+    />
+  );
 
   // Skill ratings beside each name, for whoever may read them. Loaded apart
   // from the week, so a slow or refused skills call never holds up the grid.
@@ -2907,6 +2946,20 @@ export function SchedulingManager() {
                   <p className="text-base sm:text-lg font-bold leading-tight">
                     {compactMoney(outlook.expectedSales)}
                   </p>
+                  {outlook.lastYearSales != null && (
+                    <p className="truncate text-[9px] leading-tight text-muted-foreground">
+                      Last year {compactMoney(outlook.lastYearSales)}
+                      {outlook.lastYearComparable && (
+                        <>
+                          {" · "}
+                          <InsightDelta
+                            expected={outlook.lastYearComparable.expected}
+                            lastYear={outlook.lastYearComparable.lastYear}
+                          />
+                        </>
+                      )}
+                    </p>
+                  )}
                   {outlook.busiest.length > 0 && (
                     <p className="truncate text-[9px] leading-tight text-muted-foreground">
                       busiest {outlook.busiest.map((d) => d.name.slice(0, 3)).join(" · ")}
@@ -3005,7 +3058,7 @@ export function SchedulingManager() {
         </div>
 
         {/*
-          The week at a glance against the last four weeks. Planned view only:
+          The week at a glance against the chosen weeks. Planned view only:
           it measures the plan, and the day-by-day detail sits in the grid's
           plan row under each day header. The left half beside the tiles on a
           wide page (`order-first` puts it before them), under them on a narrow
@@ -3021,6 +3074,7 @@ export function SchedulingManager() {
             onRetry={insights.retry}
             basis={insightsBasis}
             onBasisChange={setInsightsBasis}
+            weeksControl={weeksControl}
           />
         )}
         </div>
@@ -3654,6 +3708,7 @@ export function SchedulingManager() {
         onPlanRetry={insights.retry}
         basis={insightsBasis}
         onBasisChange={setInsightsBasis}
+        weeksControl={weeksControl}
         gridProps={gridProps}
         alerts={pageAlerts}
         draftCount={changeCount}

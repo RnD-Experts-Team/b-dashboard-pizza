@@ -4,12 +4,13 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { eachDayOfInterval, format, parseISO } from "date-fns";
 import {
-  AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Camera, Clock, EyeOff, Lightbulb, Mic, MonitorOff, MonitorPlay, Store, UserCheck, Users, X,
+  AlertTriangle, CalendarClock, Camera, Clock, Ear, EyeOff, Lightbulb, Mic, MonitorCheck, MonitorOff, MonitorPlay, Store, UserCheck, Users, X,
 } from "lucide-react";
 import { AnalyticsCard, CardEmpty } from "@/components/maintenance-tickets/analytics/analytics-card";
 import { AnalyticsBarChart } from "@/components/maintenance-tickets/analytics/analytics-bar-chart";
 import { KpiTile, type Kpi } from "@/components/maintenance-tickets/analytics/analytics-kpis";
 import { Pager, ReportTable, TD, TH, usePaged } from "@/components/maintenance-tickets/analytics/analytics-sections";
+import { deliveryOf, flagsOf, orZero, stationWitnessOf } from "@/lib/screen-usage/witness";
 import { scrollToSection } from "@/lib/maintenance-tickets/scroll-to-section";
 import { cn } from "@/lib/utils";
 import { USAGE_COLORS, formatDuration, formatShare, percent, share, toHours } from "@/lib/screen-usage/format";
@@ -23,10 +24,22 @@ import { SplitKpiTile, type SplitKpi, type SplitKpiHalf } from "./split-kpi-tile
 import { ManagersTable } from "./managers-table";
 import { ManagerSheet } from "./manager-sheet";
 import { MetricDefinitions, MetricNote } from "./metric-definitions";
+import { StationWitnessTable } from "./station-witness-table";
+import { useSortable } from "./use-sortable";
 
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 /** Below this, a manager's share of time is noise, not a finding. */
 const MIN_ON_SCREEN_FOR_RANKING = 30 * 60;
+/**
+ * Station-witness findings (docs/SCREEN-PROJECT.md §17). A manager is named when the store
+ * could not see (or hear) them for at least this share of their present (or talking) time
+ * AND at least this long: a few blocked minutes are not a finding.
+ */
+const BLOCKED_MIN_SHARE = 20;
+const BLOCKED_MIN_SECONDS = 900; // 15 minutes
+/** A station is named when it was hidden (or silent) for more than this share of its time online, once it was online this long. */
+const STATION_MOSTLY_SHARE = 50;
+const STATION_MIN_ONLINE_SECONDS = 1800; // 30 minutes
 /** Same page size as the managers table above it. */
 const STORES_PAGE_SIZE = 10;
 /** Screens per page of the presence-by-screen chart, so it never needs a long scroll. */
@@ -131,6 +144,44 @@ export function MonitoringReport({
     value: percent(part, k.on_screen),
     note: t("kpi.partOf", { part: formatDuration(part), whole: formatDuration(k.on_screen) }),
   });
+  // How much of the present and talking time the watched stations confirmed. Time with no station
+  // report is "not verified": shown as such, never as blocked.
+  const delivery = deliveryOf(k);
+  const noWitness = t("kpi.noWitness");
+  const witnessedPresent = delivery.delivered + delivery.blocked > 0;
+  const witnessedTalking = delivery.heard + delivery.unheard > 0;
+  const witnessHalf = (caption: string, part: number, whole: number, witnessed: boolean, note: string): SplitKpiHalf => ({
+    caption,
+    value: witnessed ? percent(part, whole) : "—",
+    note: witnessed ? note : noWitness,
+  });
+  const witnessKpis: SplitKpi[] = [
+    {
+      label: t("kpi.reached"),
+      icon: MonitorCheck,
+      tint: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
+      halves: [
+        witnessHalf(t("kpi.delivered"), delivery.delivered, k.present, witnessedPresent,
+          t("kpi.ofPresent", { part: formatDuration(delivery.delivered), whole: formatDuration(k.present) })),
+        witnessHalf(t("kpi.blocked"), delivery.blocked, k.present, witnessedPresent,
+          t("kpi.blockedNote", { blocked: formatDuration(delivery.blocked), notVerified: formatDuration(delivery.presentNotVerified) })),
+      ],
+      target: "managers",
+    },
+    {
+      label: t("kpi.heardInStore"),
+      icon: Ear,
+      tint: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+      halves: [
+        witnessHalf(t("kpi.heard"), delivery.heard, k.talking, witnessedTalking,
+          t("kpi.ofTalking", { part: formatDuration(delivery.heard), whole: formatDuration(k.talking) })),
+        witnessHalf(t("kpi.unheard"), delivery.unheard, k.talking, witnessedTalking,
+          t("kpi.blockedNote", { blocked: formatDuration(delivery.unheard), notVerified: formatDuration(delivery.talkingNotVerified) })),
+      ],
+      target: "managers",
+    },
+  ];
+
   const splitKpis: SplitKpi[] = [
     {
       label: t("kpi.present"),
@@ -243,6 +294,87 @@ export function MonitoringReport({
     const trouble = k.no_face + k.covered;
     if (trouble > 0) out.push({ text: t("glance.cameraTrouble", { duration: formatDuration(trouble) }), target: "camera", tone: "warn" });
     if (k.dead_mic > 0) out.push({ text: t("glance.deadMic", { duration: formatDuration(k.dead_mic) }), target: "mic", tone: "warn" });
+
+    // Station witness: managers the store could not see or hear, stations hidden or silent, links another device tried.
+    const deliveries = report.users.map((u) => ({ u, d: deliveryOf(u) }));
+    const blocked = deliveries
+      .filter(({ u, d }) => d.blocked >= BLOCKED_MIN_SECONDS && share(d.blocked, u.present + d.blocked) >= BLOCKED_MIN_SHARE)
+      .sort((a, b) => b.d.blocked - a.d.blocked);
+    if (blocked.length > 0) {
+      out.push({
+        text: t("glance.blocked", { count: blocked.length, share: BLOCKED_MIN_SHARE, name: blocked[0].u.name, duration: formatDuration(blocked[0].d.blocked) }),
+        target: "managers",
+        tone: "warn",
+      });
+    }
+    const unheard = deliveries
+      .filter(({ u, d }) => d.unheard >= BLOCKED_MIN_SECONDS && share(d.unheard, u.talking + d.unheard) >= BLOCKED_MIN_SHARE)
+      .sort((a, b) => b.d.unheard - a.d.unheard);
+    if (unheard.length > 0) {
+      out.push({
+        text: t("glance.unheard", { count: unheard.length, share: BLOCKED_MIN_SHARE, name: unheard[0].u.name, duration: formatDuration(unheard[0].d.unheard) }),
+        target: "managers",
+        tone: "warn",
+      });
+    }
+    const stations = report.screens.map((s) => ({ s, w: stationWitnessOf(s) }));
+    const longOnline = stations.filter(({ w }) => w.online >= STATION_MIN_ONLINE_SECONDS);
+    const hidden = longOnline.filter(({ w }) => w.hiddenShare > STATION_MOSTLY_SHARE).sort((a, b) => b.w.hiddenShare - a.w.hiddenShare);
+    if (hidden.length > 0) {
+      out.push({
+        text: t("glance.stationsHidden", { count: hidden.length, name: hidden[0].s.name, store: hidden[0].s.store ?? "", share: formatShare(hidden[0].w.hiddenShare) }),
+        target: "witness",
+        tone: "warn",
+      });
+    }
+    const silent = longOnline.filter(({ w }) => w.silentShare > STATION_MOSTLY_SHARE).sort((a, b) => b.w.silentShare - a.w.silentShare);
+    if (silent.length > 0) {
+      out.push({
+        text: t("glance.stationsSilent", { count: silent.length, name: silent[0].s.name, store: silent[0].s.store ?? "", share: formatShare(silent[0].w.silentShare) }),
+        target: "witness",
+        tone: "warn",
+      });
+    }
+    const noCamera = stations.filter(({ w }) => w.cameraMissing > 0).sort((a, b) => b.w.cameraMissing - a.w.cameraMissing);
+    if (noCamera.length > 0) {
+      out.push({
+        text: t("glance.cameraMissing", { count: noCamera.length, name: noCamera[0].s.name, store: noCamera[0].s.store ?? "", duration: formatDuration(noCamera[0].w.cameraMissing) }),
+        target: "witness",
+        tone: "warn",
+      });
+    }
+    const noMic = stations.filter(({ w }) => w.micMissing > 0).sort((a, b) => b.w.micMissing - a.w.micMissing);
+    if (noMic.length > 0) {
+      out.push({
+        text: t("glance.micMissing", { count: noMic.length, name: noMic[0].s.name, store: noMic[0].s.store ?? "", duration: formatDuration(noMic[0].w.micMissing) }),
+        target: "witness",
+        tone: "warn",
+      });
+    }
+    const tried = stations
+      .filter(({ w }) => w.rejectedJoins > 0)
+      .sort((a, b) => (b.w.lastRejectedAt ?? "").localeCompare(a.w.lastRejectedAt ?? ""));
+    if (tried.length > 0) {
+      out.push({
+        text: t("glance.linksTried", {
+          count: tried.length,
+          attempts: tried.reduce((sum, { w }) => sum + w.rejectedJoins, 0),
+          name: tried[0].s.name,
+          store: tried[0].s.store ?? "",
+        }),
+        target: "witness",
+        tone: "warn",
+      });
+    }
+
+    // Manager-side flags: presence that is in doubt.
+    const flagged = report.users.map((u) => flagsOf(u));
+    const totalFlags = flagsOf(k);
+    const virtualUsers = flagged.filter((f) => f.virtualCam > 0).length;
+    const staticUsers = flagged.filter((f) => f.staticFace > 0).length;
+    if (staticUsers > 0) out.push({ text: t("glance.staticFace", { count: staticUsers, duration: formatDuration(totalFlags.staticFace) }), target: "managers", tone: "warn" });
+    if (virtualUsers > 0) out.push({ text: t("glance.virtualCam", { count: virtualUsers, duration: formatDuration(totalFlags.virtualCam) }), target: "managers", tone: "warn" });
+    if (totalFlags.unverified > 0) out.push({ text: t("glance.unverified", { duration: formatDuration(totalFlags.unverified) }), target: "camera", tone: "warn" });
     return out;
   }, [report, k, t, screenGroups]);
 
@@ -299,8 +431,10 @@ export function MonitoringReport({
   const totalLabel = t(byOpen ? "columns.openHours" : "columns.onScreen");
   const cameraSlices = [
     { label: t("legend.present"), seconds: report.camera.present, color: USAGE_COLORS.good },
+    { label: t("how.blocked.term"), seconds: orZero(report.camera.blocked), color: USAGE_COLORS.blocked },
     { label: t("legend.noFace"), seconds: report.camera.no_face, color: USAGE_COLORS.attention },
     { label: t("legend.covered"), seconds: report.camera.covered, color: USAGE_COLORS.problem },
+    { label: t("legend.unverified"), seconds: orZero(report.camera.unverified), color: USAGE_COLORS.unverified },
     { label: t("legend.cameraOff"), seconds: report.camera.off, color: USAGE_COLORS.off },
     ...notConnected,
   ];
@@ -316,6 +450,7 @@ export function MonitoringReport({
     <div className="@container space-y-6">
       <div className="grid grid-cols-2 gap-4 @2xl:grid-cols-4">
         {splitKpis.map((kpi) => <SplitKpiTile key={kpi.label} kpi={kpi} />)}
+        {witnessKpis.map((kpi) => <SplitKpiTile key={kpi.label} kpi={kpi} />)}
         {kpis.map((kpi) => <KpiTile key={kpi.label} kpi={kpi} />)}
       </div>
 
@@ -360,6 +495,7 @@ export function MonitoringReport({
             <MetricNote metric="present" />
             <MetricNote metric="noFace" />
             <MetricNote metric="covered" />
+            <MetricNote metric="unverified" />
             <MetricNote metric="cameraOff" />
           </div>
         </AnalyticsCard>
@@ -433,6 +569,8 @@ export function MonitoringReport({
         <ScreensTable report={report} rows={storeScreenRows} openSoFar={openSoFar} />
       )}
 
+      <StationWitnessTable screens={report.screens} />
+
       <div className="grid gap-6 @4xl:grid-cols-2">
         <AnalyticsCard
           icon={MonitorPlay}
@@ -487,46 +625,6 @@ export function MonitoringReport({
       />
     </div>
   );
-}
-
-/**
- * Click-to-sort for the report's tables: numbers start highest first, text
- * columns (`textKeys`) A to Z; clicking the active column reverses it.
- */
-function useSortable<T, K extends keyof T & string>(rows: T[], initial: K, textKeys: K[]) {
-  const [sort, setSort] = useState<{ key: K; desc: boolean }>({ key: initial, desc: !textKeys.includes(initial) });
-  const sorted = useMemo(() => {
-    const get = (r: T) => {
-      const v = r[sort.key];
-      return typeof v === "string" ? v.toLowerCase() : (v ?? "");
-    };
-    return [...rows].sort((a, b) => {
-      const x = get(a);
-      const y = get(b);
-      const c = x < y ? -1 : Number(x > y);
-      return sort.desc ? -c : c;
-    });
-  }, [rows, sort]);
-
-  const head = (key: K, label: string, className?: string) => {
-    const active = sort.key === key;
-    const direction = sort.desc ? { Icon: ArrowDown, aria: "descending" as const } : { Icon: ArrowUp, aria: "ascending" as const };
-    const { Icon, aria } = active ? direction : { Icon: ArrowUpDown, aria: "none" as const };
-    return (
-      <th className={cn(TH, className)} aria-sort={aria}>
-        <button
-          type="button"
-          onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : !textKeys.includes(key) }))}
-          className={cn("inline-flex cursor-pointer items-center gap-1 hover:text-foreground", active && "text-foreground")}
-        >
-          {label}
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </th>
-    );
-  };
-
-  return { rows: sorted, head };
 }
 
 /** A store row with its opening hours in the range and shares of them (null: none set in the store's metadata). */

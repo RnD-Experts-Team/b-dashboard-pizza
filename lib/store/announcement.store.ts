@@ -3,6 +3,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import type {
   Announcement,
+  AnnouncementPoll,
   CreateAnnouncementPayload,
   LikeResult,
   UpdateAnnouncementPayload,
@@ -69,6 +70,8 @@ interface AnnouncementStoreState {
 
   /** The state the user last chose for each announcement they tapped like on. */
   likeIntent: Record<number, boolean>;
+  /** Announcements whose poll vote (or vote removal) is being sent. */
+  pollPending: Record<number, boolean>;
 
   isMarkingSeen: boolean;
   isCreating: boolean;
@@ -92,6 +95,15 @@ interface AnnouncementStoreActions {
 
   /** Like / unlike with the intent model. Resolves immediately; the UI reads the item. */
   toggleLike: (id: number) => void;
+
+  /**
+   * Vote on a post's poll (`optionIds` = the whole vote) / remove the vote.
+   * The server's poll replaces ours in the feed and the popup queue; never
+   * recounted here. A 404 means the poll is gone: it is removed. Errors are
+   * returned for the card to show inline.
+   */
+  vote: (id: number, optionIds: number[]) => Promise<StoreResult>;
+  removeVote: (id: number) => Promise<StoreResult>;
 
   createAnnouncement: (
     payload: CreateAnnouncementPayload,
@@ -197,6 +209,48 @@ function toastError(error: AnnouncementError) {
 /*     server confirmed, in every slice.                                      */
 /* ────────────────────────────────────────────────────────────────────────── */
 
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  Polls                                                                     */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * One vote request per post at a time (the card disables its buttons while
+ * one is pending, this is the safety net). The answer replaces the poll in the
+ * feed and the popup queue only: the admin list keeps the full counts the
+ * admin endpoint gave it.
+ */
+async function runPollAction(
+  id: number,
+  request: () => Promise<AnnouncementPoll | null>,
+  fallback: string,
+): Promise<StoreResult> {
+  const store = useAnnouncementStore;
+  if (store.getState().pollPending[id]) return { ok: true };
+  store.setState((s) => ({ pollPending: { ...s.pollPending, [id]: true } }));
+
+  const applyPoll = (poll: AnnouncementPoll | null) =>
+    store.setState((s) => {
+      const apply = (items: Announcement[]) =>
+        items.some((a) => a.id === id) ? items.map((a) => (a.id === id ? { ...a, poll } : a)) : items;
+      return {
+        feed: { ...s.feed, items: apply(s.feed.items) },
+        unseen: { ...s.unseen, queue: apply(s.unseen.queue) },
+      };
+    });
+
+  try {
+    applyPoll(await request());
+    return { ok: true };
+  } catch (err) {
+    const error = parseAnnouncementError(err, fallback);
+    // "This announcement has no poll": it was removed since the feed loaded.
+    if (error.kind === "notFound") applyPoll(null);
+    return { ok: false, error };
+  } finally {
+    store.setState((s) => ({ pollPending: omitKey(s.pollPending, id) }));
+  }
+}
+
 const likeInflight = new Set<number>();
 /** The last state the server confirmed, captured before the first optimistic change. */
 const likeConfirmed = new Map<number, { liked: boolean; count: number }>();
@@ -273,6 +327,7 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
   admin: emptyAdmin,
   unseen: { queue: [], status: "idle", error: null },
   likeIntent: {},
+  pollPending: {},
 
   isMarkingSeen: false,
   isCreating: false,
@@ -612,6 +667,14 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
   },
 
   /* ── Misc ──────────────────────────────────────────────────────────── */
+
+  /* ── Polls ─────────────────────────────────────────────────────────── */
+
+  vote: (id, optionIds) =>
+    runPollAction(id, () => announcementService.vote(id, optionIds), "Could not send your vote."),
+
+  removeVote: (id) =>
+    runPollAction(id, () => announcementService.removeVote(id), "Could not remove your vote."),
 
   adjustCommentsCount: (id, delta) => {
     const item = findItem(get(), id);

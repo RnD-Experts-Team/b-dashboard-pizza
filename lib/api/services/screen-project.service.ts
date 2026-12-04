@@ -24,6 +24,41 @@ function buildHeaders() {
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
+/*  Station links (HQ only) — docs/SCREEN-PROJECT.md §17                     */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/** What the device that opened a station link said about itself (plus the IP the server saw). */
+export interface StationDeviceInfo {
+  ua?: string;
+  screen_w?: number;
+  screen_h?: number;
+  touch?: number;
+  mobile?: boolean;
+  ip?: string;
+}
+
+/** One station's secret link: whether it exists, the device it is bound to, and joins it refused. */
+export interface StationLinkStatus {
+  id: number;
+  name: string;
+  room_name: string;
+  type: "standard" | "drive_through";
+  has_link: boolean;
+  link_created_at: string | null;
+  /** When the link was bound to the first device that opened it (null: no device yet). */
+  device_bound_at: string | null;
+  device_info: StationDeviceInfo | null;
+  /** Last successful join or witness push. */
+  last_seen_at: string | null;
+  /** Joins refused because another device tried the link. */
+  rejected_joins: number;
+  last_rejected_at: string | null;
+  last_rejected_info: StationDeviceInfo | null;
+}
+
+const STATION_LINK_TIMEOUT_MS = 15_000;
+
+/* ────────────────────────────────────────────────────────────────────────── */
 /*  Service                                                                 */
 /* ────────────────────────────────────────────────────────────────────────── */
 
@@ -112,6 +147,47 @@ export const screenProjectService = {
       `/api/screen-project/${storeId}/stations/password`,
       { password },
       { headers: buildHeaders(), timeout: 15_000 },
+    );
+  },
+
+  /**
+   * The link status of every station of a store (HQ only: anyone else gets 403).
+   * Proxied through GET /api/screen-project/station-links?store={storeNumber}
+   */
+  async getStationLinks(storeNumber: string, signal?: AbortSignal): Promise<StationLinkStatus[]> {
+    const { data } = await axios.get<{ stations: StationLinkStatus[] }>("/api/screen-project/station-links", {
+      params: { store: storeNumber },
+      headers: buildHeaders(),
+      timeout: STATION_LINK_TIMEOUT_MS,
+      signal,
+    });
+    return data.stations ?? [];
+  },
+
+  /**
+   * Create a station's link, or replace it: the old link stops working and the
+   * device binding is cleared. Returns the secret key, which the server shows
+   * only this once (it keeps a hash) — never store it.
+   * Proxied through POST /api/screen-project/station-links/{stationId}
+   */
+  async createStationLink(stationId: number): Promise<string> {
+    const { data } = await axios.post<{ key: string }>(
+      `/api/screen-project/station-links/${stationId}`,
+      undefined,
+      { headers: buildHeaders(), timeout: STATION_LINK_TIMEOUT_MS },
+    );
+    return data.key;
+  },
+
+  /**
+   * Keep the link but forget its device: the next device to open it becomes the station.
+   * Proxied through POST /api/screen-project/station-links/{stationId}/reset-device
+   */
+  async resetStationDevice(stationId: number): Promise<void> {
+    await axios.post(
+      `/api/screen-project/station-links/${stationId}/reset-device`,
+      undefined,
+      { headers: buildHeaders(), timeout: STATION_LINK_TIMEOUT_MS },
     );
   },
 };

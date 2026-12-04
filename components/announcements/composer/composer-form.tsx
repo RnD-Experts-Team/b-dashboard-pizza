@@ -15,17 +15,24 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { addMention } from "@/lib/announcements/mentions";
 import {
   nowLocalInput,
   toLocalInputValue,
   type AnnouncementFormState,
 } from "@/lib/announcements/payload";
-import { isKnownAnnouncementType, type Announcement } from "@/types/announcement.types";
+import type { PollProblem } from "@/lib/announcements/poll-form";
+import {
+  ANNOUNCEMENT_SETTING_KEYS,
+  isKnownAnnouncementType,
+  type Announcement,
+} from "@/types/announcement.types";
 import { AnnouncementEditor } from "../editor/announcement-editor";
 import { MediaField } from "../editor/media-field";
 import { AccentColorPicker } from "../pickers/accent-color-picker";
 import { ExpressionPanel } from "../pickers/expression-panel";
 import { ANNOUNCEMENT_TYPE_METAS } from "../shared/type-meta";
+import { PollFields } from "./poll-fields";
 import {
   TITLE_MAX,
   VERSION_MAX,
@@ -48,6 +55,10 @@ export interface ComposerFormProps {
   disabled?: boolean;
   /** True while a file is being checked or uploaded. */
   onMediaBusyChange: (busy: boolean) => void;
+  /** The poll's problems (shown once a save was tried; empty otherwise). */
+  pollProblems: PollProblem[];
+  /** Someone already voted on the stored poll: its options are frozen. */
+  pollLocked: boolean;
 }
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
@@ -136,6 +147,8 @@ export function ComposerForm({
   windowWarning,
   disabled = false,
   onMediaBusyChange,
+  pollProblems,
+  pollLocked,
 }: ComposerFormProps) {
   const t = useTranslations("announcements");
   const tc = useTranslations("announcements.composer");
@@ -235,11 +248,18 @@ export function ComposerForm({
             id={id("body")}
             value={form.body}
             onChange={(html) => onChange({ body: html })}
+            onMention={(mention) => onChange({ mentions: addMention(form.mentions, mention) })}
             invalid={!!errors.body}
             disabled={disabled}
-            aria-describedby={errors.body ? id("body-error") : undefined}
+            aria-describedby={errors.body ? id("body-error") : id("body-hint")}
           />
-          {errors.body && <FieldError id={id("body-error")}>{errors.body}</FieldError>}
+          {errors.body ? (
+            <FieldError id={id("body-error")}>{errors.body}</FieldError>
+          ) : (
+            <p id={id("body-hint")} className="text-xs text-muted-foreground">
+              {tc("fields.mentionHint")}
+            </p>
+          )}
         </div>
       </Section>
 
@@ -252,6 +272,21 @@ export function ComposerForm({
             onChange={(next) => onChange({ media: next ? fieldToFormMedia(next) : null })}
             onBusyChange={onMediaBusyChange}
             error={errors.media ?? null}
+            disabled={disabled}
+          />
+        </div>
+      </Section>
+
+      {/* ── Poll ────────────────────────────────────────────────────────── */}
+      <Section title={tc("sections.poll")} description={tc("fields.pollHint")}>
+        <div data-field="poll">
+          <PollFields
+            poll={form.poll}
+            onChange={(poll) => onChange({ poll })}
+            optionsLocked={pollLocked && !!form.poll}
+            existingVotes={original?.poll ? (original.poll.total_voters ?? 0) : null}
+            problems={pollProblems}
+            serverError={errors.poll ?? null}
             disabled={disabled}
           />
         </div>
@@ -412,6 +447,28 @@ export function ComposerForm({
             onCheckedChange={(checked) => onChange({ isPinned: checked })}
             disabled={disabled}
           />
+        </div>
+      </Section>
+
+      {/* ── Interactions: what readers can do ───────────────────────────── */}
+      <Section title={tc("sections.interactions")} description={tc("fields.interactionsHint")}>
+        <div data-field="settings" className="space-y-4 rounded-lg border p-3 sm:p-4">
+          {ANNOUNCEMENT_SETTING_KEYS.map((key, index) => (
+            <div key={key} className="space-y-4">
+              {index > 0 && <div className="border-t" />}
+              <SwitchRow
+                id={id(`setting-${key}`)}
+                label={tc(`settings.${key}`)}
+                hint={tc(`settings.${key}Hint`)}
+                checked={form.settings[key]}
+                onCheckedChange={(checked) =>
+                  onChange({ settings: { ...form.settings, [key]: checked } })
+                }
+                disabled={disabled || (key === "show_likes_count" && !form.settings.likes_enabled)}
+              />
+            </div>
+          ))}
+          {errors.settings && <FieldError id={id("settings-error")}>{errors.settings}</FieldError>}
         </div>
       </Section>
     </div>

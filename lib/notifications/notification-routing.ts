@@ -48,22 +48,31 @@ export function getReportNotificationHref(
   }
 }
 
-/**
- * Where an Announcements notification (`announcement.*`) goes: the Announcements
- * page, scrolled to that announcement's post when the notification carries its
- * id (`data.announcement_id`, read by the page as `?announcement=`). A missing or
- * malformed id opens the plain page. Only the id (digits) ever reaches the URL.
- */
-export function getAnnouncementNotificationHref(locale: string, notification: Notification): string {
-  const base = `/${locale}/dashboard/announcements`;
-  const raw: unknown = notification.data?.announcement_id;
+/** A positive whole id from a notification's data, or null. */
+function positiveId(raw: unknown): number | null {
   const id =
     typeof raw === "number"
       ? raw
       : typeof raw === "string" && /^\d+$/.test(raw)
         ? Number(raw)
         : null;
-  return id !== null && Number.isSafeInteger(id) && id > 0 ? `${base}?announcement=${id}` : base;
+  return id !== null && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * Where an Announcements notification (`announcement.*`) goes: the Announcements
+ * page, scrolled to that announcement's post when the notification carries its
+ * id (`data.announcement_id`, read by the page as `?announcement=`). A mention
+ * in a comment (`announcement.comment.mention`) also carries `data.comment_id`:
+ * the post's comments open on that comment (`&comment=`). A missing or
+ * malformed id opens the plain page. Only ids (digits) ever reach the URL.
+ */
+export function getAnnouncementNotificationHref(locale: string, notification: Notification): string {
+  const base = `/${locale}/dashboard/announcements`;
+  const id = positiveId(notification.data?.announcement_id);
+  if (id === null) return base;
+  const comment = positiveId(notification.data?.comment_id);
+  return comment !== null ? `${base}?announcement=${id}&comment=${comment}` : `${base}?announcement=${id}`;
 }
 
 /** The day a Calendar notification is about ("YYYY-MM-DD"): a `date` / `due_date` field, else the first ISO date in its text. */

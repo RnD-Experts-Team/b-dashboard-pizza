@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { CheckCheck, Info, Loader2, Megaphone, Pin, SearchX, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DAY_BUCKETS, dayBucket } from "@/lib/announcements/status";
 import { matchesQuery } from "@/lib/announcements/text";
+import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { normalizeAnnouncementType } from "@/types/announcement.types";
 import { selectUnreadCount, useAnnouncementStore } from "@/lib/store/announcement.store";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
@@ -35,6 +37,8 @@ const PAGE_SIZE = 10;
 export interface AnnouncementFeedProps {
   /** `?announcement=ID`: scroll to this post once the feed has loaded, and ring it. */
   deepLinkId?: number | null;
+  /** With `deepLinkId`: open that post's comments on this comment (a mention notification). */
+  deepLinkCommentId?: number | null;
   className?: string;
 }
 
@@ -58,7 +62,11 @@ export interface AnnouncementFeedProps {
  * has loaded and rings it for a moment; if the announcement is no longer
  * visible to this user, a note says so instead of leaving them guessing.
  */
-export function AnnouncementFeed({ deepLinkId = null, className }: AnnouncementFeedProps) {
+export function AnnouncementFeed({
+  deepLinkId = null,
+  deepLinkCommentId = null,
+  className,
+}: AnnouncementFeedProps) {
   const t = useTranslations("announcements.page");
   const reduceMotion = useReducedMotion();
 
@@ -99,6 +107,16 @@ export function AnnouncementFeed({ deepLinkId = null, className }: AnnouncementF
 
   const { items, status } = feed;
   const unread = items.filter((a) => !a.seen);
+
+  // "Mark all as read" skips the posts whose open poll still waits for this
+  // user's vote, and says how many it left.
+  const markAllRead = () => {
+    const now = Date.now();
+    const ready = unread.filter((a) => !pollNeedsVote(a.poll, now));
+    const waiting = unread.length - ready.length;
+    if (ready.length > 0) void markSeen(ready.map((a) => a.id));
+    if (waiting > 0) toast.info(t("markAllSkipped", { count: waiting }));
+  };
   const typeOf = (a: (typeof items)[number]) => normalizeAnnouncementType(a.type);
   const filtered = items.filter(
     (a) =>
@@ -255,6 +273,7 @@ export function AnnouncementFeed({ deepLinkId = null, className }: AnnouncementF
         announcement={announcement}
         index={arriving ? index : undefined}
         highlight={highlightId === announcement.id}
+        focusCommentId={announcement.id === deepLinkId ? deepLinkCommentId : null}
         onCollapse={read ? () => closePost(announcement.id) : undefined}
       />
     );
@@ -314,7 +333,7 @@ export function AnnouncementFeed({ deepLinkId = null, className }: AnnouncementF
             size="sm"
             variant="outline"
             disabled={isMarkingSeen}
-            onClick={() => void markSeen(unread.map((a) => a.id))}
+            onClick={markAllRead}
             className="ms-auto gap-1.5"
           >
             {isMarkingSeen ? (
@@ -477,7 +496,7 @@ export function AnnouncementFeed({ deepLinkId = null, className }: AnnouncementF
         unreadCount={unreadCount}
         filter={filter}
         onFilterChange={setFilter}
-        onMarkAllRead={() => void markSeen(unread.map((a) => a.id))}
+        onMarkAllRead={markAllRead}
         isMarkingSeen={isMarkingSeen}
         pinned={allPinned}
         onJump={focusPost}

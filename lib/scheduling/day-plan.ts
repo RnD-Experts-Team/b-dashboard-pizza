@@ -14,7 +14,7 @@
  */
 
 import { plannedCoverage, minutesBetween, type CoverageShift } from "./hourly-coverage";
-import { businessHourIndex } from "./insights";
+import { businessHourIndex, isLastYearWeek } from "./insights";
 import type {
   InsightAnomaly,
   InsightPair,
@@ -68,10 +68,13 @@ export interface DayPlan {
   date: string;
   weekday: number;
   name: string;
-  /** Weeks that counted for this weekday, and weeks in the window. */
+  /** Weeks that counted for this weekday, and weeks chosen. */
   sampled: number;
   weeksInWindow: number;
   expectedSales: number | null;
+  /** What this day sold a year ago (same weekday, 364 days back). Shown even with no other history. */
+  lastYearSales: number | null;
+  lastYearDate: string | null;
   usualHours: number | null;
   usualLaborCost: number | null;
   plannedHours: number;
@@ -90,6 +93,13 @@ export interface WeekPlan {
   scale: number;
   days: DayPlan[];
   expectedSales: number | null;
+  /** Last year's sales for the days that have them. */
+  lastYearSales: number | null;
+  /**
+   * Expected and last year's sales over only the days that have BOTH, so the
+   * percentage between them compares like with like.
+   */
+  lastYearComparable: { expected: number; lastYear: number } | null;
   usualHours: number | null;
   usualLaborPct: number | null;
   plannedHours: number;
@@ -99,7 +109,10 @@ export interface WeekPlan {
   peak: { day: DayPlan; hour: number; people: number } | null;
   /** Odd dates worth knowing about, one line each, furthest off first. */
   keepInMind: OddDay[];
-  window: { start: string; end: string };
+  /** Start dates of the weeks the history was averaged over, oldest first. */
+  weeks: string[];
+  /** How many of those are last year's weeks. */
+  lastYearWeekCount: number;
   missing: { sales: boolean; staffing: boolean };
 }
 
@@ -231,6 +244,7 @@ export function buildWeekPlan(
 
     const plannedHours = slots ? slots.reduce((a, b) => a + b, 0) : 0;
     const expectedSales = pick(insight?.daily.sales, basis);
+    const lastYearDay = insights.lastYear?.days.find((d) => d.weekday === weekday);
     const usualHours = pick(insight?.daily.laborHours, basis);
     const sampled = Math.max(insight?.daysSampled.sales ?? 0, insight?.daysSampled.staffing ?? 0);
     const hasHistory = sampled > 0;
@@ -244,6 +258,8 @@ export function buildWeekPlan(
       sampled,
       weeksInWindow: insight?.weeksInWindow ?? 0,
       expectedSales: hasHistory ? expectedSales : null,
+      lastYearSales: lastYearDay?.sales ?? null,
+      lastYearDate: lastYearDay?.date ?? null,
       usualHours: hasHistory ? usualHours : null,
       usualLaborCost: hasHistory ? pick(insight?.daily.laborCost, basis) : null,
       plannedHours,
@@ -266,6 +282,8 @@ export function buildWeekPlan(
   };
 
   const expectedSales = sum(days.map((d) => d.expectedSales));
+  const bothSales = days.filter((d) => d.expectedSales !== null && d.lastYearSales !== null);
+  const lastYearSales = sum(days.map((d) => d.lastYearSales));
   const usualHours = sum(days.map((d) => d.usualHours));
   const costed = days.filter((d) => d.usualLaborCost !== null && d.expectedSales);
   const costSum = sum(costed.map((d) => d.usualLaborCost));
@@ -285,6 +303,13 @@ export function buildWeekPlan(
     scale: Math.ceil(scale),
     days,
     expectedSales,
+    lastYearSales,
+    lastYearComparable: bothSales.length
+      ? {
+          expected: bothSales.reduce((a, d) => a + (d.expectedSales ?? 0), 0),
+          lastYear: bothSales.reduce((a, d) => a + (d.lastYearSales ?? 0), 0),
+        }
+      : null,
     usualHours,
     usualLaborPct: costSum !== null && salesSum ? costSum / salesSum : null,
     plannedHours: days.reduce((a, d) => a + d.plannedHours, 0),
@@ -294,7 +319,8 @@ export function buildWeekPlan(
       .slice(0, 2),
     peak,
     keepInMind: summarizeOddDays(insights.anomalies, cutoff),
-    window: insights.window,
+    weeks: insights.weeks,
+    lastYearWeekCount: insights.weeks.filter((w) => isLastYearWeek(week.fullDates[0], w)).length,
     missing: {
       sales: insights.sources.sales !== "ok",
       staffing: insights.sources.staffing !== "ok",
@@ -333,6 +359,26 @@ export function clockHourRange(from: number, to: number): string {
   const sameHalf = (from < 12) === (to < 12) && to !== 0;
   const start = sameHalf ? String(from % 12 === 0 ? 12 : from % 12) : clockHour(from);
   return `${start}–${clockHour(to)}`;
+}
+
+/**
+ * Expected against last year as a signed whole percent: "+12%", "-8%", "0%".
+ * Null when last year has no sales to compare with.
+ */
+export function deltaPercent(expected: number, lastYear: number): number | null {
+  if (!(lastYear > 0)) return null;
+  return Math.round(((expected - lastYear) / lastYear) * 100);
+}
+
+export function deltaText(pct: number): string {
+  return `${pct > 0 ? "+" : pct < 0 ? "-" : ""}${Math.abs(pct)}%`;
+}
+
+/** What the history is averaged over, in a few words: "4 weeks", "5 weeks (incl. 1 last year)". */
+export function weeksSummary(plan: Pick<WeekPlan, "weeks" | "lastYearWeekCount">): string {
+  const n = plan.weeks.length;
+  const base = `${n} ${n === 1 ? "week" : "weeks"}`;
+  return plan.lastYearWeekCount > 0 ? `${base} (incl. ${plan.lastYearWeekCount} last year)` : base;
 }
 
 /** "$2.4k", "$860". */

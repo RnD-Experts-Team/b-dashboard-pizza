@@ -16,10 +16,11 @@ import { fmtFixed } from "@/lib/utils/number-display";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatIsoDate, formatIsoDateWithWeekday } from "@/lib/scheduling/week";
-import { compactMoney, gapText, type Basis, type WeekPlan } from "@/lib/scheduling/day-plan";
+import { compactMoney, gapText, weeksSummary, type Basis, type WeekPlan } from "@/lib/scheduling/day-plan";
 import type { ScheduleStats, WeekInfo } from "@/types/scheduling.types";
 import { Collapse } from "./collapse";
 import { TEXT } from "./day-plan-cell";
+import { InsightDelta } from "./insight-delta";
 import { FocusOddDays } from "./focus-odd-days";
 import { DayPlanDetail } from "./day-plan-detail";
 import { Segmented, type SegmentedOption } from "./segmented";
@@ -101,6 +102,8 @@ export interface DayFocusPanelProps {
   onPlanRetry: () => void;
   basis: Basis;
   onBasisChange: (basis: Basis) => void;
+  /** Picker for which weeks are averaged, shown beside the odd-days switch. */
+  weeksControl?: ReactNode;
   stats: ScheduleStats;
   /** The week is refetching after a save: the numbers are about to change. */
   weekIsSettling: boolean;
@@ -124,6 +127,7 @@ export function DayFocusPanel({
   onPlanRetry,
   basis,
   onBasisChange,
+  weeksControl,
   stats,
   weekIsSettling,
   open,
@@ -222,7 +226,7 @@ export function DayFocusPanel({
       <div className="flex items-center gap-3 rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
         <span className="flex-1">
-          {planError ?? "The last four weeks couldn't be loaded, so there is nothing to compare the plan with."}
+          {planError ?? "The chosen weeks couldn't be loaded, so there is nothing to compare the plan with."}
         </span>
         <Button variant="outline" size="sm" onClick={onPlanRetry}>
           Try again
@@ -243,7 +247,7 @@ export function DayFocusPanel({
           ) : (
             <>
               <h3 className={COLUMN_HEADING}>Odd days</h3>
-              <p className="text-sm text-muted-foreground">No odd days in the last 4 weeks.</p>
+              <p className="text-sm text-muted-foreground">No odd days in the {weeksSummary(plan)} averaged.</p>
             </>
           )}
         </div>
@@ -315,6 +319,19 @@ export function DayFocusPanel({
               <Unit>sales</Unit>
             </Stat>
           )}
+          {!loading && day?.lastYearSales != null && (
+            <Stat
+              hint={
+                day.lastYearDate
+                  ? `What ${formatIsoDate(day.lastYearDate, "EEE, MMM d, yyyy")} sold, a year ago`
+                  : "What this day sold a year ago"
+              }
+            >
+              <Unit>LY</Unit>
+              {compactMoney(day.lastYearSales)}
+              {day.expectedSales != null && <InsightDelta expected={day.expectedSales} lastYear={day.lastYearSales} />}
+            </Stat>
+          )}
           <Dot />
           {loading ? (
             <Skeleton className="h-4 w-16" />
@@ -342,7 +359,7 @@ export function DayFocusPanel({
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="max-w-60 text-xs">
-                {oddCount} of the last {day.weeksInWindow || 4} {day.name}s were odd. Click to see them.
+                {oddCount} of the {day.weeksInWindow || plan?.weeks.length || 0} chosen {day.name}s were odd. Click to see them.
               </TooltipContent>
             </Tooltip>
           )}
@@ -369,6 +386,15 @@ export function DayFocusPanel({
             >
               {plan?.expectedSales != null ? compactMoney(plan.expectedSales) : "—"}
               <Unit>sales</Unit>
+            </Stat>
+          )}
+          {!loading && plan?.lastYearSales != null && (
+            <Stat hint="What the same week sold a year ago, and how the expected sales compare">
+              <Unit>LY</Unit>
+              {compactMoney(plan.lastYearSales)}
+              {plan.lastYearComparable && (
+                <InsightDelta expected={plan.lastYearComparable.expected} lastYear={plan.lastYearComparable.lastYear} />
+              )}
             </Stat>
           )}
           <Dot />
@@ -440,25 +466,28 @@ export function DayFocusPanel({
             {date && (
               <h2 className="font-heading text-sm font-semibold">{formatIsoDateWithWeekday(date)}</h2>
             )}
-            <div className="ms-auto flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">Odd days in the averages</span>
-              <Segmented label="Odd days in the averages" value={basis} onChange={onBasisChange} options={BASIS_OPTIONS} />
-              <Tooltip delayDuration={100}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="What are odd days?"
-                    className="rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  >
-                    <Info className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" align="end" className="max-w-64 text-xs">
-                  Odd days are dates that were far from a usual week. <b>Left out</b> keeps them out of the averages,
-                  so one wild day does not skew your plan. <b>Included</b> counts every day.
-                  <span className="mt-1 block font-semibold">Now: {status}.</span>
-                </TooltipContent>
-              </Tooltip>
+            <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {weeksControl}
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">Odd days in the averages</span>
+                <Segmented label="Odd days in the averages" value={basis} onChange={onBasisChange} options={BASIS_OPTIONS} />
+                <Tooltip delayDuration={100}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="What are odd days?"
+                      className="rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    >
+                      <Info className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" align="end" className="max-w-64 text-xs">
+                    Odd days are dates that were far from a usual week. <b>Left out</b> keeps them out of the averages,
+                    so one wild day does not skew your plan. <b>Included</b> counts every day.
+                    <span className="mt-1 block font-semibold">Now: {status}.</span>
+                  </TooltipContent>
+                </Tooltip>
+              </div>
             </div>
           </div>
 

@@ -1,11 +1,13 @@
 import { accentOf } from "@/lib/announcements/colors";
 import { fieldError, type AnnouncementError } from "@/lib/announcements/errors";
 import {
+  bodyMentions,
   localInputToIso,
   type AnnouncementFormState,
   type FormMedia,
 } from "@/lib/announcements/payload";
-import type { Announcement } from "@/types/announcement.types";
+import { pollMaxChoices, pollMinChoices } from "@/lib/announcements/poll-form";
+import type { Announcement, AnnouncementPoll } from "@/types/announcement.types";
 import type { MediaFieldValue } from "../editor/media-field";
 import type { AnnouncementPostData } from "../feed/announcement-post";
 
@@ -23,22 +25,44 @@ export type ComposerField =
   | "title"
   | "body"
   | "media"
+  | "poll"
   | "color"
   | "type"
   | "starts_at"
   | "ends_at"
-  | "version";
+  | "version"
+  | "settings";
 
 export const FIELD_ORDER: readonly ComposerField[] = [
   "title",
   "body",
   "media",
+  "poll",
   "color",
   "type",
   "starts_at",
   "ends_at",
   "version",
+  "settings",
 ];
+
+/**
+ * Server keys that come with a suffix (`poll.options.0`, `settings.likes_enabled`,
+ * `mention_user_ids.2`) belong to one form field by their first segment.
+ */
+const PREFIX_TO_UI: Readonly<Record<string, ComposerField>> = {
+  poll: "poll",
+  settings: "settings",
+  // Mentions live in the body text.
+  mention_user_ids: "body",
+};
+
+/** The form field a server field name belongs to, or null when the form has no place for it. */
+export function uiFieldOf(serverName: string): ComposerField | null {
+  if (serverName in SERVER_FIELD_TO_UI) return SERVER_FIELD_TO_UI[serverName];
+  const head = serverName.split(".")[0];
+  return PREFIX_TO_UI[head] ?? null;
+}
 
 /** The backend's field names, mapped to the form field that shows them. */
 export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
@@ -67,19 +91,24 @@ export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string
   starts_at: ["starts_at"],
   ends_at: ["ends_at"],
   version: ["version"],
+  // Prefix fields: every key that starts with these is read (see messageForField).
+  poll: ["poll"],
+  settings: ["settings"],
 };
 
 /** Which form fields an edit touches (a change clears the errors that were shown on them). */
 export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): ComposerField[] {
   const touched: ComposerField[] = [];
   if ("title" in patch) touched.push("title");
-  if ("body" in patch) touched.push("body");
+  if ("body" in patch || "mentions" in patch) touched.push("body");
   if ("media" in patch) touched.push("media");
+  if ("poll" in patch) touched.push("poll");
   if ("colorStart" in patch || "colorEnd" in patch) touched.push("color");
   if ("type" in patch) touched.push("type");
   if ("startsAt" in patch) touched.push("starts_at");
   if ("endsAt" in patch) touched.push("ends_at");
   if ("version" in patch) touched.push("version");
+  if ("settings" in patch) touched.push("settings");
   return touched;
 }
 
@@ -87,7 +116,7 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
 export function firstErrorField(serverFields: Iterable<string>): ComposerField | null {
   const present = new Set<ComposerField>();
   for (const name of serverFields) {
-    const ui = SERVER_FIELD_TO_UI[name];
+    const ui = uiFieldOf(name);
     if (ui) present.add(ui);
   }
   return FIELD_ORDER.find((field) => present.has(field)) ?? null;
@@ -96,15 +125,17 @@ export function firstErrorField(serverFields: Iterable<string>): ComposerField |
 /** Backend fields the form has no place for (they are listed in the footer alert). */
 export function unplacedFields(error: AnnouncementError | null): string[] {
   if (!error) return [];
-  return Object.keys(error.fieldErrors).filter((name) => !(name in SERVER_FIELD_TO_UI));
+  return Object.keys(error.fieldErrors).filter((name) => uiFieldOf(name) === null);
 }
 
-/** The first message of a form field, from a server error. */
+/** The first message of a form field, from a server error (suffixed keys included). */
 export function messageForField(
   error: AnnouncementError | null,
   field: ComposerField,
 ): string | null {
-  return fieldError(error, ...UI_TO_SERVER_FIELDS[field]);
+  if (!error) return null;
+  const names = Object.keys(error.fieldErrors).filter((name) => uiFieldOf(name) === field);
+  return fieldError(error, ...UI_TO_SERVER_FIELDS[field], ...names);
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -205,5 +236,38 @@ export function buildDraftPost(
     created_at: original?.created_at ?? createdAt,
     likes_count: original?.likes_count,
     liked_by_me: original?.liked_by_me,
+    settings: { ...form.settings },
+    poll: draftPoll(form, original),
+    mentions: bodyMentions(form),
+  };
+}
+
+/** The poll as the preview draws it: never voted, results hidden, nothing clickable. */
+function draftPoll(form: AnnouncementFormState, original: Announcement | null): AnnouncementPoll | null {
+  const poll = form.poll;
+  if (!poll) return null;
+  const max = pollMaxChoices(poll);
+  const closesAt = localInputToIso(poll.closesAt);
+  return {
+    id: original?.poll?.id ?? 0,
+    question: poll.question.trim(),
+    allow_multiple: max !== 1,
+    min_choices: pollMinChoices(poll),
+    max_choices: max,
+    show_results: poll.showResults,
+    show_results_before_vote: poll.showResults && poll.showResultsBeforeVote,
+    show_voters: poll.showVoters,
+    allow_vote_change: poll.allowVoteChange,
+    closes_at: closesAt,
+    is_closed: false,
+    can_see_results: false,
+    total_voters: null,
+    my_option_ids: [],
+    options: poll.options.map((o, index) => ({
+      id: -(index + 1),
+      label: o.label.trim(),
+      position: index,
+      votes_count: null,
+    })),
   };
 }

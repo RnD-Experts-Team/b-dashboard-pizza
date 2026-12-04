@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlanRowStore } from "@/lib/scheduling/plan-row.store";
 import { Collapse } from "./collapse";
+import { InsightDelta } from "./insight-delta";
 import {
   Tooltip,
   TooltipContent,
@@ -373,6 +374,20 @@ function DayPlanCell({ listRef, onListScroll, chartHidden, tableHidden, ...props
           {usual !== null ? `/${Math.round(usual)}h` : "h"}
         </span>
       </div>
+
+      {/* Last year's same day, beside the expected sales. Drawn in every column
+          once any day has it, so the lines under it stay level. */}
+      {plan.lastYearSales !== null && (
+        <p className="truncate text-[9px] leading-tight tabular-nums text-muted-foreground">
+          LY {day.lastYearSales !== null ? compactMoney(day.lastYearSales) : "—"}
+          {day.lastYearSales !== null && day.expectedSales !== null && (
+            <>
+              {" "}
+              <InsightDelta expected={day.expectedSales} lastYear={day.lastYearSales} />
+            </>
+          )}
+        </p>
+      )}
 
       {/* Between the day's totals and what follows. Always drawn, so the lines
           and the blocks under them stay level across all seven days. */}

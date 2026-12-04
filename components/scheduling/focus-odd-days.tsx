@@ -3,15 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatIsoDate } from "@/lib/scheduling/week";
-import { clockHour, isoDateLabel, type DayPlan, type OddDay, type WeekPlan } from "@/lib/scheduling/day-plan";
+import { clockHour, isoDateLabel, weeksSummary, type DayPlan, type OddDay, type WeekPlan } from "@/lib/scheduling/day-plan";
 import { buildDayChart, buildOddCalendar, type DayBar, type DayMeasure } from "@/lib/scheduling/odd-days";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./delayed-tooltip";
 import { KINDS, type CalendarLens, type Kind } from "./odd-days-kinds";
 import { Segmented } from "./segmented";
 
 /**
- * The full-screen view's odd days: the last four weeks as a calendar across the
+ * The full-screen view's odd days: the chosen weeks as a calendar across the
  * whole section, the legend (Above usual / Below usual / Both / Normal - a lens
  * over the calendar, no counts) on the heading line. The selected day's weekday
  * is marked in the header in the selected-day colour.
@@ -209,7 +208,7 @@ export function FocusOddDays({ plan, day }: { plan: WeekPlan; day: DayPlan }) {
     }
   }, [picked]);
 
-  const range = `${formatIsoDate(plan.window.start, "MMM d")} – ${formatIsoDate(plan.window.end, "MMM d")}`;
+  const range = `${weeksSummary(plan)} averaged`;
 
   // ── The picked date, across the whole section ──
   if (pickedOdd && chart) {
@@ -367,7 +366,7 @@ export function FocusOddDays({ plan, day }: { plan: WeekPlan; day: DayPlan }) {
             </span>
           ))}
         </div>
-        <div role="group" aria-label="Odd days in the last four weeks" className="grid grid-cols-7 gap-1">
+        <div role="group" aria-label="Odd days in the chosen weeks" className="grid grid-cols-7 gap-1">
           {calendar.cells.flatMap((row, r) =>
             row.map((cell, c) => {
               if (!cell) return <div key={`${r}-${c}`} aria-hidden />;

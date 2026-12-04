@@ -27,6 +27,7 @@ This document explains the end-to-end architecture of the Screen Project feature
 14. [Addendum: Media Library & Drive Thru (2026-08-04)](#14-addendum-media-library--drive-thru-2026-08-04)
 15. [Drive Thru Station Mic Noise Filter (2026-10-07)](#15-drive-thru-station-mic-noise-filter-2026-10-07)
 16. [Usage Monitoring (2026-10-14)](#16-usage-monitoring-2026-10-14)
+17. [Station witness and anti-cheat (2026-12-02)](#17-station-witness-and-anti-cheat-2026-12-02)
 
 ---
 
@@ -930,11 +931,12 @@ sends them to ScreensPizza, which takes the user from the token.
 | Term | Meaning |
 |---|---|
 | On Screen Project | connected to at least one station (`session` segments, page or mini-player) |
-| Present | a **face in front of the camera** (camera state `visible`). The camera decides; mouse/keyboard are ignored |
+| Present | a **face in front of the camera** (camera state `visible`). The camera decides; mouse/keyboard are ignored. Only a face the detector actually found counts (fail-closed since 2026-12-02, §17) |
 | No face | camera on and uncovered, but nobody in front of it (`no_face`) |
-| Away | on Screen Project and not present: camera off, covered or no face |
+| Not verified | camera on and uncovered, but the face check could not run (`unverified`): the detector failed to load, was still loading after 20 s, or gave no verdict for more than 20 s. **Never present** (§17) |
+| Away | on Screen Project and not present: camera off, covered, no face or not verified |
 | Camera covered | a 32×18 frame sampled every 3 s is very dark (mean luma < 20) or flat (stddev < 3) |
-| Face detection | every 3 s, when not covered: Google MediaPipe BlazeFace (short range) on the manager's own camera track, in the browser, confidence ≥ 0.5. No image leaves the device. Loaded lazily the first time a camera is on (engine + model ≈ 3.7 MB compressed, served from `public/mediapipe/`, see its README). If it can't load, an uncovered camera counts as `visible` |
+| Face detection | every 3 s, when not covered: Google MediaPipe BlazeFace (short range) on the manager's own camera track, in the browser, confidence ≥ 0.5. No image leaves the device. Loaded lazily the first time a camera is on (engine + model ≈ 3.7 MB compressed, served from `public/mediapipe/`, see its README). If it can't load, an uncovered camera is `unverified` (it was `visible` before 2026-12-02), and the load is tried again every 60 s |
 | State changes | need two identical readings in a row, and are **back-dated** to the first reading that showed the new state |
 | Dead mic | mic on but RMS ≈ -70 dBFS (no signal at all) for 20 s: muted at the device or covered — back-dated to when the silence began |
 | Talking | LiveKit's own speaker detection: exact start/stop times from `ParticipantEvent.IsSpeakingChanged` (never sampled — background tabs throttle timers to once a minute) |
@@ -949,7 +951,8 @@ ScreenTile (usage prop) → UsageProbe (inside <LiveKitRoom>, read-only)
   → POST /api/screen-project/{storeId}/usage/segments → ScreensPizza POST /{storeId}/usage/segments
 ```
 
-- Segment kinds: `session`, `main`, `camera` (`visible`|`no_face`|`covered`), `mic` (`open`|`dead`), `talk_all`.
+- Segment kinds: `session`, `main`, `camera` (`visible`|`no_face`|`covered`|`unverified`), `mic` (`open`|`dead`), `talk_all`,
+  and the flag kinds of §17: `tab` (`hidden`), `device` (`virtual`), `liveness` (`static`).
   A state change cuts the segment at the moment the new state began (`usageRecorder.transition`) and continues it from there.
 - **Journal.** Every segment, with exact timestamps, is kept in a per-tab localStorage journal
   (`screen-usage:journal:<tab>`), saved within a second of each change and every 30 s ("last seen alive").
@@ -1028,3 +1031,234 @@ It reads `usageDebug` (in `recorder.ts`): `subscribe` / `snapshot()` / `setProbe
 
 Sidebar: when the user can open both Screen Project and the monitoring report, they are grouped under a
 collapsible **Screen Project** entry (Screens + Screen Monitoring); with only one, it stays a flat link.
+
+---
+
+## 17. Station witness and anti-cheat (2026-12-02)
+
+§16 measured managers from their own browser only, which left three ways to cheat:
+
+- **Store staff** put another app on top of the station page and mute the speaker: the manager
+  counts as present and talking although nobody in the store sees or hears them.
+- **Staff** open the station link on a phone instead of the station PC.
+- **Managers** fake presence: block the face detector, hold up a photo, use a virtual camera, or
+  leave Screen Project in a background tab.
+
+The fix has two halves. The **station becomes a witness**: it reports, straight to ScreensPizza,
+whether its page is really shown and its speaker really audible, and it opens from a secret
+per-station link bound to one device. The **manager probe fails closed** and records flags. The
+report then says how much of the present and talking time actually reached the store.
+
+### Station page and witness probe
+
+**Page.** `/[locale]/station/[key]` (`components/screen-project/station/station-link-view.tsx`). The
+station PC is a locked kiosk with no keyboard, mouse or touch (`ScreensPizza/kiosk/`), so the page has
+no control that needs a click and recovers from everything by itself: join retries with back-off
+(5 s to 60 s), a re-join 15 s after a duplicate-identity kick, a wake lock, and a reload every 24 h
+when no manager is in the room. The old password page (`/store/{n}/stations`) still exists until
+`STATION_PASSWORD_LOGIN=false` is set on ScreensPizza; set it once every station runs from its link.
+
+**Link and device.** The key in the URL is the station's secret. On first load the page makes a
+64-hex device secret (`station-device-secret` in localStorage) and sends both to
+`POST station-link/join`; the first device to do so is bound to the link. Answers: 200 with the
+LiveKit session, 404 `unknown_link` ("This station link is not valid"), 423 `device_mismatch` ("This
+link is registered to another device"), both retried every 60 s. The browser profile must be
+persistent: an InPrivate or wiped profile loses the secret and the station refuses itself; fix with
+"Allow a new device" in the Stations dialog.
+
+**Witness.** `station-witness-probe.tsx`, mounted inside the tile's `<LiveKitRoom>` on standard
+stations only, records segments through `lib/station-witness/recorder.ts` (same journal design as the
+manager recorder) and pushes them to `POST station-link/witness` every 60 s, shortly after a change,
+and on `pagehide`:
+
+| Kind | States | How |
+|---|---|---|
+| `online` | none | connected to the room |
+| `display` | `shown` / `hidden` | shown = tab visible AND window focused AND window covers at least 90% of the screen AND the monitor it was set up on is still there (`monitor.ts`, Window Management API, remembered in `station-monitor`) |
+| `audio` | `heard` / `silent` | acoustic check, below; `silent` at once when there is no audio output device or the manager muted the station speaker |
+| `camera` | `ok` / `covered` / `missing` | same dark/flat test as the manager probe; `missing` = no live camera track for 10 s |
+| `mic` | `missing` / `dead` | trouble only; `dead` = no signal at all for 20 s |
+| `manager` | the manager's user id | open while a `supervisor:` participant is in the room; the id is the `user_id` attribute ScreensPizza puts in the supervisor token |
+
+**Where it is stored.** There is no separate table. ScreensPizza files every station segment in
+`screen_usage_segments` under the manager connected at that time: surface `station`, kinds
+`st_online` (from `manager`), `st_display`, `st_audio`, `st_camera`, `st_mic`, with that manager's
+`user_id`. A state segment that spans two managers becomes one row per manager; time with no
+manager connected is not stored. The manager's own endpoint (`POST /{storeId}/usage/segments`)
+accepts neither those kinds nor that surface and cannot extend a row that is not its sender's.
+
+**What it changes in the numbers.** Everywhere (monitoring report, Boots on the Ground, the CSV
+exports, the stored daily table, the report builder dataset): **Present** = a face on camera minus
+the time the watched station reported its page hidden (`present_blocked`), and **Talking** =
+speech minus the part said while the station's speaker was silent (`talking_unheard`). Time no
+station reported on is left as it was, so stations still on the old page change nothing. The
+exports and `screen_usage_daily` gained `present_blocked` and `talking_unheard`. The manager's own
+Today view does not see station rows, so it can show more than the report.
+
+**Acoustic check** (`pilot-audio.ts` + `public/station-witness/pilot-meter.worklet.js`). Every 30 s
+the page plays a 0.4 s burst of two tones (17 and 18 kHz) through the normal output and listens with
+a second, raw microphone capture (no echo cancellation, noise suppression or auto gain). Both tones
+must rise at least 10 dB over the level just before the burst. Two results in a row change the state.
+It catches anything between the page and the room: Windows mute, tab mute, volume zero, a speaker
+unplugged, switched off or turned down on its own knob. If the sound goes through the monitor's
+speakers it also catches the monitor being switched off. The thresholds have not been tuned on real
+station hardware: open the page with `?debug=1` (or read `window.__stationWitness.snapshot()`) and
+adjust `__stationWitness.tuning` from the console, then set the constants.
+
+**Live badge.** The station also publishes `{ type: "station-witness", display, displayReason, audio,
+camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile
+(`station-witness-badges.tsx`) accepts it only from a `station:` identity and shows "Screen covered",
+"No monitor", "Speaker muted", "Camera covered / unplugged", "Mic unplugged / dead". No message for
+20 s shows nothing (an old station page).
+
+**Screen share.** While a manager shares their screen, the station keeps its self-view bottom-left
+and shows the manager's camera bottom-right. With the camera off the inset shows "Camera off":
+sharing is allowed, but camera-off time is never present.
+
+### Manager probe: present is fail-closed
+
+`components/screen-project/usage/usage-probe.tsx` + `lib/screen-usage/face-detector.ts`.
+`UsageProbe`'s props did not change; everything below is derived inside it.
+
+**The hole.** If MediaPipe failed to load (for example a manager blocking `/mediapipe/*`), an
+uncovered camera counted as `visible`, which is present. Now only a face the detector found is
+present, and every "can't check" case ends as camera state `unverified`:
+
+| Situation | Result |
+|---|---|
+| Frame very dark or flat | `covered`, always, whatever the detector does |
+| Detector ready, answers on this frame | `visible` (score ≥ 0.5) or `no_face` |
+| Detector still loading | previous state kept, for at most **20 s** counted from the first load attempt of the page (`FACE_DETECTOR_GRACE_MS`); then `unverified` |
+| Detector load failed | `unverified` at once. The load is tried again every **60 s** (`FACE_DETECTOR_RETRY_MS`); a load hanging that long is abandoned for a new one |
+| No verdict possible: `detectFace` returns null (detector error), or the camera gives no picture | previous state kept for at most **20 s** (`CANT_TELL_GRACE_MS`); then `unverified` |
+| Camera turned on while the detector is already known to be unavailable | the segment **starts** as `unverified`, not `visible` |
+
+A state change still needs two identical readings (3 s apart) and is back-dated to the first one.
+`unverified` is never present anywhere: the report, `live-totals.ts`, the Today chip
+(`my-usage-today.tsx` says "Not counted: your camera can't be checked for a face. Reload the
+page") and the debug panel. The camera segment is now opened and cut by the sampler itself
+(`useCameraSampler`) instead of through React state, so a verdict is recorded when it is made.
+
+`face-detector.ts`: `faceDetectorNow()` returns `{ detector, status }` (`loading` | `ready` |
+`unavailable`), starts the first load and the retries, and is called on every sample.
+`loadFaceDetector()` no longer caches a failed promise. `detectFace()` now returns
+`{ score, box }` (the best detection's box as fractions of the frame **width**: centre `cx`,
+`cy`, size `w`, `h`), still cached per track for 2.5 s.
+
+### Manager probe: flags
+
+Three new segment kinds, recorded per tile with the tile's room. They are flags: they never add
+to or take from present or talking time.
+
+| Kind / state | Open while | Notes |
+|---|---|---|
+| `tab` / `hidden` | `document.visibilityState === "hidden"` and the tile is connected | The page and the cross-page mini-player live in the same tab, so one signal covers both surfaces |
+| `device` / `virtual` | the camera is on and `mediaStreamTrack.label` matches a virtual camera | `VIRTUAL_CAMERA_NAMES` (matched anywhere, case-insensitive: virtual, ManyCam, Snap Camera, XSplit, DroidCam, Iriun, EpocCam, vMix, mmhmm, SplitCam, SparkoCam, e2eSoft, ChromaCam, AlterCam, Webcamoid, CamTwist, YouCam, iVCam, NewTek, v4l2loopback, "dummy video", Streamlabs, NVIDIA Broadcast, Avatarify, DeepFaceLive) and `VIRTUAL_CAMERA_WORDS` (whole words only: OBS, NDI, Camo, VCam) at the top of `usage-probe.tsx` |
+| `liveness` / `static` | a face is detected but has not moved at all for 3 minutes (a photo) | see below |
+
+**Static face.** While the reading is a face, the sampler follows the detected box. If over
+**3 minutes** (`LIVENESS_WINDOW_MS`, 3 s cadence) the box centre moved less than **0.4% of the
+frame width** on both axes (`LIVENESS_MAX_CENTRE_MOVE`) and its width and height changed less
+than **0.4% of the frame width** (`LIVENESS_MAX_SIZE_CHANGE`), the segment opens, back-dated to
+the start of that window; it closes at the first sample that moves. The camera state stays
+`visible`. Guards against false flags: at least 30 samples in the window
+(`LIVENESS_MIN_SAMPLES`); samples more than 15 s apart restart it (`LIVENESS_MAX_GAP_MS`, a
+throttled page); and nothing is judged while the tab is hidden, where frames may be stale (the
+`tab` flag covers that time). Whether 0.4% separates a photo from a person sitting very still
+on every camera has **not been measured on real hardware**: the debug panel shows the live
+numbers so the thresholds can be tuned.
+
+### Rollout: ScreensPizza first
+
+The recorder drops a batch the server permanently rejects (4xx, §16). A ScreensPizza that does
+not know the new kinds or the `unverified` state would answer 422 to a whole batch, taking the
+ordinary segments with it. As a guard, on a 422 `sendBatch` (`recorder.ts`) sends the batch
+once more without the anti-cheat segments, so only those are lost. Deploy ScreensPizza before
+the dashboard anyway.
+
+### Types, live totals, debug panel
+
+- `lib/screen-usage/types.ts`: `UsageKind` gains `tab` | `device` | `liveness`; `UsageState`
+  gains `unverified` | `hidden` | `virtual` | `static`.
+- `live-totals.ts`: present is only `visible`. New totals `unverified`, `presentTabHidden`
+  (present ∩ tab hidden), `virtualCam`, `staticFace`. A kind or state this build does not know
+  belongs to no list and is ignored, never counted (it used to throw on an unknown kind). The
+  split of overlapping camera states is assumed to match `ScreenUsageReport.php`; check it
+  against the backend when that lands.
+- Debug panel: detector status (red when unavailable), "no verdict for N s" against the 20 s
+  rule, the camera's device name and whether it looks virtual, a "Tab hidden" badge, how far the
+  face moved and resized against 0.4% and how long it has been still against 180 s; the new
+  totals and segment kinds. `usageDebug.removeProbe` now runs after the camera and mic
+  cleanups, which used to bring a removed tile back as an empty entry.
+- Day timeline (manager sheet): `unverified` in the camera lane and a new **Flags** lane; an
+  unknown kind is left out (it used to be drawn as Talk to All).
+
+### Report
+
+ScreensPizza `GET /usage/report` adds, in seconds, on every `users[]` row and in `totals`:
+`present_delivered`, `present_blocked`, `talking_heard`, `talking_unheard`, `unverified`,
+`present_tab_hidden`, `virtual_cam`, `static_face`; `camera.unverified`; and on every
+`screens[]` row the station's own `online`, `shown`, `hidden`, `heard`, `silent`, `covered`,
+`camera_missing` (station camera unplugged), `mic_missing` (station mic unplugged or dead),
+`unchecked_display`, `unchecked_audio` (online, but the page / speaker check gave no verdict),
+`device_bound_at`, `rejected_joins`, `last_rejected_at`. All are optional in the types
+(`UsageWitnessFields`): days stored before 2026-12-02 lack them. They are read through
+`lib/screen-usage/witness.ts` (`deliveryOf`, `flagsOf`, `stationWitnessOf`), where missing = 0.
+
+**Not verified.** Time with no station report is in neither delivered nor blocked:
+`present − delivered − blocked` (same for talking). The page shows it as "not verified", never
+as a failure; when no station reported at all the tiles show "—" and "No station report yet".
+
+- **KPIs:** two split tiles. *Reached the store*: Delivered % of present | Blocked % of present,
+  with the not-verified time. *Heard in the store*: Heard % of talking | Unheard % of talking.
+- **Camera breakdown:** an `unverified` slice (violet, `USAGE_COLORS.unverified`).
+- **Managers table and sheet:** sortable Delivered, Blocked, Heard, Unheard, and a **Flags**
+  cell (`usage-flags.tsx`: camera not verified, tab hidden while present, virtual camera, face
+  not moving, each with its duration; sorts by total flagged time). The sheet adds "Reached the
+  store" and "Flags" sections.
+- **Stations: shown and heard** (`station-witness-table.tsx`, section id `witness`): one row
+  per station with device set (since when) or "No device", other devices that tried the link
+  (count and last time, flagged red when > 0), online, shown % of online, shown, hidden, speaker
+  heard, speaker silent, station camera covered, **Camera unplugged** and **Microphone
+  unplugged or dead** (red when > 0). Unchecked page / speaker time is a muted second line
+  under Shown / Speaker heard. *Hidden* covers every way the page is not on screen: covered by
+  another window, minimised, not full screen, or the monitor unplugged or swapped. *Silent*
+  covers: muted in Windows, muted or turned down on the speaker itself, speaker unplugged or
+  switched off. It is its own table rather than more columns
+  on the Screens table: that table defaults to screens added up by name over all stores, where
+  a device binding and refused joins have no meaning.
+- **At a glance:** managers blocked (or unheard) for ≥ 20% of their present (talking) time and
+  ≥ 15 min; stations hidden (or silent) for more than 50% of their time online, once online
+  ≥ 30 min; stations whose camera or microphone was unplugged; links another device tried; managers with a static face or a virtual camera; total
+  unverified camera time. Constants at the top of `monitoring-report.tsx`.
+- **How each number is calculated** (`metric-definitions.tsx`, i18n `screenMonitoring.how.*`,
+  en + ar) explains every new number and quotes these thresholds. Change both together.
+
+### Station links admin (HQ only)
+
+In the Stations dialog (`stations-dialog.tsx` mounts `station-links-section.tsx`), loaded only
+while the dialog is open:
+
+- Per station: **No link** / **Waiting for a device** / **Device set**, device set since, last
+  seen, a device summary (system, browser, screen size, phone or touch screen, IP) and, in red,
+  "Another device tried this link N times" with the last time and that device.
+- **Create link** / **Replace link** (confirm: the old link stops working and the station PC
+  must be set up again). The key comes back once; the section shows
+  `{origin}/{locale}/station/{key}` with **Copy link**. The key is held in component state only
+  and is gone when the dialog closes: never in storage, the URL or a log.
+- **Allow a new device** (confirm): keeps the link, clears the binding.
+- A **403** (not HQ) or **404** (a backend without station links) hides the whole section
+  silently. Other failures show an error with Try again.
+
+Flow: `StationLinksSection` → `useStationLinks` (`lib/hooks/use-station-links.ts`) →
+`screenProjectService.getStationLinks / createStationLink / resetStationDevice` → proxies:
+
+| Route | Upstream |
+|---|---|
+| `GET /api/screen-project/station-links?store={storeNumber}` | `GET {BASE}/station-links?store=` → `{ stations: StationLinkStatus[] }` |
+| `POST /api/screen-project/station-links/[stationId]` | `POST {BASE}/station-links/{stationId}` → `{ key }` (creates or rotates) |
+| `POST /api/screen-project/station-links/[stationId]/reset-device` | `POST {BASE}/station-links/{stationId}/reset-device` → 204 |
+
+All three go through `station-links/_lib/upstream.ts`: `requireAuthorization`, the bearer token
+forwarded, 15 s timeout, `Cache-Control: no-store`, upstream status and body passed through.
+`stationId` must be digits. Access is decided upstream by the pizzasys auth rules.

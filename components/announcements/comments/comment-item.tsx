@@ -5,10 +5,10 @@ import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { linkifyToNodes } from "@/lib/announcements/sanitize";
 import type { AnnouncementComment } from "@/types/announcement.types";
 import { AnnouncementMedia } from "../display/announcement-media";
 import { LikeButton } from "../display/reactions-bar";
+import { MentionText } from "../mentions/mention-text";
 import { RelativeTime } from "../shared/relative-time";
 
 function initialsOf(name: string | null | undefined): string {
@@ -20,6 +20,8 @@ export interface CommentItemProps {
   comment: AnnouncementComment;
   /** Whether the viewer wrote it (compared as strings: ids arrive as numbers or strings). */
   isMine: boolean;
+  /** false: the post's author turned likes off. */
+  likesEnabled?: boolean;
   onToggleLike: (commentId: number) => void;
   /** Optimistic: the store hides the comment at once and puts it back if the server refuses. */
   onDelete: (commentId: number) => void;
@@ -34,6 +36,7 @@ export interface CommentItemProps {
 export function CommentItem({
   comment,
   isMine,
+  likesEnabled = true,
   onToggleLike,
   onDelete,
   className,
@@ -69,7 +72,7 @@ export function CommentItem({
 
           {comment.body && (
             <p className="mt-0.5 text-sm leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {linkifyToNodes(comment.body)}
+              <MentionText text={comment.body} mentions={comment.mentions} />
             </p>
           )}
 
@@ -86,12 +89,14 @@ export function CommentItem({
         </div>
 
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 ps-1">
-          <LikeButton
-            size="sm"
-            liked={comment.liked_by_me}
-            count={comment.likes_count}
-            onToggle={() => onToggleLike(comment.id)}
-          />
+          {likesEnabled && (
+            <LikeButton
+              size="sm"
+              liked={comment.liked_by_me}
+              count={comment.likes_count}
+              onToggle={() => onToggleLike(comment.id)}
+            />
+          )}
 
           {isMine &&
             (confirming ? (
