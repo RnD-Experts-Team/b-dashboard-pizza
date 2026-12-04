@@ -121,6 +121,13 @@ The Due list is a table on wide screens and cards on narrow ones. It must **neve
 7. Hourly tasks never show a deadline.
 8. **Colour is calm.** A normal waiting task is plain **grey** (no yellow), **Done** and **Pass** have only a small green bar with white text, **Done late** only a small amber bar, and **red text appears only on Overdue / Fail**. "Waiting — not due yet" under a row is plain muted text, and "Finish by 10:00" / "Due in N min" are muted or bold white — never amber. A long list should read as mostly grey with the few overdue rows standing out.
 9. A task with proof shows the chip ("1 attachment", "3 attachments") under its name — **no thumbnails in the table**. Click it: the **History** drawer opens with the previews. A task with no files shows no chip.
+10. **A graded task is obvious (auditor).** Press the ✓ on a finished task: the ✓ button turns **green** (soft green fill, green tick) and stays green after a reload; press ✗ on another: its ✗ turns **red**. Pressing the same button again clears the grade. Un-graded tasks keep both buttons plain grey.
+11. **Graded → Evaluation link.** Once a task has a grade, a small **View in Evaluation** link (grid icon) appears to the left of the ✓ / ✗ buttons. Click it on:
+    - a **daily / hourly** task → the **Evaluation** tab opens on **Date · the day shown in the Due list**;
+    - a **weekly / monthly** task → it opens on **Week · the accounting week containing that day**.
+    
+    ✅ While the grid loads you see the skeleton (never the previous period's grid), then the store's row is already **expanded**, the page scrolls to the task and it shows a soft **ring for about 2.5 s**, with the same grade (P / F) you gave. ✅ Opening the Evaluation tab by hand afterwards does **not** re-highlight anything. ✅ A user without the Evaluation tab sees no link.
+    - Why this matters: a daily grade lives in that day's period, so it is **not** on the Evaluation tab's default week view — the link is what takes you to it.
 
 ## 5. Task row actions
 
