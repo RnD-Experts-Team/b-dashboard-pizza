@@ -105,6 +105,33 @@ export function formatTime(time: string | null | undefined): string {
   return `${h}:${m} AM`;
 }
 
+const HALF_DAY_HOURS = 12;
+
+/** "HH:mm" as the shortest readable clock time: "10", "3:30" with a/p, e.g. "3p". */
+function compactClock(time: string): string {
+  const [hStr, mStr] = time.split(":");
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (Number.isNaN(h)) return "—";
+  const h12 = h % HALF_DAY_HOURS === 0 ? HALF_DAY_HOURS : h % HALF_DAY_HOURS;
+  const minutes = m ? `:${String(m).padStart(2, "0")}` : "";
+  return `${h12}${minutes}${h >= HALF_DAY_HOURS ? "p" : "a"}`;
+}
+
+/**
+ * A time range small enough for a badge: "10–3p", "5–10p", "6–2p".
+ *
+ * The start's a/p is left off because a morning start is the default reading;
+ * it is kept only when the shift runs from the evening into the morning
+ * ("10p–6a"), where dropping it would read as the wrong half of the day.
+ */
+export function formatRangeCompact(start: string, end: string): string {
+  const s = compactClock(start);
+  const e = compactClock(end);
+  const overnight = s.endsWith("p") && e.endsWith("a");
+  return `${overnight ? s : s.slice(0, -1)}–${e}`;
+}
+
 /**
  * Hours between two "HH:mm" times, wrapping past midnight.
  *

@@ -87,6 +87,19 @@ export function countByCategory(events: readonly CalendarEvent[]): Record<Catego
   return c;
 }
 
+/**
+ * Events per FILTER — the calendar's own categories plus a chip for each super admin type (`filterKeyOf`).
+ * Every standard key is present (0 when none); a custom key appears once it has an event.
+ */
+export function countByFilter(events: readonly CalendarEvent[], keyOf: (e: CalendarEvent) => string): Record<string, number> {
+  const c: Record<string, number> = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, 0]));
+  for (const e of events) {
+    const k = keyOf(e);
+    c[k] = (c[k] ?? 0) + 1;
+  }
+  return c;
+}
+
 /* ── Lane layout (month rows + all-day rows) ── */
 
 export interface LaneItem {

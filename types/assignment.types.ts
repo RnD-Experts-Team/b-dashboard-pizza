@@ -106,6 +106,48 @@ export interface BulkAssignPayload {
 }
 
 /**
+ * One step of a `POST /user-role-store/apply` batch. The whole batch runs in
+ * one database transaction (all or nothing).
+ *
+ * Wire rules (the backend answers 422 otherwise): `metadata` is only allowed on
+ * `assign`; `is_active` is never allowed on `remove`.
+ * - assign: creates the row, fails if the user already holds that role at that
+ *   store (even an inactive row).
+ * - toggle: `isActive` is the state the row must END in; fails if the row is
+ *   missing or already in that state.
+ * - remove: deletes the row, fails if it does not exist.
+ */
+export type ApplyOp =
+  | {
+      op: "assign";
+      roleId: string;
+      storeId: string;
+      isActive?: boolean;
+      metadata?: AssignmentMetadata | null;
+    }
+  | { op: "toggle"; roleId: string; storeId: string; isActive: boolean }
+  | { op: "remove"; roleId: string; storeId: string };
+
+/**
+ * Request payload for applying several store-access changes for one user
+ */
+export interface ApplyAssignmentsPayload {
+  userId: string;
+  ops: ApplyOp[];
+}
+
+/**
+ * One row of "which role does this user hold at which store", inactive rows
+ * included. Ids are always strings here (the API sends numbers).
+ */
+export interface HeldAssignment {
+  id: string;
+  roleId: string;
+  storeId: string;
+  isActive: boolean;
+}
+
+/**
  * Query parameters for fetching store assignments
  */
 export interface GetStoreAssignmentsParams {

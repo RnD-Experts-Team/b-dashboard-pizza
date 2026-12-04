@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
 import { Pager, ReportTable, TD, TH, usePaged } from "@/components/maintenance-tickets/analytics/analytics-sections";
 import { formatDuration, percent, share } from "@/lib/screen-usage/format";
 import type { UsageUserRow } from "@/lib/screen-usage/types";
+import { deliveryOf, flagTotal, flagsOf } from "@/lib/screen-usage/witness";
+import { UsageFlags } from "./usage-flags";
 
 type SortKey =
   | "name" | "on_screen" | "present" | "present_share" | "away" | "no_face" | "covered" | "mic_open"
   | "talking" | "talk_share" | "dead_mic" | "talk_all" | "pip" | "kicks" | "last_seen" | "target_share"
-  | "present_target" | "talking_target";
+  | "present_target" | "talking_target" | "delivered" | "blocked" | "heard" | "unheard" | "flags";
 
 const ACCESSORS: Record<SortKey, (u: UsageUserRow) => number | string> = {
   name: (u) => u.name.toLowerCase(),
@@ -34,9 +36,20 @@ const ACCESSORS: Record<SortKey, (u: UsageUserRow) => number | string> = {
   target_share: (u) => u.on_screen,
   present_target: (u) => u.present,
   talking_target: (u) => u.talking,
+  // What the watched station confirmed (missing on older days: 0), and the flags by their total time.
+  delivered: (u) => deliveryOf(u).delivered,
+  blocked: (u) => deliveryOf(u).blocked,
+  heard: (u) => deliveryOf(u).heard,
+  unheard: (u) => deliveryOf(u).unheard,
+  flags: (u) => flagTotal(flagsOf(u)),
 };
 
 const PAGE = 10;
+/** Columns of the table, for the "no matches" row. */
+const COLUMNS = 25;
+/** A duration, or a dash when there was none. */
+const timeOrDash = (seconds: number) => (seconds > 0 ? formatDuration(seconds) : "—");
+const PROBLEM = "text-red-600 dark:text-red-400";
 
 /** Every manager in scope with every number — sort, search, click a row for the full picture. */
 export function ManagersTable({
@@ -117,8 +130,13 @@ export function ManagersTable({
             {head("target_share", t("columns.ofTarget", { target: formatDuration(targetSeconds) }))}
             {head("present", t("columns.present"))}
             {head("present_share", t("columns.presentPct"))}
+            {head("delivered", t("columns.delivered"))}
+            {head("blocked", t("columns.blocked"))}
             {head("talking", t("columns.talking"))}
             {head("talk_share", t("columns.talkingPct"))}
+            {head("heard", t("columns.heard"))}
+            {head("unheard", t("columns.unheard"))}
+            {head("flags", t("columns.flags"))}
             {head("on_screen", t("columns.onScreen"))}
             {head("away", t("columns.away"))}
             {head("no_face", t("columns.noFace"))}
@@ -136,11 +154,12 @@ export function ManagersTable({
         <tbody className="divide-y">
           {paged.rows.length === 0 && (
             <tr>
-              <td colSpan={20} className="px-5 py-10 text-center text-muted-foreground">{t("noMatches")}</td>
+              <td colSpan={COLUMNS} className="px-5 py-10 text-center text-muted-foreground">{t("noMatches")}</td>
             </tr>
           )}
           {paged.rows.map((u) => {
             const presentShare = share(u.present, u.on_screen);
+            const delivery = deliveryOf(u);
             return (
               <tr
                 key={u.user_id}
@@ -175,8 +194,15 @@ export function ManagersTable({
                     <span className="w-9 text-end text-xs tabular-nums">{percent(u.present, u.on_screen)}</span>
                   </div>
                 </td>
+                <td className={cn(TD, "text-end tabular-nums")}>{timeOrDash(delivery.delivered)}</td>
+                <td className={cn(TD, "text-end tabular-nums", delivery.blocked > 0 && PROBLEM)}>{timeOrDash(delivery.blocked)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(u.talking)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{percent(u.talking, u.mic_open)}</td>
+                <td className={cn(TD, "text-end tabular-nums")}>{timeOrDash(delivery.heard)}</td>
+                <td className={cn(TD, "text-end tabular-nums", delivery.unheard > 0 && PROBLEM)}>{timeOrDash(delivery.unheard)}</td>
+                <td className={cn(TD, "text-end")}>
+                  <UsageFlags flags={flagsOf(u)} compact />
+                </td>
                 <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(u.on_screen)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(u.away)}</td>
                 <td className={cn(TD, "text-end tabular-nums", u.no_face > 0 && "text-amber-600 dark:text-amber-400")}>

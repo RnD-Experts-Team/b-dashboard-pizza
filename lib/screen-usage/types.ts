@@ -6,10 +6,32 @@
  * opens a new one; talking is a counter on mic/talk_all segments.
  */
 
-export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all";
+/**
+ * session / main / camera / mic / talk_all are the measurements. The last three are
+ * anti-cheat FLAGS recorded next to them (docs/SCREEN-PROJECT.md §17): they never add
+ * to present or talking time.
+ *   tab       the Screen Project browser tab is hidden while connected (state `hidden`)
+ *   device    the camera looks like a virtual camera (state `virtual`)
+ *   liveness  a face is detected but has not moved at all, like a photo (state `static`)
+ */
+export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness";
 
-/** camera: visible (face) | no_face | covered — mic/talk_all: open | dead — session/main: null */
-export type UsageState = "visible" | "no_face" | "covered" | "open" | "dead" | null;
+/**
+ * camera: visible (face) | no_face | covered | unverified (on and uncovered, but the face
+ * check could not run: never present) — mic/talk_all: open | dead — tab: hidden —
+ * device: virtual — liveness: static — session/main: null
+ */
+export type UsageState =
+  | "visible"
+  | "no_face"
+  | "covered"
+  | "unverified"
+  | "open"
+  | "dead"
+  | "hidden"
+  | "virtual"
+  | "static"
+  | null;
 
 export type UsageSurface = "page" | "pip";
 
@@ -28,7 +50,29 @@ export interface UsageSegmentReport {
 
 /* ── The report (GET /usage/report) — every duration in SECONDS ──────────── */
 
-export interface UsageUserRow {
+/**
+ * What the watched station witnessed, and the manager-side flags (§17). Optional on the
+ * wire: days stored before 2026-12-02 and an older ScreensPizza lack them. Read them
+ * through `lib/screen-usage/witness.ts`, which treats a missing number as 0.
+ */
+export interface UsageWitnessFields {
+  /** Present while the watched station's page was really shown / was hidden or covered by another window. */
+  present_delivered?: number;
+  present_blocked?: number;
+  /** Talking while the station's speaker was verified audible / verified silent. */
+  talking_heard?: number;
+  talking_unheard?: number;
+  /** Camera on and uncovered, but the face check could not run. Never present. */
+  unverified?: number;
+  /** Present while the Screen Project browser tab was hidden. */
+  present_tab_hidden?: number;
+  /** Camera on with a virtual-camera label. */
+  virtual_cam?: number;
+  /** A face that did not move at all for 3 minutes or more. */
+  static_face?: number;
+}
+
+export interface UsageUserRow extends UsageWitnessFields {
   user_id: number;
   name: string;
   /** Store numbers the manager was seen in. */
@@ -76,6 +120,28 @@ export interface UsageScreenRow {
   connected: number;
   present: number;
   talking: number;
+  /**
+   * The station's own witness seconds in the range (§17): connected to its room, its page
+   * really shown / hidden, its speaker verified audible / silent, its own camera covered.
+   * Missing on days stored before the station witness existed.
+   */
+  online?: number;
+  shown?: number;
+  hidden?: number;
+  heard?: number;
+  silent?: number;
+  covered?: number;
+  /** The station's camera / microphone was unplugged (the mic: unplugged or dead). */
+  camera_missing?: number;
+  mic_missing?: number;
+  /** The station was online but its page check / speaker check gave no verdict: in neither shown nor hidden, heard nor silent. */
+  unchecked_display?: number;
+  unchecked_audio?: number;
+  /** When the station link was bound to its device (null or missing: no device bound). */
+  device_bound_at?: string | null;
+  /** Joins refused because another device tried the station's link. */
+  rejected_joins?: number;
+  last_rejected_at?: string | null;
 }
 
 export interface UsageDayRow {
@@ -89,7 +155,7 @@ export interface UsageDayRow {
 
 export interface UsageReport {
   range: { from: string; to: string; tz: string };
-  totals: {
+  totals: UsageWitnessFields & {
     managers: number;
     on_screen: number;
     present: number;
@@ -112,7 +178,7 @@ export interface UsageReport {
   days: UsageDayRow[];
   /** [weekday 0=Mon..6=Sun][hour 0..23] → seconds, viewer's clock. */
   hours: { present: number[][]; away: number[][] };
-  camera: { present: number; no_face: number; covered: number; off: number };
+  camera: { present: number; no_face: number; covered: number; off: number; unverified?: number; blocked?: number };
   mic: { talking: number; silent: number; dead: number; off: number };
   /** Everyone seen in these stores and dates — the manager filter's options. */
   managers: { user_id: number; name: string }[];

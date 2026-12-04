@@ -1,7 +1,7 @@
 import { addDays, fromKey, isDayKey, MINUTE } from "./dates";
 import type { FeedEvent, FeedSource } from "./feed-types";
 import { isScope } from "./toolbox-write";
-import { EVENT_STATUSES, type CalendarEvent, type CategoryKey, type EventStatus } from "./types";
+import { EVENT_STATUSES, HIDDEN_CATEGORIES, type CalendarEvent, type CategoryKey, type EventStatus } from "./types";
 
 /**
  * Feed event (wire shape) → `CalendarEvent` (what the views draw). Pure.
@@ -53,6 +53,51 @@ const SUMMARY_TYPES = new Set(["shift_day", "cleaning_day_summary", "cleaning_pe
 
 const isStatus = (s: unknown): s is EventStatus => (EVENT_STATUSES as readonly unknown[]).includes(s);
 
+/**
+ * The names of an event's own Type that mean one of the types we already have (compared ignoring
+ * case, spaces, "_" and "-"): the twelve standard types (`DEFAULT_TYPES`, which the server holds by
+ * default) plus a few spellings people type. "Tasks" and "My reminders" are standard types too since
+ * 2026-12-01: an EVENT labelled that way files under that chip (a real task or reminder is never
+ * affected — only `calendar_event` goes through here).
+ */
+const TYPE_ALIASES: Readonly<Record<string, CategoryKey>> = {
+  tasks: "tasks",
+  task: "tasks",
+  "my reminders": "reminders",
+  reminders: "reminders",
+  reminder: "reminders",
+  maintenance: "maintenance",
+  staff: "shift",
+  shift: "shift",
+  shifts: "shift",
+  cleaning: "cleaning",
+  dough: "dough",
+  data: "data",
+  "data entry": "data",
+  inventory: "inventory",
+  sales: "sales",
+  birthday: "birthday",
+  birthdays: "birthday",
+  team: "milestone",
+  milestone: "milestone",
+  milestones: "milestone",
+  meeting: "meeting",
+  meetings: "meeting",
+  company: "meeting",
+};
+
+/**
+ * Where an event with its own Type goes (the "Type" a super admin types in "Add to the calendar",
+ * `extra.category`; user-requested 2026-11-30): a name that is one of our types (Cleaning, Meeting…)
+ * files it there; any NEW name files it under "other", labelled with what they typed. No Type → null:
+ * the event keeps its usual place.
+ */
+export function customTypeOf(raw: unknown): { category: CategoryKey; label: string | null } | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const known = TYPE_ALIASES[raw.normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, " ").trim()];
+  return known ? { category: known, label: null } : { category: "other", label: humanize(raw.trim()) };
+}
+
 /** "deep_clean" → "Deep clean". */
 function humanize(value: string): string {
   const s = value.replace(/[_-]+/g, " ").trim();
@@ -92,9 +137,15 @@ function times(ev: FeedEvent, now: number) {
   return { start, end: new Date(stand), allDay: false, openEnded: !ev.end };
 }
 
+/** `created_by` when the feed sends it (top level, or in `extra`): a user id, as a string. */
+function createdByOf(ev: FeedEvent, extra: Record<string, unknown> | undefined): string | undefined {
+  const v = ev.created_by ?? extra?.created_by;
+  return typeof v === "number" || (typeof v === "string" && v.trim()) ? String(v) : undefined;
+}
+
 export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapContext): CalendarEvent | null {
-  const category = CATEGORY_BY_TYPE[ev.type];
-  if (!category || typeof ev.id !== "string") return null;
+  const base = CATEGORY_BY_TYPE[ev.type];
+  if (!base || typeof ev.id !== "string") return null;
   const t = times(ev, ctx.now);
   if (!t) return null;
 
@@ -104,14 +155,20 @@ export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapC
   const companyWide = ev.store == null;
   const code = ev.store ?? "";
 
-  // Toolbox events may name their own kind ("inspection") — show that instead
-  // of the generic category, like a user event's `typeLabel`.
-  const kind = ev.type === "calendar_event" && typeof extra?.category === "string" ? extra.category : null;
+  // A Toolbox event may carry its own Type ("Inspection"): a new one is filed under "Other" and shown
+  // by that name (like a user event's `typeLabel`); one of our own names files it there.
+  const custom = ev.type === "calendar_event" ? customTypeOf(extra?.category) : null;
+  const category: CategoryKey = custom?.category ?? base;
+  // A category switched off for now (`HIDDEN_CATEGORIES`) never reaches any view, the Today panel or the badge.
+  if (HIDDEN_CATEGORIES.includes(category)) return null;
 
-  // People that are dashboard users (not employees/technicians), keeping their ids.
+  // People that are dashboard users (not employees/technicians), keeping their ids and roles.
   const users = (ev.people ?? []).flatMap((p) =>
-    p?.kind === "user" && p.id != null && typeof p.name === "string" ? [{ id: String(p.id), name: p.name }] : [],
+    p?.kind === "user" && p.id != null && typeof p.name === "string"
+      ? [{ id: String(p.id), name: p.name, ...(typeof p.role === "string" && p.role ? { role: p.role } : {}) }]
+      : [],
   );
+  const scope = isScope(extra?.scope) ? extra.scope : undefined;
 
   return {
     id: ev.id,
@@ -129,9 +186,11 @@ export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapC
     // so the day's dots point at what still needs someone (CALENDAR-EVENT-PRIORITY.md).
     // A summary stops being routine the moment it carries an overdue/missed item.
     routine: ev.type === "daily_sales" || status === "done" || (SUMMARY_TYPES.has(ev.type) && !needsAction) || undefined,
-    typeLabel: kind ? humanize(kind) : undefined,
-    scope: isScope(extra?.scope) ? extra.scope : undefined,
+    typeLabel: custom?.label ?? undefined,
+    scope,
     users: users.length ? users : undefined,
+    assignee: scope === "people" ? assigneeOf(ev.id, users) : undefined,
+    createdBy: createdByOf(ev, extra),
     source: "system",
     origin,
     feedType: ev.type,
@@ -140,6 +199,20 @@ export function toCalendarEvent(ev: FeedEvent, origin: FeedSource, ctx: FeedMapC
     counts: ev.counts ?? undefined,
     extra,
   };
+}
+
+/**
+ * Who a "Chosen people" copy is for: the person named with role "assignee", else the
+ * user in the id (`toolbox:task:19:user:900002`), named from the people list when it
+ * is there. A plain event for chosen people is ONE item with no assignee.
+ */
+function assigneeOf(id: string, users: readonly { id: string; name: string; role?: string }[]): { id: string; name: string } | undefined {
+  const named = users.find((u) => u.role === "assignee");
+  if (named) return { id: named.id, name: named.name };
+  const parts = id.split(":");
+  const userId = parts[3] === "user" ? parts[4] : undefined;
+  if (!userId) return undefined;
+  return { id: userId, name: users.find((u) => u.id === userId)?.name ?? "" };
 }
 
 export function isSummaryEvent(ev: CalendarEvent): boolean {

@@ -6,7 +6,6 @@ import {
   handleUnauthorized,
   schedulingService,
 } from "@/lib/api/services/scheduling.service";
-import { insightsWindow } from "@/lib/scheduling/insights";
 import { parseSchedulingError } from "@/lib/scheduling/errors";
 import { todayIso } from "@/lib/scheduling/week";
 import type { SchedulingInsights } from "@/types/scheduling.types";
@@ -19,9 +18,10 @@ import type { SchedulingInsights } from "@/types/scheduling.types";
  * That is what makes a long-lived in-memory cache safe here, where the week
  * itself only gets five minutes.
  *
- * It is keyed by the WINDOW, not the week: planning next week and the week after
- * both look back at the same four finished weeks, so flipping between them costs
- * nothing.
+ * It is keyed by the WEEKS averaged over plus the week on screen (last year's
+ * matching week, shown beside the expected sales, moves with it): planning next
+ * week and the week after look back at the same finished weeks, but each has its
+ * own last year, so only returning to a week already seen costs nothing.
  *
  * It loads independently of the grid on purpose. The guide is an aid, and a slow
  * or failing history service must never hold up, or blank, the schedule.
@@ -67,6 +67,8 @@ export function useSchedulingInsights(
   storeId: string | null,
   /** The grid's true week start, `week.start`. */
   weekStart: string,
+  /** Start dates of the weeks to average over (see `selectedWeekStarts`). */
+  weeks: string[],
   /** Skip the request while the guide is closed and has never been opened. */
   enabled = true,
 ): UseSchedulingInsightsResult {
@@ -75,13 +77,15 @@ export function useSchedulingInsights(
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // A stable value for the list, so a new array of the same weeks is no change.
+  const weeksKey = [...weeks].sort().join(",");
+
   const fetchInsights = useCallback(
     async (skipCache = false) => {
       if (!storeId || !enabled) return;
 
       const today = todayIso();
-      const window = insightsWindow(weekStart, today);
-      const key = `${storeId}|${window.start}|${window.end}`;
+      const key = `${storeId}|${weekStart}|${weeksKey}`;
 
       if (!skipCache) {
         const hit = readFresh(key);
@@ -104,7 +108,7 @@ export function useSchedulingInsights(
       try {
         const result = await schedulingService.getInsights(
           storeId,
-          { week_start: weekStart, today },
+          { week_start: weekStart, today, weeks: weeksKey },
           controller.signal,
         );
         if (controller.signal.aborted) return;
@@ -119,7 +123,7 @@ export function useSchedulingInsights(
         if (!controller.signal.aborted) setIsLoading(false);
       }
     },
-    [storeId, weekStart, enabled],
+    [storeId, weekStart, weeksKey, enabled],
   );
 
   // A different store is a different history.

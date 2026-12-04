@@ -9,6 +9,7 @@ import {
 } from "./delayed-tooltip";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/scheduling/constants";
+import { FIT_TIME_CONTAINER, FIT_TIME_ICON, ShiftTimeText } from "./shift-time-text";
 import {
   SHIFT_ACCENT,
   SHIFT_CARD_SURFACE,
@@ -48,6 +49,13 @@ import {
  */
 const MARKER_RESERVE = ["", "pe-4", "pe-7", "pe-10"] as const;
 
+/** The tooltip's one line on where the shift stands with Humanity. */
+const SYNC_ROW: Record<Exclude<Shift["syncStatus"], "synced">, string> = {
+  draft: "Not published yet, staff do not see it",
+  pending: "Published, waiting to reach Humanity",
+  parked: "Published, did not reach Humanity. Publish again",
+};
+
 interface ShiftCardProps {
   shift: Shift;
   hasConflict?: boolean;
@@ -65,10 +73,21 @@ interface ShiftCardProps {
   onDelete: (shiftId: string) => void;
   /** An action on this shift is in flight. */
   isPending?: boolean;
+  /**
+   * Whether the week has been published. A week never published is all
+   * drafts: the publish notice says so once, and a marker on every card would
+   * only be noise. Once published, a draft is a change staff cannot see yet.
+   */
+  weekPublished?: boolean;
+  /** Leave the label line out — the staff-facing image shows times only. */
+  hideLabel?: boolean;
+  /** Shorten the time when the card is narrow (the full-screen view). */
+  fitTime?: boolean;
 }
 
-export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit, onDelete }: ShiftCardProps) {
+export function ShiftCard({ shift, hasConflict, blockedReason, isPending, weekPublished = true, onEdit, onDelete, hideLabel, fitTime }: ShiftCardProps) {
   const hours = shift.durationMinutes / 60;
+  const showSync = shift.syncStatus !== "synced" && (weekPublished || shift.syncStatus !== "draft");
   // An overlap is the louder problem, so it owns the rail; the block still gets
   // its own marker and tooltip line below.
   const isBlocked = !!blockedReason && !hasConflict;
@@ -83,7 +102,7 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
   const topMarkers =
     Number(!!hasConflict) + Number(isBlocked) + Number(!!shift.isRecurring);
   const bottomMarkers =
-    Number(shift.syncStatus !== "synced") +
+    Number(showSync) +
     Number(shift.origin !== "operations") +
     Number(!!shift.note);
 
@@ -96,7 +115,8 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             SHIFT_CARD_SURFACE,
             isPending && PENDING_CARD_CLASS,
             shift.isRecurring && "border-dashed",
-            shift.syncStatus === "pending" && "opacity-90"
+            shift.syncStatus === "pending" && "opacity-90",
+            fitTime && FIT_TIME_CONTAINER
           )}
           onClick={() => onEdit(shift)}
         >
@@ -155,11 +175,11 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             slide under the sticky employee column and lose their left side
             first, which would hide the sync state precisely when scrolled.
           */}
-          {(shift.syncStatus !== "synced" ||
+          {(showSync ||
             shift.origin !== "operations" ||
             shift.note) && (
             <div className="absolute bottom-0.5 right-0.5 z-5 flex items-center gap-1">
-              <ShiftSyncIndicator syncStatus={shift.syncStatus} />
+              {showSync && <ShiftSyncIndicator syncStatus={shift.syncStatus} />}
               <ShiftOriginIndicator origin={shift.origin} />
               {shift.note && (
                 <StickyNote className="h-2.5 w-2.5 text-amber-500 dark:text-amber-400" />
@@ -172,13 +192,12 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             "flex items-center gap-1 font-semibold leading-tight text-foreground",
             MARKER_RESERVE[topMarkers]
           )}>
-            <Clock className="h-3 w-3 shrink-0" />
-            <span className="truncate">
-              {formatTime(shift.startTime)} - {formatTime(shift.endTime)}
-            </span>
+            <Clock className={cn("h-3 w-3 shrink-0", fitTime && FIT_TIME_ICON)} />
+            <ShiftTimeText start={shift.startTime} end={shift.endTime} fit={fitTime} />
           </div>
 
-          {/* Label */}
+          {/* Label — left out of the staff-facing image */}
+          {!hideLabel && (
           <p className={cn(
             "mt-0.5 truncate text-[9px] sm:text-[10px] leading-tight text-muted-foreground",
             MARKER_RESERVE[bottomMarkers]
@@ -186,6 +205,7 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             {shift.label}
             {shift.isRecurring && " ↻"}
           </p>
+          )}
         </div>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-60 text-xs">
@@ -210,10 +230,8 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
             {shift.isRecurring ? " · repeats weekly" : ""}
           </ShiftTooltipRow>
           {shift.syncStatus !== "synced" && (
-            <ShiftTooltipRow label="Sync">
-              {shift.syncStatus === "pending"
-                ? "Saved — waiting to reach Humanity"
-                : "Saved here, but not in Humanity"}
+            <ShiftTooltipRow label="Humanity">
+              {SYNC_ROW[shift.syncStatus]}
             </ShiftTooltipRow>
           )}
           {shift.origin !== "operations" && (
@@ -227,6 +245,9 @@ export function ShiftCard({ shift, hasConflict, blockedReason, isPending, onEdit
         </ShiftTooltipBody>
 
         {blockedReason && <ShiftTooltipHint>{blockedReason}</ShiftTooltipHint>}
+        <ShiftTooltipHint>
+          Drag it to another cell to move it, or hold Ctrl and drag to copy it.
+        </ShiftTooltipHint>
       </TooltipContent>
     </Tooltip>
   );

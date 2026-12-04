@@ -1,7 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, AlertTriangle, User } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  Plus,
+  AlertTriangle,
+  User,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +19,14 @@ import {
 import { cn } from "@/lib/utils";
 import { calcHours, formatTime } from "@/lib/scheduling/constants";
 import { todayIndexIn } from "@/lib/scheduling/week";
+import {
+  businessMinutes,
+  nextSort,
+  sortDirFor,
+  sortRoster,
+  type RosterSort,
+  type RosterSortKey,
+} from "@/lib/scheduling/roster-sort";
 import { EmployeeSyncBadge } from "./employee-sync-notice";
 import { EmployeeSkillsChip } from "./employee-skills-summary";
 import type { Skill, SkillsOverviewEmployee } from "@/types/skills.types";
@@ -23,9 +38,20 @@ const NO_DRAFTS: DraftShift[] = [];
 import {
   actualForPlanned,
   groupClockInsByPlan,
-  hasTimeOff,
-  isBlockedByAvailability,
+  worksDuringHour,
 } from "@/lib/scheduling/utils";
+import {
+  blockReasonFor as describeBlock,
+  checkDropTarget,
+  type DropTargetCheck,
+  type ShiftDragSource,
+  type ShiftDropTarget,
+} from "@/lib/scheduling/shift-drag";
+import {
+  DragDropCell,
+  DraggableShift,
+  ShiftDragProvider,
+} from "./shift-drag-dnd";
 import { ShiftCard } from "./shift-card";
 import { ActualShiftCard } from "./actual-shift-card";
 import { TimeclockReviewCard } from "./timeclock-review-card";
@@ -44,10 +70,12 @@ import type {
   ScheduleMode,
 } from "@/types/scheduling.types";
 
-interface ScheduleGridProps {
+export interface ScheduleGridProps {
   employees: ScheduleEmployee[];
   shifts: Shift[];
   week: WeekInfo;
+  /** Whether the week has a publish; shift cards only flag unpublished changes after one. */
+  weekPublished?: boolean;
   conflictIds: Set<string>;
   overtimeEmpIds: Set<string>;
   overtimeThreshold: number;
@@ -96,6 +124,18 @@ interface ScheduleGridProps {
   onEditDraft?: (draft: DraftShift) => void;
   onDeleteDraft?: (draftId: string) => void;
   /**
+   * A shift was dragged onto another cell. Planned view only; the caller moves
+   * it, or copies it when `copy` is true (Ctrl/⌘ held at the drop). `check` says
+   * whether the target person can take it: fine, blocked (warn, still do it) or
+   * not yet set up (refuse).
+   */
+  onDropShift?: (
+    source: ShiftDragSource,
+    target: ShiftDropTarget,
+    check: DropTargetCheck,
+    copy: boolean,
+  ) => void;
+  /**
    * Past weeks against the plan being built, shown as a row under the day
    * headers. Planned view only; never in the employee-facing image.
    */
@@ -107,6 +147,28 @@ interface ScheduleGridProps {
    */
   skillsByEmployee?: Map<string, SkillsOverviewEmployee>;
   skills?: Skill[];
+  /**
+   * The row order, when the page owns it (so the colored screenshot can follow
+   * it). Left out, the grid keeps its own.
+   */
+  sort?: RosterSort;
+  onSortChange?: (sort: RosterSort) => void;
+  /**
+   * "focus" is the full-screen planning view: a fixed table at full width so
+   * the seven days fit a laptop without sideways scrolling, a header that sticks
+   * to the overlay's own scroller, and day headers that SELECT a day (sorting by
+   * a day moves to a small arrow). "default" is the page as it has always been.
+   */
+  layout?: "default" | "focus";
+  /** The day the full-screen view's panel shows; its column is tinted. */
+  selectedDay?: number | null;
+  onSelectDay?: (dayIndex: number) => void;
+  /**
+   * Hours lit in the full-screen day chart (a hovered hour, a gap such as
+   * "Short 2 · 5–7 PM", or a legend status): shifts in the selected day's column
+   * that work in none of them fade, so the eye finds who is on then.
+   */
+  focusHours?: number[] | null;
 }
 
 /**
@@ -162,10 +224,69 @@ function avatarImageUrl(avatar: string | undefined): string | undefined {
   return /^(https?:\/\/|\/)/.test(avatar) ? avatar : undefined;
 }
 
+/**
+ * A column header that sorts the rows. The arrow says which way; a faint
+ * double arrow on hover says it can. Arrows are left out of every screenshot.
+ */
+function SortButton({
+  dir,
+  title,
+  onClick,
+  stacked,
+  alwaysShow,
+  iconClassName,
+  className,
+  children,
+}: {
+  dir: "asc" | "desc" | null;
+  title: string;
+  onClick: () => void;
+  /** Keep a faint arrow visible at rest (for an arrow-only button). */
+  alwaysShow?: boolean;
+  iconClassName?: string;
+  /** Day headers stack day over date; the arrow then sits in the corner so the header keeps its height. */
+  stacked?: boolean;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ArrowUpDown;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={cn(
+        "group/sort relative inline-flex items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+    >
+      {children}
+      <Icon
+        aria-hidden
+        data-screenshot-ignore="true"
+        className={cn(
+          "h-3 w-3 shrink-0 transition-opacity",
+          stacked && "absolute -end-3.5 top-0",
+          dir
+            ? "text-primary opacity-100"
+            : cn(
+                "text-muted-foreground group-hover/sort:opacity-80 group-focus-visible/sort:opacity-80",
+                alwaysShow ? "opacity-50" : "opacity-0",
+              ),
+          iconClassName,
+        )}
+      />
+    </button>
+  );
+}
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
 export function ScheduleGrid({
   employees,
   shifts,
   week,
+  weekPublished = true,
   conflictIds,
   overtimeEmpIds,
   overtimeThreshold,
@@ -192,11 +313,19 @@ export function ScheduleGrid({
   draftShifts = [],
   onEditDraft,
   onDeleteDraft,
+  onDropShift,
   weekPlan,
   weekPlanLoading,
   skillsByEmployee,
   skills = [],
+  sort: sortProp,
+  onSortChange,
+  layout = "default",
+  selectedDay = null,
+  onSelectDay,
+  focusHours = null,
 }: ScheduleGridProps) {
+  const isFocus = layout === "focus";
   const [profileEmp, setProfileEmp] = useState<ScheduleEmployee | null>(null);
   const isActualMode = scheduleMode === "actual" && !comparisonMode;
   const attentionFilterOn = isActualMode && !!attentionOnly;
@@ -310,6 +439,40 @@ export function ScheduleGrid({
     return map;
   }, [effectiveShifts, effectiveDrafts]);
 
+  /**
+   * Sorting by a column header: a day = who comes in first that day, Hours =
+   * most or least, Employee = A–Z. Reads the same shifts as the cells and the
+   * Hours column of the view on screen, so the order always matches them.
+   */
+  const [ownSort, setOwnSort] = useState<RosterSort>(null);
+  const sort = sortProp !== undefined ? sortProp : ownSort;
+  const toggleSort = (key: RosterSortKey) => {
+    const next = nextSort(sort, key);
+    if (onSortChange) onSortChange(next);
+    else setOwnSort(next);
+  };
+
+  const startMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    const add = (employeeId: string, dayIndex: number, start: string) => {
+      const key = `${employeeId}-${dayIndex}`;
+      const m = businessMinutes(start);
+      if (map[key] === undefined || m < map[key]) map[key] = m;
+    };
+    for (const s of effectiveShifts) add(s.employeeId, s.dayIndex, s.startTime);
+    for (const d of effectiveDrafts) add(d.employeeId, d.dayIndex, d.startTime);
+    return map;
+  }, [effectiveShifts, effectiveDrafts]);
+
+  const sortedEmployees = useMemo(
+    () =>
+      sortRoster(visibleEmployees, sort, {
+        startOn: (id, day) => startMap[`${id}-${day}`] ?? null,
+        hours: hoursMap,
+      }),
+    [visibleEmployees, sort, startMap, hoursMap],
+  );
+
   // Today highlight — fullDates are ISO strings, so this is a plain lookup
   const todayIndex = useMemo(() => todayIndexIn(week), [week]);
 
@@ -337,8 +500,61 @@ export function ScheduleGrid({
   const showPlanRow =
     isPlannedMode && !employeeView && (!!weekPlan || !!weekPlanLoading);
 
+  /**
+   * Shifts can be dragged (to move them, or to copy them with Ctrl/⌘) in the
+   * planned view only: both end in unsaved changes, which Actual and Compare have
+   * no place for. Switched off for the staff-facing image too, so nothing of the
+   * gesture can reach the PNG.
+   */
+  const dragEnabled = isPlannedMode && !employeeView && !!onDropShift;
+
+  /** Faded while hours of its day are lit in the chart and it works in none of them. */
+  const dimFor = (dayIdx: number, start: string, end: string) =>
+    isFocus &&
+    focusHours !== null &&
+    focusHours.length > 0 &&
+    selectedDay === dayIdx &&
+    !focusHours.some((hour) => worksDuringHour(start, end, hour))
+      ? "opacity-30"
+      : undefined;
+
+  const handleDrop = (
+    source: ShiftDragSource,
+    target: ShiftDropTarget,
+    copy: boolean,
+  ) => {
+    const emp = employees.find((e) => e.id === target.employeeId);
+    if (!emp || !onDropShift) return;
+    onDropShift(
+      source,
+      target,
+      checkDropTarget(
+        emp,
+        target.dayIndex,
+        source.startTime,
+        source.endTime,
+        availability,
+        timeOff,
+      ),
+      copy,
+    );
+  };
+
   return (
-    <div className="rounded-lg border bg-card overflow-hidden">
+    // Outside the table on purpose: the drag context renders <div>s beside its
+    // children, which have no place inside a <table>.
+    <ShiftDragProvider onDrop={handleDrop}>
+    {/*
+      In the full-screen view the box CLIPS rather than hides overflow: `hidden`
+      would make it a scroll container, and the sticky header would stick to it
+      instead of to the overlay's scroller.
+    */}
+    <div
+      className={cn(
+        "rounded-lg border bg-card",
+        isFocus ? "overflow-clip" : "overflow-hidden",
+      )}
+    >
       {/*
         Scrolls both ways, so the day headers (and the plan row under them) stay
         pinned while the roster scrolls: checking a day never means scrolling
@@ -348,8 +564,8 @@ export function ScheduleGrid({
       */}
       <div
         className={cn(
-          "overflow-auto",
-          !employeeView && "max-h-[calc(100dvh-6rem)]",
+          !isFocus && "overflow-auto",
+          !isFocus && !employeeView && "max-h-[calc(100dvh-6rem)]",
         )}
       >
         <table
@@ -358,34 +574,117 @@ export function ScheduleGrid({
             // Fixed layout with the insight row: an auto table lets the
             // Employee column swell to its widest content, so the width set on
             // it is ignored. Min width = employee + hours + 7 day columns.
-            showPlanRow
-              ? "table-fixed min-w-[calc(7.75rem+3.5rem+7*11rem)] sm:min-w-[calc(11rem+5rem+7*14rem)]"
-              : "min-w-200 sm:min-w-225",
+            isFocus
+              ? "table-fixed"
+              : showPlanRow
+                ? "table-fixed min-w-[calc(7.75rem+3.5rem+7*11rem)] sm:min-w-[calc(11rem+5rem+7*14rem)]"
+                : "min-w-200 sm:min-w-225",
           )}
         >
           {/* Header row */}
           <thead
             className={cn(
               !employeeView &&
-                "sticky top-0 z-30 bg-card shadow-[0_1px_0_0_var(--border)]",
+                "sticky z-30 bg-card shadow-[0_1px_0_0_var(--border)]",
+              !employeeView && (isFocus ? "top-14" : "top-0"),
             )}
           >
             <tr className="border-b bg-muted/30">
               {/* Employee column header */}
-              <th className="relative md:sticky left-0 z-20 bg-card w-31 min-w-31 sm:w-44 sm:min-w-44 border-r px-2 sm:px-3 py-2 sm:py-2.5 text-left">
+              <th
+                aria-sort={(() => {
+                  const d = sortDirFor(sort, { kind: "name" });
+                  return d ? ARIA_SORT[d] : "none";
+                })()}
+                className={cn(
+                  "relative left-0 z-20 bg-card border-r px-2 sm:px-3 py-2 sm:py-2.5 text-left",
+                  isFocus
+                    ? "w-40 xl:w-52"
+                    : "md:sticky w-31 min-w-31 sm:w-44 sm:min-w-44",
+                )}
+              >
                 <span
                   aria-hidden
                   className="pointer-events-none absolute inset-0 bg-muted/30"
                 />
-                <span className="relative text-[9px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Employee
-                </span>
+                <SortButton
+                  dir={sortDirFor(sort, { kind: "name" })}
+                  title="Sort by name"
+                  onClick={() => toggleSort({ kind: "name" })}
+                >
+                  <span className="text-[9px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Employee
+                  </span>
+                </SortButton>
               </th>
 
               {/* Day columns */}
-              {week.dayNamesShort.map((day, i) => (
+              {week.dayNamesShort.map((day, i) => {
+                const dayDir = sortDirFor(sort, { kind: "day", dayIndex: i });
+                return (
+                isFocus ? (
+                  <th
+                    key={day}
+                    aria-sort={dayDir ? ARIA_SORT[dayDir] : "none"}
+                    className={cn(
+                      "relative border-r last:border-r-0 p-0 text-center transition-colors duration-200",
+                      selectedDay === i
+                        ? "bg-primary text-primary-foreground"
+                        : todayIndex === i && "bg-primary/5",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectDay?.(i)}
+                      aria-pressed={selectedDay === i}
+                      title={`Show ${week.dayNames[i] ?? day} above the schedule`}
+                      className={cn(
+                        "block w-full px-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                        selectedDay !== i && "hover:bg-muted/60",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "block text-[10px] font-medium uppercase tracking-wider",
+                          selectedDay === i ? "opacity-80" : "text-muted-foreground",
+                        )}
+                      >
+                        {day}
+                      </span>
+                      <span
+                        className={cn(
+                          "block text-lg font-bold leading-tight",
+                          selectedDay !== i && todayIndex === i && "text-primary",
+                        )}
+                      >
+                        {week.dayDates[i] ?? ""}
+                      </span>
+                      <span
+                        className={cn(
+                          "block h-3 text-[9px] font-semibold uppercase leading-3 tracking-wider",
+                          selectedDay === i ? "opacity-80" : "text-primary",
+                        )}
+                      >
+                        {todayIndex === i ? "Today" : ""}
+                      </span>
+                    </button>
+                    <SortButton
+                      dir={dayDir}
+                      title={`Sort by who starts first on ${week.dayNames[i] ?? day}`}
+                      onClick={() => toggleSort({ kind: "day", dayIndex: i })}
+                      alwaysShow
+                      className="absolute end-1 top-1 p-0.5"
+                      iconClassName={
+                        selectedDay === i ? "text-primary-foreground" : undefined
+                      }
+                    >
+                      <span className="sr-only">Sort</span>
+                    </SortButton>
+                  </th>
+                ) : (
                 <th
                   key={day}
+                  aria-sort={dayDir ? ARIA_SORT[dayDir] : "none"}
                   className={cn(
                     showPlanRow
                       ? "min-w-44 sm:min-w-56"
@@ -396,31 +695,56 @@ export function ScheduleGrid({
                     todayIndex === i && "bg-primary/5"
                   )}
                 >
-                  <p className="text-[9px] sm:text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                  <SortButton
+                    dir={dayDir}
+                    title={`Sort by who starts first on ${week.dayNames[i] ?? day}`}
+                    onClick={() => toggleSort({ kind: "day", dayIndex: i })}
+                    stacked
+                    className="flex-col gap-0 px-1"
+                  >
+                  <span className="block text-[9px] sm:text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                     {day}
-                  </p>
-                  <p
+                  </span>
+                  <span
                     className={cn(
-                      "text-sm sm:text-lg font-bold leading-tight mt-0.5",
+                      "block text-sm sm:text-lg font-bold leading-tight mt-0.5",
                       todayIndex === i
                         ? "text-primary"
                         : "text-foreground"
                     )}
                   >
                     {week.dayDates[i] ?? ""}
-                  </p>
+                  </span>
                   {todayIndex === i && (
-                    <div className="mx-auto mt-1 h-0.5 w-6 rounded-full bg-primary" />
+                    <span className="mx-auto mt-1 block h-0.5 w-6 rounded-full bg-primary" />
                   )}
+                  </SortButton>
                 </th>
-              ))}
+                )
+                );
+              })}
 
               {/* Hours column */}
               {!employeeView && (
-              <th className="w-14 min-w-14 sm:w-20 sm:min-w-20 px-1 sm:px-2 py-2 sm:py-2.5 text-center">
-                <span className="text-[9px] sm:text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Hours
-                </span>
+              <th
+                aria-sort={(() => {
+                  const d = sortDirFor(sort, { kind: "hours" });
+                  return d ? ARIA_SORT[d] : "none";
+                })()}
+                className={cn(
+                  "px-1 sm:px-2 py-2 sm:py-2.5 text-center",
+                  isFocus ? "w-16" : "w-14 min-w-14 sm:w-20 sm:min-w-20",
+                )}
+              >
+                <SortButton
+                  dir={sortDirFor(sort, { kind: "hours" })}
+                  title="Sort by hours this week"
+                  onClick={() => toggleSort({ kind: "hours" })}
+                >
+                  <span className="text-[9px] sm:text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Hours
+                  </span>
+                </SortButton>
               </th>
               )}
             </tr>
@@ -437,7 +761,7 @@ export function ScheduleGrid({
 
           {/* Employee rows */}
           <tbody>
-            {visibleEmployees.map((emp) => {
+            {sortedEmployees.map((emp) => {
               const empHours = hoursMap[emp.id] ?? 0;
               const empShiftCount = shiftCountMap[emp.id] ?? 0;
               const isOvertime = overtimeEmpIds.has(emp.id);
@@ -550,29 +874,38 @@ export function ScheduleGrid({
                     const blockReasonFor = (
                       startTime: string,
                       endTime: string,
-                    ): string | null => {
-                      if (employeeView) return null;
-                      const off = hasTimeOff(emp.id, dayIdx, timeOff);
-                      if (off) return `${emp.name} is on ${off.label} this day`;
-                      const rule = isBlockedByAvailability(
-                        emp.id,
-                        dayIdx,
-                        startTime,
-                        endTime,
-                        availability,
-                      );
-                      if (!rule) return null;
-                      return rule.reason
-                        ? `${emp.name} is unavailable: ${rule.reason}`
-                        : `${emp.name} is marked unavailable at this time`;
-                    };
+                    ): string | null =>
+                      employeeView
+                        ? null
+                        : describeBlock(
+                            emp,
+                            dayIdx,
+                            startTime,
+                            endTime,
+                            availability,
+                            timeOff,
+                          );
 
                     return (
-                      <td
+                      <DragDropCell
                         key={dayIdx}
+                        employeeId={emp.id}
+                        dayIndex={dayIdx}
+                        enabled={dragEnabled}
+                        check={(src) =>
+                          checkDropTarget(
+                            emp,
+                            dayIdx,
+                            src.startTime,
+                            src.endTime,
+                            availability,
+                            timeOff,
+                          )
+                        }
                         className={cn(
                           "border-r last:border-r-0 px-1 sm:px-1.5 py-1 sm:py-1.5 align-top min-h-15",
                           todayIndex === dayIdx && "bg-primary/2",
+                          isFocus && selectedDay === dayIdx && "bg-primary/[0.06]",
                           isFullDayBlocked && "bg-slate-100/60 dark:bg-slate-900/20"
                         )}
                       >
@@ -787,18 +1120,42 @@ export function ScheduleGrid({
                           {!comparisonMode && !isActualMode && (
                             <>
                               {cellShifts.map((shift) => (
-                                <ShiftCard
+                                <DraggableShift
                                   key={shift.id}
-                                  shift={shift}
-                                  hasConflict={conflictIds.has(shift.id)}
-                                  isPending={isPendingShift(shift.id)}
-                                  blockedReason={blockReasonFor(
-                                    shift.startTime,
-                                    shift.endTime,
-                                  )}
-                                  onEdit={onEditShift}
-                                  onDelete={onDeleteShift}
-                                />
+                                  id={`shift:${shift.id}`}
+                                  disabled={
+                                    !dragEnabled || isPendingShift(shift.id)
+                                  }
+                                  className={dimFor(dayIdx, shift.startTime, shift.endTime)}
+                                  source={{
+                                    startTime: shift.startTime,
+                                    endTime: shift.endTime,
+                                    label: shift.label,
+                                    type: shift.type,
+                                    fromEmployeeId: emp.id,
+                                    fromDayIndex: dayIdx,
+                                    origin: {
+                                      kind: "saved",
+                                      id: shift.id,
+                                      shiftId: shift.shiftId,
+                                    },
+                                  }}
+                                >
+                                  <ShiftCard
+                                    shift={shift}
+                                    hasConflict={conflictIds.has(shift.id)}
+                                    isPending={isPendingShift(shift.id)}
+                                    weekPublished={weekPublished}
+                                    blockedReason={blockReasonFor(
+                                      shift.startTime,
+                                      shift.endTime,
+                                    )}
+                                    onEdit={onEditShift}
+                                    onDelete={onDeleteShift}
+                                    hideLabel={employeeView}
+                                    fitTime={isFocus}
+                                  />
+                                </DraggableShift>
                               ))}
 
                               {/*
@@ -810,16 +1167,35 @@ export function ScheduleGrid({
                               */}
                               {!employeeView &&
                                 cellDrafts.map((draft) => (
-                                  <DraftShiftCard
+                                  <DraggableShift
                                     key={draft.draftId}
-                                    draft={draft}
-                                    blockedReason={blockReasonFor(
-                                      draft.startTime,
-                                      draft.endTime,
-                                    )}
-                                    onEdit={(d) => onEditDraft?.(d)}
-                                    onDelete={(id) => onDeleteDraft?.(id)}
-                                  />
+                                    id={`draft:${draft.draftId}`}
+                                    disabled={!dragEnabled}
+                                    className={dimFor(dayIdx, draft.startTime, draft.endTime)}
+                                    source={{
+                                      startTime: draft.startTime,
+                                      endTime: draft.endTime,
+                                      label: draft.label,
+                                      type: draft.type,
+                                      fromEmployeeId: emp.id,
+                                      fromDayIndex: dayIdx,
+                                      origin: {
+                                        kind: "draft",
+                                        draftId: draft.draftId,
+                                      },
+                                    }}
+                                  >
+                                    <DraftShiftCard
+                                      draft={draft}
+                                      blockedReason={blockReasonFor(
+                                        draft.startTime,
+                                        draft.endTime,
+                                      )}
+                                      onEdit={(d) => onEditDraft?.(d)}
+                                      onDelete={(id) => onDeleteDraft?.(id)}
+                                      fitTime={isFocus}
+                                    />
+                                  </DraggableShift>
                                 ))}
 
                               {/*
@@ -879,7 +1255,7 @@ export function ScheduleGrid({
                             </>
                           )}
                         </div>
-                      </td>
+                      </DragDropCell>
                     );
                   })}
 
@@ -945,8 +1321,11 @@ export function ScheduleGrid({
               ))}
               <td className="px-1 sm:px-2 py-2 text-center">
                 <p className="text-[11px] sm:text-xs font-bold">
-                  {effectiveShifts.length > 0
-                    ? `${effectiveShifts.reduce((t, s) => t + s.durationMinutes / 60, 0).toFixed(1)}h`
+                  {/* The sum of the day totals beside it, so the two always
+                      agree — including unsaved shifts, which a moved shift now
+                      is until it is saved. */}
+                  {dayTotals.some((d) => d.shifts > 0)
+                    ? `${dayTotals.reduce((t, d) => t + d.hours, 0).toFixed(1)}h`
                     : "—"}
                 </p>
               </td>
@@ -969,5 +1348,6 @@ export function ScheduleGrid({
         skills={skills}
       />
     </div>
+    </ShiftDragProvider>
   );
 }

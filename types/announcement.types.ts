@@ -1,78 +1,482 @@
 /**
- * Announcement System Types
- * Defines all TypeScript interfaces and types for the announcements feature.
+ * Announcement System Types (v2)
+ *
+ * Mirrors the Notifications service contract documented in
+ * `docs/ANNOUNCEMENTS.md`. Read it before changing anything here.
  */
 
 // ============================================================================
-// API Types — match the notifications API response exactly
+// Announcement
 // ============================================================================
 
-export type AnnouncementType = "general" | "maintenance" | "urgent";
+/** The types the UI knows how to style. The backend sends free text. */
+export const KNOWN_ANNOUNCEMENT_TYPES = ["general", "maintenance", "urgent"] as const;
+export type AnnouncementType = (typeof KNOWN_ANNOUNCEMENT_TYPES)[number];
+
+export function isKnownAnnouncementType(value: unknown): value is AnnouncementType {
+  return (
+    typeof value === "string" &&
+    (KNOWN_ANNOUNCEMENT_TYPES as readonly string[]).includes(value)
+  );
+}
+
+/** A type the UI knows, or "general" for anything the backend invents. */
+export function normalizeAnnouncementType(value: unknown): AnnouncementType {
+  return isKnownAnnouncementType(value) ? value : "general";
+}
+
+export type AnnouncementMediaType = "image" | "gif" | "video";
+/** Comments never carry video. */
+export type CommentMediaType = "image" | "gif";
+
+// ============================================================================
+// Settings, mentions, polls
+// ============================================================================
+
+/**
+ * Per-post options chosen by the author. Responses always carry all five; the
+ * server enforces them too (403 / 422), so hiding things is for the UX only.
+ */
+export interface AnnouncementSettings {
+  /** false: posting a comment is a 403. */
+  comments_enabled: boolean;
+  /** false: liking the post or its comments is a 403. */
+  likes_enabled: boolean;
+  /** false: a comment with mentions is a 422 (the admin's body mentions always work). */
+  mentions_enabled: boolean;
+  /** false: `likes_count` is left out of visible / unseen. */
+  show_likes_count: boolean;
+  /** false: no "new / updated announcement" notification. */
+  notify_enabled: boolean;
+}
+
+export const DEFAULT_ANNOUNCEMENT_SETTINGS: Readonly<AnnouncementSettings> = Object.freeze({
+  comments_enabled: true,
+  likes_enabled: true,
+  mentions_enabled: true,
+  show_likes_count: true,
+  notify_enabled: true,
+});
+
+export const ANNOUNCEMENT_SETTING_KEYS = [
+  "notify_enabled",
+  "comments_enabled",
+  "likes_enabled",
+  "mentions_enabled",
+  "show_likes_count",
+] as const satisfies readonly (keyof AnnouncementSettings)[];
+
+/** Someone @mentioned in a body or a comment. Ids, never names: names are not unique. */
+export interface AnnouncementMention {
+  id: number;
+  name: string;
+}
+
+export interface AnnouncementPollOption {
+  id: number;
+  label: string;
+  position: number;
+  /** null when this user may not see results. */
+  votes_count: number | null;
+}
+
+/** The poll as THIS user may see it (the admin list always has the counts). */
+export interface AnnouncementPoll {
+  id: number;
+  question: string;
+  /** Read-only: true when max_choices is not 1 → checkboxes instead of radios. */
+  allow_multiple: boolean;
+  min_choices: number;
+  /** null = no limit. */
+  max_choices: number | null;
+  show_results: boolean;
+  show_results_before_vote: boolean;
+  show_voters: boolean;
+  /** false: a vote is final, it can't be changed or removed. */
+  allow_vote_change: boolean;
+  closes_at: string | null;
+  is_closed: boolean;
+  /** Computed for THIS user. */
+  can_see_results: boolean;
+  /** null when can_see_results is false. */
+  total_voters: number | null;
+  /** What THIS user voted for; [] = hasn't voted. */
+  my_option_ids: number[];
+  options: AnnouncementPollOption[];
+}
+
+export interface PollVoter {
+  id: number;
+  name: string;
+}
+
+/** Create: question + options required. Update: only the keys that change. */
+export interface PollPayload {
+  question?: string;
+  options?: string[];
+  min_choices?: number;
+  max_choices?: number | null;
+  show_results?: boolean;
+  show_results_before_vote?: boolean;
+  show_voters?: boolean;
+  allow_vote_change?: boolean;
+  closes_at?: string | null;
+}
 
 export interface Announcement {
   id: number;
-  type: AnnouncementType;
+  /** Free text on the wire. Use `normalizeAnnouncementType` before styling. */
+  type: string;
   title: string;
+  /** HTML. Only ever render it through `renderAnnouncementHtml`. */
   body: string;
   version: string | null;
   is_active: boolean;
   is_pinned: boolean;
-  starts_at: string;
-  ends_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  /** READ-ONLY. Safe as an <img>/<video> src. Never send it back. */
+  media_url: string | null;
+  media_type: AnnouncementMediaType | null;
+  /** Video only, null otherwise. */
+  media_width: number | null;
+  media_height: number | null;
+  media_duration_seconds: number | null;
+  color_start: string | null;
+  color_end: string | null;
+  /** Always the full set (defaults filled in when the server leaves it out). */
+  settings: AnnouncementSettings;
+  /** null when the post has no poll. */
+  poll: AnnouncementPoll | null;
+  /** People @mentioned in the body. */
+  mentions: AnnouncementMention[];
+  /**
+   * Present when the endpoint includes it. Left out of visible / unseen when
+   * `settings.show_likes_count` is false: then show no number at all.
+   */
+  likes_count?: number;
+  liked_by_me?: boolean;
+  /** Only on visible / unseen. */
+  seen?: boolean;
+  /** Admin list only. */
+  comments_count?: number;
+  /** Admin list only: how many users have seen it. */
+  views_count?: number;
   created_at: string;
   updated_at: string;
-  seen: boolean;
 }
 
-export interface AnnouncementPaginatedResponse {
+// ============================================================================
+// Comments
+// ============================================================================
+
+export interface AnnouncementCommentUser {
+  id: number | string;
+  name: string;
+}
+
+export interface AnnouncementComment {
+  id: number;
+  announcement_id: number;
+  user_id: number | string;
+  /** A comment needs a body or media (or both). */
+  body: string | null;
+  media_url: string | null;
+  media_type: CommentMediaType | null;
+  likes_count: number;
+  liked_by_me: boolean;
+  user: AnnouncementCommentUser | null;
+  /** People @mentioned in this comment. */
+  mentions: AnnouncementMention[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateCommentPayload {
+  body?: string;
+  /** From an upload endpoint, or a picked GIF's absolute url. */
+  media_path?: string;
+  media_type?: CommentMediaType;
+  /** Ids of the people @mentioned (max 10, no duplicates). */
+  mention_user_ids?: number[];
+}
+
+// ============================================================================
+// Pagination
+// ============================================================================
+
+export interface LaravelPageLinks {
+  first?: string | null;
+  last?: string | null;
+  prev?: string | null;
+  next?: string | null;
+}
+
+export interface LaravelPageMeta {
   current_page: number;
-  data: Announcement[];
-  total: number;
-  per_page: number;
   last_page: number;
-  next_page_url: string | null;
-  prev_page_url: string | null;
+  per_page: number;
+  total: number;
+  from?: number | null;
+  to?: number | null;
 }
 
+/** Laravel resource pagination: `{ data, links, meta }`. */
+export interface LaravelPage<T> {
+  data: T[];
+  links?: LaravelPageLinks;
+  meta?: LaravelPageMeta;
+}
+
+/** What the services hand to the stores, whichever shape the backend used. */
+export interface PageResult<T> {
+  items: T[];
+  page: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+}
+
+// ============================================================================
+// Media
+// ============================================================================
+
+export interface GifResult {
+  id: string;
+  /** Small, for the picker grid. */
+  preview_url: string;
+  /** Full-size; this is what gets saved as `media_path`. */
+  url: string;
+  width: number;
+  height: number;
+}
+
+export interface ImageUploadResult {
+  media_path: string;
+  media_url: string;
+  media_type: "image" | "gif";
+}
+
+export interface VideoInitPayload {
+  total_chunks: number;
+  total_size: number;
+  original_filename: string;
+}
+
+export interface VideoInitResult {
+  upload_uuid: string;
+  total_chunks: number;
+}
+
+/** Optional metadata sent with any ONE chunk; the server remembers it. */
+export interface VideoChunkMeta {
+  width?: number;
+  height?: number;
+  duration_seconds?: number;
+}
+
+export interface VideoChunkPending {
+  status: "pending";
+  received: number;
+  total: number;
+}
+
+export interface VideoChunkComplete {
+  status: "complete";
+  media_path: string;
+  media_url: string;
+  media_type: "video";
+  file_size: number;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number | null;
+}
+
+export type VideoChunkResult = VideoChunkPending | VideoChunkComplete;
+
+// ============================================================================
+// Likes
+// ============================================================================
+
+export interface LikeResult {
+  liked: boolean;
+  likes_count: number;
+}
+
+// ============================================================================
+// Create / update payloads
+// ============================================================================
+
+/**
+ * Every field is optional except `title` and `body` on create. Media is sent as
+ * `media_path` (never `media_url`, which is read-only).
+ *
+ * `null` is how an update clears a nullable field. Whether the backend accepts
+ * `media_path: null` / `color_start: null` is open question 3 in
+ * `docs/ANNOUNCEMENTS.md`.
+ */
 export interface CreateAnnouncementPayload {
+  type?: string;
   title: string;
   body: string;
-  type: AnnouncementType;
-  starts_at: string;
-  ends_at: string;
-  is_active: boolean;
-  is_pinned: boolean;
-  version?: string;
-}
-
-export interface UpdateAnnouncementPayload {
-  title?: string;
-  body?: string;
-  type?: string;
-  starts_at?: string;
-  ends_at?: string;
+  version?: string | null;
   is_active?: boolean;
   is_pinned?: boolean;
-  version?: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  media_path?: string | null;
+  media_type?: AnnouncementMediaType | null;
+  media_width?: number | null;
+  media_height?: number | null;
+  media_duration_seconds?: number | null;
+  color_start?: string | null;
+  color_end?: string | null;
+  /** Partial: keys left out keep their value (or the default on create). */
+  settings?: Partial<AnnouncementSettings>;
+  /** On update, `null` removes the poll and its votes. */
+  poll?: PollPayload | null;
+  /**
+   * On update this is the FULL list for the edited text (left out = keep the
+   * current mentions, `[]` = remove them all). Only newly added people are notified.
+   */
+  mention_user_ids?: number[];
 }
 
+/** Partial update: send only the keys that changed. */
+export type UpdateAnnouncementPayload = Partial<CreateAnnouncementPayload>;
+
 // ============================================================================
-// Legacy form types (kept for backwards-compat with create dialog)
+// Admin reports
 // ============================================================================
 
-export type AnnouncementPriority = "normal" | "important" | "urgent";
-export type AnnouncementMediaType = "image" | "gif" | "video";
+/** The lists one report holds; `voters` / `not_voted` exist only with a poll. */
+export const REPORT_LISTS = ["viewers", "unseen", "likers", "comments", "voters", "not_voted"] as const;
+export type ReportListKey = (typeof REPORT_LISTS)[number];
 
-export interface AnnouncementMedia {
-  type: AnnouncementMediaType;
-  url: string;
-  thumbnail?: string;
-  alt?: string;
+export interface ReportFilters {
+  /** YYYY-MM-DD, by when the action happened. */
+  from?: string;
+  to?: string;
+  store_id?: string;
 }
 
-export interface CreateAnnouncementInput {
-  title: string;
-  content: string;
-  media?: AnnouncementMedia;
-  priority: AnnouncementPriority;
+export interface ReportPageMeta {
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+}
+
+export interface ReportPage<T> {
+  data: T[];
+  meta: ReportPageMeta;
+}
+
+export interface ReportPerson {
+  id: number;
+  name: string;
+  email: string | null;
+}
+
+export interface ReportViewer extends ReportPerson {
+  seen_at: string | null;
+}
+
+export interface ReportLiker extends ReportPerson {
+  liked_at: string | null;
+}
+
+export interface ReportVoter extends ReportPerson {
+  option_id: number | null;
+  option_label: string | null;
+  voted_at: string | null;
+}
+
+export interface ReportComment {
+  id: number;
+  body: string | null;
+  media_url: string | null;
+  media_type: CommentMediaType | null;
+  likes_count: number;
+  user: AnnouncementCommentUser | null;
+  mentions: AnnouncementMention[];
+  created_at: string;
+}
+
+export interface ReportTopCommenter {
+  user: AnnouncementCommentUser;
+  comments_count: number;
+}
+
+export interface ReportSummary {
+  audience_count: number;
+  views_count: number;
+  view_rate: number;
+  likes_count: number;
+  comments_count: number;
+  commenters_count: number;
+  mentions_count: number;
+  poll_voters: number;
+}
+
+export interface ReportPollOption {
+  id: number;
+  label: string;
+  votes_count: number;
+  percent: number;
+}
+
+export interface ReportPoll {
+  id: number;
+  question: string;
+  allow_multiple: boolean;
+  min_choices: number;
+  max_choices: number | null;
+  closes_at: string | null;
+  is_closed: boolean;
+  audience_count: number;
+  total_voters: number;
+  not_voted_count: number;
+  options: ReportPollOption[];
+  voters: ReportPage<ReportVoter>;
+  not_voted: ReportPage<ReportPerson>;
+}
+
+export interface AnnouncementReport {
+  announcement: {
+    id: number;
+    title: string;
+    is_active: boolean;
+    starts_at: string | null;
+    ends_at: string | null;
+    created_at: string;
+  };
+  summary: ReportSummary;
+  viewers: ReportPage<ReportViewer>;
+  unseen: ReportPage<ReportPerson>;
+  likers: ReportPage<ReportLiker>;
+  comments: ReportPage<ReportComment> & { top_commenters: ReportTopCommenter[] };
+  poll: ReportPoll | null;
+}
+
+/** One row of any report list, by list. */
+export interface ReportRowByList {
+  viewers: ReportViewer;
+  unseen: ReportPerson;
+  likers: ReportLiker;
+  comments: ReportComment;
+  voters: ReportVoter;
+  not_voted: ReportPerson;
+}
+
+export interface ReportsOverview {
+  announcements: { total: number; live: number; scheduled: number; ended: number; inactive: number };
+  engagement: { views: number; likes: number; comments: number; poll_voters: number; mentions: number };
+  top_announcements: {
+    id: number;
+    title: string;
+    views_count: number;
+    likes_count: number;
+    comments_count: number;
+  }[];
 }

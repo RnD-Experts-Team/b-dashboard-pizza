@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, BellRing, CalendarPlus, Check, Globe, ListChecks, Loader2, Lock, Play, Send, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, CalendarPlus, Check, Globe, ListChecks, Loader2, Lock, Play, RotateCw, Send, UsersRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -14,12 +14,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { TimePicker } from "@/components/ui/time-picker";
 import { cn } from "@/lib/utils";
 import { MINUTE, addDays, dayKey, fromKey, isDayKey } from "@/lib/calendar/dates";
+import { splitTypes } from "@/lib/calendar/calendar-types";
 import { FEED_MAX_STORES } from "@/lib/calendar/feed-types";
-import { PRIORITIES, SCOPES, type CreateItemInput, type Priority, type Scope } from "@/lib/calendar/toolbox-write";
+import { PRIORITIES, SCOPES, type CalendarPerson, type CreateItemInput, type Priority, type Scope } from "@/lib/calendar/toolbox-write";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { CalendarWriteError } from "@/lib/api/services/calendar-toolbox.service";
 import { useCalendarStoreOptions, useCalendarStores, useCalendarToolbox } from "@/lib/hooks/use-calendar-events";
+import { useCalendarTypesStore } from "@/lib/store/calendar-types.store";
+import { PEOPLE_MAX, PeopleMultiSelect, runsAnyOf } from "./people-multi-select";
 import { StoreMultiSelect } from "./store-multi-select";
+import { TypePicker } from "./type-picker";
+import { TypesManagerDialog } from "./types-manager-dialog";
+import { useCanCreateTasks, useCanManageTypes } from "./use-calendar-permissions";
 import { useCalendarFormat } from "./use-calendar-format";
 
 type Kind = "event" | "task" | "reminder";
@@ -37,14 +43,20 @@ const MAX_REMIND_MINUTES = 525_600;
 
 const TITLE_MAX = 120;
 const NOTES_MAX = 500;
-const CATEGORY_MAX = 40;
 
 interface FormState {
   kind: Kind;
   title: string;
-  /** Events and tasks: chosen stores (everyone), every store or only me (super admin). */
+  /** Events and tasks: chosen stores (everyone), every store, only me or chosen people (super admin). */
   scope: Scope;
   stores: string[];
+  /**
+   * "Chosen people": the stores whose managers are offered (picked first, in their own
+   * field). Only a filter for the manager field — never sent: a people item has no stores.
+   */
+  peopleStores: string[];
+  /** "Chosen people": the store managers picked (kept whole, so their names show whatever the search). */
+  people: CalendarPerson[];
   /** "YYYY-MM-DD" */
   date: string;
   /** Event: no times. */
@@ -54,7 +66,8 @@ interface FormState {
   endTime: string;
   /** Task: a deadline time at all (else end of day). */
   hasDeadline: boolean;
-  category: string;
+  /** The event's Type: an id from the types list, or null (none). Sent as `calendar_type_id`, never as text. */
+  typeId: number | null;
   priority: Priority;
   notes: string;
   proof: "none" | "note";
@@ -65,7 +78,7 @@ interface FormState {
   remindTime: string;
 }
 
-type Errors = Partial<Record<"title" | "stores" | "date" | "end" | "remind", string>>;
+type Errors = Partial<Record<"title" | "stores" | "peopleStores" | "people" | "date" | "end" | "remind", string>>;
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const atTime = (day: string, time: string) => {
@@ -83,12 +96,14 @@ function initialState(start: Date, allDay: boolean, stores: string[]): FormState
     title: "",
     scope: "custom",
     stores,
+    peopleStores: [],
+    people: [],
     date: dayKey(start),
     allDay,
     startTime: hhmm(start),
     endTime: hhmm(end),
     hasDeadline: false,
-    category: "",
+    typeId: null,
     priority: "medium",
     notes: "",
     proof: "none",
@@ -173,16 +188,38 @@ export function NewItemForm({
   const shown = useCalendarStores();
   const { create } = useCalendarToolbox();
 
+  // Event and Reminder are for everyone; a TASK only for users the pizzasys rule for
+  // `POST /calendar/tasks` lets through (the `Calendar Tasks` role, or super admin) — store managers
+  // never see the Task tab (FRONTEND_UPDATE_2026-11-24). A super admin also picks who an event is for.
+  const canTask = useCanCreateTasks();
+  const isAdmin = useAuthStore((s) => s.isSuperAdmin());
+  const kinds = canTask ? KINDS : KINDS.filter((k) => k.key !== "task");
+
   // Starts with ONE store (the first the calendar shows), never every shown store:
   // an event or task for 39 stores is a deliberate choice, not a default.
   const [form, setForm] = useState<FormState>(() => initialState(start, allDay, shown[0] ? [shown[0].code] : []));
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  /** Toolbox's 422 per-field messages ("Not a store manager: 30."), shown under their field. */
+  const [serverFields, setServerFields] = useState<Partial<Record<"people" | "stores" | "type", string>>>({});
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((s) => ({ ...s, [k]: v }));
 
+  // The Type list: asked when the dialog opens (FRONTEND_UPDATE_2026-11-30); only a super admin manages it.
+  const { types, status: typesStatus, load: loadTypes } = useCalendarTypesStore();
+  // Standard types first (always all twelve), then the super admin's own.
+  const split = useMemo(() => splitTypes(types), [types]);
+  const canManageTypes = useCanManageTypes();
+  const [typesOpen, setTypesOpen] = useState(false);
+  useEffect(() => {
+    void loadTypes();
+  }, [loadTypes]);
+  // A type picked and then deleted (in the manager, or by someone else): back to "no type".
+  useEffect(() => {
+    if (form.typeId != null && typesStatus === "ready" && !types.some((x) => x.id === form.typeId)) setForm((s) => ({ ...s, typeId: null }));
+  }, [types, typesStatus, form.typeId]);
+
   const withStores = form.kind !== "reminder";
-  const isAdmin = useAuthStore((s) => s.isSuperAdmin());
   /** Proof + approval apply to store tasks only. */
   const hasTaskRules = form.kind === "task" && form.scope !== "private";
 
@@ -212,10 +249,15 @@ export function NewItemForm({
       return { input, landed, errors: e };
     }
 
-    // Only chosen stores need a pick; public goes to every store, private to none.
+    // Chosen stores and chosen people need a pick; public goes to every store, private to none.
     if (form.scope === "custom") {
       if (!form.stores.length) e.stores = t("errors.stores");
       else if (form.stores.length > FEED_MAX_STORES) e.stores = t("errors.storesMax", { n: FEED_MAX_STORES });
+    }
+    if (form.scope === "people") {
+      if (!form.peopleStores.length && !form.people.length) e.peopleStores = t("errors.peopleStores");
+      else if (!form.people.length) e.people = t("errors.people");
+      else if (form.people.length > PEOPLE_MAX) e.people = t("errors.peopleMax", { n: PEOPLE_MAX });
     }
     if (!isDayKey(form.date)) e.date = t("errors.date");
 
@@ -233,9 +275,10 @@ export function NewItemForm({
       title,
       scope: form.scope,
       stores: form.stores,
+      people: form.people.map((p) => p.id),
       date: form.date,
       description: form.notes,
-      category: form.category,
+      calendarTypeId: form.typeId ?? undefined,
       priority: form.priority,
     };
     const landed = isDayKey(form.date) ? atTime(form.date, form.kind === "event" && !form.allDay ? form.startTime : "00:00") : null;
@@ -266,6 +309,7 @@ export function NewItemForm({
     ev.preventDefault();
     setSubmitted(true);
     setServerError(null);
+    setServerFields({});
     if (!result.input || !result.landed) {
       if (result.errors.title) document.getElementById(`${ids}-title`)?.focus();
       return;
@@ -280,18 +324,40 @@ export function NewItemForm({
       onSaved({ start: result.landed });
     } catch (err) {
       const e = err instanceof CalendarWriteError ? err : null;
+      // When the ONLY thing wrong is the Type, the sentence under the field says it all: no banner with the
+      // server's technical wording on top of it.
+      let typeOnly = false;
+      // A 422 about the picked people or stores also goes under that field.
+      if (e?.kind === "invalid") {
+        // A type another super admin deleted since the list was loaded: say so, ask the list again, and drop it.
+        const typeGone = !!e.fields.calendar_type_id?.length;
+        setServerFields({ people: e.fields.people?.[0], stores: e.fields.stores?.[0], type: typeGone ? t("fields.typeGone") : undefined });
+        if (typeGone) {
+          typeOnly = Object.keys(e.fields).every((k) => k === "calendar_type_id");
+          set("typeId", null);
+          void loadTypes();
+        }
+      }
       // Toolbox's own 422 text says what is wrong ("Unknown store: …"); the rest get a plain sentence.
-      // A 403 on "all stores" / "only me" means the right to make those is missing.
-      const kind = e?.kind === "forbidden" && form.scope !== "custom" ? "forbiddenScope" : (e?.kind ?? "other");
+      // A 403 on "all stores" / "only me" / "chosen people" means the right to make those is missing.
+      // On a task, a 403 first means the permission to create tasks is missing.
+      const kind =
+        e?.kind === "forbidden" && form.kind === "task"
+          ? "forbiddenTask"
+          : e?.kind === "forbidden" && form.scope !== "custom"
+            ? "forbiddenScope"
+            : (e?.kind ?? "other");
       // On a 403 also show Toolbox's own words (the service falls back to "Not allowed." when it sent none),
       // so the exact missing permission is visible instead of only our summary.
       const said = e?.kind === "forbidden" && e.message && e.message !== "Not allowed." ? e.message : null;
       setServerError(
-        e?.kind === "invalid" && e.message
-          ? e.message
-          : said
-            ? `${t(`saveFailed.${kind}`)} ${t("saveFailed.serverSaid", { message: said })}`
-            : t(`saveFailed.${kind}`),
+        typeOnly
+          ? null
+          : e?.kind === "invalid" && e.message
+            ? e.message
+            : said
+              ? `${t(`saveFailed.${kind}`)} ${t("saveFailed.serverSaid", { message: said })}`
+              : t(`saveFailed.${kind}`),
       );
       setSaving(false);
     }
@@ -305,8 +371,10 @@ export function NewItemForm({
     ) : null;
 
   const storeLine = options.length < 2 ? (shown[0]?.name ?? "") : null;
+  const storeNames = useMemo(() => new Map(options.map((o) => [o.code, o.name])), [options]);
 
   return (
+    <>
     <form onSubmit={submit} noValidate>
       <DialogHeader className="flex flex-col gap-4 border-b px-6 pb-4 pt-5 text-start sm:flex-row sm:items-center sm:justify-between sm:pe-14">
         <div className="min-w-0 space-y-1">
@@ -314,7 +382,7 @@ export function NewItemForm({
           <DialogDescription>{t(`hint.${form.kind}`)}</DialogDescription>
         </div>
         <div role="radiogroup" aria-label={t("kindLabel")} className="inline-flex w-fit shrink-0 gap-0.5 rounded-lg bg-muted/60 p-0.5">
-          {KINDS.map(({ key, icon: Icon }) => {
+          {kinds.map(({ key, icon: Icon }) => {
             const on = form.kind === key;
             return (
               <button
@@ -323,7 +391,13 @@ export function NewItemForm({
                 role="radio"
                 aria-checked={on}
                 onClick={() => {
-                  set("kind", key);
+                  // "Chosen people" is for tasks only, and an event's scope choices are a super admin's: switching
+                  // to an event drops what it may not use (a task creator's "All stores" / "Only me" / people).
+                  setForm((s) => ({
+                    ...s,
+                    kind: key,
+                    scope: key === "event" && !isAdmin ? "custom" : key !== "task" && s.scope === "people" ? "custom" : s.scope,
+                  }));
                   setServerError(null);
                 }}
                 className={cn(
@@ -341,8 +415,8 @@ export function NewItemForm({
 
       {/* Two columns from lg: what it is and who gets it on the left, when and how it moves on the right —
           wide enough that the dialog doesn't need to scroll. */}
-      <div className="grid gap-x-10 gap-y-6 px-6 py-5 lg:grid-cols-2">
-        <div className="space-y-5">
+      <div className="grid gap-x-10 gap-y-6 px-6 py-4 lg:grid-cols-2">
+        <div className="space-y-4">
           <SectionTitle title={t("steps.what")} />
 
           <div className="space-y-1.5">
@@ -360,21 +434,67 @@ export function NewItemForm({
             {fieldError(errors.title)}
           </div>
 
-          {/* "All stores" and "Only me" exist for super admins only (Toolbox answers 403 to anyone else). */}
-          {withStores && isAdmin && (
+          {/* "All stores", "Only me" and "Chosen people": for a task, whoever may create tasks; for an event, super
+              admins only (Toolbox answers 403 to anyone else). */}
+          {withStores && (form.kind === "task" ? canTask : isAdmin) && (
             <Segmented
               label={t("fields.scope")}
               value={form.scope}
-              items={SCOPES.map((s) => ({ value: s, label: t(`scope.${s}`) }))}
+              items={SCOPES.filter((s) => s !== "people" || form.kind === "task").map((s) => ({ value: s, label: t(`scope.${s}`) }))}
               onChange={(v) => set("scope", v)}
             />
           )}
 
           {withStores && form.scope !== "custom" && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {form.scope === "private" ? <Lock className="size-3.5 shrink-0" /> : <Globe className="size-3.5 shrink-0" />}
+              {form.scope === "private" ? (
+                <Lock className="size-3.5 shrink-0" />
+              ) : form.scope === "people" ? (
+                <UsersRound className="size-3.5 shrink-0" />
+              ) : (
+                <Globe className="size-3.5 shrink-0" />
+              )}
               {t(`scopeHint.${form.scope}`)}
             </p>
+          )}
+
+          {/* Chosen people: store managers by name, instead of stores (FRONTEND_CALENDAR_CHANGES 2026-11-18).
+              Two separate fields (user-requested 2026-11-22): the stores first, then their managers. */}
+          {withStores && form.scope === "people" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${ids}-people-stores`}>{t("fields.peopleStores")}</Label>
+                <StoreMultiSelect
+                  id={`${ids}-people-stores`}
+                  options={options}
+                  value={form.peopleStores}
+                  onChange={(next) =>
+                    // A manager stays picked only while one of their stores still is.
+                    setForm((s) => {
+                      const keep = new Set(next);
+                      return { ...s, peopleStores: next, people: s.people.filter((p) => runsAnyOf(p, keep)) };
+                    })
+                  }
+                  invalid={!!errors.peopleStores}
+                />
+                {fieldError(errors.peopleStores)}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${ids}-people`}>{t("fields.people")}</Label>
+                <PeopleMultiSelect
+                  id={`${ids}-people`}
+                  value={form.people}
+                  onChange={(v) => {
+                    set("people", v);
+                    setServerFields((s) => ({ ...s, people: undefined }));
+                  }}
+                  stores={form.peopleStores}
+                  storeNames={storeNames}
+                  invalid={!!(errors.people ?? serverFields.people)}
+                />
+                {fieldError(errors.people ?? serverFields.people)}
+              </div>
+            </>
           )}
 
           {withStores && form.scope === "custom" && (
@@ -388,10 +508,10 @@ export function NewItemForm({
                   options={options}
                   value={form.stores}
                   onChange={(v) => set("stores", v)}
-                  invalid={!!errors.stores}
+                  invalid={!!(errors.stores ?? serverFields.stores)}
                 />
               )}
-              {fieldError(errors.stores)}
+              {fieldError(errors.stores ?? serverFields.stores)}
             </div>
           )}
 
@@ -400,17 +520,38 @@ export function NewItemForm({
               {/* The type takes what the priority switch leaves, so the four priorities stay on one line. */}
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="space-y-1.5">
-                  <Label htmlFor={`${ids}-category`}>
+                  {/* "Manage types" (super admin only) is a row at the bottom of the picker, not here: this column is narrow. */}
+                  <Label htmlFor={`${ids}-type`} className="flex-wrap">
                     {t("fields.category")} <span className="font-normal text-muted-foreground">({tc("editor.optional")})</span>
                   </Label>
-                  <Input
-                    id={`${ids}-category`}
-                    dir="auto"
-                    maxLength={CATEGORY_MAX}
-                    value={form.category}
-                    placeholder={t("fields.categoryPlaceholder")}
-                    onChange={(e) => set("category", e.target.value)}
-                  />
+                  {typesStatus === "error" && !types.length ? (
+                    <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-dashed px-3 text-sm text-muted-foreground">
+                      <span className="truncate">{t("fields.typesFailed")}</span>
+                      <button
+                        type="button"
+                        onClick={() => void loadTypes()}
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                      >
+                        <RotateCw className="size-3" aria-hidden />
+                        {t("fields.typesRetry")}
+                      </button>
+                    </div>
+                  ) : (
+                    <TypePicker
+                      id={`${ids}-type`}
+                      value={form.typeId}
+                      onChange={(typeId) => {
+                        set("typeId", typeId);
+                        setServerFields((s) => ({ ...s, type: undefined }));
+                      }}
+                      split={split}
+                      loading={typesStatus === "loading"}
+                      invalid={!!serverFields.type}
+                      // Only a super admin changes the list.
+                      onManage={canManageTypes ? () => setTypesOpen(true) : undefined}
+                    />
+                  )}
+                  {fieldError(serverFields.type)}
                 </div>
                 <Segmented
                   label={t("fields.priority")}
@@ -419,35 +560,11 @@ export function NewItemForm({
                   onChange={(v) => set("priority", v)}
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <Label htmlFor={`${ids}-notes`}>
-                    {tc("editor.steps.details")} <span className="font-normal text-muted-foreground">({tc("editor.optional")})</span>
-                  </Label>
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
-                    {form.notes.length}/{NOTES_MAX}
-                  </span>
-                </div>
-                <Textarea
-                  id={`${ids}-notes`}
-                  dir="auto"
-                  rows={3}
-                  maxLength={NOTES_MAX}
-                  value={form.notes}
-                  placeholder={tc("editor.fields.notesPlaceholder")}
-                  onChange={(e) => set("notes", e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit();
-                  }}
-                  className="resize-none"
-                />
-              </div>
             </>
           )}
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-4">
           <SectionTitle
             title={form.kind === "reminder" ? t("steps.remind") : t("steps.when")}
             aside={
@@ -539,7 +656,9 @@ export function NewItemForm({
               <label htmlFor={`${ids}-review`} className="flex cursor-pointer items-start justify-between gap-4">
                 <span className="space-y-0.5">
                   <span className="block text-sm font-medium leading-none">{t("fields.requiresReview")}</span>
-                  <span className="block text-xs text-muted-foreground">{t("fields.requiresReviewHint")}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t(form.scope === "people" ? "fields.requiresReviewHintPeople" : "fields.requiresReviewHint")}
+                  </span>
                 </span>
                 <Switch id={`${ids}-review`} checked={form.requiresReview} onCheckedChange={(v) => set("requiresReview", v)} />
               </label>
@@ -562,6 +681,34 @@ export function NewItemForm({
               </div>
             </div>
           )}
+
+          {/* Details sit under the date and rules (right column): the left column is the tall one
+              (title, who, stores, managers, type), so this keeps the whole form on one screen. */}
+          {form.kind !== "reminder" && (
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor={`${ids}-notes`}>
+                  {tc("editor.steps.details")} <span className="font-normal text-muted-foreground">({tc("editor.optional")})</span>
+                </Label>
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {form.notes.length}/{NOTES_MAX}
+                </span>
+              </div>
+              <Textarea
+                id={`${ids}-notes`}
+                dir="auto"
+                rows={form.kind === "task" ? 2 : 3}
+                maxLength={NOTES_MAX}
+                value={form.notes}
+                placeholder={tc("editor.fields.notesPlaceholder")}
+                onChange={(e) => set("notes", e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit();
+                }}
+                className="resize-none"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -581,5 +728,8 @@ export function NewItemForm({
         </Button>
       </DialogFooter>
     </form>
+    {/* Beside the form, not in it: a submit inside this dialog would bubble through React to the form above. */}
+    {canManageTypes && <TypesManagerDialog open={typesOpen} onOpenChange={setTypesOpen} />}
+    </>
   );
 }

@@ -1,12 +1,12 @@
 ﻿"use client";
 
-import { format, parseISO } from "date-fns";
+import type { ReactNode } from "react";
 import { AlertTriangle, ChartColumn, Info, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { isoDateLabel, type Basis, type WeekPlan } from "@/lib/scheduling/day-plan";
+import { isoDateLabel, weeksSummary, type Basis, type WeekPlan } from "@/lib/scheduling/day-plan";
 import { useWeekOutlookStore, type OddView } from "@/lib/scheduling/week-outlook.store";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./delayed-tooltip";
 import { KINDS } from "./odd-days-kinds";
@@ -43,6 +43,8 @@ export interface WeekOutlookProps {
   onRetry: () => void;
   basis: Basis;
   onBasisChange: (basis: Basis) => void;
+  /** The picker for which weeks are averaged, placed beside the odd-days switch. */
+  weeksControl?: ReactNode;
   /**
    * Merged onto the root of every state (card, skeleton, error), so the page can
    * size and place it without this file knowing where it sits.
@@ -57,6 +59,7 @@ export function WeekOutlook({
   onRetry,
   basis,
   onBasisChange,
+  weeksControl,
   className,
 }: WeekOutlookProps) {
   const view = useWeekOutlookStore((s) => s.oddView);
@@ -83,30 +86,33 @@ export function WeekOutlook({
 
   const notes = plan.keepInMind;
   const status = basis === "typical" ? "left out of the averages" : "counted in the averages";
-  const history = `${format(parseISO(plan.window.start), "MMM d")} – ${format(parseISO(plan.window.end), "MMM d")} · the last 4 weeks`;
+  const history = `Averaged over ${weeksSummary(plan)}`;
 
   // The basis switch, with its explanation. It lives on the card's one title
   // row, so it costs no height of its own.
   const basisControl = (
-    <div className="flex items-center gap-1.5">
-      <span className="hidden text-xs text-muted-foreground @md:inline">In the averages</span>
-      <Segmented label="Odd days in the averages" value={basis} onChange={onBasisChange} options={BASIS_OPTIONS} />
-      <Tooltip delayDuration={100}>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label="What are odd days?"
-            className="rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <Info className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="end" className="max-w-64 text-xs">
-          Odd days are dates that were far from a usual week. <b>Left out</b> keeps them out of the averages, so one
-          wild day does not skew your plan. <b>Included</b> counts every day.
-          <span className="mt-1 block font-semibold">Now: {status}.</span>
-        </TooltipContent>
-      </Tooltip>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      {weeksControl}
+      <div className="flex items-center gap-1.5">
+        <span className="hidden text-xs text-muted-foreground @md:inline">In the averages</span>
+        <Segmented label="Odd days in the averages" value={basis} onChange={onBasisChange} options={BASIS_OPTIONS} />
+        <Tooltip delayDuration={100}>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label="What are odd days?"
+              className="rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <Info className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="end" className="max-w-64 text-xs">
+            Odd days are dates that were far from a usual week. <b>Left out</b> keeps them out of the averages, so one
+            wild day does not skew your plan. <b>Included</b> counts every day.
+            <span className="mt-1 block font-semibold">Now: {status}.</span>
+          </TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   );
 

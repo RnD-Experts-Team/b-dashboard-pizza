@@ -7,8 +7,10 @@ import {
 } from "@/app/api/_lib/auth";
 import { OPERATIONS_API_URL } from "@/app/api/scheduling/_lib/proxy";
 import {
-  insightsWindow,
+  DEFAULT_INSIGHT_SELECTION,
+  lastYearWeekStart,
   mergeInsights,
+  selectedWeekStarts,
   type RawSalesInsights,
   type RawStaffingInsights,
 } from "@/lib/scheduling/insights";
@@ -16,15 +18,20 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/scheduling/stores/{storeId}/insights?week_start=YYYY-MM-DD[&today=YYYY-MM-DD]
+ * GET /api/scheduling/stores/{storeId}/insights?week_start=YYYY-MM-DD[&today=YYYY-MM-DD][&weeks=YYYY-MM-DD,...]
  *
  * The history a manager wants while building a week: what each hour of each
  * weekday usually sells, and how many people were actually on the clock for it.
  *
  * Two services own the two halves, so this route asks both at once and joins
- * them: sales from LC_PIZZA_DATA, people from OperationsPizza. The window (the
- * last four complete business weeks, see `insightsWindow`) is decided HERE and
- * sent to both as explicit dates, so the halves can never cover different days.
+ * them: sales from LC_PIZZA_DATA, people from OperationsPizza. The weeks to
+ * average over (`weeks`, week-start dates the manager ticked; without it the last
+ * four complete business weeks, see `selectedWeekStarts`) are decided HERE and
+ * sent to both, so the halves can never cover different days.
+ *
+ * Last year's matching week (the week on screen minus 364 days) is asked from the
+ * sales service alone, in parallel, whatever weeks were ticked: it is shown beside
+ * the expected sales, not averaged into them.
  *
  * Each half is optional. If one service is down the other still renders, and
  * `sources` says which one is missing. Only when BOTH fail is the request an
@@ -42,6 +49,17 @@ const DATA_API_URL =
 const TIMEOUT_MS = Number(process.env.OPERATIONS_TIMEOUT_MS) || 30_000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STORE_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
+/**
+ * The `weeks` query as a sorted, de-duplicated list. Null when it is absent or
+ * empty (the caller then uses the default), "invalid" when any entry is not a date.
+ */
+function parseWeeks(raw: string | null): string[] | null | "invalid" {
+  const entries = (raw ?? "").split(",").map((w) => w.trim()).filter(Boolean);
+  if (entries.length === 0) return null;
+  if (!entries.every((w) => DATE_RE.test(w))) return "invalid";
+  return [...new Set(entries)].sort();
+}
 
 async function fetchJson<T>(
   request: NextRequest,
@@ -83,12 +101,17 @@ export async function GET(
     return errorResponse("INVALID_REQUEST", "week_start and today must be YYYY-MM-DD.", 400);
   }
 
-  const window = insightsWindow(weekStart, today);
-  const query = `start_date=${window.start}&end_date=${window.end}`;
+  const weeks = parseWeeks(searchParams.get("weeks"));
+  if (weeks === "invalid") {
+    return errorResponse("INVALID_REQUEST", "weeks must be a comma list of YYYY-MM-DD dates.", 400);
+  }
+  const weekList = weeks ?? selectedWeekStarts(DEFAULT_INSIGHT_SELECTION, weekStart, today);
+  const query = `weeks=${weekList.join(",")}`;
+  const lastYearStart = lastYearWeekStart(weekStart);
   const authorization = getAuthorizationHeader(request)!;
   const id = encodeURIComponent(storeId);
 
-  const [sales, staffing] = await Promise.all([
+  const [sales, staffing, lastYear] = await Promise.all([
     fetchJson<RawSalesInsights>(
       request,
       `${DATA_API_URL}/reports/scheduling-insights/${id}?${query}`,
@@ -98,6 +121,12 @@ export async function GET(
     fetchJson<{ data: RawStaffingInsights }>(
       request,
       `${OPERATIONS_API_URL}/v1/stores/${id}/schedule/insights?${query}`,
+      authorization,
+      request.signal,
+    ),
+    fetchJson<RawSalesInsights>(
+      request,
+      `${DATA_API_URL}/reports/scheduling-insights/${id}?weeks=${lastYearStart}`,
       authorization,
       request.signal,
     ),
@@ -112,7 +141,7 @@ export async function GET(
   }
 
   return NextResponse.json(
-    { data: mergeInsights(sales, staffing?.data ?? null, window) },
+    { data: mergeInsights(sales, staffing?.data ?? null, weekList, lastYear, lastYearStart) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

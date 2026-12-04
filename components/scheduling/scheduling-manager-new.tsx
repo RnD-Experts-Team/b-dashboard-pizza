@@ -32,7 +32,23 @@ import {
   GitCompare,
   HelpCircle,
   Radio,
+  UserSearch,
+  Maximize2,
 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { CoverFinderDialog } from "./cover-finder-dialog";
+import { PlanFocusView } from "./plan-focus-view";
+import {
+  EmployeeScreenshotDialog,
+  type EmployeeShotKind,
+} from "./employee-screenshot-dialog";
+import { ColoredScheduleSheet } from "./colored-schedule-sheet";
+import {
+  businessMinutes,
+  sortRoster,
+  type RosterSort,
+} from "@/lib/scheduling/roster-sort";
+import type { CoverShift } from "@/lib/scheduling/cover-finder";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -82,11 +98,15 @@ import { useActualShiftMutations } from "@/lib/hooks/use-actual-shift-mutations"
 import { useScheduleTemplates } from "@/lib/hooks/use-schedule-templates";
 import { usePublishedSchedules } from "@/lib/hooks/use-published-schedules";
 import { useBulkOperation } from "@/lib/hooks/use-bulk-operation";
+import { useMovedShiftRemoval } from "@/lib/hooks/use-moved-shift-removal";
 import {
+  countChanges,
   useScheduleDraftStore,
   useWeekDrafts,
   useWeekDraftSaveMode,
+  useWeekRemovals,
   type DraftShift,
+  type RemovedShift,
 } from "@/lib/scheduling/draft.store";
 import { DraftActionBar } from "./draft-action-bar";
 import {
@@ -100,12 +120,23 @@ import {
 } from "@/lib/api/services/scheduling.service";
 import { adaptScheduleWeek } from "@/lib/scheduling/adapters";
 import { parseSchedulingError } from "@/lib/scheduling/errors";
-import { ScheduleGrid } from "./schedule-grid-new";
+import { ScheduleGrid, type ScheduleGridProps } from "./schedule-grid-new";
 import { AddShiftDialogNew } from "./add-shift-dialog-new";
 import { EditActualShiftDialog } from "./edit-actual-shift-dialog";
 import { PublishedSchedules } from "./published-schedules";
 import { DataFreshness } from "./data-freshness";
 import { WeekOutlook } from "./week-outlook";
+import { InsightWeeksPicker } from "./insight-weeks-picker";
+import { InsightDelta } from "./insight-delta";
+import {
+  DEFAULT_INSIGHT_SELECTION,
+  selectedWeekStarts,
+  type InsightSelection,
+} from "@/lib/scheduling/insights";
+import {
+  readInsightSelection,
+  writeInsightSelection,
+} from "@/lib/scheduling/insight-selection-storage";
 import { useSchedulingInsights } from "@/lib/hooks/use-scheduling-insights";
 import { useSkillsOverview } from "@/lib/hooks/use-skills-overview";
 import { useAuthStore } from "@/lib/auth/auth.store";
@@ -113,6 +144,7 @@ import { buildWeekPlan, compactMoney, type Basis } from "@/lib/scheduling/day-pl
 import { ShiftLegend } from "./shift-legend";
 import { pendingActualKey, pendingShiftKey } from "./shift-pending";
 import { BulkOperationProgress } from "./bulk-operation-progress";
+import { PublishStatusNotice } from "./publish-status-notice";
 import { ScheduleWarningDialog } from "./schedule-warning-dialog";
 import {
   ScheduleSetupError,
@@ -156,6 +188,12 @@ import {
   conflictedShiftIds,
   mergeActualShifts,
 } from "@/lib/scheduling/utils";
+import {
+  draftFromSource,
+  type DropTargetCheck,
+  type ShiftDragSource,
+  type ShiftDropTarget,
+} from "@/lib/scheduling/shift-drag";
 import type {
   Shift,
   ScheduleTemplate,
@@ -309,6 +347,22 @@ export function SchedulingManager() {
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
+  /** "Who can cover?" */
+  const [coverOpen, setCoverOpen] = useState(false);
+  /**
+   * Planning in full screen (`PlanFocusView`). Planned view, laptop and up.
+   * The button keeps a ref so focus goes back to it when the view closes.
+   */
+  const [focusOpen, setFocusOpen] = useState(false);
+  const focusButtonRef = useRef<HTMLButtonElement>(null);
+  /** The Standard / Colored choice for Employee Screenshot. */
+  const [shotChooserOpen, setShotChooserOpen] = useState(false);
+  const [shotBusy, setShotBusy] = useState<EmployeeShotKind | null>(null);
+  /** The colored sheet exists only while it is being captured. */
+  const [coloredSheetOn, setColoredSheetOn] = useState(false);
+  const coloredSheetRef = useRef<HTMLDivElement>(null);
+  /** The grid's row order, owned here so the colored sheet can follow it. */
+  const [rosterSort, setRosterSort] = useState<RosterSort>(null);
   const [publishedOpen, setPublishedOpen] = useState(false);
   /**
    * Deleting an actual now deletes the employee's TCP work segment with it —
@@ -358,11 +412,18 @@ export function SchedulingManager() {
     storeId,
     onSettled: (operation) => {
       refetch();
+      // A save that moved shifts is waiting on this to decide what becomes of
+      // the originals.
+      const moving = pendingMoveRef.current;
+      pendingMoveRef.current = null;
       /**
        * A whole-batch failure means nothing was created, so the manager's layout
        * must come back rather than vanish. Per-item failures are NOT restored —
        * those are recoverable server-side through `retry-failed`, which the
        * progress dialog already offers, and re-drafting them would double up.
+       *
+       * The pending removals of moved shifts were never touched, so putting the
+       * drafts back (and keeping them) brings the whole staged state back.
        */
       if (operation?.status === "failed" && lastSubmittedDraftsRef.current.length) {
         // `onSettled` lives in a ref that is refreshed every render, so these
@@ -371,11 +432,34 @@ export function SchedulingManager() {
           storeId!,
           week.start,
           lastSubmittedDraftsRef.current.map(({ draftId: _drop, ...rest }) => rest),
-          "merge"
+          "merge",
+          { keepRemovals: true }
         );
         lastSubmittedDraftsRef.current = [];
         toast.error("Nothing was saved — your shifts have been put back.");
+        return;
       }
+      if (!moving) return;
+      if (operation?.status === "completed") {
+        // The new shifts exist, so the originals of the moved ones can go.
+        removalScopeRef.current = {
+          storeId: moving.storeId,
+          weekStart: moving.weekStart,
+          saved: true,
+        };
+        removal.start(moving.removals);
+        return;
+      }
+      /**
+       * Anything short of a clean finish — some shifts failed, or we lost track
+       * of the batch — deletes NOTHING. Deleting an original whose new shift
+       * never arrived would lose the shift; leaving it means at worst a
+       * duplicate. We do not try to match failures to moves.
+       */
+      clearRemovals(moving.storeId, moving.weekStart);
+      toast.warning(
+        "Some shifts didn't save, so no originals were removed — moved shifts may now appear twice."
+      );
     },
   });
 
@@ -384,6 +468,8 @@ export function SchedulingManager() {
   const published = usePublishedSchedules({
     storeId,
     onSuccess: (message) => toast.success(message),
+    // The push to Humanity runs as a bulk job: same progress and retry as copy week.
+    onPushed: (rawPush) => void bulk.run(() => Promise.resolve(rawPush)),
   });
 
   const availabilityMutations = useAvailabilityMutations({
@@ -443,17 +529,37 @@ export function SchedulingManager() {
   const [isCopyingWeek, setIsCopyingWeek] = useState(false);
   /** The set most recently submitted, so a failed batch can be restored. */
   const lastSubmittedDraftsRef = useRef<DraftShift[]>([]);
+  /**
+   * Set by a save that created new shifts for MOVED ones: the originals to delete
+   * once that batch finishes cleanly. Consumed (and cleared) by `onSettled`.
+   */
+  const pendingMoveRef = useRef<{
+    storeId: string;
+    weekStart: string;
+    removals: RemovedShift[];
+  } | null>(null);
+  /** Which store-week the running delete step belongs to, and whether it follows a save. */
+  const removalScopeRef = useRef<{
+    storeId: string;
+    weekStart: string;
+    saved: boolean;
+  } | null>(null);
 
   /* ── Drafts ──────────────────────────────────────────────────────────────
    * Adding a shift is local until Save. Drafts are persisted per store + week,
    * so changing week or store parks them rather than losing them.
    */
   const drafts = useWeekDrafts(storeId, week.start);
+  const removals = useWeekRemovals(storeId, week.start);
   const draftSaveMode = useWeekDraftSaveMode(storeId, week.start);
   const addDraft = useScheduleDraftStore((st) => st.addDraft);
   const updateDraft = useScheduleDraftStore((st) => st.updateDraft);
   const removeDraft = useScheduleDraftStore((st) => st.removeDraft);
+  const moveDraft = useScheduleDraftStore((st) => st.moveDraft);
+  const moveSavedShift = useScheduleDraftStore((st) => st.moveSavedShift);
   const clearDraftWeek = useScheduleDraftStore((st) => st.clearWeek);
+  const settleDrafts = useScheduleDraftStore((st) => st.settleDrafts);
+  const clearRemovals = useScheduleDraftStore((st) => st.clearRemovals);
   const replaceDraftWeek = useScheduleDraftStore((st) => st.replaceWeek);
   const pruneExpiredDrafts = useScheduleDraftStore((st) => st.pruneExpired);
 
@@ -461,10 +567,54 @@ export function SchedulingManager() {
     pruneExpiredDrafts();
   }, [pruneExpiredDrafts]);
 
-  const hasDrafts = drafts.length > 0;
+  /**
+   * Everything the week is waiting to save: unsaved shifts, plus saved shifts
+   * that were moved and are pending deletion. A move is ONE change, though it is
+   * a new shift and a deletion underneath.
+   */
+  const changeCount = countChanges(drafts, removals);
+  const hasChanges = changeCount > 0;
 
-  /** Warns before any action that moves away from drafted shifts. */
-  const guard = useUnsavedShiftsGuard({ hasDrafts, draftCount: drafts.length });
+  /** Warns before any action that moves away from unsaved changes. */
+  const guard = useUnsavedShiftsGuard({
+    hasDrafts: hasChanges,
+    draftCount: changeCount,
+  });
+
+  /**
+   * Deletes the originals of moved shifts, once their replacements exist. Runs
+   * from `bulk`'s `onSettled` (or straight from Save when there was nothing to
+   * create) and reports back here.
+   */
+  const removal = useMovedShiftRemoval({
+    storeId,
+    refetchWeek: refetch,
+    onFinished: ({ removed, failed, failureMessage }) => {
+      const scope = removalScopeRef.current;
+      if (!scope) return;
+      if (removed.length > 0) {
+        clearRemovals(
+          scope.storeId,
+          scope.weekStart,
+          removed.map((r) => r.id)
+        );
+      }
+      if (failed.length > 0) {
+        const plural = failed.length !== 1;
+        toast.error(
+          `${failed.length} original shift${plural ? "s" : ""} couldn't be removed${
+            failureMessage ? ` — ${failureMessage}` : ""
+          }. ${plural ? "They stay" : "It stays"} hidden; press Save to try again.`
+        );
+      } else if (removed.length > 0) {
+        toast.success(
+          `${scope.saved ? "Moved" : "Removed"} ${removed.length} shift${
+            removed.length !== 1 ? "s" : ""
+          }`
+        );
+      }
+    },
+  });
 
 
   /**
@@ -509,6 +659,7 @@ export function SchedulingManager() {
   const weekIsSettling =
     isRefetching ||
     bulk.isStarting ||
+    removal.isRunning ||
     // Still working. Once it finishes, `isRefetching` carries the rest — the
     // dialog lingers a moment after that, and claiming to be busy underneath
     // a result that has already landed is its own small lie.
@@ -529,12 +680,30 @@ export function SchedulingManager() {
    * ad-hoc coverage. Pure planned mode just shows the plan as-is; Actual and
    * Comparison modes both need the merged reality to compute totals/conflicts.
    */
+  /**
+   * The saved shifts as the PLANNED view shows them: without the ones that were
+   * moved away and are waiting to be deleted on Save. Hours, totals and the plan
+   * row read this, so a moved shift already counts in its new place. Actual and
+   * Compare keep `shifts`: there the originals are what really happened.
+   */
+  const removedIds = useMemo(
+    () => new Set(removals.map((r) => r.id)),
+    [removals]
+  );
+  const plannedShifts = useMemo(
+    () =>
+      removedIds.size === 0
+        ? shifts
+        : shifts.filter((s) => !removedIds.has(s.id)),
+    [shifts, removedIds]
+  );
+
   const displayShifts = useMemo(
     () =>
       scheduleMode === "planned" && !comparisonMode
-        ? shifts
+        ? plannedShifts
         : mergeActualShifts(shifts, actualShifts),
-    [scheduleMode, comparisonMode, shifts, actualShifts]
+    [scheduleMode, comparisonMode, plannedShifts, shifts, actualShifts]
   );
 
   /**
@@ -555,15 +724,43 @@ export function SchedulingManager() {
   const isPlannedOnly = scheduleMode === "planned" && !comparisonMode;
 
   /**
-   * The last four weeks, set against the plan being built. Loads only while
-   * planning, alongside (never ahead of) the grid, and the result is cached by
-   * window, so flipping between future weeks costs nothing.
+   * The chosen weeks (the last four by default), set against the plan being
+   * built. Loads only while planning, alongside (never ahead of) the grid, and
+   * the result is cached by weeks, so flipping back to a week costs nothing.
    *
    * Fed the PLAN — saved shifts plus unsaved drafts — so the plan row under
    * each day moves the moment a shift is placed.
    */
   const [insightsBasis, setInsightsBasis] = useState<Basis>("typical");
-  const insights = useSchedulingInsights(storeId, week.start, isPlannedOnly);
+
+  // Which weeks the averages cover, chosen by the manager and remembered per
+  // store. Offsets, not dates, so the choice follows the week on screen.
+  const [insightChoices, setInsightChoices] = useState<Record<string, InsightSelection>>({});
+  const insightSelection = useMemo(
+    () => (storeId ? (insightChoices[storeId] ?? readInsightSelection(storeId)) : DEFAULT_INSIGHT_SELECTION),
+    [storeId, insightChoices],
+  );
+  const changeInsightSelection = useCallback(
+    (next: InsightSelection) => {
+      if (!storeId) return;
+      setInsightChoices((prev) => ({ ...prev, [storeId]: next }));
+      writeInsightSelection(storeId, next);
+    },
+    [storeId],
+  );
+  const insightWeeks = useMemo(
+    () => selectedWeekStarts(insightSelection, week.start, todayIso()),
+    [insightSelection, week.start],
+  );
+  const insights = useSchedulingInsights(storeId, week.start, insightWeeks, isPlannedOnly);
+  const weeksControl = (
+    <InsightWeeksPicker
+      selection={insightSelection}
+      onChange={changeInsightSelection}
+      weekStart={week.start}
+      today={todayIso()}
+    />
+  );
 
   // Skill ratings beside each name, for whoever may read them. Loaded apart
   // from the week, so a slow or refused skills call never holds up the grid.
@@ -579,9 +776,9 @@ export function SchedulingManager() {
   const weekPlan = useMemo(
     () =>
       insights.data
-        ? buildWeekPlan(insights.data, week, shifts, drafts, insightsBasis)
+        ? buildWeekPlan(insights.data, week, plannedShifts, drafts, insightsBasis)
         : null,
-    [insights.data, week, shifts, drafts, insightsBasis],
+    [insights.data, week, plannedShifts, drafts, insightsBasis],
   );
   /** The history as the stats tiles see it: only while planning. */
   const outlook = isPlannedOnly ? weekPlan : null;
@@ -702,11 +899,52 @@ export function SchedulingManager() {
     [isPlannedOnly, guard.requestAction]
   );
 
+  /** What "Who can cover?" counts as scheduled: the planned grid, drafts included. */
+  const coverShifts = useMemo<CoverShift[]>(
+    () => [
+      ...plannedShifts.map((s) => ({
+        employeeId: s.employeeId,
+        dayIndex: s.dayIndex,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        minutes: s.durationMinutes,
+      })),
+      ...drafts.map((d) => ({
+        employeeId: d.employeeId,
+        dayIndex: d.dayIndex,
+        startTime: d.startTime,
+        endTime: d.endTime,
+        minutes: Math.round(calcHours(d.startTime, d.endTime) * 60),
+      })),
+    ],
+    [plannedShifts, drafts]
+  );
+
+  /**
+   * The colored sheet shows the SAVED week (no drafts, like Publish), in the
+   * same row order the manager sorted the grid into.
+   */
+  const coloredRoster = useMemo(() => {
+    if (!rosterSort) return filteredEmployees;
+    const starts: Record<string, number> = {};
+    const hours: Record<string, number> = {};
+    for (const s of shifts) {
+      const key = `${s.employeeId}-${s.dayIndex}`;
+      const m = businessMinutes(s.startTime);
+      if (starts[key] === undefined || m < starts[key]) starts[key] = m;
+      hours[s.employeeId] = (hours[s.employeeId] ?? 0) + s.durationMinutes / 60;
+    }
+    return sortRoster(filteredEmployees, rosterSort, {
+      startOn: (id, day) => starts[`${id}-${day}`] ?? null,
+      hours,
+    });
+  }, [filteredEmployees, rosterSort, shifts]);
+
   const stats = useMemo<ScheduleStats>(() => {
     // The server's figures describe SAVED shifts only, so once drafts exist
     // they would be stale — the manager would add five shifts and watch the
     // totals refuse to move. Fall through to the local calculation instead.
-    if (isPlannedOnly && data?.stats && !hasDrafts) return data.stats;
+    if (isPlannedOnly && data?.stats && !hasChanges) return data.stats;
 
     // Drafts have no server-computed duration, so their hours come from the
     // times on screen. Wall-clock is acceptable here and nowhere else: these
@@ -749,7 +987,7 @@ export function SchedulingManager() {
     displayShifts,
     employeeLookup,
     store?.defaultLaborRate,
-    hasDrafts,
+    hasChanges,
     drafts,
   ]);
 
@@ -976,7 +1214,23 @@ export function SchedulingManager() {
    * repeating it would delete what the previous batch just created.
    */
   const handleSaveDrafts = useCallback(() => {
-    if (!storeId || drafts.length === 0) return;
+    if (!storeId || changeCount === 0) return;
+
+    // Replace mode wipes the week on the server, originals included, so there
+    // is nothing left to delete afterwards.
+    const replacing = draftSaveMode === "replace";
+
+    // Nothing to create (a moved shift was deleted again): only the originals
+    // are left, so delete them directly — there is no batch to show.
+    if (drafts.length === 0) {
+      removalScopeRef.current = {
+        storeId,
+        weekStart: week.start,
+        saved: false,
+      };
+      removal.start(removals);
+      return;
+    }
 
     const MAX_PER_REQUEST = 500;
     const batches: DraftShift[][] = [];
@@ -986,6 +1240,12 @@ export function SchedulingManager() {
 
     // Held so a total batch failure can put the manager's layout back.
     lastSubmittedDraftsRef.current = drafts;
+    // Create first, delete after: the originals of moved shifts go only once the
+    // new ones are known to exist (see `onSettled`).
+    pendingMoveRef.current =
+      !replacing && removals.length > 0
+        ? { storeId, weekStart: week.start, removals: [...removals] }
+        : null;
 
     void bulk
       .run(
@@ -1011,15 +1271,35 @@ export function SchedulingManager() {
         { fallbackMessage: "Could not save these shifts." }
       )
       .then((accepted) => {
+        if (!accepted) {
+          pendingMoveRef.current = null;
+          return;
+        }
         /**
          * Only clear once the batch has actually been ACCEPTED. Clearing on
          * submit would throw the manager's layout away on a rejected request,
          * even though nothing was written. If the batch later fails outright,
          * `onSettled` puts the drafts back.
+         *
+         * Only the DRAFTS clear: the pending removals stay until their
+         * originals are really deleted — unless the save replaced the whole
+         * week, which took them with it.
          */
-        if (accepted) clearDraftWeek(storeId, week.start);
+        settleDrafts(storeId, week.start);
+        if (replacing) clearRemovals(storeId, week.start);
       });
-  }, [storeId, drafts, draftSaveMode, week.start, bulk, clearDraftWeek]);
+  }, [
+    storeId,
+    changeCount,
+    drafts,
+    removals,
+    draftSaveMode,
+    week.start,
+    bulk,
+    removal,
+    settleDrafts,
+    clearRemovals,
+  ]);
 
   const handleCancelDrafts = useCallback(() => {
     setCancelDraftsOpen(false);
@@ -1042,6 +1322,79 @@ export function SchedulingManager() {
       toast.info("Unsaved shift removed");
     },
     [removeDraft, storeId, week.start]
+  );
+
+  /**
+   * A shift was dragged onto another cell: move it there, or copy it there when
+   * Ctrl/⌘ was held at the drop.
+   *
+   * Everything is staged — nothing is sent until Save, and the totals and the
+   * plan row follow at once.
+   *   copy             -> an ordinary draft in the new cell (time and label only,
+   *                       see `draftFromSource`); the original stays.
+   *   move a draft     -> the draft changes cell (and keeps its note). Dropping a
+   *                       moved draft back where its original was cancels the move.
+   *   move a saved one -> the original is hidden as a pending removal and a draft
+   *                       stands in for it at the new place. It counts as ONE
+   *                       change; Save creates the draft, then deletes the original.
+   *
+   * A blocked person (leave, or unavailable at that time) is a warning, not a
+   * refusal, the same as adding a shift over a block; someone who is not set up
+   * yet is refused, because their draft could only fail on Save.
+   */
+  const handleDropShift = useCallback(
+    (
+      source: ShiftDragSource,
+      target: ShiftDropTarget,
+      check: DropTargetCheck,
+      copy: boolean
+    ) => {
+      if (!storeId) return;
+      if (check.status === "unsynced") {
+        toast.error(check.reason);
+        return;
+      }
+      const warn = (verb: string) => {
+        if (check.status === "blocked") {
+          toast.warning(`Shift ${verb} — ${check.reason}.`);
+        }
+      };
+
+      if (copy) {
+        addDraft(storeId, week.start, draftFromSource(source, target));
+        warn("copied");
+        return;
+      }
+
+      if (source.origin.kind === "draft") {
+        const undone = moveDraft(
+          storeId,
+          week.start,
+          source.origin.draftId,
+          target
+        );
+        if (undone) toast.info("Move undone — the shift is back where it was.");
+        else warn("moved");
+        return;
+      }
+
+      moveSavedShift(
+        storeId,
+        week.start,
+        {
+          id: source.origin.id,
+          shiftId: source.origin.shiftId,
+          employeeId: source.fromEmployeeId,
+          dayIndex: source.fromDayIndex,
+          startTime: source.startTime,
+          endTime: source.endTime,
+          label: source.label,
+        },
+        draftFromSource(source, target)
+      );
+      warn("moved");
+    },
+    [storeId, week.start, addDraft, moveDraft, moveSavedShift]
   );
 
   /** One-click "worked exactly as planned" — no dialog, addresses the assignment. */
@@ -1420,7 +1773,7 @@ export function SchedulingManager() {
   const handleSaveTemplate = useCallback(() => {
     // The server snapshots the week from its OWN data, so drafts are invisible
     // to it — saving now would produce a template missing the shifts on screen.
-    if (hasDrafts) {
+    if (hasChanges) {
       toast.warning("Save your unsaved shifts first — a template can't include them.");
       return;
     }
@@ -1445,7 +1798,7 @@ export function SchedulingManager() {
         setTemplateDescription("");
         toast.success(`Template "${templateName.trim()}" saved`);
       });
-  }, [templateName, templateDescription, shifts.length, week.start, templates, hasDrafts]);
+  }, [templateName, templateDescription, shifts.length, week.start, templates, hasChanges]);
 
   /**
    * Apply a template to the displayed week.
@@ -1632,7 +1985,9 @@ export function SchedulingManager() {
     }
 
     await published.publish(week.start, blob);
-  }, [week.start, published]);
+    // The published record and the unpublished counts both changed.
+    refetch();
+  }, [week.start, published, refetch]);
 
   const handleDeletePublished = useCallback(
     (id: string) => {
@@ -1675,6 +2030,44 @@ export function SchedulingManager() {
       setIsEmployeeScreenshot(false);
     }
   }, [week.label]);
+
+  /**
+   * The colored version: a dedicated timetable rendered off-screen just for the
+   * capture, then removed again.
+   */
+  const handleColoredScreenshot = useCallback(async () => {
+    setColoredSheetOn(true);
+    // Let React mount and the browser lay the sheet out before capturing it.
+    await new Promise((r) => setTimeout(r, 150));
+    try {
+      const target = coloredSheetRef.current;
+      if (!target) { toast.error("Could not build the colored schedule"); return; }
+      const canvas = await captureFullElement(target, { backgroundColor: "#ffffff" });
+      const a = document.createElement("a");
+      a.download = `schedule-employees-colored-${week.label.replace(/[^a-z0-9]/gi, "-")}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      toast.success("Colored schedule downloaded");
+    } catch {
+      toast.error("Screenshot failed");
+    } finally {
+      setColoredSheetOn(false);
+    }
+  }, [week.label]);
+
+  const handlePickEmployeeShot = useCallback(
+    async (kind: EmployeeShotKind) => {
+      setShotBusy(kind);
+      try {
+        if (kind === "colored") await handleColoredScreenshot();
+        else await handleEmployeeScreenshot();
+      } finally {
+        setShotBusy(null);
+        setShotChooserOpen(false);
+      }
+    },
+    [handleColoredScreenshot, handleEmployeeScreenshot]
+  );
 
   const pageHeader = (
     <PageHeader
@@ -1797,9 +2190,178 @@ export function SchedulingManager() {
     );
   }
 
+  /**
+   * Every page-level failure, as one fragment. It renders in the alerts area
+   * on the page AND at the top of the full-screen view, where the page is out
+   * of sight: a refused delete from a card there would otherwise show nowhere.
+   */
+  const pageAlerts = (
+    <>
+      {/*
+        A bulk operation that never started. `operation` stays null in that
+        case, so the progress dialog cannot report it — without this the
+        manager confirms an action and sees nothing happen at all.
+      */}
+      {bulk.error && !bulk.operation && (
+        <ScheduleErrorAlert
+          error={bulk.error}
+          title="Couldn't start that operation"
+          onDismiss={bulk.dismiss}
+          compact
+        />
+      )}
+
+      {/* A refetch failed but we still have a usable week on screen. */}
+      {weekError && data && (
+        <ScheduleErrorAlert
+          error={weekError}
+          title="Couldn't refresh this week"
+          onRetry={refetch}
+          compact
+        />
+      )}
+
+      {/*
+        Failed writes from the cell-level actions.
+        Planned-shift errors have always had the dialog to surface them, but
+        these two hooks are driven straight from the grid, so a refusal had
+        nowhere to appear — the card simply went back to how it was and the
+        manager was left to guess. The card's busy state made that worse, not
+        better: it now clearly does something and then clearly undoes it.
+      */}
+      {actualMutations.error && (
+        <ScheduleErrorAlert
+          error={actualMutations.error}
+          title="Couldn't record that"
+          onDismiss={actualMutations.clearError}
+          compact
+        />
+      )}
+      {availabilityMutations.error && (
+        <ScheduleErrorAlert
+          error={availabilityMutations.error}
+          title="Couldn't save that entry"
+          onDismiss={availabilityMutations.clearError}
+          compact
+        />
+      )}
+
+      {/*
+        Planned-shift writes, when there is no dialog to carry the message.
+        The add/edit dialog shows this error itself, so it is suppressed while
+        that is open — but deleting happens straight from a card in the grid,
+        and a refused delete had nowhere at all to appear. The shift simply
+        stayed where it was, which reads as a click that never registered.
+      */}
+      {mutations.error && !shiftDialogOpen && (
+        <ScheduleErrorAlert
+          error={mutations.error}
+          title="Couldn't change that shift"
+          onDismiss={mutations.clearError}
+          compact
+        />
+      )}
+
+      {/*
+        Publishing, same reasoning. Publish Week runs from the Actions menu
+        with nothing open, while the history dialog below renders this error
+        for the deletes taken inside it — hence the gate, so one failure is
+        never announced twice.
+      */}
+      {published.error && !publishedOpen && (
+        <ScheduleErrorAlert
+          error={published.error}
+          title="Couldn't publish this week"
+          onDismiss={published.clearError}
+          compact
+        />
+      )}
+
+      {data && week.end >= todayIso() && (
+        <PublishStatusNotice
+          isPublished={!!data.published}
+          hasShifts={shifts.length > 0}
+          unpublished={data.unpublished}
+          canPublish={shifts.length > 0 && isPlannedOnly}
+          isPublishing={published.isPublishing}
+          onPublish={() => void handlePublishWeek()}
+        />
+      )}
+    </>
+  );
+
+  /**
+   * The grid's props, built once for both grids: the page's and the full-screen
+   * view's. Same shifts, drafts and handlers, so whatever is done in one is in
+   * the other.
+   */
+  const gridProps: ScheduleGridProps = {
+    employees: filteredEmployees,
+    shifts: isPlannedOnly ? plannedShifts : shifts,
+    week,
+    weekPublished: !!data?.published,
+    conflictIds,
+    overtimeEmpIds,
+    overtimeThreshold,
+    availability,
+    timeOff,
+    onAddShift: handleAddShift,
+    onEditShift: handleEditShift,
+    onDeleteShift: handleDeleteShift,
+    employeeView: isEmployeeScreenshot,
+    scheduleMode,
+    comparisonMode,
+    actualShifts,
+    displayShifts,
+    onConfirmActual: handleConfirmActualShift,
+    onAgreeClockIn: handleAgreeClockIn,
+    onMarkReviewed: handleMarkReviewed,
+    attentionOnly,
+    onAdjustActual: setAdjustingActual,
+    pendingIds,
+    onEditActual: handleOpenActualDialog,
+    onDeleteActual: handleDeleteActualShift,
+    onAddCoverage: handleAddCoverage,
+    draftShifts: drafts,
+    onEditDraft: handleEditDraft,
+    onDeleteDraft: handleDeleteDraft,
+    onDropShift: handleDropShift,
+    weekPlan: isPlannedOnly ? weekPlan : null,
+    weekPlanLoading: isPlannedOnly && insights.isLoading && !weekPlan,
+    skillsByEmployee,
+    skills: skillsOverview.data?.skills,
+    sort: rosterSort,
+    onSortChange: setRosterSort,
+  };
+
+  /** Save / Cancel for unsaved shifts, on the page and in the full-screen view. */
+  const draftBar = (
+    <DraftActionBar
+      count={changeCount}
+      moved={removals.length}
+      saveMode={draftSaveMode}
+      isSaving={bulk.isStarting || removal.isRunning}
+      onSave={handleSaveDrafts}
+      onCancel={() => setCancelDraftsOpen(true)}
+    />
+  );
+
+  const focusVisible = focusOpen && isPlannedOnly;
+
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
-      <div className="space-y-4">
+      {/*
+        While planning in full screen the page underneath is out of reach: no
+        focus, no screen reader. Its dialogs are portalled out of this box, so
+        they still open above the view.
+      */}
+      <div
+        // Covered by the full-screen view: skip its layout and paint too (the
+        // browser's full screen resizes the window, which re-laid out the whole page).
+        className={cn("space-y-4", focusVisible && "[content-visibility:hidden]")}
+        inert={focusVisible || undefined}
+        aria-hidden={focusVisible || undefined}
+      >
         {/* Page header */}
         {pageHeader}
 
@@ -1810,85 +2372,7 @@ export function SchedulingManager() {
           announced that is not here.
         */}
         <div ref={alertsRef} className="scroll-mt-4 empty:hidden space-y-4">
-        {/*
-          A bulk operation that never started. `operation` stays null in that
-          case, so the progress dialog cannot report it — without this the
-          manager confirms an action and sees nothing happen at all.
-        */}
-        {bulk.error && !bulk.operation && (
-          <ScheduleErrorAlert
-            error={bulk.error}
-            title="Couldn't start that operation"
-            onDismiss={bulk.dismiss}
-            compact
-          />
-        )}
-
-        {/* A refetch failed but we still have a usable week on screen. */}
-        {weekError && data && (
-          <ScheduleErrorAlert
-            error={weekError}
-            title="Couldn't refresh this week"
-            onRetry={refetch}
-            compact
-          />
-        )}
-
-        {/*
-          Failed writes from the cell-level actions.
-          Planned-shift errors have always had the dialog to surface them, but
-          these two hooks are driven straight from the grid, so a refusal had
-          nowhere to appear — the card simply went back to how it was and the
-          manager was left to guess. The card's busy state made that worse, not
-          better: it now clearly does something and then clearly undoes it.
-        */}
-        {actualMutations.error && (
-          <ScheduleErrorAlert
-            error={actualMutations.error}
-            title="Couldn't record that"
-            onDismiss={actualMutations.clearError}
-            compact
-          />
-        )}
-        {availabilityMutations.error && (
-          <ScheduleErrorAlert
-            error={availabilityMutations.error}
-            title="Couldn't save that entry"
-            onDismiss={availabilityMutations.clearError}
-            compact
-          />
-        )}
-
-        {/*
-          Planned-shift writes, when there is no dialog to carry the message.
-          The add/edit dialog shows this error itself, so it is suppressed while
-          that is open — but deleting happens straight from a card in the grid,
-          and a refused delete had nowhere at all to appear. The shift simply
-          stayed where it was, which reads as a click that never registered.
-        */}
-        {mutations.error && !shiftDialogOpen && (
-          <ScheduleErrorAlert
-            error={mutations.error}
-            title="Couldn't change that shift"
-            onDismiss={mutations.clearError}
-            compact
-          />
-        )}
-
-        {/*
-          Publishing, same reasoning. Publish Week runs from the Actions menu
-          with nothing open, while the history dialog below renders this error
-          for the deletes taken inside it — hence the gate, so one failure is
-          never announced twice.
-        */}
-        {published.error && !publishedOpen && (
-          <ScheduleErrorAlert
-            error={published.error}
-            title="Couldn't publish this week"
-            onDismiss={published.clearError}
-            compact
-          />
-        )}
+        {pageAlerts}
         </div>
 
         {/*
@@ -2029,6 +2513,32 @@ export function SchedulingManager() {
                 Comparison always shows both planned and actual times side by side
               </TooltipContent>
             </Tooltip>
+
+            {/*
+              Planning in full screen: Planned only (it is a planning view) and
+              laptop and up (lg), where all seven days fit without scrolling.
+            */}
+            {isPlannedOnly && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    ref={focusButtonRef}
+                    variant="outline"
+                    size="sm"
+                    className="hidden h-8 gap-1.5 text-xs lg:inline-flex"
+                    data-guide-id="sched-full-screen"
+                    onClick={() => setFocusOpen(true)}
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    Full screen
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-60 text-xs">
+                  Plan the week in full screen: all seven days at once, and the
+                  day you pick shown large above the schedule
+                </TooltipContent>
+              </Tooltip>
+            )}
             </div>
           </div>
 
@@ -2065,6 +2575,28 @@ export function SchedulingManager() {
                 {comparisonMode
                   ? "Not available while comparing — switch to Planned or Actual"
                   : "Manage blocked times and time off for this week"}
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-sm"
+                  data-guide-id="sched-cover"
+                  disabled={comparisonMode}
+                  onClick={() => setCoverOpen(true)}
+                  aria-label="Who can cover?"
+                >
+                  <UserSearch className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="hidden @xl:inline">Who can cover?</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-56 text-xs">
+                {comparisonMode
+                  ? "Not available while comparing — switch to Planned or Actual"
+                  : "Find who is free to cover a day and time"}
               </TooltipContent>
             </Tooltip>
 
@@ -2263,7 +2795,9 @@ export function SchedulingManager() {
                   ) : (
                     <Send className="h-4 w-4 text-emerald-600" />
                   )}
-                  Publish Week
+                  {data?.published && data.unpublished.changes > 0
+                    ? `Publish ${data.unpublished.changes} ${data.unpublished.changes === 1 ? "change" : "changes"}`
+                    : "Publish Week"}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => setPublishedOpen(true)}
@@ -2322,8 +2856,8 @@ export function SchedulingManager() {
                   Screenshot
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  disabled={isEmployeeScreenshot}
-                  onSelect={handleEmployeeScreenshot}
+                  disabled={isEmployeeScreenshot || shotBusy !== null}
+                  onSelect={() => setShotChooserOpen(true)}
                   className="gap-2 cursor-pointer"
                 >
                   {isEmployeeScreenshot ? (
@@ -2412,6 +2946,20 @@ export function SchedulingManager() {
                   <p className="text-base sm:text-lg font-bold leading-tight">
                     {compactMoney(outlook.expectedSales)}
                   </p>
+                  {outlook.lastYearSales != null && (
+                    <p className="truncate text-[9px] leading-tight text-muted-foreground">
+                      Last year {compactMoney(outlook.lastYearSales)}
+                      {outlook.lastYearComparable && (
+                        <>
+                          {" · "}
+                          <InsightDelta
+                            expected={outlook.lastYearComparable.expected}
+                            lastYear={outlook.lastYearComparable.lastYear}
+                          />
+                        </>
+                      )}
+                    </p>
+                  )}
                   {outlook.busiest.length > 0 && (
                     <p className="truncate text-[9px] leading-tight text-muted-foreground">
                       busiest {outlook.busiest.map((d) => d.name.slice(0, 3)).join(" · ")}
@@ -2510,7 +3058,7 @@ export function SchedulingManager() {
         </div>
 
         {/*
-          The week at a glance against the last four weeks. Planned view only:
+          The week at a glance against the chosen weeks. Planned view only:
           it measures the plan, and the day-by-day detail sits in the grid's
           plan row under each day header. The left half beside the tiles on a
           wide page (`order-first` puts it before them), under them on a narrow
@@ -2526,6 +3074,7 @@ export function SchedulingManager() {
             onRetry={insights.retry}
             basis={insightsBasis}
             onBasisChange={setInsightsBasis}
+            weeksControl={weeksControl}
           />
         )}
         </div>
@@ -2587,52 +3136,11 @@ export function SchedulingManager() {
           button in Actual or Compare would act on shifts that view does not
           render — which is exactly what it used to do.
         */}
-        {isPlannedOnly && (
-          <DraftActionBar
-            count={drafts.length}
-            saveMode={draftSaveMode}
-            isSaving={bulk.isStarting}
-            onSave={handleSaveDrafts}
-            onCancel={() => setCancelDraftsOpen(true)}
-          />
-        )}
+        {isPlannedOnly && draftBar}
 
         {/* The schedule view — week grid */}
         <div ref={gridRef} data-guide-id="sched-grid">
-          <ScheduleGrid
-            employees={filteredEmployees}
-            shifts={shifts}
-            week={week}
-            conflictIds={conflictIds}
-            overtimeEmpIds={overtimeEmpIds}
-            overtimeThreshold={overtimeThreshold}
-            availability={availability}
-            timeOff={timeOff}
-            onAddShift={handleAddShift}
-            onEditShift={handleEditShift}
-            onDeleteShift={handleDeleteShift}
-            employeeView={isEmployeeScreenshot}
-            scheduleMode={scheduleMode}
-            comparisonMode={comparisonMode}
-            actualShifts={actualShifts}
-            displayShifts={displayShifts}
-            onConfirmActual={handleConfirmActualShift}
-            onAgreeClockIn={handleAgreeClockIn}
-            onMarkReviewed={handleMarkReviewed}
-            attentionOnly={attentionOnly}
-            onAdjustActual={setAdjustingActual}
-            pendingIds={pendingIds}
-            onEditActual={handleOpenActualDialog}
-            onDeleteActual={handleDeleteActualShift}
-            onAddCoverage={handleAddCoverage}
-            draftShifts={drafts}
-            onEditDraft={handleEditDraft}
-            onDeleteDraft={handleDeleteDraft}
-            weekPlan={isPlannedOnly ? weekPlan : null}
-            weekPlanLoading={isPlannedOnly && insights.isLoading && !weekPlan}
-            skillsByEmployee={skillsByEmployee}
-            skills={skillsOverview.data?.skills}
-          />
+          <ScheduleGrid {...gridProps} />
 
         </div>
 
@@ -2725,8 +3233,8 @@ export function SchedulingManager() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Discard {drafts.length} unsaved shift
-                {drafts.length !== 1 ? "s" : ""}?
+                Discard {changeCount} unsaved shift
+                {changeCount !== 1 ? "s" : ""}?
               </AlertDialogTitle>
               <AlertDialogDescription>
                 This removes the shifts you have laid out but not saved, and
@@ -2810,6 +3318,22 @@ export function SchedulingManager() {
           onConfirm={mutations.confirmWarning}
           onCancel={mutations.cancelWarning}
           isSubmitting={mutations.isSubmitting}
+        />
+
+        {/* The same "already published" question, asked once when the originals of moved shifts are deleted */}
+        <ScheduleWarningDialog
+          code={removal.warning ? "SHIFT_PUBLISHED" : null}
+          message={removal.warning?.message}
+          detail={
+            removal.warning
+              ? `Removing the original of ${removal.warning.count} moved shift${
+                  removal.warning.count !== 1 ? "s" : ""
+                }`
+              : undefined
+          }
+          onConfirm={removal.confirmWarning}
+          onCancel={removal.cancelWarning}
+          isSubmitting={removal.isRunning}
         />
 
         {/* Async bulk operation progress */}
@@ -3112,6 +3636,42 @@ export function SchedulingManager() {
           onMerge={handleMergeActuals}
         />
 
+        <CoverFinderDialog
+          open={coverOpen}
+          onOpenChange={setCoverOpen}
+          week={week}
+          employees={employees}
+          shifts={coverShifts}
+          availability={availability}
+          timeOff={timeOff}
+          overtimeThreshold={overtimeThreshold}
+        />
+
+        <EmployeeScreenshotDialog
+          open={shotChooserOpen}
+          onOpenChange={setShotChooserOpen}
+          busy={shotBusy}
+          onPick={(kind) => void handlePickEmployeeShot(kind)}
+        />
+
+        {/* The colored sheet, off-screen and only while it is being captured. */}
+        {coloredSheetOn &&
+          createPortal(
+            <div
+              aria-hidden
+              style={{ position: "fixed", left: -10000, top: 0, pointerEvents: "none" }}
+            >
+              <ColoredScheduleSheet
+                ref={coloredSheetRef}
+                storeName={store?.name || selectedStore?.name || ""}
+                week={week}
+                employees={coloredRoster}
+                shifts={shifts}
+              />
+            </div>,
+            document.body
+          )}
+
         <PageGuide
           steps={guideSteps}
           isOpen={guideOpen}
@@ -3119,6 +3679,41 @@ export function SchedulingManager() {
           onStepChange={handleGuideStep}
         />
       </div>
+
+      <PlanFocusView
+        open={focusVisible}
+        onClose={() => {
+          setFocusOpen(false);
+          // Back to the button that opened it, once the page is reachable again.
+          requestAnimationFrame(() => focusButtonRef.current?.focus({ preventScroll: true }));
+        }}
+        storeName={store?.name || selectedStore?.name || ""}
+        week={week}
+        isCurrentWeek={isCurrentWeek}
+        isRefetching={isRefetching}
+        onPrevWeek={() => guard.requestAction(() => setWeekStart((w) => shiftIsoDate(w, -7)))}
+        onNextWeek={() => guard.requestAction(() => setWeekStart((w) => shiftIsoDate(w, 7)))}
+        onToday={() => guard.requestAction(handleGoToToday)}
+        search={search}
+        onSearchChange={setSearch}
+        department={department}
+        departmentOptions={departmentOptions}
+        onDepartmentChange={setDepartment}
+        onFindCover={() => setCoverOpen(true)}
+        stats={stats}
+        weekIsSettling={weekIsSettling}
+        plan={weekPlan}
+        planLoading={insights.isLoading}
+        planError={insights.error}
+        onPlanRetry={insights.retry}
+        basis={insightsBasis}
+        onBasisChange={setInsightsBasis}
+        weeksControl={weeksControl}
+        gridProps={gridProps}
+        alerts={pageAlerts}
+        draftCount={changeCount}
+        draftBar={draftBar}
+      />
     </TooltipProvider>
   );
 }

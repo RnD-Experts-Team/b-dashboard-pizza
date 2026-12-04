@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import axios from "axios";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, useParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
@@ -37,10 +37,17 @@ import { userService } from "@/lib/api/services/user.service";
 import { storeService } from "@/lib/api/services/store.service";
 import { roleService } from "@/lib/api/services/role.service";
 import { assignmentService } from "@/lib/api/services/assignment.service";
+import {
+  buildRemoveOps,
+  describeApplyError,
+  holdsByStore,
+  parseApplyError,
+} from "@/lib/assignments/apply-ops";
 import { toast } from "sonner";
 import type { User, UserStore } from "@/types/user.types";
 import type { Store } from "@/types/store.types";
 import type { RoleWithStats } from "@/types/role.types";
+import type { HeldAssignment } from "@/types/assignment.types";
 
 const cancelErrorPattern = /cancel(?:ed|led)|abort(?:ed|error)?/i;
 const MAX_VISIBLE_ASSIGNED_STORES = 5;
@@ -65,21 +72,6 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
-function getRoleAssignedStoreIds(
-  stores: UserStore[] | undefined,
-  roleId: string | undefined
-): Set<string> {
-  if (!stores || !roleId) {
-    return new Set();
-  }
-
-  return new Set(
-    stores
-      .filter((userStore) => userStore.roles?.some((role) => role.id === roleId))
-      .map((userStore) => userStore.store.id)
-  );
-}
-
 export default function RemoveAssignmentPage() {
   const t = useTranslations("userStoreAssignment.remove");
   const router = useRouter();
@@ -96,6 +88,10 @@ export default function RemoveAssignmentPage() {
   const [isLoadingStores, setIsLoadingStores] = useState(true);
   const [isLoadingRoles, setIsLoadingRoles] = useState(true);
   const [isLoadingUserDetails, setIsLoadingUserDetails] = useState(false);
+  // Every role/store row the selected user holds, inactive ones included.
+  const [holds, setHolds] = useState<HeldAssignment[]>([]);
+  const [holdsLoaded, setHoldsLoaded] = useState(false);
+  const [isLoadingHolds, setIsLoadingHolds] = useState(false);
 
   // Selection state
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -203,19 +199,83 @@ export default function RemoveAssignmentPage() {
     void fetchUserDetails();
   }, [selectedUser, t]);
 
-  const assignedStoreIdsForRole = useMemo(
-    () => getRoleAssignedStoreIds(userDetails?.stores, selectedRole?.id),
-    [userDetails?.stores, selectedRole?.id]
+  // What the user holds, inactive rows included. `remove` fails the whole
+  // batch on a row that does not exist, so only stores with a row get an op.
+  const holdsRequestId = useRef(0);
+
+  const fetchHolds = useCallback(
+    async (userId: string) => {
+      const requestId = ++holdsRequestId.current;
+      setIsLoadingHolds(true);
+      setHoldsLoaded(false);
+      try {
+        const rows = await assignmentService.getUserHolds(userId);
+        if (requestId !== holdsRequestId.current) return;
+        setHolds(rows);
+        setHoldsLoaded(true);
+      } catch (error) {
+        if (requestId !== holdsRequestId.current || isCanceledError(error)) {
+          return;
+        }
+        console.error("Failed to fetch user assignments:", error);
+        setHolds([]);
+        toast.error(t("loadAssignmentsError"));
+      } finally {
+        if (requestId === holdsRequestId.current) setIsLoadingHolds(false);
+      }
+    },
+    [t]
   );
 
+  useEffect(() => {
+    if (!selectedUser) {
+      holdsRequestId.current += 1;
+      setHolds([]);
+      setHoldsLoaded(false);
+      setIsLoadingHolds(false);
+      return;
+    }
+
+    void fetchHolds(selectedUser.id);
+  }, [selectedUser, fetchHolds]);
+
+  // The user's rows for the selected role, keyed by store id (as a string).
+  const heldForRole = useMemo(
+    () => holdsByStore(holds, selectedRole?.id),
+    [holds, selectedRole?.id]
+  );
+
+  // Every row can be removed, active or not, so all of them are pre-checked.
+  const assignedStoreIdsForRole = useMemo(
+    () => new Set(Array.from(heldForRole.keys())),
+    [heldForRole]
+  );
+  const inactiveStoreIdsForRole = useMemo(
+    () =>
+      new Set(
+        Array.from(heldForRole.values())
+          .filter((row) => !row.isActive)
+          .map((row) => row.storeId)
+      ),
+    [heldForRole]
+  );
+
+  // The ids come from the stores list itself so they match what the checkboxes
+  // look up, whatever type the API sends.
   useEffect(() => {
     if (!selectedUser || !selectedRole) {
       setSelectedStoreIds(new Set());
       return;
     }
 
-    setSelectedStoreIds(new Set(assignedStoreIdsForRole));
-  }, [assignedStoreIdsForRole, selectedRole, selectedUser]);
+    setSelectedStoreIds(
+      new Set(
+        stores
+          .filter((store) => assignedStoreIdsForRole.has(String(store.id)))
+          .map((store) => store.id)
+      )
+    );
+  }, [assignedStoreIdsForRole, selectedRole, selectedUser, stores]);
 
   const filteredUsers = useMemo(() => {
     if (!userSearch) return users;
@@ -259,6 +319,9 @@ export default function RemoveAssignmentPage() {
   const partiallyFilteredSelected =
     selectedFilteredCount > 0 && !allFilteredSelected;
   const canSelectStores = Boolean(selectedUser && selectedRole);
+  // A user is picked but we do not know their rows yet (loading or failed):
+  // submitting now could send a `remove` for a row that does not exist.
+  const holdsPending = Boolean(selectedUser) && !holdsLoaded;
 
   const toggleStore = (storeId: string) => {
     if (!canSelectStores) {
@@ -322,35 +385,47 @@ export default function RemoveAssignmentPage() {
     return Object.keys(newErrors).length === 0;
   };
 
+  const labelOfStore = (storeId: string): string => {
+    const store = stores.find((item) => String(item.id) === storeId);
+    if (!store) return storeId;
+    return store.storeId ? `${store.storeId} - ${store.name}` : store.name;
+  };
+
+  // Remove: ONE request for every store (all or nothing).
   const handleSubmit = async () => {
     if (!validate()) return;
     if (!selectedUser || !selectedRole) return;
+    if (!holdsLoaded) return;
+
+    // Only stores the user really holds can be removed.
+    const ops = buildRemoveOps(selectedRole.id, selectedStoreIds, heldForRole);
+
+    if (ops.length === 0) {
+      toast.error(t("noAssignedStoresSelected"));
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const removableStoreIds = Array.from(selectedStoreIds).filter((storeId) =>
-        assignedStoreIdsForRole.has(storeId)
-      );
-
-      if (removableStoreIds.length === 0) {
-        toast.error(t("noAssignedStoresSelected"));
-        return;
-      }
-
-      for (const storeId of removableStoreIds) {
-        await assignmentService.deleteAssignment(
-          selectedUser.id,
-          selectedRole.id,
-          storeId
-        );
-      }
+      await assignmentService.applyOps({ userId: selectedUser.id, ops });
 
       toast.success(t("success"));
       router.push(`/${locale}/dashboard/user-store-assignment`);
     } catch (error) {
       if (isCanceledError(error)) return;
-      console.error("Failed to remove assignment:", error);
-      toast.error(t("error"));
+      console.error("Failed to remove assignments:", error);
+      const parsed = parseApplyError(error, ops);
+      toast.error(
+        describeApplyError(parsed, labelOfStore, {
+          forbidden: t("forbidden"),
+          generic: t("error"),
+          refused: (details) => t("applyFailed", { details }),
+          more: (count) => t("moreStores", { count }),
+        })
+      );
+      // The server refused specific stores: nothing changed, but this screen
+      // is out of date, so reload what the user really holds.
+      if (parsed.stateChanged) void fetchHolds(selectedUser.id);
     } finally {
       setIsSubmitting(false);
     }
@@ -611,10 +686,28 @@ export default function RemoveAssignmentPage() {
               </p>
             )}
 
-            {canSelectStores && assignedStoreIdsForRole.size === 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("noStoresAssignedForRole")}
-              </p>
+            {canSelectStores &&
+              holdsLoaded &&
+              assignedStoreIdsForRole.size === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("noStoresAssignedForRole")}
+                </p>
+              )}
+
+            {selectedUser && !isLoadingHolds && !holdsLoaded && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 p-2">
+                <p className="text-xs text-destructive">
+                  {t("loadAssignmentsError")}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void fetchHolds(selectedUser.id)}
+                >
+                  {t("retry")}
+                </Button>
+              </div>
             )}
 
             <div className="max-h-75 space-y-1 overflow-y-auto">
@@ -656,9 +749,21 @@ export default function RemoveAssignmentPage() {
                         </div>
                       )}
                     </div>
-                    {assignedStoreIdsForRole.has(store.id) && (
-                      <Badge variant="outline" className="shrink-0 text-[10px]">
-                        {t("alreadyAssigned")}
+                    {assignedStoreIdsForRole.has(String(store.id)) &&
+                      !inactiveStoreIdsForRole.has(String(store.id)) && (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 text-[10px]"
+                        >
+                          {t("alreadyAssigned")}
+                        </Badge>
+                      )}
+                    {inactiveStoreIdsForRole.has(String(store.id)) && (
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 text-[10px]"
+                      >
+                        {t("inactive")}
                       </Badge>
                     )}
                   </Label>
@@ -850,7 +955,7 @@ export default function RemoveAssignmentPage() {
           size="lg"
           variant="destructive"
           onClick={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || holdsPending}
           className="w-full min-w-40 sm:w-auto"
         >
           {isSubmitting ? (

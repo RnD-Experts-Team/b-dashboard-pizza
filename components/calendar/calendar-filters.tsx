@@ -8,15 +8,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { CALENDAR_CATEGORIES } from "@/lib/calendar/categories";
-import { CATEGORY_KEYS, type CategoryKey } from "@/lib/calendar/types";
+import { FILTER_CATEGORY_KEYS, allFiltersOn, type CategoryKey } from "@/lib/calendar/types";
+import type { CustomFilterType, FilterKey } from "@/lib/calendar/calendar-types";
 import { useCalendarStore } from "@/lib/store/calendar.store";
 import { EventDot } from "./event-parts";
 
 /** Gap between chips in px: Tailwind `gap-1`, used by the row and by the hidden measuring copy. */
 const GAP = 4;
 
-type ChipKey = "all" | "custom" | CategoryKey;
+type ChipKey = "all" | "custom" | FilterKey;
 
 interface Chip {
   key: ChipKey;
@@ -24,6 +24,30 @@ interface Chip {
   active: boolean;
   /** Events of this type in the visible range; undefined = not shown (the Year view). */
   count?: number;
+  /** The category whose colour dot the chip takes (a super admin's own type takes Other's neutral one). */
+  dot?: CategoryKey;
+}
+
+/** One type the chips and the Filter list offer. */
+interface FilterOption {
+  key: FilterKey;
+  label: string;
+  dot: CategoryKey;
+}
+
+/**
+ * The types the chips and the Filter list offer right now, in this order: the calendar's own types (without the
+ * ones switched off, `HIDDEN_CATEGORIES`), then each type a super admin added (they show as soon as they exist,
+ * even with no events yet — user-requested 2026-12-01). There is no "Other": an event whose type name is not on
+ * the list shows under "All" only.
+ */
+function useFilterOptions(customTypes: readonly CustomFilterType[]): FilterOption[] {
+  const tc = useTranslations("calendar.categories");
+  return useMemo(() => {
+    const own = FILTER_CATEGORY_KEYS.map((k) => ({ key: k as FilterKey, label: tc(k), dot: k }));
+    const added = customTypes.map((c) => ({ key: c.key as FilterKey, label: c.label, dot: "other" as CategoryKey }));
+    return [...own, ...added];
+  }, [customTypes, tc]);
 }
 
 /** One chip's look. Quiet when off, a soft pill when on; the same classes style the hidden measuring copy. */
@@ -34,11 +58,10 @@ const chipClass = (active: boolean) =>
   );
 
 function ChipBody({ chip, format }: { chip: Chip; format: (n: number) => string }) {
-  const isCategory = chip.key !== "all" && chip.key !== "custom";
   return (
     <>
       {/* The colour dot only says "this one" — on the selected chip. The rest stay plain words. */}
-      {isCategory && chip.active && <EventDot category={chip.key as CategoryKey} />}
+      {chip.dot && chip.active && <EventDot category={chip.dot} />}
       {chip.label}
       {chip.count !== undefined && (
         <span className="text-xs font-normal tabular-nums text-muted-foreground/80">{format(chip.count)}</span>
@@ -60,11 +83,14 @@ function ChipBody({ chip, format }: { chip: Chip; format: (n: number) => string 
  */
 export function CategoryTabs({
   counts,
+  customTypes,
   total,
   hideCounts = false,
   disabled = false,
 }: {
-  counts: Record<CategoryKey, number>;
+  counts: Record<string, number>;
+  /** The types a super admin added (from the types list), each with a chip of its own. */
+  customTypes: readonly CustomFilterType[];
   total: number;
   /** The Year view counts by status, not by type: its chips carry no numbers. */
   hideCounts?: boolean;
@@ -72,7 +98,6 @@ export function CategoryTabs({
   disabled?: boolean;
 }) {
   const t = useTranslations("calendar");
-  const tc = useTranslations("calendar.categories");
   const locale = useLocale();
   const rtl = locale === "ar";
   const format = useMemo(() => {
@@ -83,22 +108,27 @@ export function CategoryTabs({
   const filters = useCalendarStore((s) => s.filters);
   const showAll = useCalendarStore((s) => s.showAll);
   const onlyCategory = useCalendarStore((s) => s.onlyCategory);
-  const all = filters.length === CATEGORY_KEYS.length;
-  const single = filters.length === 1 ? filters[0] : null;
-  const custom = !all && !single && filters.length > 0;
+  // Only the types offered now count (see `useFilterOptions`).
+  const options = useFilterOptions(customTypes);
+  const keys = useMemo(() => options.map((o) => o.key), [options]);
+  const offered = filters === null ? keys : filters.filter((k) => keys.includes(k));
+  const all = allFiltersOn(filters, keys);
+  const single = offered.length === 1 ? offered[0] : null;
+  const custom = !all && !single && offered.length > 0;
 
   const chips: Chip[] = useMemo(
     () => [
       { key: "all", label: t("tabs.all"), active: all, count: hideCounts ? undefined : total },
-      ...(custom ? [{ key: "custom" as const, label: t("tabs.custom", { n: filters.length }), active: true }] : []),
-      ...CALENDAR_CATEGORIES.map((c) => ({
-        key: c.key,
-        label: tc(c.key),
-        active: single === c.key,
-        count: hideCounts ? undefined : counts[c.key],
+      ...(custom ? [{ key: "custom" as const, label: t("tabs.custom", { n: offered.length }), active: true }] : []),
+      ...options.map((o) => ({
+        key: o.key,
+        label: o.label,
+        active: single === o.key,
+        count: hideCounts ? undefined : (counts[o.key] ?? 0),
+        dot: o.dot,
       })),
     ],
-    [t, tc, all, custom, filters.length, single, total, counts, hideCounts],
+    [t, all, custom, offered.length, single, total, counts, hideCounts, options],
   );
 
   /* ── Fit: which chips stay on the row; the rest go to "N more". `null` = not measured yet (all). ── */
@@ -203,7 +233,7 @@ export function CategoryTabs({
           <DropdownMenuContent align="start" className="min-w-48">
             {overflow.map((c) => (
               <DropdownMenuItem key={c.key} onSelect={() => press(c)} className="gap-2">
-                {c.key !== "all" && c.key !== "custom" && <EventDot category={c.key} />}
+                {c.dot && <EventDot category={c.dot} />}
                 <span className="min-w-0 flex-1 truncate">{c.label}</span>
                 {c.count !== undefined && (
                   <span className={cn("text-xs tabular-nums text-muted-foreground", c.count === 0 && "opacity-60")}>{format(c.count)}</span>
@@ -222,7 +252,7 @@ export function CategoryTabs({
           </span>
         ))}
         <span data-more="" className={chipClass(false)}>
-          {t("tabs.more", { n: CATEGORY_KEYS.length })}
+          {t("tabs.more", { n: keys.length })}
           <ChevronDown className="size-3.5" />
         </span>
       </div>
@@ -230,13 +260,30 @@ export function CategoryTabs({
   );
 }
 
-/** Filter popover: combine several event types, or pick "Only" one. (Stores: `StorePicker`.) */
-export function FilterPopover({ counts, disabled = false }: { counts: Record<CategoryKey, number>; disabled?: boolean }) {
+/**
+ * Filter popover: combine several event types, or pick "Only" one; its last row
+ * brings back the cancelled items the page hides by default. (Stores: `StorePicker`.)
+ */
+export function FilterPopover({
+  counts,
+  customTypes,
+  cancelled,
+  disabled = false,
+}: {
+  counts: Record<string, number>;
+  /** The types a super admin added (from the types list), each with a row of its own. */
+  customTypes: readonly CustomFilterType[];
+  /** Cancelled items in the visible range (search applied), hidden or not. */
+  cancelled: number;
+  disabled?: boolean;
+}) {
   const t = useTranslations("calendar.filter");
-  const tc = useTranslations("calendar.categories");
   const scopeId = useId();
-  const { filters, toggleCategory, onlyCategory, showAll, hideAll } = useCalendarStore();
-  const all = filters.length === CATEGORY_KEYS.length;
+  const { filters, toggleCategory, onlyCategory, showAll, hideAll, showCancelled, toggleCancelled } = useCalendarStore();
+  const options = useFilterOptions(customTypes);
+  const keys = useMemo(() => options.map((o) => o.key), [options]);
+  const all = allFiltersOn(filters, keys);
+  const offeredOn = filters === null ? keys.length : filters.filter((k) => keys.includes(k)).length;
 
   return (
     <Popover>
@@ -246,7 +293,7 @@ export function FilterPopover({ counts, disabled = false }: { counts: Record<Cat
           {t("button")}
           {!all && (
             <span className="grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[10px] font-semibold tabular-nums text-background">
-              {filters.length}
+              {offeredOn}
             </span>
           )}
         </Button>
@@ -263,24 +310,24 @@ export function FilterPopover({ counts, disabled = false }: { counts: Record<Cat
           </button>
         </div>
         <div className="space-y-px">
-          {CALENDAR_CATEGORIES.map((c) => {
-            const on = filters.includes(c.key);
+          {options.map((c) => {
+            const on = filters === null || filters.includes(c.key);
             const id = `${scopeId}-${c.key}`;
             return (
               <div
                 key={c.key}
                 className="group/f flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-accent/50"
               >
-                <Checkbox id={id} checked={on} onCheckedChange={() => toggleCategory(c.key)} className="rounded-sm" />
+                <Checkbox id={id} checked={on} onCheckedChange={() => toggleCategory(c.key, keys)} className="rounded-sm" />
                 <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                  <EventDot category={c.key} className={cn(!on && "opacity-40")} />
-                  <span className={cn("min-w-0 flex-1 truncate text-sm transition-colors duration-150", !on && "text-muted-foreground")}>
-                    {tc(c.key)}
+                  <EventDot category={c.dot} className={cn(!on && "opacity-40")} />
+                  <span dir="auto" className={cn("min-w-0 flex-1 truncate text-sm transition-colors duration-150", !on && "text-muted-foreground")}>
+                    {c.label}
                   </span>
                 </label>
                 <span className="relative grid min-w-9 justify-items-end">
                   <span className="text-xs tabular-nums text-muted-foreground transition-opacity duration-150 group-hover/f:opacity-0 group-focus-within/f:opacity-0">
-                    {counts[c.key]}
+                    {counts[c.key] ?? 0}
                   </span>
                   <button
                     type="button"
@@ -293,6 +340,16 @@ export function FilterPopover({ counts, disabled = false }: { counts: Record<Cat
               </div>
             );
           })}
+        </div>
+        {/* Not a type: whether cancelled events and tasks (hidden by default) are listed at all. */}
+        <div className="mt-1 border-t pt-1">
+          <div className="flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-accent/50">
+            <Checkbox id={`${scopeId}-cancelled`} checked={showCancelled} onCheckedChange={toggleCancelled} className="rounded-sm" />
+            <label htmlFor={`${scopeId}-cancelled`} className="min-w-0 flex-1 cursor-pointer truncate text-sm">
+              {t("showCancelled")}
+            </label>
+            <span className="text-xs tabular-nums text-muted-foreground">{cancelled}</span>
+          </div>
         </div>
       </PopoverContent>
     </Popover>

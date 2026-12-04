@@ -9,6 +9,7 @@ import {
 } from "./delayed-tooltip";
 import { cn } from "@/lib/utils";
 import { calcHours, formatTime } from "@/lib/scheduling/constants";
+import { FIT_TIME_CONTAINER, FIT_TIME_ICON, ShiftTimeText } from "./shift-time-text";
 import {
   SHIFT_ACCENT,
   SHIFT_CARD_SURFACE,
@@ -43,6 +44,8 @@ interface DraftShiftCardProps {
   blockedReason?: string | null;
   onEdit: (draft: DraftShift) => void;
   onDelete: (draftId: string) => void;
+  /** Shorten the time when the card is narrow (the full-screen view). */
+  fitTime?: boolean;
 }
 
 export function DraftShiftCard({
@@ -50,6 +53,7 @@ export function DraftShiftCard({
   blockedReason,
   onEdit,
   onDelete,
+  fitTime,
 }: DraftShiftCardProps) {
   const hours = calcHours(draft.startTime, draft.endTime);
 
@@ -63,6 +67,7 @@ export function DraftShiftCard({
             // Dashed border is what says "not saved yet" — no fill, so an
             // unsaved shift reads as provisional rather than as a warning.
             "border-dashed",
+            fitTime && FIT_TIME_CONTAINER,
           )}
           onClick={() => onEdit(draft)}
         >
@@ -101,10 +106,8 @@ export function DraftShiftCard({
           )}
 
           <div className="flex items-center gap-1 font-semibold leading-tight text-foreground">
-            <Clock className="h-3 w-3 shrink-0" />
-            <span className="truncate">
-              {formatTime(draft.startTime)} - {formatTime(draft.endTime)}
-            </span>
+            <Clock className={cn("h-3 w-3 shrink-0", fitTime && FIT_TIME_ICON)} />
+            <ShiftTimeText start={draft.startTime} end={draft.endTime} fit={fitTime} />
             {blockedReason && (
               <Ban
                 className={cn(
@@ -136,6 +139,9 @@ export function DraftShiftCard({
         </p>
         <p className="mt-0.5 opacity-75">
           Overlaps and overtime are checked when it is saved.
+        </p>
+        <p className="mt-0.5 opacity-75">
+          Drag it to another cell to move it, or hold Ctrl and drag to copy it.
         </p>
         {blockedReason && (
           <p className={cn("mt-0.5 font-medium", SHIFT_ACCENT.attention.text)}>

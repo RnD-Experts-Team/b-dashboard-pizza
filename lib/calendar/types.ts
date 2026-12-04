@@ -29,10 +29,33 @@ export const CATEGORY_KEYS = [
   "birthday",
   "milestone",
   "meeting",
-  /** Anything else; an event may carry its own name for it (`typeLabel`). */
+  /**
+   * A type a super admin made up: an event whose own Type (`extra.category`) is not one of the
+   * types above lands here, named with what they typed (`typeLabel`) — see `customTypeOf` in
+   * `feed-map.ts`. The old events people made in this browser can carry it too.
+   */
   "other",
 ] as const;
 export type CategoryKey = (typeof CATEGORY_KEYS)[number];
+
+/**
+ * Categories switched OFF for now (user-requested 2026-12-01: "remove Data entry from the calendar for now"):
+ * their events are dropped as the feed is read (`toCalendarEvent`), and they have no chip, no Filter row and
+ * no entry in the Type list. Empty this list to bring them back — nothing else needs to change. (The Year
+ * view's daily shading still counts them: the server's daily counts are not split by type.)
+ */
+export const HIDDEN_CATEGORIES: readonly CategoryKey[] = ["data"];
+
+/**
+ * The types offered as filters (the type chips and the Filter list): the calendar's own types that are not
+ * hidden. A super admin's own types follow them (`customFilterTypes`). There is no "Other" chip since
+ * 2026-12-01: an event whose type name is not on the list shows under "All" only.
+ */
+export const FILTER_CATEGORY_KEYS: readonly CategoryKey[] = CATEGORY_KEYS.filter((k) => k !== "other" && !HIDDEN_CATEGORIES.includes(k));
+
+/** Every type in `keys` is on (default: all of them) — what "All" means. `null` filters = every type. */
+export const allFiltersOn = (filters: readonly string[] | null, keys: readonly string[] = FILTER_CATEGORY_KEYS): boolean =>
+  filters === null || keys.every((k) => filters.includes(k));
 
 /** The feed's unified statuses (computed by each source, never here). */
 export const EVENT_STATUSES = [
@@ -46,6 +69,14 @@ export const EVENT_STATUSES = [
   "info",
 ] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
+
+/**
+ * Cancelled. Toolbox keeps a cancelled task in the feed on its day (status
+ * "cancelled"), so it would sit in every list; the Calendar page hides these
+ * unless "Show cancelled" is on (`showCancelled` in `calendar.store.ts`), and the
+ * topbar's Today panel always hides them (user-requested 2026-11-18).
+ */
+export const isCancelled = (ev: { status?: EventStatus }): boolean => ev.status === "cancelled";
 
 /** The three statuses the mock cleaning tasks use. */
 export type CleaningStatus = Extract<EventStatus, "pending" | "done" | "overdue">;
@@ -97,13 +128,23 @@ export interface CalendarEvent {
    * never stored and never reaches the feeds or the editor.
    */
   members?: readonly CalendarEvent[];
-  /** Toolbox events and tasks: who they are for (`extra.scope` — custom, public or private). */
-  scope?: "custom" | "public" | "private";
+  /** Toolbox events and tasks: who they are for (`extra.scope` — custom, public, private or people). */
+  scope?: "custom" | "public" | "private" | "people";
   /**
    * The feed's `people` of kind `user`, with their ids (`people` above keeps only
-   * the names). Toolbox lists the item's creator here; `canCancel` reads it.
+   * the names) and `role` when the feed gives one. Toolbox lists the item's
+   * creator here (role "creator"), and on a "Chosen people" item its assignee too
+   * (role "assignee"); `mayBeCreator` reads it.
    */
-  users?: readonly { id: string; name: string }[];
+  users?: readonly { id: string; name: string; role?: string }[];
+  /**
+   * A "Chosen people" item (`scope` people, FRONTEND_CALENDAR_CHANGES.md 2026-11-18):
+   * the one store manager this copy is for. A task comes as one copy per person
+   * (`toolbox:task:19:user:900002`); its creator sees every copy, the person only theirs.
+   */
+  assignee?: { id: string; name: string };
+  /** The creator's user id, when the feed sends `created_by` (else the creator is read from `users`). */
+  createdBy?: string;
   notes?: string;
   meta?: { age?: number; years?: number; role?: string };
   /**

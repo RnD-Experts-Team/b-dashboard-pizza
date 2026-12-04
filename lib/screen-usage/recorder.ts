@@ -27,6 +27,7 @@
  */
 
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
+import type { FaceDetectorStatus } from "./face-detector";
 import type { UsageKind, UsageSegmentReport, UsageState, UsageSurface } from "./types";
 
 const FLUSH_INTERVAL_MS = 5 * 60_000;
@@ -353,6 +354,24 @@ function report(e: Entry, now: number): UsageSegmentReport {
   };
 }
 
+/** Added on 2026-12-02 (docs/SCREEN-PROJECT.md §17): the flag kinds and the `unverified` camera state. */
+const FLAG_KINDS: readonly UsageKind[] = ["tab", "device", "liveness"];
+const isAntiCheatSegment = (r: UsageSegmentReport) => FLAG_KINDS.includes(r.kind) || r.state === "unverified";
+const UNPROCESSABLE = 422;
+
+/**
+ * Sends one store's batch. A ScreensPizza that predates the anti-cheat kinds refuses the
+ * WHOLE batch (422) because of them, and a refused batch is dropped: so on a 422 the batch
+ * is sent once more without them, and the ordinary segments are not lost with the flags.
+ */
+async function sendBatch(storeId: string, reports: UsageSegmentReport[], sentAt: string, keepalive: boolean): Promise<number> {
+  const status = await screenUsageService.reportSegments(storeId, reports, sentAt, keepalive);
+  if (status !== UNPROCESSABLE) return status;
+  const ordinary = reports.filter((r) => !isAntiCheatSegment(r));
+  if (ordinary.length === 0 || ordinary.length === reports.length) return status;
+  return screenUsageService.reportSegments(storeId, ordinary, sentAt, keepalive);
+}
+
 function flush(keepalive: boolean) {
   if (entries.size === 0) return;
   if (flushing && !keepalive) return;
@@ -376,8 +395,7 @@ function flush(keepalive: boolean) {
 
     flushing = true;
     const sends = [...byStore].map(([storeId, group]) =>
-      screenUsageService
-        .reportSegments(storeId, group.reports, new Date(now).toISOString(), keepalive)
+      sendBatch(storeId, group.reports, new Date(now).toISOString(), keepalive)
         .then((status) => {
           lastPush = { at: Date.now(), ok: status < 300, status, count: group.reports.length, keepalive };
           // Delivered: closed segments are done; open ones stay and are extended next time.
@@ -419,15 +437,34 @@ export interface DebugSegment extends UsageSegmentReport {
   delivered: boolean;
 }
 
+/** How still the detected face has been, for the "static face" (photo) flag. Moves are fractions of the frame width. */
+export interface LivenessDiagnostics {
+  /** Since when the face has not moved (null: no face being followed). */
+  stillSince: number | null;
+  samples: number;
+  /** How far the face's centre has moved, and how much its size has changed, since `stillSince`. */
+  dx: number;
+  dy: number;
+  dSize: number;
+  /** Flagged: still for the whole window. */
+  isStatic: boolean;
+}
+
 export interface CameraDiagnostics {
   on: boolean;
-  state: "visible" | "no_face" | "covered";
+  state: "visible" | "no_face" | "covered" | "unverified";
   /** Mean brightness 0-255 of the last sample, and its spread (contrast). */
   mean: number | null;
   stddev: number | null;
   /** Best face score 0-1 of the last sample (null: not checked). */
   faceScore: number | null;
-  detector: "loading" | "ready" | "unavailable";
+  detector: FaceDetectorStatus;
+  /** Since when no verdict could be made (no frame, detector still loading or erroring); null when it can tell. */
+  cantTellSince: number | null;
+  /** The camera device's name, and whether it looks like a virtual camera. */
+  label: string;
+  virtual: boolean;
+  liveness: LivenessDiagnostics | null;
   /** The reading waiting for confirmation, and how many in a row so far. */
   pending: string | null;
   streak: number;
@@ -453,6 +490,8 @@ export interface ProbeDiagnostics {
   connected: boolean;
   talkAll: boolean;
   speaking: boolean;
+  /** The browser tab is hidden (document.visibilityState). */
+  tabHidden: boolean;
   camera?: CameraDiagnostics;
   mic?: MicDiagnostics;
 }

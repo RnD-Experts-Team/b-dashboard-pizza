@@ -39,6 +39,10 @@ interface SearchableSelectProps<TValue extends string | number = string> {
    */
   contentClassName?: string;
   icon?: React.ReactNode;
+  /** The trigger's id, so a `<Label htmlFor>` names it. */
+  id?: string;
+  /** The trigger's accessible name when no visible label points at it. */
+  ariaLabel?: string;
 }
 
 /**
@@ -59,6 +63,8 @@ export function SearchableSelect<TValue extends string | number = string>({
   className,
   contentClassName,
   icon,
+  id,
+  ariaLabel,
 }: SearchableSelectProps<TValue>) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -87,8 +93,10 @@ export function SearchableSelect<TValue extends string | number = string>({
         <Button
           type="button"
           variant="outline"
+          id={id}
           role="combobox"
           aria-expanded={open}
+          aria-label={ariaLabel}
           disabled={disabled || loading}
           className={cn(
             "h-9 w-full justify-between gap-1.5 text-sm font-normal",

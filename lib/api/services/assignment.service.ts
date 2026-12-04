@@ -8,6 +8,9 @@ import type {
   BulkAssignmentResponse,
   GetStoreAssignmentsParams,
   GetUserAssignmentsParams,
+  ApplyAssignmentsPayload,
+  ApplyOp,
+  HeldAssignment,
 } from "@/types/assignment.types";
 
 // Helper to transform Laravel pagination to our frontend format
@@ -21,6 +24,50 @@ function transformPaginatedResponse<T>(response: LaravelPaginatedResponse<T>): P
       totalPages: response.data.last_page,
     },
   };
+}
+
+// One row of GET /user-role-store/user-assignments. POST /user-role-store/apply
+// answers with the same shape (the user's assignments after the change).
+interface ApiHeldRow {
+  id: number | string;
+  role_id: number | string;
+  store_id: number | string;
+  is_active?: boolean;
+}
+
+type ApiHeldList = { assignments?: ApiHeldRow[] } | ApiHeldRow[] | null | undefined;
+
+function mapHeldRows(list: ApiHeldList): HeldAssignment[] {
+  const rows = Array.isArray(list) ? list : list?.assignments ?? [];
+  return rows.map((row) => ({
+    id: String(row.id),
+    roleId: String(row.role_id),
+    storeId: String(row.store_id),
+    // A missing flag means active; only an explicit false is inactive.
+    isActive: row.is_active !== false,
+  }));
+}
+
+// The backend rejects unexpected fields per op: `metadata` only on assign,
+// `is_active` never on remove. Build each op exactly, ids as integers.
+function toWireOp(op: ApplyOp) {
+  const base = {
+    op: op.op,
+    role_id: Number(op.roleId),
+    store_id: Number(op.storeId),
+  };
+  switch (op.op) {
+    case "assign":
+      return {
+        ...base,
+        is_active: op.isActive ?? true,
+        ...(op.metadata !== undefined ? { metadata: op.metadata } : {}),
+      };
+    case "toggle":
+      return { ...base, is_active: op.isActive };
+    case "remove":
+      return base;
+  }
 }
 
 export const assignmentService = {
@@ -159,6 +206,37 @@ export const assignmentService = {
       })),
     });
     return data;
+  },
+
+  /**
+   * Apply several store-access changes (assign / toggle / remove) for ONE user
+   * in ONE request. The backend runs them in order in a single transaction:
+   * either every op is applied or none is (a bad op answers 422 with an
+   * `ops.N` error key and nothing changes). Resolves with the user's
+   * assignments after the change, inactive ones included.
+   */
+  applyOps: async (payload: ApplyAssignmentsPayload): Promise<HeldAssignment[]> => {
+    const { data } = await axiosClient.post<ApiResponse<ApiHeldList>>(
+      "/user-role-store/apply",
+      {
+        user_id: Number(payload.userId),
+        ops: payload.ops.map(toWireOp),
+      }
+    );
+    return mapHeldRows(data.data);
+  },
+
+  /**
+   * Which role the user holds at which store, INACTIVE rows included (each row
+   * says `isActive`). Use this, not GET /users/{id}, to decide between
+   * assign / toggle / remove for the apply endpoint.
+   */
+  getUserHolds: async (userId: string): Promise<HeldAssignment[]> => {
+    const { data } = await axiosClient.get<ApiResponse<ApiHeldList>>(
+      "/user-role-store/user-assignments",
+      { params: { user_id: userId } }
+    );
+    return mapHeldRows(data.data);
   },
 
   /**

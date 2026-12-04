@@ -15,11 +15,25 @@ export type ShiftType = "morning" | "evening" | "night" | "split" | "custom";
 /**
  * Whether a shift has reached Humanity yet.
  *
- * `pending` and `parked` shifts are REAL AND SAVED — never hide them or render
- * them as errors. They are simply not yet visible to staff in Humanity.
- * `parked` will not resolve on its own and needs a human.
+ * Nothing reaches Humanity until the week is published. `draft` is a shift
+ * saved here since the last publish (new, edited or removed). `pending` is
+ * published but held up by a busy Humanity and is retried on its own.
+ * `parked` is published but did not get there; publishing again retries it.
+ *
+ * All of these are REAL AND SAVED. Never hide them or render them as errors.
+ * They are simply not yet visible to staff in Humanity.
  */
-export type ShiftSyncStatus = "synced" | "pending" | "parked";
+export type ShiftSyncStatus = "draft" | "synced" | "pending" | "parked";
+
+/** What a publish would still send to Humanity for the week. */
+export interface UnpublishedChanges {
+  /** Drafts and failed shifts, removals included. */
+  changes: number;
+  /** Removed shifts, which the grid cannot show. */
+  removed: number;
+  /** Published shifts that did not reach Humanity. */
+  failed: number;
+}
 
 /**
  * Where a shift was last written. `humanity` / `reconciler` mean it was created
@@ -418,6 +432,17 @@ export interface ScheduleTemplate {
   totalHours: number;
 }
 
+/**
+ * A shift a store saved under its own name ("Morning 10:00–15:00"), offered as
+ * a quick pick when adding a shift. Times are 24h "HH:mm".
+ */
+export interface ShiftPreset {
+  id: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+}
+
 /** A template's shift is week-relative and carries no server-assigned identity. */
 export interface TemplateShift {
   employeeId: string;
@@ -441,6 +466,12 @@ export interface PublishedSchedule {
   totalHours: number;
   /** Frozen snapshot. Only present on the show endpoint. */
   shifts?: Shift[];
+  /**
+   * Only on the publish answer: the raw bulk operation pushing the week to
+   * Humanity, or null when Humanity already had every shift. Kept raw so the
+   * bulk-operation hook adapts and polls it like any other job.
+   */
+  push?: unknown;
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -661,7 +692,17 @@ export interface InsightDay {
 export type InsightSourceState = "ok" | "error";
 
 export interface SchedulingInsights {
-  window: { start: string; end: string };
+  /** Start dates of the weeks the history was averaged over, oldest first. */
+  weeks: string[];
+  /**
+   * Last year's matching week (the one on screen minus 364 days): each
+   * weekday's sales, null where that day has no history. Null overall when the
+   * sales service could not be asked. Independent of `weeks`.
+   */
+  lastYear: {
+    weekStart: string;
+    days: { weekday: number; date: string; sales: number | null }[];
+  } | null;
   /** One side can fail without taking the other down. */
   sources: { sales: InsightSourceState; staffing: InsightSourceState };
   /** First hour of a business day, for ordering hours. */

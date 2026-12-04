@@ -1119,6 +1119,10 @@
       "submitting": "Assigning...",
       "success": "Store assigned successfully.",
       "error": "Failed to assign store.",
+      "inactive": "Inactive",
+      "applyFailed": "Nothing was changed. {details}",
+      "forbidden": "You do not have permission to change store assignments.",
+      "retry": "Try Again",
       "loadUsersError": "Failed to load users.",
       "loadRolesError": "Failed to load roles.",
       "loadStoresError": "Failed to load stores.",
@@ -1159,6 +1163,10 @@
       "submitting": "Removing...",
       "success": "User assignment removed successfully.",
       "error": "Failed to remove user assignment.",
+      "inactive": "Inactive",
+      "applyFailed": "Nothing was changed. {details}",
+      "forbidden": "You do not have permission to change store assignments.",
+      "retry": "Try Again",
       "loadUsersError": "Failed to load users.",
       "loadRolesError": "Failed to load roles.",
       "loadStoresError": "Failed to load stores.",
@@ -1965,7 +1973,52 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "noStreams": "No active streams",
-    "participant": "Participant"
+    "participant": "Participant",
+    "stationLinks": {
+      "title": "Station links",
+      "hint": "Each station opens from its own secret link. The first device that opens the link becomes the station; any other device is refused.",
+      "refresh": "Refresh station links",
+      "retry": "Try again",
+      "loadError": "Couldn't load the station links.",
+      "actionError": "That didn't work. Try again.",
+      "empty": "This store has no stations yet.",
+      "status": {
+        "none": "No link",
+        "waiting": "Waiting for a device",
+        "bound": "Device set"
+      },
+      "boundSince": "Device set",
+      "lastSeen": "Last seen",
+      "never": "never",
+      "deviceLabel": "Device",
+      "device": {
+        "mobile": "phone or tablet",
+        "touch": "touch screen"
+      },
+      "rejected": "Another device tried this link {count, plural, one {# time} other {# times}}.",
+      "rejectedLast": "Last: {at}.",
+      "rejectedDevice": "It was: {device}.",
+      "create": "Create link",
+      "replace": "Replace link",
+      "allowNewDevice": "Allow a new device",
+      "linkFor": "Link for {name}",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "shownOnce": "Copy it now and open it on the station PC. It is shown only this once and is not saved anywhere.",
+      "cancel": "Cancel",
+      "confirm": {
+        "replace": {
+          "title": "Replace the link for {name}?",
+          "body": "The old link stops working right away and the station goes offline. The station PC must be set up again with the new link.",
+          "action": "Replace link"
+        },
+        "reset": {
+          "title": "Allow a new device for {name}?",
+          "body": "The link stays the same, but the device it is tied to is forgotten. The next device that opens the link becomes the station, so make sure it is the station PC.",
+          "action": "Allow a new device"
+        }
+      }
+    }
   },
   "screenMonitoring": {
     "title": "Screen Monitoring",
@@ -2020,7 +2073,17 @@
       "ofOpenSoFar": "Of open hours so far",
       "ofConnected": "Of connected",
       "partOf": "{part} of {whole}",
-      "noOpenHours": "No opening hours set"
+      "noOpenHours": "No opening hours set",
+      "reached": "Reached the store",
+      "delivered": "Delivered",
+      "blocked": "Blocked",
+      "ofPresent": "{part} of {whole} present",
+      "blockedNote": "{blocked} · {notVerified} not verified",
+      "heardInStore": "Heard in the store",
+      "heard": "Heard",
+      "unheard": "Unheard",
+      "ofTalking": "{part} of {whole} talking",
+      "noWitness": "No station report yet"
     },
     "glance": {
       "mostPresent": "{name} is the most present: a face on camera {share} of the time.",
@@ -2030,7 +2093,17 @@
       "topScreenAll": "Over all {stores} stores, {name} is watched the most: {duration} in the main tile, present {share} of open hours.",
       "neglected": "{count, plural, one {# screen was} other {# screens were}} never in the main tile (of {total}).",
       "cameraTrouble": "Cameras were on with no one in front, or covered, for {duration}.",
-      "deadMic": "Mics were open with no sound at all (muted or covered) for {duration}."
+      "deadMic": "Mics were open with no sound at all (muted or covered) for {duration}.",
+      "blocked": "{count, plural, one {# manager was} other {# managers were}} present but the store could not see them for {share}% or more of that time. Most: {name}, {duration} blocked.",
+      "unheard": "{count, plural, one {# manager} other {# managers}} talked without being heard in the store for {share}% or more of their talking time. Most: {name}, {duration} unheard.",
+      "stationsHidden": "{count, plural, one {# station had its page} other {# stations had their page}} hidden for most of the time online. Worst: {name} ({store}), hidden {share} of the time.",
+      "stationsSilent": "{count, plural, one {# station had its speaker} other {# stations had their speaker}} silent for most of the time online. Worst: {name} ({store}), silent {share} of the time.",
+      "linksTried": "Another device tried {count, plural, one {# station's link} other {the links of # stations}} ({attempts, plural, one {# attempt} other {# attempts}}). Latest: {name} ({store}).",
+      "staticFace": "{count, plural, one {# manager} other {# managers}} showed a face that did not move at all for 3 minutes or more ({duration}): it may be a photo.",
+      "virtualCam": "{count, plural, one {# manager} other {# managers}} used a camera that looks like a virtual camera ({duration}).",
+      "unverified": "Cameras could not be checked for a face for {duration}. That time is not counted as present.",
+      "cameraMissing": "{count, plural, one {# station had its camera} other {# stations had their camera}} unplugged. Longest: {name} ({store}), {duration}.",
+      "micMissing": "{count, plural, one {# station had its microphone} other {# stations had their microphone}} unplugged or dead. Longest: {name} ({store}), {duration}."
     },
     "sections": {
       "daily": "Presence by day",
@@ -2057,12 +2130,17 @@
       "screensHint": "{watched} of {total} screens were in the main tile at least once.",
       "screensAllHint": "Each screen added up over every store that has it; open hours are those stores' together. {watched} of {total} screens were in the main tile at least once. Click a screen to see it store by store.",
       "dayTimeline": "Day timeline",
-      "figures": "Figures"
+      "figures": "Figures",
+      "reached": "Reached the store",
+      "flags": "Flags",
+      "witness": "Stations: shown and heard",
+      "witnessHint": "What each station reported about itself. {reporting} of {total} reported in this range; {bound} of {total} have a device set."
     },
     "units": {
       "managers": "managers",
       "screens": "screens",
-      "hours": "hours"
+      "hours": "hours",
+      "stations": "stations"
     },
     "columns": {
       "manager": "Manager",
@@ -2102,7 +2180,25 @@
       "ofStores": "{watched} of {total}",
       "storeRange": "Present % by store",
       "rangeValue": "{low} ({lowStore}) to {high} ({highStore})",
-      "rangeSame": "{share} in every store"
+      "rangeSame": "{share} in every store",
+      "delivered": "Delivered",
+      "blocked": "Blocked",
+      "heard": "Heard",
+      "unheard": "Unheard",
+      "flags": "Flags",
+      "presentNotVerified": "Present, not verified",
+      "talkingNotVerified": "Talking, not verified",
+      "device": "Device",
+      "rejected": "Other devices tried",
+      "stationOnline": "Station online",
+      "shownShare": "Shown % of online",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "stationHeard": "Speaker heard",
+      "stationSilent": "Speaker silent",
+      "stationCovered": "Station cam covered",
+      "cameraMissing": "Camera unplugged",
+      "micMissing": "Microphone unplugged or dead"
     },
     "screenView": {
       "label": "Screens",
@@ -2123,7 +2219,8 @@
       "silent": "Silent",
       "deadMic": "Dead mic",
       "micOff": "Mic off",
-      "notConnected": "Not connected"
+      "notConnected": "Not connected",
+      "unverified": "Not verified"
     },
     "charts": {
       "basis": "Charts show shares",
@@ -2156,7 +2253,8 @@
       "main": "Main screen",
       "camera": "Camera",
       "mic": "Mic",
-      "talkAll": "Talk to All"
+      "talkAll": "Talk to All",
+      "flags": "Flags"
     },
     "states": {
       "page": "Screen Project",
@@ -2167,18 +2265,22 @@
       "covered": "Camera covered",
       "open": "Mic open",
       "dead": "Mic dead",
-      "talkAll": "Talk to All"
+      "talkAll": "Talk to All",
+      "unverified": "Camera not verified",
+      "tabHidden": "Tab hidden",
+      "virtualCam": "Virtual camera",
+      "staticFace": "Face not moving"
     },
     "how": {
       "title": "How each number is calculated",
-      "subtitle": "What counts as present, away, talking or a dead mic — and when the data is saved.",
+      "subtitle": "What counts as present, away, talking or a dead mic, what the store's station confirms, and when the data is saved.",
       "connected": {
         "term": "Connected",
         "how": "Time with at least one station open in Screen Project (the page or the mini-player). Several stations open at once count once."
       },
       "present": {
         "term": "Present",
-        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device."
+        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device. If the face check cannot run, the time is \"not verified\", never present. Time the station being watched reported its page was not on its screen (Blocked) is taken off: the manager was there, but the store could not see them. Time no station reported on still counts."
       },
       "noFace": {
         "term": "No face",
@@ -2194,7 +2296,7 @@
       },
       "away": {
         "term": "Away",
-        "how": "Connected but not present: the camera is off, covered, or shows no face."
+        "how": "Connected but not present: the camera is off, covered, shows no face, or could not be verified."
       },
       "micOpen": {
         "term": "Mic open",
@@ -2202,7 +2304,7 @@
       },
       "talking": {
         "term": "Talking",
-        "how": "LiveKit's speech detection on the manager's mic: the exact moments speech starts and stops are recorded and added up."
+        "how": "LiveKit's speech detection on the manager's mic: the exact moments speech starts and stops are recorded and added up. Talking while the station's sound check found its speaker silent (Unheard) is taken off: nobody in the store could hear it."
       },
       "silent": {
         "term": "Silent",
@@ -2239,6 +2341,86 @@
       "saving": {
         "term": "When data is saved",
         "how": "Every change is recorded with the exact time it began, kept safely in the browser, and sent every 5 minutes, right after a station disconnects, and when the page closes. If the browser crashes, the next visit sends what was left."
+      },
+      "unverified": {
+        "term": "Camera not verified",
+        "how": "The camera is on and not covered, but the face check could not run: it failed to load (it is tried again every 60 seconds), was still loading after 20 seconds, or gave no answer for more than 20 seconds. Never counted as present."
+      },
+      "delivered": {
+        "term": "Delivered",
+        "how": "Present time during which the station being watched reported that its page was really on its screen: the tab visible, the window in front, and covering at least 90% of the screen."
+      },
+      "blocked": {
+        "term": "Blocked",
+        "how": "Time with a face on camera, not counted as Present (here, in the exports and on the store dashboards), during which the station being watched reported its page hidden: covered by another window, minimised, not full screen, or its monitor unplugged. The manager was there, but the store could not see them."
+      },
+      "heard": {
+        "term": "Heard",
+        "how": "Talking time during which the station's own sound check found its speaker audible."
+      },
+      "unheard": {
+        "term": "Unheard",
+        "how": "Talking time, not counted as Talking, during which the station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+      },
+      "notVerified": {
+        "term": "Not verified",
+        "how": "Present or talking time with no report from the station either way (a station not yet on its new link, a station offline, or days before 2 Dec 2026). It is in neither Delivered nor Blocked, neither Heard nor Unheard."
+      },
+      "tabHidden": {
+        "term": "Tab hidden while present",
+        "how": "Counted as present while the Screen Project browser tab was hidden: another tab in front, or the window minimised. The camera saw a face, but the screens were not on the manager's display."
+      },
+      "virtualCam": {
+        "term": "Virtual camera",
+        "how": "Camera on while its device name looks like virtual-camera software (OBS, ManyCam, Snap Camera, XSplit, DroidCam, Iriun, EpocCam, NDI, vMix, mmhmm, Camo, or any name with \"virtual\"). A flag to look into; it changes no other number."
+      },
+      "staticFace": {
+        "term": "Face not moving",
+        "how": "A face is detected, but for 3 minutes its position moved less than 0.4% of the picture's width and its size changed less than 0.4%: a photo, not a person. Counted from the start of those 3 minutes until the face moves. A flag only: the time still counts as present."
+      },
+      "stationOnline": {
+        "term": "Station online",
+        "how": "The station page was open and connected to its room, as the station itself reported."
+      },
+      "stationShown": {
+        "term": "Shown",
+        "how": "The station page was really on the station's screen: the tab visible, the window in front, and covering at least 90% of the screen."
+      },
+      "stationHidden": {
+        "term": "Hidden",
+        "how": "The station was online but its page was not on its screen: covered by another window, minimised, not full screen, or the monitor unplugged or swapped."
+      },
+      "stationHeard": {
+        "term": "Speaker heard",
+        "how": "The station's sound check found its speaker audible. Time when it could not check is in neither Heard nor Silent."
+      },
+      "stationSilent": {
+        "term": "Speaker silent",
+        "how": "The station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+      },
+      "stationCovered": {
+        "term": "Station camera covered",
+        "how": "The station's own camera picture was very dark (average brightness below 20 of 255) or flat (contrast below 3), the same test as for a manager's camera."
+      },
+      "deviceBound": {
+        "term": "Device set",
+        "how": "A station opens from its own secret link, tied to the first device that opened it. Any other device that opens the link is refused. HQ sets this up under Screens, Stations."
+      },
+      "rejectedJoins": {
+        "term": "Other devices tried",
+        "how": "How many times a different device (for example a phone) opened a station's link and was refused, and when it last happened."
+      },
+      "stationCameraMissing": {
+        "term": "Camera unplugged",
+        "how": "The station was online but had no camera: unplugged or removed."
+      },
+      "stationMicMissing": {
+        "term": "Microphone unplugged or dead",
+        "how": "The station was online but had no working microphone: unplugged, removed, or giving no signal at all."
+      },
+      "stationUnchecked": {
+        "term": "Not checked",
+        "how": "The station was online but its page check or its speaker check gave no answer. That time is in neither Shown nor Hidden, neither Heard nor Silent."
       }
     },
     "debug": {
@@ -2266,7 +2448,8 @@
       "cameraStates": {
         "visible": "Present",
         "no_face": "No face",
-        "covered": "Covered"
+        "covered": "Covered",
+        "unverified": "Not verified"
       },
       "micStates": {
         "open": "Open",
@@ -2281,7 +2464,7 @@
         "ready": "ready",
         "unavailable": "unavailable"
       },
-      "detectorRule": "without it, an uncovered camera counts as present",
+      "detectorRule": "without it, an uncovered camera is not verified",
       "coveredIfBelow": "covered below {value}",
       "faceIfAtLeast": "face at {value}% or more",
       "pending": "Changing to “{state}”: {streak} of {samples} checks",
@@ -2327,20 +2510,37 @@
         "main": "Main tile",
         "camera": "Camera",
         "mic": "Mic",
-        "talk_all": "Talk to All"
+        "talk_all": "Talk to All",
+        "tab": "Tab",
+        "device": "Camera device",
+        "liveness": "Face movement"
       },
       "segStates": {
         "visible": "present",
         "no_face": "no face",
         "covered": "covered",
         "open": "open",
-        "dead": "dead"
+        "dead": "dead",
+        "unverified": "not verified",
+        "hidden": "hidden",
+        "virtual": "virtual",
+        "static": "not moving"
       },
       "talkS": "talking {s}s",
       "now": "now",
       "statusSaved": "saved",
       "statusOpen": "open",
-      "statusWaiting": "waiting"
+      "statusWaiting": "waiting",
+      "tabHidden": "Tab hidden",
+      "cantTellFor": "No verdict for",
+      "unverifiedAfter": "not verified after {seconds}s",
+      "cameraName": "Camera device",
+      "virtualYes": "looks like a virtual camera",
+      "virtualNo": "not a known virtual camera",
+      "faceMoved": "Face moved · resized",
+      "staticIfBelow": "not moving below {value}",
+      "stillFor": "Face still for",
+      "staticAfter": "flagged at {seconds}s"
     },
     "mine": {
       "chipLabel": "Today",
@@ -2353,13 +2553,15 @@
         "no_face": "Not counted: no face in front of the camera",
         "covered": "Not counted: your camera is covered",
         "off": "Not counted: your camera is off",
-        "notConnected": "Not connected to a station: nothing is counted"
+        "notConnected": "Not connected to a station: nothing is counted",
+        "unverified": "Not counted: your camera can't be checked for a face. Reload the page"
       },
       "nowShort": {
         "visible": "Present",
         "no_face": "No face",
         "covered": "Covered",
-        "off": "Camera off"
+        "off": "Camera off",
+        "unverified": "Not verified"
       },
       "nowMic": {
         "talking": "Talking",
@@ -2380,7 +2582,26 @@
       "savedNotYet": "Not saved yet",
       "nextSave": "next save in {in}",
       "savedFailed": "Today's saved time couldn't be loaded, so this shows this visit only.",
-      "sameAsReport": "Counted the same way as the monitoring report."
+      "sameAsReport": "Counted the same way as the monitoring report.",
+      "unverified": "Not verified"
+    },
+    "ofPresent": "{share} of present",
+    "ofTalking": "{share} of talking",
+    "noStationReport": "no station report",
+    "flags": {
+      "unverified": "Camera not verified",
+      "tabHidden": "Tab hidden while present",
+      "virtualCam": "Virtual camera",
+      "staticFace": "Face not moving",
+      "none": "Nothing flagged in this range."
+    },
+    "witness": {
+      "bound": "Set {at}",
+      "notBound": "No device",
+      "noReport": "No report",
+      "rejected": "{count, plural, one {# try} other {# tries}}",
+      "rejectedTitle": "Another device tried this station's link and was refused.",
+      "unchecked": "{duration} not checked"
     }
   },
   "cleaningChart": {
@@ -3687,7 +3908,9 @@
       "next": "Next",
       "pickDate": "Pick a date",
       "prevMonth": "Previous month",
-      "nextMonth": "Next month"
+      "nextMonth": "Next month",
+      "showSchedule": "Show schedule",
+      "hideSchedule": "Hide schedule"
     },
     "tabs": {
       "label": "Event type",
@@ -3708,7 +3931,8 @@
       "title": "Event types",
       "showAll": "Show all",
       "hideAll": "Hide all",
-      "only": "Only"
+      "only": "Only",
+      "showCancelled": "Show cancelled"
     },
     "categories": {
       "birthday": "Birthdays",
@@ -3751,16 +3975,46 @@
       "listLabel": "Events in this group",
       "expand": "Show all all-day events",
       "collapse": "Show fewer all-day events",
-      "backToList": "Back to list"
+      "backToList": "Back to list",
+      "showStores": "Show stores",
+      "hideStores": "Hide stores",
+      "doneCount": "{n} done"
     },
     "eventCount": "{n, plural, =0 {No events} one {1 event} other {# events}}",
-    "noEvents": "No events",
-    "noEventsHint": "Nothing is scheduled for this day, or it is hidden by a filter.",
-    "emptyRange": "Nothing scheduled",
-    "emptyRangeHint": "No events in this range match your filters. Try another date or show more event types.",
+    "empty": {
+      "dayTitle": "Nothing on this day",
+      "dayHint": "Nothing is planned, or a filter hides it.",
+      "clearDay": "A clear day",
+      "clearDayHint": "Nothing is planned for {date}.",
+      "clearWeek": "A clear week",
+      "clearWeekHint": "Nothing is planned for Week {week}, {range}.",
+      "quietMonth": "A quiet month",
+      "quietMonthHint": "Nothing is planned in {month}.",
+      "hidden": "{n, plural, one {# event is hidden} other {# events are hidden}}",
+      "hiddenHint": "Your event-type filters hide everything in this range.",
+      "noMatches": "No matches for “{q}”",
+      "noMatchesHint": "Nothing in this range matches. Try another word.",
+      "showAll": "Show all types",
+      "clearSearch": "Clear search",
+      "seeWeek": "See the week",
+      "seeMonth": "See the month",
+      "tip": "Tip: press <kbd>N</kbd> to add an event."
+    },
     "schedule": "Schedule",
-    "agenda": {
-      "label": "Day details"
+    "rail": {
+      "label": "Mini calendar",
+      "show": "Show mini calendar",
+      "hide": "Hide mini calendar",
+      "period": "Period {period}",
+      "fiscalYear": "FY {year}",
+      "weekOf": "Week {n} of {total} in this period",
+      "goWeek": "Go to week {week}"
+    },
+    "fiscal": {
+      "weekShort": "W{week}",
+      "periodShort": "P{period}",
+      "badge": "Week {week} · P{period}",
+      "label": "Week {week} · Period {period}, week {weekInPeriod}"
     },
     "signs": {
       "reminder": "Reminder set",
@@ -3784,9 +4038,28 @@
     },
     "pop": {
       "openDay": "Open day",
+      "close": "Close",
+      "filterDay": "Filter this day",
       "turns": "Turns {n}",
       "years": "{n, plural, one {1 year with the team} other {# years with the team}}",
-      "days": "{n} days"
+      "days": "{n} days",
+      "needsAttention": "Needs attention",
+      "showing": "showing {n}",
+      "openDayView": "Open day view",
+      "nothingHere": "Nothing on this day matches.",
+      "showEverything": "Show everything",
+      "viewLabel": "Show",
+      "allTypes": "All types",
+      "sections": {
+        "attention": "Needs attention",
+        "events": "Events",
+        "routine": "Routine & done"
+      },
+      "sectionHints": {
+        "attention": "Overdue or missed. Look at these first.",
+        "events": "Planned for this day",
+        "routine": "Daily summaries and finished items"
+      }
     },
     "shortcuts": "Shortcuts: D, W, M, Y switch views. T jumps to today. Arrow keys page. / searches. N adds an event.",
     "topbar": {
@@ -3886,7 +4159,12 @@
       "onlyYou": "Only you",
       "private": "Private",
       "privateOnlyYou": "Private · only you",
-      "public": "Sent to every store"
+      "public": "Sent to every store",
+      "assignedToYou": "Assigned to you",
+      "forPerson": "For {name}",
+      "forPeople": "For {names}",
+      "forChosenPeople": "For chosen store managers",
+      "fromPerson": "From {name}"
     },
     "stores": {
       "title": "Stores",
@@ -3934,7 +4212,6 @@
       "fields": {
         "stores": "Stores",
         "category": "Type",
-        "categoryPlaceholder": "e.g. Inspection",
         "priority": "Priority",
         "date": "Date",
         "time": "Time",
@@ -3945,7 +4222,21 @@
         "requiresReview": "I approve it first",
         "requiresReviewHint": "Off: it counts as done as soon as the store submits it.",
         "remindIn": "Remind me",
-        "scope": "Who sees it"
+        "scope": "Who sees it",
+        "people": "Store managers",
+        "requiresReviewHintPeople": "Off: it counts as done as soon as the person submits it.",
+        "peopleStores": "Stores",
+        "typeNone": "No type",
+        "typesLoading": "Loading types…",
+        "typesFailed": "Couldn't load the types.",
+        "typesRetry": "Retry",
+        "typeGone": "That type is no longer in the list. Pick another, or none.",
+        "typesStandard": "Standard types",
+        "typesStandardMissing": "Standard types · {n} not set up yet",
+        "typesCustom": "Custom types",
+        "typesSearch": "Search types",
+        "typesNoMatch": "No type matches “{q}”",
+        "typesManage": "Manage types"
       },
       "priorities": {
         "low": "Low",
@@ -3972,7 +4263,10 @@
         "endTime": "The end must be after the start.",
         "taskPast": "A task can't be due in the past.",
         "remindPast": "Pick a time in the future.",
-        "remindFar": "Reminders can be at most a year ahead."
+        "remindFar": "Reminders can be at most a year ahead.",
+        "people": "Pick at least one store manager.",
+        "peopleMax": "Pick at most {n} people.",
+        "peopleStores": "Pick a store first, then its store managers."
       },
       "created": {
         "event": "Event created",
@@ -3986,8 +4280,9 @@
         "invalid": "Check the form and try again.",
         "network": "Couldn't reach the server. Try again.",
         "other": "Couldn't save. Try again.",
-        "forbiddenScope": "You need the calendar administrator permission to add something for all stores or only for yourself.",
-        "serverSaid": "Server says: {message}"
+        "forbiddenScope": "You need the calendar administrator permission to add something for all stores, only for yourself or for chosen people.",
+        "serverSaid": "Server says: {message}",
+        "forbiddenTask": "You don't have permission to create tasks."
       },
       "submit": {
         "event": "Create event",
@@ -3997,11 +4292,13 @@
       "scope": {
         "custom": "Chosen stores",
         "public": "All stores",
-        "private": "Only me"
+        "private": "Only me",
+        "people": "Chosen people"
       },
       "scopeHint": {
         "public": "Goes to every store open today. Stores opened later won't get it.",
-        "private": "Only you will see it, with no store. No proof or approval."
+        "private": "Only you will see it, with no store. No proof or approval.",
+        "people": "Only the store managers you pick see it, each in their own calendar."
       }
     },
     "actions": {
@@ -4063,12 +4360,15 @@
         "forbidden": "You're not allowed to do this.",
         "forbiddenReview": "Only the person who created this task can approve or return it.",
         "forbiddenCancel": "Only the person who created this can cancel it.",
-        "notFound": "This no longer exists.",
+        "notFound": "Not found. It may have been removed, or it isn't yours to open.",
         "invalid": "Check the details and try again.",
         "network": "Couldn't reach the server. Try again.",
         "other": "Something went wrong. Try again."
       },
-      "reminderSetFor": "Reminder set for {when}"
+      "reminderSetFor": "Reminder set for {when}",
+      "cancelAskPerson": "Cancel it for {name} only, or for everyone it was given to?",
+      "cancelThisPerson": "Only {name}",
+      "cancelAllPeople": "Everyone"
     },
     "reminderLabel": "Reminder",
     "year": {
@@ -4077,12 +4377,101 @@
       "moreStores": "{n, plural, one {+# more store} other {+# more stores}}",
       "note": "Filters and search apply in Day, Week and Month.",
       "overdueCount": "{n} overdue or missed",
+      "fromDay": "left from {date}",
+      "leftFrom": "{n} overdue or missed, left from {date}",
       "legend": {
-        "title": "Shaded by overdue or missed work, compared with the rest of the year",
+        "title": "Shaded by what the day before left overdue or missed, compared with the rest of the year",
         "none": "Nothing overdue or missed this year",
         "less": "Less",
         "more": "More"
       }
+    },
+    "people": {
+      "title": "Store managers",
+      "search": "Search by name",
+      "searchLabel": "Search store managers",
+      "pickSome": "Pick store managers",
+      "count": "{n, plural, one {# person} other {# people}}",
+      "selectedOf": "{n} of {max} picked",
+      "loading": "Loading store managers",
+      "none": "No store managers match your search.",
+      "retry": "Try again",
+      "allStores": "All stores",
+      "moreStores": "+{n}",
+      "max": "That is the most one item can go to ({n}).",
+      "pickedLabel": "Picked store managers",
+      "remove": "Remove {name}",
+      "errors": {
+        "notFound": "This server does not list store managers yet.",
+        "forbidden": "You cannot see the list of store managers.",
+        "other": "Could not load the store managers."
+      },
+      "pickStoreFirst": "Pick a store first",
+      "inStores": "{n, plural, =0 {No store managers} one {# store manager} other {# store managers}} in {stores, plural, one {# store} other {# stores}}",
+      "selectAll": "Select all",
+      "clearAll": "Clear all",
+      "sharedHeading": "Also on other stores",
+      "alsoStores": "{n, plural, one {+# other store} other {+# other stores}}",
+      "partial": "Some store managers could not be loaded.",
+      "removeAll": "Remove all",
+      "noManagers": "No store manager at the stores picked.",
+      "apply": "Apply"
+    },
+    "types": {
+      "title": "Event types",
+      "description": "The list people pick from when they add an event or task. Only a super admin can change it.",
+      "addPlaceholder": "New type, e.g. Inspection",
+      "addLabel": "New type name",
+      "add": "Add",
+      "button": "Types",
+      "loading": "Loading types…",
+      "retry": "Try again",
+      "empty": "Type a name above and press Add. It then shows in the type list next to the standard ones.",
+      "rename": "Rename",
+      "renameLabel": "Rename {name}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteLabel": "Delete {name}",
+      "deleteHint": "It leaves the list. Events that used it keep showing its name.",
+      "done": "Done",
+      "count": "{n, plural, one {# custom type} other {# custom types}}",
+      "added": "Added “{name}”",
+      "renamed": "Renamed to “{name}”",
+      "deleted": "Deleted “{name}”",
+      "errors": {
+        "required": "Type a name.",
+        "tooLong": "At most {n} characters.",
+        "duplicate": "There is already a type with that name.",
+        "forbidden": "Only a super admin can change the types.",
+        "notFound": "That type no longer exists.",
+        "network": "Couldn't reach the server. Try again.",
+        "auth": "Your session expired. Sign in again.",
+        "other": "Couldn't save. Try again.",
+        "notLive": "This server does not have the type list yet.",
+        "loadFailed": "Couldn't load the types."
+      },
+      "standardTitle": "Standard types",
+      "standardHint": "They come with the calendar and can't be renamed or deleted.",
+      "notOnServer": "Not on the server yet",
+      "missingNotice": "{n, plural, one {# standard type isn't} other {# standard types aren't}} on the server yet, so nobody can pick {n, plural, one {it} other {them}}.",
+      "seed": "Add the standard types",
+      "seeded": "{n, plural, one {Added # standard type} other {Added # standard types}}",
+      "addHint": "Up to {n} characters. Each name can only be used once.",
+      "searchLabel": "Search custom types",
+      "searchPlaceholder": "Search",
+      "noMatch": "No type matches “{q}”.",
+      "clearSearch": "Clear search",
+      "emptyTitle": "No custom types yet",
+      "show": "Show",
+      "hide": "Hide",
+      "shownOf": "{shown} of {n}",
+      "deleteAgain": "Click again to delete",
+      "deleteAgainLabel": "Click again to delete {name}",
+      "deleteTitle": "Double-click to delete",
+      "undo": "Undo",
+      "restored": "Restored “{name}”",
+      "customTypes": "Custom types"
     }
   },
   "bottomNav": {
@@ -8210,5 +8599,685 @@
         "recipientsRequired": "Choose at least one recipient."
       }
     }
+  },
+  "announcements": {
+    "errors": {
+      "validation": "Please check the highlighted fields.",
+      "auth": "Your session expired, or your account isn't set up in Notifications yet.",
+      "forbidden": "You don't have permission to do that.",
+      "notFound": "That item no longer exists.",
+      "rateLimited": "Too many requests. Please wait a moment and try again.",
+      "rateLimitedIn": "Try again in {seconds}s",
+      "network": "Can't reach the server. Check your connection and try again.",
+      "timeout": "The request took too long. Please try again.",
+      "server": "Something went wrong on the server. Please try again.",
+      "uploadExpired": "This upload expired on the server. Please upload the file again.",
+      "tooLarge": "That file is too large for the server to accept.",
+      "cancelled": "Cancelled.",
+      "unknown": "Something went wrong. Please try again.",
+      "unsupportedType": "Use a JPG, PNG, WebP or GIF image, or an MP4, MOV or WebM video.",
+      "imageTooLarge": "Images and GIFs can be up to {size}.",
+      "emptyFile": "That file is empty."
+    },
+    "warnings": {
+      "videoMetadataUnavailable": "Your browser couldn't read this video's size and length (some formats, like HEVC .mov files, can't be read here). You can still upload it."
+    },
+    "types": {
+      "general": "General",
+      "maintenance": "Maintenance",
+      "urgent": "Urgent"
+    },
+    "status": {
+      "live": "Live",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "inactive": "Inactive"
+    },
+    "window": {
+      "noStart": "Starts now",
+      "noEnd": "No end date"
+    },
+    "colors": {
+      "presets": {
+        "sunset": "Sunset",
+        "ocean": "Ocean",
+        "mint": "Mint",
+        "berry": "Berry",
+        "gold": "Gold",
+        "aurora": "Aurora",
+        "meadow": "Meadow",
+        "red": "Red",
+        "blue": "Blue",
+        "green": "Green",
+        "amber": "Amber",
+        "violet": "Violet"
+      }
+    },
+    "shared": {
+      "retry": "Try again",
+      "retryIn": "Try again in {seconds}s",
+      "dismiss": "Dismiss",
+      "fields": {
+        "title": "Title",
+        "body": "Message",
+        "type": "Type",
+        "version": "Version",
+        "is_active": "Active",
+        "is_pinned": "Pinned",
+        "starts_at": "Start date",
+        "ends_at": "End date",
+        "media": "Media",
+        "media_path": "Media",
+        "media_type": "Media type",
+        "media_width": "Media width",
+        "media_height": "Media height",
+        "media_duration_seconds": "Media length",
+        "color_start": "Start color",
+        "color_end": "End color",
+        "chunk": "Video chunk",
+        "total_chunks": "Chunk count",
+        "total_size": "File size",
+        "original_filename": "File name",
+        "upload_uuid": "Upload",
+        "announcement_ids": "Announcements",
+        "per_page": "Page size",
+        "page": "Page",
+        "q": "Search"
+      }
+    },
+    "display": {
+      "close": "Close",
+      "gif": "GIF",
+      "video": "Video",
+      "viewFullSize": "View full size",
+      "imageAlt": "Announcement image",
+      "mediaBroken": "This media couldn't be loaded.",
+      "mediaRetry": "Try again",
+      "readMore": "Read more",
+      "readLess": "Show less",
+      "like": "Like",
+      "unlike": "Unlike",
+      "comments": "Comments",
+      "markAsRead": "Mark as read",
+      "seen": "Seen"
+    },
+    "comments": {
+      "title": "Comments",
+      "unknownUser": "Someone",
+      "you": "You",
+      "attachmentAlt": "Attachment from {name}",
+      "deleteConfirm": "Delete this comment?",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "loadError": "Couldn't load the comments",
+      "empty": "No comments yet",
+      "emptyHint": "Be the first to say something.",
+      "viewMore": "{count, plural, one {View # more comment} other {View # more comments}}",
+      "placeholder": "Write a comment…",
+      "uploadProgress": "{percent}% · {loaded} of {total}",
+      "cancelUpload": "Cancel upload",
+      "uploading": "Uploading",
+      "videoNotAllowed": "Comments can't include video.",
+      "attachmentPreview": "Attachment preview",
+      "removeAttachment": "Remove attachment",
+      "emojiAndGifs": "Emoji and GIFs",
+      "attachImage": "Attach an image",
+      "sending": "Sending…",
+      "send": "Send comment",
+      "tooLong": "This comment is longer than the {max} characters allowed.",
+      "turnedOff": "Comments are turned off for this post.",
+      "focusMissing": "The comment you were mentioned in is no longer here."
+    },
+    "pickers": {
+      "panelTitle": "Emoji and GIFs",
+      "panelDescription": "Pick an emoji or a GIF.",
+      "tabs": {
+        "emoji": "Emoji",
+        "gif": "GIF"
+      },
+      "emoji": {
+        "search": "Search emoji",
+        "skinTone": "Skin tone",
+        "loading": "Loading emoji…",
+        "empty": "No emoji found for “{query}”",
+        "loadFailed": "Couldn't load the emoji",
+        "loadFailedHint": "Check your connection and try again.",
+        "retry": "Try again"
+      },
+      "gif": {
+        "search": "Search GIFs",
+        "clear": "Clear search",
+        "resultsFor": "Results for “{query}”",
+        "trending": "Trending",
+        "loadFailed": "Couldn't load GIFs",
+        "noResults": "No GIFs found for “{query}”",
+        "noTrending": "No GIFs right now.",
+        "select": "Use GIF {n}",
+        "loadingMore": "Loading more…",
+        "poweredBy": "Powered by GIPHY"
+      },
+      "color": {
+        "label": "Accent color",
+        "presets": "Presets",
+        "clear": "Clear",
+        "custom": "Custom",
+        "mode": "Color type",
+        "solid": "Solid",
+        "gradient": "Gradient",
+        "startColor": "Start color",
+        "endColor": "End color",
+        "hex": "{label} hex code",
+        "pickStartFirst": "Choose the start color first.",
+        "preview": "Preview",
+        "previewTitle": "Your announcement",
+        "contrastLow": "The {color} will be hard to see on the card (contrast {ratio}:1). Try a stronger color.",
+        "contrastVeryLow": "The {color} is almost invisible on the card (contrast {ratio}:1). Pick a different color."
+      }
+    },
+    "editor": {
+      "placeholder": "Write your announcement…",
+      "ariaLabel": "Announcement text",
+      "toolbar": "Formatting tools",
+      "undo": "Undo",
+      "redo": "Redo",
+      "paragraph": "Paragraph",
+      "heading2": "Heading",
+      "heading3": "Subheading",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strikethrough",
+      "code": "Code",
+      "textColor": "Text color",
+      "colors": {
+        "default": "Default",
+        "red": "Red",
+        "orange": "Orange",
+        "green": "Green",
+        "blue": "Blue",
+        "gray": "Gray"
+      },
+      "highlight": "Highlight",
+      "alignLeft": "Align left",
+      "alignCenter": "Center",
+      "alignRight": "Align right",
+      "bulletList": "Bulleted list",
+      "orderedList": "Numbered list",
+      "quote": "Quote",
+      "rule": "Divider line",
+      "link": {
+        "title": "Link",
+        "open": "Open link",
+        "edit": "Edit link",
+        "remove": "Remove link",
+        "url": "Link address",
+        "placeholder": "example.com",
+        "invalid": "Enter a web address or an e-mail address. Links can start with http, https, mailto or tel.",
+        "apply": "Apply"
+      },
+      "emoji": "Emoji",
+      "clearFormatting": "Clear formatting",
+      "linkHint": "Select text, then use the link button to add a link.",
+      "characters": "{count, plural, one {# character} other {# characters}}",
+      "charactersOf": "{count} / {max} characters"
+    },
+    "mediaField": {
+      "progress": "{percent}% · {loaded} of {total}",
+      "speed": "{speed}/s",
+      "cancelling": "Cancelling…",
+      "cancel": "Cancel",
+      "uploading": "Uploading",
+      "uploadFailed": "Couldn't upload this file",
+      "replace": "Replace",
+      "chooseGif": "Choose GIF",
+      "remove": "Remove",
+      "kinds": {
+        "image": "Image",
+        "gif": "GIF",
+        "video": "Video"
+      },
+      "dropAria": "Add an image, GIF or video",
+      "dropHere": "Drop to upload",
+      "dropTitle": "Drag an image or video here, or click to browse",
+      "hint": "JPG, PNG, WebP or GIF up to {size} · MP4, MOV or WebM",
+      "gifHint": "or pick one from GIPHY"
+    },
+    "post": {
+      "pinned": "Pinned",
+      "unread": "Unread",
+      "window": "Visible",
+      "collapse": "Show less",
+      "expand": "Open “{title}”",
+      "someone": "Someone",
+      "sentGif": "sent a GIF",
+      "sentImage": "sent a picture",
+      "openComments": "Open the comments",
+      "moreComments": "+{count} more",
+      "voteFirst": "Vote in the poll first"
+    },
+    "popup": {
+      "gotIt": "Got it",
+      "close": "Close",
+      "previewBadge": "Preview",
+      "position": "Announcement {current} of {total}",
+      "description": "New announcement. Choose Got it to continue.",
+      "previewDescription": "A preview of how this announcement looks to people when they open the dashboard.",
+      "lock": {
+        "vote": "Vote in the poll to continue",
+        "scroll": "Scroll to the end to continue",
+        "wait": "You can continue in {seconds}s",
+        "waitSr": "You can continue in a few seconds",
+        "ready": "You can continue now"
+      }
+    },
+    "admin": {
+      "noMedia": "No media",
+      "accentGradient": "Gradient accent color",
+      "accentSolid": "Solid accent color",
+      "pinned": "Pinned",
+      "likes": "{count, plural, one {# like} other {# likes}}",
+      "preview": "Preview",
+      "edit": "Edit",
+      "delete": "Delete",
+      "tabs": {
+        "all": "All"
+      },
+      "statusTabs": "Filter by status",
+      "searchPlaceholder": "Search by title…",
+      "searchLabel": "Search announcements",
+      "clearSearch": "Clear search",
+      "countsNote": "Counts and filters cover the {loaded} of {total} announcements loaded so far.",
+      "loadError": "Couldn't load the announcements",
+      "loading": "Loading announcements",
+      "emptyTitle": "No announcements yet",
+      "emptyHint": "Create the first one to show it to everyone.",
+      "create": "Create announcement",
+      "noMatchTitle": "No announcements match",
+      "noMatchHint": "Try another search or status.",
+      "clearFilters": "Clear filters",
+      "listLabel": "Announcements",
+      "loadMoreError": "Couldn't load more announcements",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "deleteDialog": {
+        "title": "Delete announcement?",
+        "description": "“{title}” will be permanently removed, along with the media uploaded for it. This can't be undone.",
+        "failed": "Couldn't delete the announcement",
+        "cancel": "Cancel",
+        "confirm": "Delete",
+        "deleting": "Deleting…",
+        "success": "Announcement deleted."
+      },
+      "views": "{count, plural, one {Seen by # person} other {Seen by # people}}",
+      "comments": "{count, plural, one {# comment} other {# comments}}",
+      "poll": "Poll",
+      "pollVotes": "{count, plural, one {Poll · # vote} other {Poll · # votes}}",
+      "report": "Report"
+    },
+    "page": {
+      "title": "Announcements",
+      "description": "Stay up to date with the latest news and updates.",
+      "views": {
+        "label": "View",
+        "user": "User",
+        "admin": "Admin"
+      },
+      "create": "Create announcement",
+      "createShort": "Create",
+      "filters": {
+        "label": "Show",
+        "all": "All",
+        "unread": "Unread"
+      },
+      "markAllRead": "Mark all as read ({count})",
+      "linkedMissing": "That announcement isn't available anymore. It may have ended or been removed.",
+      "dismiss": "Dismiss",
+      "loadError": "Couldn't load the announcements",
+      "loading": "Loading announcements",
+      "emptyTitle": "No announcements right now",
+      "emptyHint": "New announcements will show up here.",
+      "caughtUpTitle": "You're all caught up",
+      "caughtUpHint": "There are no unread announcements.",
+      "showAll": "Show all announcements",
+      "sections": {
+        "pinned": "Pinned",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "week": "Earlier this week",
+        "earlier": "Earlier"
+      },
+      "panel": {
+        "label": "Feed summary",
+        "title": "Your feed",
+        "unread": "unread",
+        "markAll": "Mark all as read",
+        "pinned": "Pinned"
+      },
+      "search": {
+        "placeholder": "Search announcements",
+        "label": "Search announcements",
+        "clear": "Clear search",
+        "short": "Search"
+      },
+      "type": {
+        "label": "Type",
+        "all": "All types"
+      },
+      "noMatchTitle": "Nothing matches",
+      "noMatchHint": "Try a different word, or clear the search and filters.",
+      "clearFilters": "Clear filters",
+      "showMore": "Show more ({count} left)",
+      "results": "{count, plural, one {# announcement} other {# announcements}}",
+      "markAllSkipped": "{count, plural, one {# post waits for your vote} other {# posts wait for your vote}}"
+    },
+    "composer": {
+      "createTitle": "New announcement",
+      "editTitle": "Edit announcement",
+      "description": "Write the announcement, add media and a color, and check the preview before you post.",
+      "close": "Close",
+      "write": "Write",
+      "preview": {
+        "tab": "Preview",
+        "untitled": "Your announcement title",
+        "emptyBody": "Your message will appear here."
+      },
+      "previewTitle": "Live preview",
+      "previewHint": "This is how it will look in the feed.",
+      "loading": "Loading the announcement…",
+      "loadError": "Couldn't load this announcement",
+      "sections": {
+        "content": "Content",
+        "media": "Media",
+        "style": "Style",
+        "details": "Details",
+        "poll": "Poll",
+        "interactions": "Interactions"
+      },
+      "fields": {
+        "title": "Title",
+        "titleCounter": "{count} / {max}",
+        "titlePlaceholder": "What's the announcement about?",
+        "emoji": "Add emoji",
+        "body": "Message",
+        "mediaHint": "One image, GIF or video, shown at the top of the announcement.",
+        "styleHint": "Colors the card's border and its title.",
+        "type": "Type",
+        "version": "Version",
+        "versionPlaceholder": "e.g. 2.4",
+        "schedule": "Schedule",
+        "startNow": "Start now",
+        "startNowHint": "Visible as soon as it is active.",
+        "startsAt": "Start date and time",
+        "noEnd": "No end date",
+        "noEndHint": "Stays visible until you switch it off.",
+        "endsAt": "End date and time",
+        "active": "Active",
+        "activeHint": "Inactive announcements are hidden from everyone.",
+        "pinned": "Pinned",
+        "pinnedHint": "Keeps it at the top of the list.",
+        "mentionHint": "Type @ to mention someone. They get a notification.",
+        "pollHint": "Optional. One poll per post; readers vote in the feed.",
+        "interactionsHint": "What readers can do with this post."
+      },
+      "errors": {
+        "titleRequired": "Enter a title.",
+        "bodyRequired": "Write the message.",
+        "windowInvalid": "The end is before the start. The server will refuse this.",
+        "saveFailed": "Couldn't save the announcement",
+        "pollInvalid": "Fix the poll before saving."
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "post": "Post announcement",
+        "posting": "Posting…",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "waitingUpload": "Waiting for upload…"
+      },
+      "toasts": {
+        "created": "Announcement posted.",
+        "updated": "Announcement updated.",
+        "noChanges": "Nothing to save: there are no changes."
+      },
+      "discard": {
+        "title": "Discard your changes?",
+        "description": "You have changes that haven't been saved.",
+        "uploadNote": "An upload is still running and will be cancelled.",
+        "keep": "Keep editing",
+        "discard": "Discard"
+      },
+      "settings": {
+        "notify_enabled": "Send notification",
+        "notify_enabledHint": "Everyone gets a notification when it is posted or updated.",
+        "comments_enabled": "Allow comments",
+        "comments_enabledHint": "Off: old comments stay readable, nobody can add one.",
+        "likes_enabled": "Allow likes",
+        "likes_enabledHint": "Off: no like button on the post or its comments.",
+        "mentions_enabled": "Allow mentions in comments",
+        "mentions_enabledHint": "Readers can @mention people in their comments.",
+        "show_likes_count": "Show like count",
+        "show_likes_countHint": "Off: readers can like it but don't see the number."
+      },
+      "poll": {
+        "add": "Add a poll",
+        "title": "Poll",
+        "hint": "Readers pick an answer in the feed and the popup.",
+        "remove": "Remove poll",
+        "question": "Question",
+        "questionPlaceholder": "What do you want to ask?",
+        "options": "Options",
+        "optionsCount": "{count} / {max}",
+        "optionsLocked": "People already voted, so the options can't change. The question and the other settings still can.",
+        "optionPlaceholder": "Option {n}",
+        "optionLabel": "Option {n}",
+        "moveUp": "Move option {n} up",
+        "moveDown": "Move option {n} down",
+        "removeOption": "Remove option {n}",
+        "addOption": "Add option",
+        "choices": "How many can be picked",
+        "min": "At least",
+        "max": "At most",
+        "noLimit": "No limit",
+        "choicesHint": "1 and 1 = a single choice. Leave “At most” empty for no limit.",
+        "showResults": "Show results",
+        "showResultsHint": "Readers see the counts after they vote. Off: only you see them until the poll closes.",
+        "beforeVote": "Show results before voting",
+        "beforeVoteHint": "Readers see the counts even before they vote.",
+        "beforeVoteDisabled": "Turn on “Show results” first.",
+        "showVoters": "Show who voted",
+        "showVotersHint": "Readers who can see results can also see the voters' names.",
+        "allowChange": "Allow changing the vote",
+        "allowChangeHint": "Off: a vote is final; it can't be changed or removed.",
+        "neverCloses": "Never closes",
+        "neverClosesHint": "Off: pick a date. After it nobody can vote and everyone sees the results.",
+        "closesAt": "Closes at",
+        "errors": {
+          "questionRequired": "Write the question.",
+          "optionsTooFew": "Add at least {min} options.",
+          "optionsTooMany": "A poll can have at most {max} options.",
+          "optionEmpty": "Write this option or remove it.",
+          "optionDuplicate": "This option is already in the list.",
+          "minInvalid": "“At least” must be a whole number, 1 or more.",
+          "maxInvalid": "“At most” must be a whole number, 1 or more, or empty.",
+          "minOverMax": "“At least” can't be more than “At most”.",
+          "choicesOverOptions": "You can't ask for more choices than there are options.",
+          "beforeVoteNeedsResults": "“Show results before voting” needs “Show results”.",
+          "closesInPast": "Pick a time in the future."
+        },
+        "removeConfirm": {
+          "title": "Remove this poll?",
+          "withVotes": "{count, plural, =0 {Nobody has voted yet.} one {Its # vote will be deleted too.} other {All # votes will be deleted too.}} This happens when you save.",
+          "noVotes": "It happens when you save.",
+          "keep": "Keep poll",
+          "remove": "Remove poll"
+        }
+      }
+    },
+    "poll": {
+      "resultsAfterVote": "Results after you vote",
+      "resultsWhenClosed": "Results when the poll closes",
+      "resultsPrivate": "Results are private",
+      "removed": "This poll was removed.",
+      "yourChoice": "Your choice",
+      "closed": "Closed",
+      "hint": {
+        "single": "Pick one",
+        "exactly": "Pick exactly {count}",
+        "upTo": "Pick up to {count}",
+        "atLeast": "Pick at least {count}",
+        "between": "Pick {min} to {max}"
+      },
+      "votes": "{count, plural, one {# vote} other {# votes}}",
+      "closes": "Closes {date}",
+      "final": "Your vote is final.",
+      "seeVoters": "See voters",
+      "removeVote": "Remove vote",
+      "changeVote": "Change vote",
+      "vote": "Vote",
+      "voters": {
+        "title": "Voters",
+        "loadError": "Could not load the voters.",
+        "filter": "Filter by option",
+        "allOptions": "All options",
+        "forbidden": "Voter names are not shown for this poll.",
+        "empty": "No votes yet.",
+        "count": "{count, plural, one {# voter} other {# voters}}",
+        "loadMore": "Load more",
+        "searchOption": "Search options",
+        "noOption": "No option found"
+      }
+    },
+    "mentions": {
+      "title": "Mention someone",
+      "label": "People you can mention",
+      "typeName": "Type a name after @",
+      "searching": "Searching…",
+      "noMatch": "No one matches “{query}”.",
+      "forbidden": "You can't mention people here."
+    },
+    "reports": {
+      "loadError": "Could not load the report.",
+      "downloadError": "Could not download the file.",
+      "back": "Back to announcements",
+      "eyebrow": "Report",
+      "untitled": "(no title)",
+      "active": "Active",
+      "inactive": "Inactive",
+      "posted": "Posted {date}",
+      "notFoundTitle": "Announcement not found",
+      "notFoundText": "It may have been deleted, or the link is wrong.",
+      "forbiddenTitle": "You can't see this report",
+      "forbiddenText": "Reports are for announcement admins. Ask an admin if you need access.",
+      "filters": {
+        "label": "Filters",
+        "from": "From",
+        "to": "To",
+        "store": "Store",
+        "allStores": "All stores",
+        "apply": "Apply",
+        "clear": "Clear",
+        "rangeInvalid": "“From” must be on or before “To”.",
+        "searchStore": "Search name or number",
+        "noStore": "No store found"
+      },
+      "summary": {
+        "label": "Summary",
+        "audience": "Audience",
+        "views": "Seen",
+        "viewRate": "Seen rate",
+        "likes": "Likes",
+        "comments": "Comments",
+        "commenters": "Commenters",
+        "mentions": "Mentions",
+        "pollVoters": "Poll voters"
+      },
+      "poll": {
+        "tally": "{voted} voted · {notVoted} didn't vote · {audience} in the audience",
+        "closed": "Closed",
+        "filterOption": "Filter voters by option",
+        "allOptions": "All options",
+        "searchOption": "Search options",
+        "noOption": "No option found"
+      },
+      "lists": {
+        "viewers": "Seen",
+        "unseen": "Not seen",
+        "likers": "Liked",
+        "comments": "Comments",
+        "voters": "Voted",
+        "not_voted": "Didn't vote"
+      },
+      "empty": {
+        "viewers": "Nobody has seen it yet.",
+        "unseen": "Everyone in the audience has seen it.",
+        "likers": "No likes yet.",
+        "comments": "No comments yet.",
+        "voters": "No votes yet.",
+        "not_voted": "Everyone has voted."
+      },
+      "topCommenters": "Top commenters",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "seenAt": "Seen",
+        "likedAt": "Liked",
+        "comment": "Comment",
+        "image": "Image",
+        "likes": "Likes",
+        "date": "Date",
+        "choice": "Choice",
+        "votedAt": "Voted"
+      },
+      "table": {
+        "total": "{count, plural, one {# person} other {{formatted} people}}",
+        "csv": "CSV",
+        "pager": "{caption}: pages",
+        "page": "Page {page} of {last}",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "overview": {
+        "label": "Announcements overview",
+        "loadError": "Could not load the overview.",
+        "title": "{count, plural, one {# announcement} other {# announcements}}",
+        "counts": {
+          "live": "Live",
+          "scheduled": "Scheduled",
+          "ended": "Ended",
+          "inactive": "Off"
+        },
+        "engagement": {
+          "views": "Seen",
+          "likes": "Likes",
+          "comments": "Comments",
+          "pollVoters": "Poll voters",
+          "mentions": "Mentions"
+        },
+        "top": "Top announcements",
+        "noTop": "Nothing to rank yet."
+      }
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "newNotifications": "New notifications",
+    "moreCount": "+{count} more {count, plural, one {notification} other {notifications}}",
+    "viewAll": "View all",
+    "dismiss": "Dismiss",
+    "dismissTop": "Dismiss the top notification",
+    "close": "Close",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier",
+    "all": "All",
+    "unread": "Unread",
+    "hasUnread": "(has unread)",
+    "filterLabel": "Filter notifications",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
+    "emptyAll": "No notifications",
+    "emptyUnread": "All caught up!",
+    "emptyGroup": "No {group} notifications",
+    "retry": "Retry"
   }
 }

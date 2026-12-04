@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Users,
+  UserSearch,
 } from "lucide-react";
 import type { GuideStep } from "@/components/shared/page-guide";
 
@@ -97,6 +98,7 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       bullets: [
         "Compare shows both at once, and cannot be edited",
         "Switching is instant, and nothing you have done is lost",
+        "Full screen (Planned, on a laptop or bigger) gives the week the whole screen: all seven days at once, with the picked day's and the week's numbers in one bar above them, and the day's chart one click away",
       ],
       placement: "bottom",
     },
@@ -113,6 +115,8 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       bullets: [
         "Click an empty cell to add a shift there",
         "Hover over a shift to edit or delete it",
+        "Click a day header to sort by who comes in first that day, Hours for most or least hours, or Employee for A–Z. Click again to flip, a third time to undo",
+        "Drag a shift onto another cell to move it — to the same person on another day, or to someone else. Hold Ctrl while you drag to copy its time and label instead. Either way it waits for Save, and you are warned if that person is unavailable then",
         "New shifts are held as drafts until you press Save, so you can lay out a whole week before committing to any of it",
         "Publish the week once you are happy with it — that is what your team sees",
       ],
@@ -127,13 +131,13 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       icon: Users,
       title: "Plan against a usual week",
       description:
-        "The last four weeks, set against the week you are building: expected sales, the hours your team usually works, and your labor % as you plan.",
+        "The weeks you choose to average over (the last four by default, up to twelve, plus last year's matching week), set against the week you are building: expected sales with last year's beside them, the hours your team usually works, and your labor % as you plan.",
       bullets: [
         "Under each day in the grid: expected sales, hours planned of usual, and a bar per hour — grey is how many people usually work, colour is your plan",
         "The words under the bars tell you what is left, like \"Short 2 · 5–7p\". They update as you place each shift",
         "The day headers stay pinned while you scroll, so a check is always one glance up the column",
         "Under each day's bars is a table with every hour's exact numbers. In the left cell, the Chart and Table switches put either one away on its own, and the arrow beside \"Plan vs usual\" folds the whole row down to its title. Each stays as you left it until you open it again",
-        "\"Odd days\" opens on a calendar of the last four weeks. A green arrow is a day above usual, red is below, blue is both, and the bar shows how far off it was. Hover the legend to light up those days, click a day for its hour-by-hour chart, and use the arrow to come back. The List switch gives the same days as sentences. They are left out of the numbers unless you choose Included",
+        "\"Odd days\" opens on a calendar of the weeks you chose to average over. A green arrow is a day above usual, red is below, blue is both, and the bar shows how far off it was. Hover the legend to light up those days, click a day for its hour-by-hour chart, and use the arrow to come back. The List switch gives the same days as sentences. They are left out of the numbers unless you choose Included",
         "A day with no data, such as a closure, is left out of the averages",
       ],
       placement: "bottom",
@@ -238,6 +242,23 @@ export const SCHEDULING_GUIDE: SchedulingGuideEntry[] = [
       title: "When people cannot work",
       description:
         "Blocked times and time off for this week. Scheduling someone over one of these does not stop you — it flags the shift so you can decide.",
+      placement: "bottom",
+    },
+    view: PLANNED,
+  },
+
+  {
+    step: {
+      id: "sched-cover",
+      icon: UserSearch,
+      title: "Who can cover?",
+      description:
+        "When someone doesn't come in, pick the day and the hours to cover and see who is free then.",
+      bullets: [
+        "Free people come first, with the fewest hours this week at the top",
+        "Near overtime is marked, so you don't push someone over",
+        "You also see who is already working, on leave or unavailable then",
+      ],
       placement: "bottom",
     },
     view: PLANNED,

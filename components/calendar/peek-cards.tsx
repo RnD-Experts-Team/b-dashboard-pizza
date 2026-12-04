@@ -22,7 +22,9 @@ import {
   Trash2,
   TriangleAlert,
   User,
+  UserRound,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,9 @@ import { feedHref } from "@/lib/calendar/feed-links";
 import { attentionCount, COUNT_STATUSES, storesNeedingAttention, type DayCount } from "@/lib/calendar/day-counts";
 import { commonCategory, groupStats, needsAction } from "@/lib/calendar/grouping";
 import { isMultiDay, lastDay, spanDays } from "@/lib/calendar/layout";
+import { peopleByRole, viewerIsAssignee, viewerIsCreator } from "@/lib/calendar/toolbox-write";
 import { EVENT_STATUSES, type CalendarEvent, type EventStatus } from "@/lib/calendar/types";
+import { useViewer } from "./assignee-label";
 import { useCalendarClock } from "./calendar-clock";
 import { EventActions } from "./event-actions";
 import { usePeek } from "./event-peek";
@@ -52,7 +56,7 @@ function Row({ icon: Icon, children }: { icon: typeof Clock; children: React.Rea
 }
 
 /** A summary event's numbers: "15 Done · 2 Pending · 2 Overdue" (zeros left out). */
-function useCountsLine(ev: CalendarEvent): string | null {
+export function useCountsLine(ev: CalendarEvent): string | null {
   const t = useTranslations("calendar");
   const c = ev.counts;
   if (!c) return null;
@@ -86,6 +90,7 @@ export function EventPeekCard({
   onDone,
   reminders,
   onBack,
+  showOpenDay = true,
 }: {
   ev: CalendarEvent;
   onOpenDay: (key: string) => void;
@@ -98,6 +103,8 @@ export function EventPeekCard({
   reminders?: readonly CalendarEvent[];
   /** Opened from a group's list: a way back to it. */
   onBack?: () => void;
+  /** `false` where "Open day" is already on screen (the day dialog's header). */
+  showOpenDay?: boolean;
 }) {
   const t = useTranslations("calendar");
   const f = useCalendarFormat();
@@ -116,6 +123,21 @@ export function EventPeekCard({
   const ongoing = ev.start < today && lastDay(ev) >= today;
   const target = dayKey(ongoing ? today : ev.start);
   const editable = ev.source === "user";
+
+  // A "Chosen people" item: who it is for and who gave it, in place of the generic people row.
+  const viewer = useViewer();
+  let forLine: string | null = null;
+  let fromLine: string | null = null;
+  if (ev.scope === "people") {
+    if (ev.assignee) {
+      forLine = viewerIsAssignee(ev, viewer) ? t("feed.assignedToYou") : t("feed.forPerson", { name: ev.assignee.name });
+    } else {
+      const names = peopleByRole(ev, "assignee").map((p) => p.name).join(", ");
+      forLine = names ? t("feed.forPeople", { names }) : t("feed.forChosenPeople");
+    }
+    const creators = peopleByRole(ev, "creator");
+    if (creators.length && !viewerIsCreator(ev, viewer)) fromLine = t("feed.fromPerson", { name: creators.map((p) => p.name).join(", ") });
+  }
 
   return (
     <div className="w-72 space-y-3 p-3" aria-label={f.title(ev)}>
@@ -163,6 +185,19 @@ export function EventPeekCard({
         {movedFrom && <Row icon={History}>{movedFrom}</Row>}
         {ev.scope === "private" ? (
           <Row icon={Lock}>{t("feed.privateOnlyYou")}</Row>
+        ) : forLine ? (
+          <>
+            <Row icon={UsersRound}>
+              <span dir="auto">{forLine}</span>
+            </Row>
+            {fromLine && (
+              <Row icon={UserRound}>
+                <span dir="auto" className="text-muted-foreground">
+                  {fromLine}
+                </span>
+              </Row>
+            )}
+          </>
         ) : ev.layer === "mine" ? (
           <Row icon={User}>{t("feed.onlyYou")}</Row>
         ) : ev.companyWide ? (
@@ -179,7 +214,7 @@ export function EventPeekCard({
             <span className="tabular-nums">{countsLine}</span>
           </Row>
         )}
-        {ev.people.length > 0 && (
+        {ev.people.length > 0 && !forLine && (
           <Row icon={Users}>
             <div className="flex items-center gap-2">
               <AvatarStack people={ev.people} />
@@ -197,38 +232,42 @@ export function EventPeekCard({
 
       <EventActions ev={ev} onDone={onDone} reminders={reminders} />
 
-      <div className="-mx-1 -mb-1 flex items-center gap-1 border-t pt-2">
-        {editable && onEdit && (
-          <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onEdit(ev)}>
-            <Pencil className="size-3" />
-            {t("editor.edit")}
-          </Button>
-        )}
-        {editable && onDelete && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("editor.delete")}
-            title={t("editor.delete")}
-            className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => onDelete(ev)}
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-        )}
-        {href && (
-          <Button asChild variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs">
-            <Link href={href}>
-              {t("feed.open")}
-              <ArrowUpRight className="size-3 rtl:-scale-x-100" />
-            </Link>
-          </Button>
-        )}
-        <Button variant="ghost" size="sm" className="ms-auto h-7 gap-1 px-2 text-xs" onClick={() => onOpenDay(target)}>
-          {t("pop.openDay")}
-          <ArrowRight className="size-3 rtl:rotate-180" />
-        </Button>
-      </div>
+      {(showOpenDay || href || editable) && (
+        <div className="-mx-1 -mb-1 flex items-center gap-1 border-t pt-2">
+          {editable && onEdit && (
+            <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => onEdit(ev)}>
+              <Pencil className="size-3" />
+              {t("editor.edit")}
+            </Button>
+          )}
+          {editable && onDelete && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("editor.delete")}
+              title={t("editor.delete")}
+              className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => onDelete(ev)}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          )}
+          {href && (
+            <Button asChild variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs">
+              <Link href={href}>
+                {t("feed.open")}
+                <ArrowUpRight className="size-3 rtl:-scale-x-100" />
+              </Link>
+            </Button>
+          )}
+          {showOpenDay && (
+            <Button variant="ghost" size="sm" className="ms-auto h-7 gap-1 px-2 text-xs" onClick={() => onOpenDay(target)}>
+              {t("pop.openDay")}
+              <ArrowRight className="size-3 rtl:rotate-180" />
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -476,8 +515,14 @@ export function DayCountsPeekCard({
         </div>
       )}
 
+      {/* The overdue / missed numbers are the day BEFORE's (`shiftAttentionToNextDay`): their own line says so. */}
+      {day.attentionFrom && attentionCount(day) > 0 && (
+        <p className="text-xs font-medium tabular-nums text-destructive">
+          {t("year.leftFrom", { n: attentionCount(day), date: f.shortDate(fromKey(day.attentionFrom)) })}
+        </p>
+      )}
       <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums">
-        {COUNT_STATUSES.filter((s) => day.byStatus[s]).map((s) => (
+        {COUNT_STATUSES.filter((s) => day.byStatus[s] && !(day.attentionFrom && needsAction(s))).map((s) => (
           <span key={s} className={cn(needsAction(s) ? "font-medium text-destructive" : "text-muted-foreground")}>
             {day.byStatus[s]} {t(`status.${s}`)}
           </span>

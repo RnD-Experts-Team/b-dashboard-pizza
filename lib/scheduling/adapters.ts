@@ -44,7 +44,9 @@ import type {
   Shift,
   ShiftConflict,
   ShiftOrigin,
+  ShiftPreset,
   ShiftSyncStatus,
+  UnpublishedChanges,
   ShiftType,
   StoreScheduleSettings,
   TemplateShift,
@@ -126,7 +128,7 @@ const SHIFT_TYPES: readonly ShiftType[] = [
   "split",
   "custom",
 ];
-const SYNC_STATUSES: readonly ShiftSyncStatus[] = ["synced", "pending", "parked"];
+const SYNC_STATUSES: readonly ShiftSyncStatus[] = ["draft", "synced", "pending", "parked"];
 const ORIGINS: readonly ShiftOrigin[] = ["operations", "humanity", "reconciler"];
 const ACTUAL_SOURCES: readonly ActualShiftSource[] = ["manual", "timeclock"];
 const SEGMENT_ORIGINS: readonly SegmentOrigin[] = [
@@ -495,6 +497,20 @@ export function adaptTemplate(raw: unknown): ScheduleTemplate {
   };
 }
 
+/** Length of "HH:mm". */
+const HHMM_LENGTH = 5;
+
+/** A store's saved shift label. The API sends "HH:mm"; tolerate "HH:mm:ss". */
+export function adaptShiftPreset(raw: unknown): ShiftPreset {
+  const p = rec(raw);
+  return {
+    id: id(p.id),
+    label: str(p.label),
+    startTime: str(p.start_time).slice(0, HHMM_LENGTH),
+    endTime: str(p.end_time).slice(0, HHMM_LENGTH),
+  };
+}
+
 /**
  * Route a published screenshot through the same-origin rewrite.
  *
@@ -527,7 +543,14 @@ export function adaptPublished(raw: unknown): PublishedSchedule {
     shiftCount: num(p.shift_count),
     totalHours: num(p.total_hours),
     shifts: Array.isArray(p.shifts) ? arr(p.shifts).map(adaptShift) : undefined,
+    push: p.push ?? null,
   };
+}
+
+/** Missing on an older backend, which pushed every save straight to Humanity: nothing waits then. */
+function adaptUnpublished(raw: unknown): UnpublishedChanges {
+  const u = rec(raw);
+  return { changes: num(u.changes), removed: num(u.removed), failed: num(u.failed) };
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -635,6 +658,7 @@ export interface ScheduleWeekData {
   availability: AvailabilityRule[];
   timeOff: TimeOffEntry[];
   published: PublishedSchedule | null;
+  unpublished: UnpublishedChanges;
   stats: ScheduleStats;
   overtimeEmployeeIds: Set<string>;
   conflicts: ShiftConflict[];
@@ -660,6 +684,7 @@ export function adaptScheduleWeek(raw: unknown): ScheduleWeekData {
     availability: arr(d.availability).map(adaptAvailability),
     timeOff: arr(d.time_off).map(adaptTimeOff),
     published: d.published ? adaptPublished(d.published) : null,
+    unpublished: adaptUnpublished(d.unpublished),
     stats: adaptStats(d.stats),
     overtimeEmployeeIds: new Set(
       Array.isArray(d.overtime_employee_ids)
