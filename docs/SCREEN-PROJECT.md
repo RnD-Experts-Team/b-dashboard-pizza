@@ -1075,7 +1075,7 @@ and on `pagehide`:
 |---|---|---|
 | `online` | none | connected to the room |
 | `display` | `shown` / `hidden` | shown = tab visible AND window focused AND window covers at least 90% of the screen AND the monitor it was set up on is still there (`monitor.ts`, Window Management API, remembered in `station-monitor`) |
-| `audio` | `heard` / `silent` | acoustic check, below; `silent` at once when there is no audio output device or the manager muted the station speaker |
+| `audio` | `heard` / `silent` | speaker check, below; `silent` at once when there is no audio output device or the manager muted the station speaker |
 | `camera` | `ok` / `covered` / `missing` | same dark/flat test as the manager probe; `missing` = no live camera track for 10 s |
 | `mic` | `missing` / `dead` | trouble only; `dead` = no signal at all for 20 s |
 | `manager` | the manager's user id | open while a `supervisor:` participant is in the room; the id is the `user_id` attribute ScreensPizza puts in the supervisor token |
@@ -1095,15 +1095,31 @@ station reported on is left as it was, so stations still on the old page change 
 exports and `screen_usage_daily` gained `present_blocked` and `talking_unheard`. The manager's own
 Today view does not see station rows, so it can show more than the report.
 
-**Acoustic check** (`pilot-audio.ts` + `public/station-witness/pilot-meter.worklet.js`). Every 30 s
-the page plays a 0.4 s burst of two tones (17 and 18 kHz) through the normal output and listens with
-a second, raw microphone capture (no echo cancellation, noise suppression or auto gain). Both tones
-must rise at least 10 dB over the level just before the burst. Two results in a row change the state.
+**Speaker check** (`speaker-check.ts` + `public/station-witness/speaker-meter.worklet.js`). It plays
+nothing: the test signal is the manager's own voice. The remote audio the page is playing and a
+second, raw capture of the station's microphone (no echo cancellation, noise suppression or auto
+gain) go into one worklet, which measures both in 20 ms frames in three voice bands (700, 1500,
+3000 Hz). Every 20 s that holds at least 6 s of manager speech, the loudness pattern of what was
+played is correlated with what the microphone heard, at every delay up to 0.8 s. 0.35 or more reads
+`heard`, 0.12 or less reads `silent`, in between changes nothing. Two results in a row change the
+state, back-dated to the first. Steady kitchen noise does not follow the manager's voice, so it
+does not hide the pattern. The check only runs while a manager talks, which is the time the report
+needs ("talking, but unheard").
 It catches anything between the page and the room: Windows mute, tab mute, volume zero, a speaker
-unplugged, switched off or turned down on its own knob. If the sound goes through the monitor's
-speakers it also catches the monitor being switched off. The thresholds have not been tuned on real
-station hardware: open the page with `?debug=1` (or read `window.__stationWitness.snapshot()`) and
-adjust `__stationWitness.tuning` from the console, then set the constants.
+unplugged, switched off or turned down on its own knob.
+
+History: the first rollout (2026-12-02) played an inaudible 17/18 kHz tone every 30 s instead. Most
+stations read "Speaker muted" with a working speaker, because their camera microphones do not carry
+that pitch, and an audible tone was not acceptable in the stores. Replaced on 2026-12-05.
+
+A station is reported `silent` only after that device has clearly heard a manager through its own
+speaker at least once (localStorage `station-speaker-heard`). Before that a failed check gives no
+verdict (`uncalibrated`, shown as unchecked sound in the station table), so a manager's talking
+time is never reduced by a microphone that cannot hear the speaker.
+
+The thresholds come from simulated audio, not from station hardware: open the page with `?debug=1`
+(or read `window.__stationWitness.snapshot()`), watch "alike" while a manager talks, and adjust
+`__stationWitness.tuning` from the console, then set the constants.
 
 **Live badge.** The station also publishes `{ type: "station-witness", display, displayReason, audio,
 camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile

@@ -12,7 +12,7 @@
  *  - camera    ok | covered | missing: the station's own camera (dark / flat frame;
  *              missing = unplugged or no live track)
  *  - mic       missing | dead: only trouble is recorded (device-health.ts)
- *  - audio     heard | silent: the acoustic check (pilot-audio.ts); silent at once
+ *  - audio     heard | silent: the speaker check (speaker-check.ts); silent at once
  *              when the PC has no audio output at all
  * and it tells the managers in the room the same thing every 5 s over the
  * `station-witness` data message.
@@ -20,7 +20,7 @@
  * It only READS the room and the station's own tracks, with one exception: when
  * the camera or microphone track is gone it tries every 15 s to bring it back
  * (device-health.ts). Every failure is swallowed, so it cannot affect the call.
- * The microphone it opens for the acoustic check is a second, raw capture that
+ * The microphone it opens for the speaker check is a second, raw capture that
  * stays on this PC.
  */
 
@@ -29,14 +29,14 @@ import { useConnectionState, useLocalParticipant, useRemoteParticipants, useRoom
 import { ConnectionState, RoomEvent, Track, type Room } from "livekit-client";
 import { witnessRecorder, type WitnessKind, type WitnessState } from "@/lib/station-witness/recorder";
 import {
-  createPilotAudio,
-  pilotTuning,
+  createSpeakerCheck,
+  speakerTuning,
   quietly,
   type AudioVerdict,
-  type PilotAudio,
-  type PilotBurstReport,
-  type PilotStatus,
-} from "./pilot-audio";
+  type SpeakerCheck,
+  type SpeakerStatus,
+  type SpeakerWindowReport,
+} from "./speaker-check";
 import { useDeadMic, useDeviceCensus, useTrackHealth, type DeviceCensus } from "./device-health";
 import { readMonitor, startMonitorWatch, subscribeMonitor, type MonitorReading } from "./monitor";
 import {
@@ -124,15 +124,15 @@ export interface StationWitnessDebug {
   devices: DeviceCensus;
   camera: CameraDiagnostics & { report: WitnessCamera };
   mic: "ok" | "missing" | "dead" | "off";
-  audio: PilotStatus | null;
+  audio: SpeakerStatus | null;
   recorder: ReturnType<typeof witnessRecorder.snapshot>;
 }
 
 declare global {
   interface Window {
     __stationWitness?: {
-      /** Live-editable thresholds of the acoustic check. */
-      tuning: typeof pilotTuning;
+      /** Live-editable thresholds of the speaker check. */
+      tuning: typeof speakerTuning;
       snapshot: () => StationWitnessDebug;
       pushNow: () => void;
     };
@@ -380,14 +380,23 @@ function useCameraState(
   return { state, diagnostics };
 }
 
-/** Runs the acoustic check while `enabled`; null = no verdict. */
+/** The remote audio this page is playing: every other participant's microphone and shared-screen sound. */
+function playedTracksOf(room: Room): MediaStreamTrack[] {
+  return Array.from(room.remoteParticipants.values())
+    .flatMap((participant) => Array.from(participant.audioTrackPublications.values()))
+    .filter((publication) => publication.isSubscribed && !publication.isMuted)
+    .map((publication) => publication.track?.mediaStreamTrack)
+    .filter((track): track is MediaStreamTrack => track !== undefined);
+}
+
+/** Runs the speaker check while `enabled`; null = no verdict. */
 function useAudioVerdict(
   room: Room,
   enabled: boolean,
   speakerMuted: boolean,
-): { verdict: AudioVerdict | null; engineRef: React.RefObject<PilotAudio | null> } {
+): { verdict: AudioVerdict | null; engineRef: React.RefObject<SpeakerCheck | null> } {
   const [verdict, setVerdict] = useState<AudioVerdict | null>(null);
-  const engineRef = useRef<PilotAudio | null>(null);
+  const engineRef = useRef<SpeakerCheck | null>(null);
   const mutedRef = useRef(speakerMuted);
   useEffect(() => {
     mutedRef.current = speakerMuted;
@@ -396,9 +405,9 @@ function useAudioVerdict(
 
   useEffect(() => {
     if (!enabled) return;
-    let engine: PilotAudio | null = null;
+    let engine: SpeakerCheck | null = null;
     try {
-      engine = createPilotAudio({
+      engine = createSpeakerCheck({
         getMicDeviceId: () => {
           try {
             const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
@@ -407,11 +416,11 @@ function useAudioVerdict(
             return undefined;
           }
         },
-        getSinkId: () => {
+        getPlayedTracks: () => {
           try {
-            return room.getActiveDevice("audiooutput") || undefined;
+            return playedTracksOf(room);
           } catch {
-            return undefined;
+            return [];
           }
         },
         onVerdict: setVerdict,
@@ -441,25 +450,25 @@ function fmt(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value) ? value.toFixed(DEBUG_DECIMALS) : "–";
 }
 
-function burstVerdict(burst: PilotBurstReport): string {
-  if (burst.heard === null) return `inconclusive (${burst.note})`;
-  return burst.heard ? "HEARD" : "not heard";
+function windowVerdict(report: SpeakerWindowReport): string {
+  if (report.heard === null) return `no result (${report.note})`;
+  return report.heard ? "HEARD" : "not heard";
 }
 
 function debugLines(d: StationWitnessDebug): string[] {
-  const burst = d.audio?.lastBurst;
+  const last = d.audio?.lastWindow;
   return [
     `online ${d.online ? "yes" : "no"} · display ${d.display.state}${d.display.reason ? ` (${d.display.reason})` : ""} · covers ${fmt(d.display.coverage)}`,
     `monitor ${d.monitor.noMonitor ? `GONE (${d.monitor.why})` : "ok"} · api ${d.monitor.api} · screens ${d.monitor.screens ?? "–"} · now "${d.monitor.current.label ?? "–"}" ${d.monitor.current.width}x${d.monitor.current.height} · first "${d.monitor.remembered?.label ?? "–"}" ${d.monitor.remembered?.width ?? "–"}x${d.monitor.remembered?.height ?? "–"}`,
     `devices cameras ${d.devices.cameras ?? "–"} · mics ${d.devices.mics ?? "–"} · speakers ${d.devices.speakers ?? "–"} · speaker "${d.devices.speakerLabel ?? "–"}" · mic ${d.mic}`,
     `camera ${d.camera.report} · luma ${fmt(d.camera.mean)} · spread ${fmt(d.camera.stddev)}${d.camera.pending ? ` · pending ${d.camera.pending}` : ""}`,
     `audio ${d.audio?.verdict ?? "unknown"}${d.audio?.pending ? ` · pending ${d.audio.pending}` : ""}${d.audio?.blockedBy ? ` · ${d.audio.blockedBy}` : ""}`,
-    `context ${d.audio?.context ?? "none"} @ ${d.audio?.sampleRate ?? "–"} Hz · capture ${d.audio?.capture ?? "none"} · bursts ${d.audio?.bursts ?? 0}`,
-    `pilot mic ${d.audio?.captureLabel ?? "–"} · sink ${d.audio?.sinkId || "default"}`,
-    `tones ${pilotTuning.frequencies.join(" / ")} Hz · gain ${pilotTuning.gain} · need +${pilotTuning.minRiseDb} dB`,
-    burst
-      ? `last burst ${burstVerdict(burst)} · rise ${burst.riseDb.map(fmt).join(" / ")} dB · floor ${burst.floorDb.map(fmt).join(" / ")} · level ${burst.levelDb.map(fmt).join(" / ")} dBFS`
-      : "last burst –",
+    `context ${d.audio?.context ?? "none"} @ ${d.audio?.sampleRate ?? "–"} Hz · capture ${d.audio?.capture ?? "none"} · playing ${d.audio?.playing ?? 0} voices · windows ${d.audio?.windows ?? 0}`,
+    `check mic ${d.audio?.captureLabel ?? "–"} · ${d.audio?.calibrated ? "heard a manager before on this device" : "never heard a manager on this device"}`,
+    `heard at ${speakerTuning.heardCorrelation} · silent at ${speakerTuning.silentCorrelation} · needs ${speakerTuning.minSpeechSeconds} s of speech`,
+    last
+      ? `last window ${windowVerdict(last)} · alike ${fmt(last.correlation)} · delay ${last.lagMs ?? "–"} ms · speech ${fmt(last.speechSeconds)} s`
+      : "last window –",
     `journal ${d.recorder.pending} rows (${d.recorder.open} open) · last push ${d.recorder.lastPush ? `${d.recorder.lastPush.status ?? "failed"} (${d.recorder.lastPush.count})` : "–"}`,
   ];
 }
@@ -661,7 +670,7 @@ export function StationWitnessProbe({
 
   useEffect(() => {
     try {
-      window.__stationWitness = { tuning: pilotTuning, snapshot: read, pushNow: () => witnessRecorder.pushNow() };
+      window.__stationWitness = { tuning: speakerTuning, snapshot: read, pushNow: () => witnessRecorder.pushNow() };
     } catch {
       /* ignore */
     }
