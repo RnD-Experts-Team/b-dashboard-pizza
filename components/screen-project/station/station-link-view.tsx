@@ -28,7 +28,7 @@ import { useNetworkStatus } from "@/lib/hooks/use-network-status";
 import { NetworkBadge } from "../network-badge";
 import { ScreenTile } from "../screen-tile";
 import { MicTestPanel } from "../drive-thru/mic/mic-test-panel";
-import { quietly } from "./pilot-audio";
+import { quietly } from "./speaker-check";
 import { readMonitor, startMonitorWatch } from "./monitor";
 import type { StationMedia } from "@/types/screen-project-media.types";
 

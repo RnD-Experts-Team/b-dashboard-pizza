@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { RoomEvent, Track, type Room } from "livekit-client";
-import { quietly } from "./pilot-audio";
+import { quietly } from "./speaker-check";
 
 /** No live track for this long while connected = the device is missing. */
 const MISSING_AFTER_MS = 10_000;
