@@ -93,10 +93,15 @@ export function youtubeEmbedUrl(link: Extract<SharedLink, { kind: "youtube" }>, 
   // A single video only loops when it is also its own one-item playlist.
   else if (link.videoId) params.set("playlist", link.videoId);
   const path = link.videoId ?? "videoseries";
-  return `https://www.youtube-nocookie.com/embed/${path}?${params.toString()}`;
+  return `${YOUTUBE_EMBED_ORIGIN}/embed/${path}?${params.toString()}`;
 }
 
-export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
+/**
+ * youtube.com rather than youtube-nocookie.com: if someone signs in to YouTube
+ * once in the station's browser, the embed then plays as that account, which
+ * is what clears YouTube's "Sign in to confirm you're not a bot" check.
+ */
+export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 
 /* ── Data-channel messages ─────────────────────────────────────────────────── */
 
@@ -120,3 +125,10 @@ export const LINK_HEARTBEAT_MS = 20_000;
 export const LINK_EXPIRY_MS = 65_000;
 /** The manager gives up when the station has not confirmed within this long (old page, offline). */
 export const LINK_START_TIMEOUT_MS = 20_000;
+/**
+ * The station reports a YouTube link that has not started playing by then as
+ * failed, with the likely reason: YouTube's sign-in (bot) check shows no error
+ * event, the player just never plays. Shorter than LINK_START_TIMEOUT_MS so the
+ * manager gets the reason rather than a bare "did not start".
+ */
+export const YOUTUBE_STALL_MS = 15_000;

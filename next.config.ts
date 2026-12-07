@@ -157,8 +157,8 @@ const nextConfig: NextConfig = {
               `media-src 'self' blob: https: ${notificationsOrigin}`,
               "font-src 'self' data:",
               `connect-src 'self' ${CHAT_WIDGET_ORIGIN}${apiDomain ? ` ${apiDomain}` : ""} ${livekitDomain} ${livekitWss}${reverbWss ? ` ${reverbWss}` : ""}${reverbAuthDomain ? ` ${reverbAuthDomain}` : ""}${isDev ? " ws://localhost:3000 wss://localhost:3000" : ""}`,
-              // youtube-nocookie: YouTube links a manager shares to a station (Screen Project).
-              `frame-src 'self' ${luminaBase} ${CHAT_WIDGET_ORIGIN} https://www.youtube-nocookie.com`,
+              // youtube.com: YouTube links a manager shares to a station (Screen Project).
+              `frame-src 'self' ${luminaBase} ${CHAT_WIDGET_ORIGIN} https://www.youtube.com`,
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self'",

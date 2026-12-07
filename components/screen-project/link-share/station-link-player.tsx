@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { type SharedLink, YOUTUBE_EMBED_ORIGIN, youtubeEmbedUrl } from "./shared-link";
+import { type SharedLink, YOUTUBE_EMBED_ORIGIN, YOUTUBE_STALL_MS, youtubeEmbedUrl } from "./shared-link";
+
+const YOUTUBE_STALLED =
+  "YouTube did not start the video on the station. It is most likely asking the station to sign in to confirm it is not a bot.";
 
 /** YouTube player error codes (onError), in words the manager can act on. */
 const NOT_EMBEDDABLE = "The owner does not allow this video to be played outside YouTube.";
@@ -25,7 +28,7 @@ interface StationLinkPlayerProps {
 
 /**
  * Plays a shared link full screen on the station. YouTube is embedded from
- * youtube-nocookie.com and driven over postMessage (volume, errors) without
+ * youtube.com and driven over postMessage (volume, errors) without
  * loading YouTube's script; any other link plays in a <video>.
  */
 export function StationLinkPlayer({ link, level, muted, onStatus }: StationLinkPlayerProps) {
@@ -77,6 +80,15 @@ export function StationLinkPlayer({ link, level, muted, onStatus }: StationLinkP
   useEffect(() => {
     if (link.kind === "youtube") applyYoutubeLevel();
   }, [link.kind, level, muted, applyYoutubeLevel]);
+
+  // YouTube's sign-in (bot) check sends no error: the player simply never plays.
+  useEffect(() => {
+    if (link.kind !== "youtube") return;
+    const stall = setTimeout(() => {
+      if (reportedRef.current !== "playing") report("failed", YOUTUBE_STALLED);
+    }, YOUTUBE_STALL_MS);
+    return () => clearTimeout(stall);
+  }, [link, report]);
 
   /* ── Video file ── */
   const applyVideoLevel = useCallback((el: HTMLVideoElement | null) => {

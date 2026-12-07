@@ -633,7 +633,7 @@ Real station devices publish `Track.Source.Camera` (confirmed via runtime debug 
 The share button's menu (pinned to the main station, like every share) has three ways to share:
 
 - **Share screen / Share audio only.** With **Don't play it on my device** ticked (remembered per browser), the capture asks the browser for `suppressLocalAudioPlayback`, so a shared **browser tab** keeps playing on the station but goes silent on the manager's device. It only works for a tab in Chrome or Edge. A whole screen or window share sends the computer's own sound, which the browser cannot silence locally. LiveKit 2.18 ignores its own option of that name, so the constraint goes in through `audio`.
-- **Play a link on the station.** This takes a YouTube video, a YouTube playlist (`playlist?list=`, or `watch?v=…&list=…`), or a direct video file link. Nothing is captured: the manager's tile sends the link over the data channel (topic `station-link-share`), and the station plays it full screen. YouTube plays through `youtube-nocookie.com`; anything else plays in a `<video>`. It loops until stopped.
+- **Play a link on the station.** This takes a YouTube video, a YouTube playlist (`playlist?list=`, or `watch?v=…&list=…`), or a direct video file link. Nothing is captured: the manager's tile sends the link over the data channel (topic `station-link-share`), and the station plays it full screen. YouTube plays through the `youtube.com` embed; anything else plays in a `<video>`. It loops until stopped.
 
 Rules shared with a screen share:
 
@@ -648,7 +648,8 @@ Link-share protocol (`link-share/shared-link.ts`):
 - **The station drops the link** when its manager stops it, leaves the room, or has not re-sent it for 65 s. A manager whose connection dropped also sends a stop once it is back.
 - **Re-parsing:** the station parses the link again itself, so only YouTube or http(s) video addresses are ever loaded.
 - **Playlists:** an unplayable video in a playlist that is already playing is skipped.
-- **CSP:** `frame-src` allows `https://www.youtube-nocookie.com` and `media-src` allows `https:`.
+- **YouTube's sign-in (bot) check.** YouTube may refuse to play on a station with "Sign in to confirm you're not a bot", typically from a shared store IP with no signed-in account. It sends no error, so the station reports a YouTube link that has not played after 15 s as failed with that reason. Signing in to YouTube once in the station's browser profile usually clears the check for that station, which is why the embed is `youtube.com` and not `youtube-nocookie.com`.
+- **CSP:** `frame-src` allows `https://www.youtube.com` and `media-src` allows `https:`.
 
 ### Station device controls (sliders button)
 
