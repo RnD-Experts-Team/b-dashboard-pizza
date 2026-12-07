@@ -29,7 +29,8 @@ export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" 
  * manager: the user id of the manager connected to the station (digits). The backend files every
  * other segment under the manager connected during it; time with no manager is not stored.
  */
-export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | `${number}` | null;
+/** camera / mic `off`: switched off from the dashboard by a manager (not trouble). */
+export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | "off" | `${number}` | null;
 
 /** What the browser sends (the shared contract's `WitnessSegment`). */
 export interface WitnessSegment {

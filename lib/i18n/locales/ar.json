@@ -2133,7 +2133,8 @@
       "reached": "وصل إلى المتجر",
       "flags": "تنبيهات",
       "witness": "المحطات: معروضة ومسموعة",
-      "witnessHint": "ما أبلغت به كل محطة عن نفسها. {reporting} من {total} أرسلت تقريرًا في هذه الفترة، و{bound} من {total} لها جهاز محدد."
+      "witnessHint": "ما أبلغت به كل محطة عن نفسها. {reporting} من {total} أرسلت تقريرًا في هذه الفترة، و{bound} من {total} لها جهاز محدد.",
+      "controlLog": "سجل التحكم"
     },
     "units": {
       "managers": "مديرين",
@@ -2197,7 +2198,11 @@
       "stationSilent": "مكبر الصوت صامت",
       "stationCovered": "كاميرا المحطة مغطاة",
       "cameraMissing": "الكاميرا مفصولة",
-      "micMissing": "الميكروفون مفصول أو معطل"
+      "micMissing": "الميكروفون مفصول أو معطل",
+      "controlsOff": "التحكم مُطفأ",
+      "sharing": "المشاركة",
+      "stationCamSwitchedOff": "الكاميرا أُطفئت",
+      "stationMicSwitchedOff": "الميكروفون أُطفئ"
     },
     "screenView": {
       "label": "الشاشات",
@@ -2601,6 +2606,24 @@
       "rejected": "{count, plural, one {محاولة واحدة} two {محاولتان} few {# محاولات} many {# محاولة} other {# محاولة}}",
       "rejectedTitle": "حاول جهاز آخر فتح رابط هذه المحطة وتم رفضه.",
       "unchecked": "{duration} لم يُفحص"
+    },
+    "controlsOffNote": "كل محطة كانت تعرضه أُطفئت كاميرتها أو ميكروفونها من لوحة التحكم: لا يُحتسب حضوراً",
+    "controls": {
+      "none": "لا تغييرات على أي محطة في هذا اليوم.",
+      "pickDay": "اختر يوماً ضمن الفترة لرؤية تغييراته.",
+      "actions": {
+        "station_mic": "ميكروفون المحطة",
+        "station_camera": "كاميرا المحطة",
+        "camera_device": "تغيير الكاميرا",
+        "mic_device": "تغيير الميكروفون",
+        "speaker_device": "تغيير السماعة",
+        "voice_volume": "مستوى الصوت",
+        "media_volume": "مستوى صوت الوسائط",
+        "fullscreen": "ملء الشاشة",
+        "monitor": "الشاشة",
+        "share_start": "بدأ المشاركة",
+        "share_stop": "أوقف المشاركة"
+      }
     }
   },
   "cleaningChart": {

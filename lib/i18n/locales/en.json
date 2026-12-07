@@ -2134,7 +2134,8 @@
       "reached": "Reached the store",
       "flags": "Flags",
       "witness": "Stations: shown and heard",
-      "witnessHint": "What each station reported about itself. {reporting} of {total} reported in this range; {bound} of {total} have a device set."
+      "witnessHint": "What each station reported about itself. {reporting} of {total} reported in this range; {bound} of {total} have a device set.",
+      "controlLog": "Control log"
     },
     "units": {
       "managers": "managers",
@@ -2198,7 +2199,11 @@
       "stationSilent": "Speaker silent",
       "stationCovered": "Station cam covered",
       "cameraMissing": "Camera unplugged",
-      "micMissing": "Microphone unplugged or dead"
+      "micMissing": "Microphone unplugged or dead",
+      "controlsOff": "Controls off",
+      "sharing": "Sharing",
+      "stationCamSwitchedOff": "Cam switched off",
+      "stationMicSwitchedOff": "Mic switched off"
     },
     "screenView": {
       "label": "Screens",
@@ -2602,6 +2607,24 @@
       "rejected": "{count, plural, one {# try} other {# tries}}",
       "rejectedTitle": "Another device tried this station's link and was refused.",
       "unchecked": "{duration} not checked"
+    },
+    "controlsOffNote": "Every station showing them had its camera or mic switched off from the dashboard: not counted as present",
+    "controls": {
+      "none": "No changes to any station on this day.",
+      "pickDay": "Pick a day in the range to see its changes.",
+      "actions": {
+        "station_mic": "Station mic",
+        "station_camera": "Station camera",
+        "camera_device": "Camera changed",
+        "mic_device": "Microphone changed",
+        "speaker_device": "Speaker changed",
+        "voice_volume": "Voice volume",
+        "media_volume": "Media volume",
+        "fullscreen": "Full screen",
+        "monitor": "Monitor",
+        "share_start": "Started sharing",
+        "share_stop": "Stopped sharing"
+      }
     }
   },
   "cleaningChart": {

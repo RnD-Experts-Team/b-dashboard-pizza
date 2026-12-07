@@ -628,6 +628,28 @@ Tokens are **supervisor tokens** with `canSubscribe: true, canPublish: true` (pu
 
 Real station devices publish `Track.Source.Camera` (confirmed via runtime debug logs). `Track.Source.ScreenShare` is retained as a fallback in `videoTrack.find()`. Microphone/ScreenShareAudio tracks are subscribed for audio playback.
 
+### Monitoring the station controls
+
+Three additions to the usage data (ScreensPizza `ScreenUsageReport`, mirrored in `lib/screen-usage/live-totals.ts`):
+
+- **Control log.**
+  - **What is recorded:** every remote change a manager makes to a station from the Screens page:
+    - station mic or camera on / off;
+    - camera, mic or speaker switched;
+    - voice or media volume (logged where the slider comes to rest, after 1.5 s);
+    - full screen;
+    - monitor;
+    - share started or stopped.
+  - **How it travels:** `usageRecorder.control()` adds a zero-length `control` row, with `action` and `value`, to the usage journal. It goes out with the segments to the same `POST /{store}/usage/segments`, so it is journaled offline and retried like them, with no extra requests. The backend keeps these rows in `screen_control_events` (re-sends ignored), not in the segments table.
+  - **Where it shows:** `GET /usage/timeline` returns them as `controls`. The manager sheet lists them under **Control log** for the chosen day.
+- **Sharing time.** Each share is a `share` segment on the station's room, with state `screen`, `audio` or `link`, from the moment it really started until it stopped. It is reported per manager as `sharing`.
+- **Station mic or camera switched off.**
+  - **What the station records:** when a manager switches a station's mic or camera off, the station records `st_mic` / `st_camera` state `off` instead of nothing. It is not counted as unplugged, and appears in the Stations table as *Cam switched off* and *Mic switched off*.
+  - **The counting rule:** present time while every station showing the manager had its camera or mic switched off is not counted as present (`present_controls_off`, shown as **Controls off** in the manager sheet). One station showing them with both on is enough.
+  - **Voice volume:** a station whose voice volume is set to 0 already reports its speaker `silent`, so that talking already counts as unheard.
+
+The daily aggregate (`screen_usage_daily`) and both CSV exports carry `present_controls_off` and `sharing`. Older ScreensPizza builds refuse the new kinds with a 422. The recorder then re-sends the batch without them, as it does for the flag kinds.
+
 ### Station monitor choice
 
 The sliders panel has **Monitor**: *Monitor 1*, *Monitor 2* or *Both (same picture)* (`station/display-mode.ts`).

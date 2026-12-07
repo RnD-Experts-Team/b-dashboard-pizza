@@ -14,7 +14,8 @@
  *   device    the camera looks like a virtual camera (state `virtual`)
  *   liveness  a face is detected but has not moved at all, like a photo (state `static`)
  */
-export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness";
+/** share: sharing to the station (state screen | audio | link). control: a remote change to the station, a moment. */
+export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness" | "share" | "control";
 
 /**
  * camera: visible (face) | no_face | covered | unverified (on and uncovered, but the face
@@ -31,7 +32,24 @@ export type UsageState =
   | "hidden"
   | "virtual"
   | "static"
+  | "screen"
+  | "audio"
+  | "link"
   | null;
+
+/** What a `control` row records (ScreenControlEvent::ACTIONS on the backend). */
+export type ControlAction =
+  | "station_mic"
+  | "station_camera"
+  | "camera_device"
+  | "mic_device"
+  | "speaker_device"
+  | "voice_volume"
+  | "media_volume"
+  | "fullscreen"
+  | "monitor"
+  | "share_start"
+  | "share_stop";
 
 export type UsageSurface = "page" | "pip";
 
@@ -52,6 +70,9 @@ export interface UsageSegmentReport {
   ended_at: string;
   talking_seconds: number;
   end_reason: string | null;
+  /** kind `control` only. */
+  action?: ControlAction;
+  value?: string | null;
 }
 
 /* ── The report (GET /usage/report) — every duration in SECONDS ──────────── */
@@ -69,6 +90,10 @@ export interface UsageWitnessFields {
   present_unconfirmed?: number;
   /** Talking no station reported hearing them connected for: not counted. */
   talking_unconfirmed?: number;
+  /** Present while every station showing them had its camera or mic switched off from the dashboard: not counted. */
+  present_controls_off?: number;
+  /** Time sharing a screen, audio or a link to a station. */
+  sharing?: number;
   /** Talking while the station's speaker was verified audible / verified silent. */
   talking_heard?: number;
   talking_unheard?: number;
@@ -144,6 +169,9 @@ export interface UsageScreenRow {
   /** The station's camera / microphone was unplugged (the mic: unplugged or dead). */
   camera_missing?: number;
   mic_missing?: number;
+  /** Switched off from the dashboard by a manager (who: the control log). */
+  camera_switched_off?: number;
+  mic_switched_off?: number;
   /** The station was online but its page check / speaker check gave no verdict: in neither shown nor hidden, heard nor silent. */
   unchecked_display?: number;
   unchecked_audio?: number;
@@ -216,6 +244,23 @@ export interface UsageTimelineSegment {
   ended_at: string;
   talking_seconds: number;
   end_reason: string | null;
+}
+
+/** One remote change the manager made to a station (the control log). */
+export interface UsageControlEvent {
+  id: string;
+  store: string | null;
+  station: string | null;
+  action: ControlAction;
+  value: string | null;
+  at: string;
+}
+
+/** The manager's day: their segments and their control log. */
+export interface UsageTimeline {
+  segments: UsageTimelineSegment[];
+  /** Missing from a ScreensPizza that predates the control log. */
+  controls?: UsageControlEvent[];
 }
 
 /* ── Boots on the Ground (GET /usage/boots-on-the-ground) — the store dashboards' slice ─ */

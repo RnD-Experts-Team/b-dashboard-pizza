@@ -16,10 +16,16 @@ import { MyUsageTodayChip } from "./usage/my-usage-today";
 import type { StationStateMsg, ScreenShareMode, ShareStopReason } from "./screen-tile";
 import { type SharedLink, parseSharedLink, sharedLinkLabel } from "./link-share/shared-link";
 
+/** A volume slider is logged once it has rested this long, not at every step of a drag. */
+const VOLUME_LOG_SETTLE_MS = 1_500;
+const PERCENT = 100;
+
 /** Remembers "don't play the shared audio on my device" between visits. */
 const MUTE_SHARE_LOCALLY_KEY = "screen-project.share-mute-locally";
 import { StationsDialog } from "./stations-dialog";
 import type { DisplayMode } from "./station/display-mode";
+import { usageRecorder } from "@/lib/screen-usage/recorder";
+import type { ControlAction } from "@/lib/screen-usage/types";
 import { ObserverDialog } from "./observer-dialog";
 import { useScreenProject } from "@/lib/hooks/use-screen-project";
 import { useNetworkStatus } from "@/lib/hooks/use-network-status";
@@ -277,6 +283,8 @@ export function ScreenProjectView() {
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   /** The link the station plays while shareMode is "link". */
   const [shareLink, setShareLink] = useState<SharedLink | null>(null);
+  const shareLinkRef = useRef<SharedLink | null>(null);
+  shareLinkRef.current = shareLink;
   const [linkDraft, setLinkDraft] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   /** Ask the browser not to play a shared tab's audio on this device. */
@@ -682,8 +690,35 @@ export function ScreenProjectView() {
     }));
   }, []);
 
+  // ── Monitoring: the control log and sharing time (lib/screen-usage/recorder.ts) ──
+  const storeIdRef = useRef(storeId);
+  const screenStatesRef = useRef(screenStates);
+  useEffect(() => {
+    storeIdRef.current = storeId;
+    screenStatesRef.current = screenStates;
+  });
+  const logControl = useCallback((roomName: string, action: ControlAction, value: string | null = null) => {
+    usageRecorder.control(storeIdRef.current, roomName, action, value);
+  }, []);
+  const volumeLogTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = volumeLogTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  /** The open `share` segment, and the station it is on. */
+  const shareRecordRef = useRef<{ id: string | null; room: string; mode: ScreenShareMode } | null>(null);
+  const endShareRecord = useCallback(() => {
+    const open = shareRecordRef.current;
+    if (!open) return;
+    shareRecordRef.current = null;
+    usageRecorder.close(open.id);
+    usageRecorder.control(storeIdRef.current, open.room, "share_stop", open.mode);
+  }, []);
+  useEffect(() => endShareRecord, [endShareRecord]);
+
   /** Start (or move) the share on a given station. */
   const handleStartShare = useCallback((roomName: string, mode: ScreenShareMode) => {
+    endShareRecord();
     setShareMenuOpen(false);
     setSharePending(true);
     setShareMode(mode);
@@ -703,17 +738,27 @@ export function ScreenProjectView() {
   }, [linkDraft, handleStartShare]);
 
   const handleStopShare = useCallback(() => {
+    endShareRecord();
     setSharePending(false);
     setSharingRoomId(null);
-  }, []);
+  }, [endShareRecord]);
 
   /** The share is really publishing now — only then take the camera down. */
   const handleShareStarted = useCallback(() => {
     setSharePending(false);
+    const room = sharingRoomIdRef.current;
+    const mode = shareModeRef.current;
+    if (room && shareRecordRef.current?.room !== room) {
+      endShareRecord();
+      const id = usageRecorder.open({ storeId: storeIdRef.current, room, kind: "share", state: mode, surface: "page" });
+      shareRecordRef.current = { id, room, mode };
+      const link = shareLinkRef.current;
+      logControl(room, "share_start", mode === "link" && link ? `link: ${link.url}` : mode);
+    }
     // Camera and screen share compete for the station's one video slot;
     // audio-only has no video, so the camera is left alone.
     if (shareModeRef.current === "screen") setMyVideoOff(true);
-  }, []);
+  }, [endShareRecord, logControl]);
 
   /**
    * The share failed to start, was cancelled in the picker, or ended on its own.
@@ -723,6 +768,7 @@ export function ScreenProjectView() {
    */
   const handleShareStopped = useCallback((roomName: string, reason?: ShareStopReason, detail?: string) => {
     if (sharingRoomIdRef.current !== roomName) return; // stale teardown from a station we already moved off
+    if (shareRecordRef.current?.room === roomName) endShareRecord();
     setSharingRoomId(null);
     setSharePending(false);
     if (reason === "no-audio") {
@@ -736,7 +782,7 @@ export function ScreenProjectView() {
         description: "It may be offline, or still on an older page. It updates on its next reload.",
       });
     }
-  }, []);
+  }, [endShareRecord]);
 
   const handleCamToAllToggle = useCallback(() => {
     const target = !anyMyCamEnabled;
@@ -751,27 +797,38 @@ export function ScreenProjectView() {
 
   // ── Station remote control handlers ──────────────────────────────────────
   const handleToggleStationMic = useCallback((roomName: string) => {
+    logControl(roomName, "station_mic", screenStatesRef.current[roomName]?.stationMicEnabled === false ? "on" : "off");
     setScreenStates((prev) => ({
       ...prev,
       [roomName]: { ...prev[roomName], stationMicEnabled: !prev[roomName].stationMicEnabled },
     }));
-  }, []);
+  }, [logControl]);
 
   const handleToggleStationCam = useCallback((roomName: string) => {
+    logControl(roomName, "station_camera", screenStatesRef.current[roomName]?.stationCamEnabled === false ? "on" : "off");
     setScreenStates((prev) => ({
       ...prev,
       [roomName]: { ...prev[roomName], stationCamEnabled: !prev[roomName].stationCamEnabled },
     }));
-  }, []);
+  }, [logControl]);
 
   const handleToggleStationFullscreen = useCallback((roomName: string) => {
+    logControl(roomName, "fullscreen", screenStatesRef.current[roomName]?.stationFullscreen ? "off" : "on");
     setScreenStates((prev) => ({
       ...prev,
       [roomName]: { ...prev[roomName], stationFullscreen: !prev[roomName].stationFullscreen },
     }));
-  }, []);
+  }, [logControl]);
 
   const handleStationDeviceChange = useCallback((roomName: string, kind: "audioinput" | "videoinput" | "audiooutput", deviceId: string) => {
+    const devices = screenStatesRef.current[roomName]?.stationDevices;
+    const KIND_LOG = {
+      videoinput: { action: "camera_device", list: devices?.cameras },
+      audioinput: { action: "mic_device", list: devices?.mics },
+      audiooutput: { action: "speaker_device", list: devices?.speakers },
+    } as const;
+    const { action, list } = KIND_LOG[kind];
+    logControl(roomName, action, list?.find((d) => d.deviceId === deviceId)?.label ?? deviceId);
     setScreenStates((prev) => ({
       ...prev,
       [roomName]: {
@@ -781,9 +838,18 @@ export function ScreenProjectView() {
         stationAudioOutput: kind === "audiooutput" ? deviceId : prev[roomName].stationAudioOutput,
       },
     }));
-  }, []);
+  }, [logControl]);
 
   const handleStationVolumeChange = useCallback((roomName: string, target: "speaker" | "media", level: number) => {
+    // A slider drag sends many steps: only where it comes to rest goes in the log.
+    const key = `${roomName}|${target}`;
+    const timers = volumeLogTimers.current;
+    const pending = timers.get(key);
+    if (pending) clearTimeout(pending);
+    timers.set(key, setTimeout(() => {
+      timers.delete(key);
+      logControl(roomName, target === "speaker" ? "voice_volume" : "media_volume", String(Math.round(level * PERCENT)));
+    }, VOLUME_LOG_SETTLE_MS));
     setScreenStates((prev) => ({
       ...prev,
       [roomName]: {
@@ -792,14 +858,15 @@ export function ScreenProjectView() {
         stationMediaVolume:   target === "media"   ? level : prev[roomName].stationMediaVolume,
       },
     }));
-  }, []);
+  }, [logControl]);
 
   const handleStationDisplayModeChange = useCallback((roomName: string, mode: DisplayMode) => {
+    logControl(roomName, "monitor", mode);
     setScreenStates((prev) => ({
       ...prev,
       [roomName]: { ...prev[roomName], stationDisplayMode: mode },
     }));
-  }, []);
+  }, [logControl]);
 
   const handleStationStateReceived = useCallback((roomName: string, state: StationStateMsg) => {
     setScreenStates((prev) => ({

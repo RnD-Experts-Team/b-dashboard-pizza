@@ -79,6 +79,8 @@ export function StationWitnessTable({ screens }: { screens: UsageScreenRow[] }) 
             {head("covered", t("columns.stationCovered"), "text-end")}
             {head("cameraMissing", t("columns.cameraMissing"), "text-end")}
             {head("micMissing", t("columns.micMissing"), "text-end")}
+            {head("cameraSwitchedOff", t("columns.stationCamSwitchedOff"), "text-end")}
+            {head("micSwitchedOff", t("columns.stationMicSwitchedOff"), "text-end")}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -132,6 +134,8 @@ export function StationWitnessTable({ screens }: { screens: UsageScreenRow[] }) 
               <td className={cn(NUM, r.covered > 0 && "text-amber-700 dark:text-amber-400")}>{time(r.covered, r)}</td>
               <td className={cn(NUM, r.cameraMissing > 0 && PROBLEM)}>{r.cameraMissing > 0 ? formatDuration(r.cameraMissing) : "—"}</td>
               <td className={cn(NUM, r.micMissing > 0 && PROBLEM)}>{r.micMissing > 0 ? formatDuration(r.micMissing) : "—"}</td>
+              <td className={cn(NUM, r.cameraSwitchedOff > 0 && "text-amber-700 dark:text-amber-400")}>{r.cameraSwitchedOff > 0 ? formatDuration(r.cameraSwitchedOff) : "—"}</td>
+              <td className={cn(NUM, r.micSwitchedOff > 0 && "text-amber-700 dark:text-amber-400")}>{r.micSwitchedOff > 0 ? formatDuration(r.micSwitchedOff) : "—"}</td>
             </tr>
           ))}
         </tbody>

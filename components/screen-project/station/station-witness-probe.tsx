@@ -260,6 +260,15 @@ function useWitnessSegment(
   return idRef;
 }
 
+/** "off" from the moment a manager switched the device off from the dashboard; null while it is wanted. */
+function useSwitchedOff(off: boolean): Timed<"off"> | null {
+  const [since, setSince] = useState<number | null>(null);
+  useEffect(() => {
+    setSince(off ? Date.now() : null);
+  }, [off]);
+  return off && since !== null ? { value: "off", since } : null;
+}
+
 /** Is the station page really on screen? Exact at every event, plus a poll for focus. */
 function useDisplayState(): DisplayReading {
   const [state, setState] = useState<DisplayReading>(() => ({ value: "shown", reason: null, since: 0 }));
@@ -569,13 +578,17 @@ export function StationWitnessProbe({
   );
   const cameraKnown = cameraHealth.live || cameraHealth.missing !== null;
   const camera = cameraStateOf(cameraHealth.missing, cameraHealth.liveSince, covered);
-  const cameraId = useWitnessSegment(cameraKnown, "camera", cameraKnown ? camera : null);
+  // Switched off by a manager: recorded as "off" (the report does not count it as present time
+  // for them, and who did it is in the control log), never as unplugged.
+  const cameraOff = useSwitchedOff(connected && !cameraWanted);
+  const cameraId = useWitnessSegment(cameraOff !== null || cameraKnown, "camera", cameraOff ?? (cameraKnown ? camera : null));
 
   // Microphone: only trouble is recorded.
   const micHealth = useTrackHealth(room, Track.Source.Microphone, connected && micWanted, devices.mics);
   const micDead = useDeadMic(microphoneTrack?.track?.mediaStreamTrack, micHealth.live);
   const micTrouble = micTroubleOf(micHealth.missing, micDead);
-  const micId = useWitnessSegment(micTrouble !== null, "mic", micTrouble, true);
+  const micOff = useSwitchedOff(connected && !micWanted);
+  const micId = useWitnessSegment(micOff !== null || micTrouble !== null, "mic", micOff ?? micTrouble, true);
 
   // No audio output device at all: silent at once, like a speaker muted from the app.
   const noSpeaker = devices.speakers === 0 && (devices.mics ?? 0) + (devices.cameras ?? 0) > 0;

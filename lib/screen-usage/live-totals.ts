@@ -94,6 +94,8 @@ export interface LiveTotals {
   /** A face while the station's page was hidden, or no station confirmed the person: not present. */
   presentBlocked: number;
   presentUnconfirmed: number;
+  /** A face while every station showing it had its camera or mic switched off from the dashboard: not present. */
+  presentControlsOff: number;
   /** Talking the station's speaker did not let through, or no station confirmed: not talking. */
   talkingUnheard: number;
   talkingUnconfirmed: number;
@@ -121,6 +123,9 @@ const LISTS_OF: Record<UsageKind, (s: CountedSegment) => ListKey[]> = {
   tab: (s) => (s.state === "hidden" ? ["tab_hidden"] : NO_LISTS),
   device: (s) => (s.state === "virtual" ? ["virtual"] : NO_LISTS),
   liveness: (s) => (s.state === "static" ? ["static"] : NO_LISTS),
+  // Sharing time and the control log change no live figure.
+  share: () => NO_LISTS,
+  control: () => NO_LISTS,
 };
 
 /** A kind this build does not know belongs to no list: it is ignored, never counted. */
@@ -134,6 +139,10 @@ interface StationLists {
   hidden: Interval[];
   online: Map<string, Interval[]>;
   silent: Map<string, Interval[]>;
+  /** Some station showing the person had its camera or mic switched off from the dashboard. */
+  off: Interval[];
+  /** Some station showed the person with its camera and mic both on. */
+  shownOk: Interval[];
 }
 
 const STATION_SURFACE = "station";
@@ -146,11 +155,22 @@ function stationLists(segments: { s: CountedSegment; iv: Interval }[]): StationL
   const all = (kind: string, state: string) =>
     merge(segments.filter(({ s }) => s.kind === kind && s.state === state).map(({ iv }) => [...iv] as Interval));
   const mergedEach = (map: Map<string, Interval[]>) => new Map([...map].map(([room, ivs]) => [room, merge(ivs)] as const));
+  const offByRoom = mergedEach(
+    new Map(
+      [...new Set([...byRoom("st_camera", "off").keys(), ...byRoom("st_mic", "off").keys()])].map((room) => [
+        room,
+        [...(byRoom("st_camera", "off").get(room) ?? []), ...(byRoom("st_mic", "off").get(room) ?? [])],
+      ]),
+    ),
+  );
+  const shownByRoom = mergedEach(byRoom("st_display", "shown"));
   return {
     shown: all("st_display", "shown"),
     hidden: all("st_display", "hidden"),
     online: mergedEach(byRoom("st_online", null)),
     silent: mergedEach(byRoom("st_audio", "silent")),
+    off: merge([...offByRoom.values()].flat().map((iv) => [...iv] as Interval)),
+    shownOk: merge([...shownByRoom].flatMap(([room, shown]) => subtract(shown, offByRoom.get(room) ?? []))),
   };
 }
 
@@ -204,7 +224,9 @@ export function liveTotals(
   const delivered = intersect(face, station.shown);
   const blocked = subtract(intersect(face, station.hidden), delivered);
   const unconfirmed = intersect(subtract(subtract(face, station.shown), station.hidden), judged);
-  const present = subtract(subtract(face, blocked), unconfirmed);
+  // Every station showing the person had its camera or mic switched off from the dashboard.
+  const controlsOff = subtract(intersect(delivered, station.off), station.shownOk);
+  const present = subtract(subtract(subtract(face, blocked), unconfirmed), controlsOff);
   const covered = subtract(pick("covered"), face);
   // Several tiles sample the same camera; where they disagree a second-long edge, the surer verdict wins.
   const unverified = subtract(subtract(pick("unverified"), face), covered);
@@ -245,6 +267,7 @@ export function liveTotals(
     pip: total(pick("pip")),
     presentBlocked: total(blocked),
     presentUnconfirmed: total(unconfirmed),
+    presentControlsOff: total(controlsOff),
     talkingUnheard: Math.round(talk.unheard),
     talkingUnconfirmed: Math.round(talk.unconfirmed),
     presentTabHidden: total(intersect(present, pick("tab_hidden"))),
