@@ -1121,6 +1121,22 @@ The thresholds come from simulated audio, not from station hardware: open the pa
 (or read `window.__stationWitness.snapshot()`), watch "alike" while a manager talks, and adjust
 `__stationWitness.tuning` from the console, then set the constants.
 
+**Two-way verification (2026-12-07).** From `SCREENS_VERIFY_FROM` (ScreensPizza `.env`, UTC;
+default 2026-12-08 05:00, midnight in New York) a manager's time counts only where a station
+confirmed it. Present is a face on the manager's camera while a station reported that manager
+connected with its page on screen (`st_online` + `st_display shown`, saved under the manager's
+user id). Talking said to a station counts only while that station reported the manager
+connected, minus the time its speaker was proven silent. Time no station confirmed is
+`present_unconfirmed` / `talking_unconfirmed`: not counted, shown in the report, the CSV
+("Unconfirmed present hours", "Unconfirmed talking hours") and the daily aggregate. A station
+that sends no reports (old password login, broken page) confirms nothing. Time before the
+cut-off keeps the rules it was counted with.
+
+**Live view = this shift.** The chip on the Screens page counts the manager's current shift
+(connected time chained across breaks under 4 h, at most 16 h: the report's work day), not the
+calendar day, and applies the same blocked / unheard / unconfirmed rules. The stations report
+once a minute, so the last 2.5 minutes count on the manager's side until their reports arrive.
+
 **Live badge.** The station also publishes `{ type: "station-witness", display, displayReason, audio,
 camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile
 (`station-witness-badges.tsx`) accepts it only from a `station:` identity and shows "Screen covered",
