@@ -1885,6 +1885,10 @@ export function ScreenTile({
           : {}),
       };
       return {
+        // Dynacast: a publisher sends only the video layers someone is watching, and
+        // no video while nobody is. Without it every station sent all three layers
+        // around the clock, watched or not, and kept the LiveKit server busy all day.
+        dynacast: true,
         audioCaptureDefaults: Object.keys(audioCapture).length > 0 ? audioCapture : undefined,
         videoCaptureDefaults: selectedVideoDeviceId ? { deviceId: selectedVideoDeviceId } : undefined,
       };

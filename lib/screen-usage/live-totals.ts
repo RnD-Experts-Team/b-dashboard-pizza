@@ -11,18 +11,26 @@
  * Present is ONLY camera state `visible`. An `unverified` camera, the anti-cheat
  * flag kinds (tab / device / liveness) and any kind or state this build does not
  * know never add to present or talking: unknown ones are ignored.
+ *
+ * What the stations reported (surface `station`) is checked as the report does
+ * (ScreenUsageReport::derive / talkSplit): a face while the station's page was
+ * hidden is blocked; talking while its speaker was proven silent is unheard; and
+ * inside `verify` (two-way verification) a face or talking no station reported
+ * this person connected for is unconfirmed. None of those count.
  */
 
-import type { UsageKind, UsageState, UsageSurface } from "./types";
+import type { UsageKind, UsageState, UsageSurface, StationUsageKind } from "./types";
 
 /**
  * What the maths needs from a segment, saved (server) or not yet sent (this page).
  * `kind` and `state` also accept values this build does not know (a newer server).
  */
 export interface CountedSegment {
-  kind: UsageKind | (string & {});
+  kind: UsageKind | StationUsageKind | (string & {});
   state: UsageState | (string & {});
-  surface: UsageSurface;
+  surface: UsageSurface | "station";
+  /** The station's LiveKit room; null / missing for talk_all. Ties talking and station reports together. */
+  room?: string | null;
   started_at: string;
   ended_at: string;
   talking_seconds: number;
@@ -83,6 +91,12 @@ export interface LiveTotals {
   micOff: number;
   talkAll: number;
   pip: number;
+  /** A face while the station's page was hidden, or no station confirmed the person: not present. */
+  presentBlocked: number;
+  presentUnconfirmed: number;
+  /** Talking the station's speaker did not let through, or no station confirmed: not talking. */
+  talkingUnheard: number;
+  talkingUnconfirmed: number;
   /** Flags (docs/SCREEN-PROJECT.md §17): present while the tab was hidden, a virtual camera, a face that never moved. */
   presentTabHidden: number;
   virtualCam: number;
@@ -114,39 +128,110 @@ function listsOf(s: CountedSegment): ListKey[] {
   return Object.hasOwn(LISTS_OF, s.kind) ? LISTS_OF[s.kind as UsageKind](s) : NO_LISTS;
 }
 
+/** Station reports, by room: when it was connected to the person, and when its speaker was silent. */
+interface StationLists {
+  shown: Interval[];
+  hidden: Interval[];
+  online: Map<string, Interval[]>;
+  silent: Map<string, Interval[]>;
+}
+
+const STATION_SURFACE = "station";
+
+function stationLists(segments: { s: CountedSegment; iv: Interval }[]): StationLists {
+  const byRoom = (kind: string, state: string | null) =>
+    segments
+      .filter(({ s }) => s.kind === kind && (state === null || s.state === state) && s.room)
+      .reduce((map, { s, iv }) => map.set(s.room as string, [...(map.get(s.room as string) ?? []), iv]), new Map<string, Interval[]>());
+  const all = (kind: string, state: string) =>
+    merge(segments.filter(({ s }) => s.kind === kind && s.state === state).map(({ iv }) => [...iv] as Interval));
+  const mergedEach = (map: Map<string, Interval[]>) => new Map([...map].map(([room, ivs]) => [room, merge(ivs)] as const));
+  return {
+    shown: all("st_display", "shown"),
+    hidden: all("st_display", "hidden"),
+    online: mergedEach(byRoom("st_online", null)),
+    silent: mergedEach(byRoom("st_audio", "silent")),
+  };
+}
+
+/** How much of one mic span's talking is lost: [unheard seconds, unconfirmed seconds] of the span. */
+function talkLost(iv: Interval, room: string | null | undefined, st: StationLists, judged: Interval[]): [number, number] {
+  const span: Interval[] = [[...iv]];
+  const online = room ? (st.online.get(room) ?? []) : [];
+  const silent = room ? (st.silent.get(room) ?? []) : [];
+  const unconfirmed = subtract(intersect(span, judged), online);
+  return [total(subtract(intersect(span, silent), unconfirmed)), total(unconfirmed)];
+}
+
 /**
  * @param window [from, to) in ms; segments are cut to it. Omit to count every segment whole.
+ * @param verify two-way verification over [from, until) in ms (from null: off). Time after
+ *   `until` is not judged yet: the stations' reports for it have not arrived.
  */
-export function liveTotals(segments: CountedSegment[], window?: { from: number; to: number }): LiveTotals {
+export function liveTotals(
+  segments: CountedSegment[],
+  window?: { from: number; to: number },
+  verify?: { from: number | null; until: number },
+): LiveTotals {
   const fromS = window ? toSec(window.from) : -Infinity;
   const toS = window ? toSec(window.to) : Infinity;
+  const judged: Interval[] =
+    verify && verify.from !== null && verify.until > verify.from ? [[toSec(verify.from), toSec(verify.until)]] : [];
+
+  const station = stationLists(
+    segments
+      .filter((s) => s.surface === STATION_SURFACE)
+      .map((s) => ({ s, iv: [Math.max(toSec(Date.parse(s.started_at)), fromS), Math.min(toSec(Date.parse(s.ended_at)), toS)] as Interval }))
+      .filter(({ iv }) => iv[1] > iv[0]),
+  );
 
   const cut = segments
+    .filter((s) => s.surface !== STATION_SURFACE)
     .map((s) => {
       const start = toSec(Date.parse(s.started_at));
       const end = toSec(Date.parse(s.ended_at));
       const iv: Interval = [Math.max(start, fromS), Math.min(end, toS)];
       // Talking pro-rated to the part inside the window, as the report does.
       const talk = s.kind === "mic" && end > start ? s.talking_seconds * ((iv[1] - iv[0]) / (end - start)) : 0;
-      return { iv, talk, lists: listsOf(s) };
+      return { iv, talk, room: s.room, lists: listsOf(s) };
     })
     .filter(({ iv }) => iv[1] > iv[0]);
 
   const pick = (key: ListKey) => merge(cut.filter(({ lists }) => lists.includes(key)).map(({ iv }) => [...iv] as Interval));
   const session = pick("session");
-  const present = pick("visible");
-  const covered = subtract(pick("covered"), present);
+  const face = pick("visible");
+  // As ScreenUsageReport::derive: one station showing the person is enough (delivered).
+  const delivered = intersect(face, station.shown);
+  const blocked = subtract(intersect(face, station.hidden), delivered);
+  const unconfirmed = intersect(subtract(subtract(face, station.shown), station.hidden), judged);
+  const present = subtract(subtract(face, blocked), unconfirmed);
+  const covered = subtract(pick("covered"), face);
   // Several tiles sample the same camera; where they disagree a second-long edge, the surer verdict wins.
-  const unverified = subtract(subtract(pick("unverified"), present), covered);
+  const unverified = subtract(subtract(pick("unverified"), face), covered);
   const mic = pick("mic");
   const micOpen = total(mic);
-  const talking = Math.round(Math.min(micOpen, cut.reduce((sum, { talk }) => sum + talk, 0)));
+  // Each span's talking, minus the share its station did not let through or did not confirm.
+  const talk = cut
+    .filter(({ talk: said }) => said > 0)
+    .reduce(
+      (acc, { iv, talk: said, room }) => {
+        const len = iv[1] - iv[0];
+        const [unheard, unconf] = talkLost(iv, room, station, judged);
+        return {
+          said: acc.said + said,
+          unheard: acc.unheard + (said * unheard) / len,
+          unconfirmed: acc.unconfirmed + (said * unconf) / len,
+        };
+      },
+      { said: 0, unheard: 0, unconfirmed: 0 },
+    );
+  const talking = Math.round(Math.min(micOpen, Math.max(0, talk.said - talk.unheard - talk.unconfirmed)));
   const deadMic = total(pick("dead"));
 
   return {
     connected: total(session),
     present: total(present),
-    noFace: total(subtract(subtract(subtract(pick("no_face"), present), covered), unverified)),
+    noFace: total(subtract(subtract(subtract(pick("no_face"), face), covered), unverified)),
     covered: total(covered),
     unverified: total(unverified),
     cameraOff: total(subtract(session, pick("camera"))),
@@ -158,6 +243,10 @@ export function liveTotals(segments: CountedSegment[], window?: { from: number; 
     micOff: total(subtract(session, mic)),
     talkAll: total(pick("talk_all")),
     pip: total(pick("pip")),
+    presentBlocked: total(blocked),
+    presentUnconfirmed: total(unconfirmed),
+    talkingUnheard: Math.round(talk.unheard),
+    talkingUnconfirmed: Math.round(talk.unconfirmed),
     presentTabHidden: total(intersect(present, pick("tab_hidden"))),
     virtualCam: total(pick("virtual")),
     staticFace: total(pick("static")),
