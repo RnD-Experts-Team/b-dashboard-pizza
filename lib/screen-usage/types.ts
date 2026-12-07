@@ -35,6 +35,12 @@ export type UsageState =
 
 export type UsageSurface = "page" | "pip";
 
+/**
+ * What a station reported while a manager was connected to it (surface `station`), saved
+ * under that manager: connected to them, page shown / hidden, speaker heard / silent.
+ */
+export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic";
+
 /** What the browser sends. `room` is the station's LiveKit room (null for talk_all). */
 export interface UsageSegmentReport {
   id: string;
@@ -59,6 +65,10 @@ export interface UsageWitnessFields {
   /** Present while the watched station's page was really shown / was hidden or covered by another window. */
   present_delivered?: number;
   present_blocked?: number;
+  /** Present on the manager's side, but no station reported them connected (two-way verification): not counted. */
+  present_unconfirmed?: number;
+  /** Talking no station reported hearing them connected for: not counted. */
+  talking_unconfirmed?: number;
   /** Talking while the station's speaker was verified audible / verified silent. */
   talking_heard?: number;
   talking_unheard?: number;
@@ -238,9 +248,12 @@ export interface BootsOnTheGround {
 
 export interface MyUsageSegment {
   id: string;
-  kind: UsageKind;
-  state: UsageState;
-  surface: UsageSurface;
+  /** The station the segment belongs to; null for talk_all. Missing from an older ScreensPizza. */
+  station_id?: number | null;
+  /** The person's own kinds, and (surface `station`) what a station reported about them. */
+  kind: UsageKind | StationUsageKind;
+  state: UsageState | "shown" | "heard" | "silent" | "ok" | "missing" | (string & {});
+  surface: UsageSurface | "station";
   started_at: string;
   ended_at: string;
   talking_seconds: number;
@@ -249,5 +262,12 @@ export interface MyUsageSegment {
 export interface MyUsage {
   /** Server clock in ms when the answer was built — lines this browser's unsent segments up with the saved ones. */
   now: number;
+  /** From this moment (ms) only station-confirmed time counts; null: never. Missing from an older ScreensPizza. */
+  verify_from?: number | null;
+  /** The report's shift rules: a new shift after this long without being connected, none longer than max. */
+  shift_gap_seconds?: number;
+  shift_max_seconds?: number;
+  /** station_id → LiveKit room name, for the stations in `segments`. */
+  rooms?: Record<string, string>;
   segments: MyUsageSegment[];
 }

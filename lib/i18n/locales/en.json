@@ -2543,9 +2543,9 @@
       "staticAfter": "flagged at {seconds}s"
     },
     "mine": {
-      "chipLabel": "Today",
-      "chipAria": "Your Screen Project time today. {status}. Present {present}, talking {talking}. Open details",
-      "title": "Your time today",
+      "chipLabel": "This shift",
+      "chipAria": "Your Screen Project time this shift. {status}. Present {present}, talking {talking}. Open details",
+      "title": "Your time this shift",
       "since": "since {time}",
       "live": "Live",
       "now": {
@@ -2581,7 +2581,7 @@
       "savedAt": "Saved {time}",
       "savedNotYet": "Not saved yet",
       "nextSave": "next save in {in}",
-      "savedFailed": "Today's saved time couldn't be loaded, so this shows this visit only.",
+      "savedFailed": "This shift's saved time couldn't be loaded, so this shows this visit only.",
       "sameAsReport": "Counted the same way as the monitoring report.",
       "unverified": "Not verified"
     },
