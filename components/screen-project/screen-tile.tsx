@@ -66,12 +66,18 @@ const CONTROL_TYPES = new Set<string>([
  * Data messages are not stored: whoever is not in the room when one is sent
  * never gets it. So the station re-sends its device list whenever someone
  * joins, when asked, and every STATE_REFRESH_MS; a manager still without one
- * asks every STATE_RETRY_MS.
+ * asks, from every STATE_RETRY_MS backing off to STATE_RETRY_MAX_MS.
  */
 const STATE_REFRESH_MS = 30_000;
 const STATE_RETRY_MS = 4_000;
-/** Lets a participant who just joined finish subscribing before the list is sent. */
-const JOIN_SETTLE_MS = 1_000;
+/** A manager's asks back off up to this, so a station that never answers (old page) costs almost nothing. */
+const STATE_RETRY_MAX_MS = 60_000;
+/**
+ * The station sends at most one list per STATE_SETTLE_MS, however many
+ * requests, joins and changes land at once. The delay also lets a participant
+ * who just joined finish subscribing before the list goes out.
+ */
+const STATE_SETTLE_MS = 1_000;
 
 /**
  * Never resolves to exactly 0: LiveKit's RemoteAudioTrack.attach() re-applies a
@@ -893,38 +899,45 @@ function ScreenTileInner({
     ).catch(() => {});
   }, [room, onActiveDeviceChange]);
 
+  // Every trigger goes through this: at most one list per STATE_SETTLE_MS.
+  const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueStationState = useCallback(() => {
+    if (stateTimerRef.current) return;
+    stateTimerRef.current = setTimeout(() => {
+      stateTimerRef.current = null;
+      publishStationState();
+    }, STATE_SETTLE_MS);
+  }, [publishStationState]);
+  useEffect(() => () => {
+    if (stateTimerRef.current) clearTimeout(stateTimerRef.current);
+    stateTimerRef.current = null;
+  }, []);
+
   // Sent on connect, again whenever someone joins (a manager opening the page
   // after the station was already up), when its own tracks or devices change,
   // and every STATE_REFRESH_MS as a safety net.
   useEffect(() => {
     if (!publishNetworkStatus || connectionState !== ConnectionState.Connected) return;
-    publishStationState();
-    const timers = new Set<ReturnType<typeof setTimeout>>();
-    const onJoin = () => {
-      const t = setTimeout(() => { timers.delete(t); publishStationState(); }, JOIN_SETTLE_MS);
-      timers.add(t);
-    };
-    const onChange = () => { publishStationState(); };
-    room.on(RoomEvent.ParticipantConnected, onJoin);
-    room.on(RoomEvent.LocalTrackPublished, onChange);
-    room.on(RoomEvent.LocalTrackUnpublished, onChange);
-    room.on(RoomEvent.ActiveDeviceChanged, onChange);
-    const refresh = setInterval(onChange, STATE_REFRESH_MS);
+    queueStationState();
+    room.on(RoomEvent.ParticipantConnected, queueStationState);
+    room.on(RoomEvent.LocalTrackPublished, queueStationState);
+    room.on(RoomEvent.LocalTrackUnpublished, queueStationState);
+    room.on(RoomEvent.ActiveDeviceChanged, queueStationState);
+    const refresh = setInterval(queueStationState, STATE_REFRESH_MS);
     return () => {
-      room.off(RoomEvent.ParticipantConnected, onJoin);
-      room.off(RoomEvent.LocalTrackPublished, onChange);
-      room.off(RoomEvent.LocalTrackUnpublished, onChange);
-      room.off(RoomEvent.ActiveDeviceChanged, onChange);
+      room.off(RoomEvent.ParticipantConnected, queueStationState);
+      room.off(RoomEvent.LocalTrackPublished, queueStationState);
+      room.off(RoomEvent.LocalTrackUnpublished, queueStationState);
+      room.off(RoomEvent.ActiveDeviceChanged, queueStationState);
       clearInterval(refresh);
-      timers.forEach(clearTimeout);
     };
-  }, [room, connectionState, publishNetworkStatus, publishStationState]);
+  }, [room, connectionState, publishNetworkStatus, queueStationState]);
 
   useEffect(() => {
     if (!publishNetworkStatus) return;
-    navigator.mediaDevices.addEventListener("devicechange", publishStationState);
-    return () => navigator.mediaDevices.removeEventListener("devicechange", publishStationState);
-  }, [publishNetworkStatus, publishStationState]);
+    navigator.mediaDevices.addEventListener("devicechange", queueStationState);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", queueStationState);
+  }, [publishNetworkStatus, queueStationState]);
 
   // ── Station-side: local Settings-gear device change (not a remote command) —
   // verify against the real track, then sync the confirmed device back to the
@@ -972,7 +985,7 @@ function ScreenTileInner({
 
       switch (msg.type) {
         case "station-state-request":
-          publishStationState();
+          queueStationState();
           break;
         case "mic-control":
           setStationMicWanted(msg.enabled);
@@ -1034,7 +1047,7 @@ function ScreenTileInner({
     };
     room.on(RoomEvent.DataReceived, handler);
     return () => { room.off(RoomEvent.DataReceived, handler); };
-  }, [room, publishNetworkStatus, publishStationState, onActiveDeviceChange]);
+  }, [room, publishNetworkStatus, publishStationState, queueStationState, onActiveDeviceChange]);
 
   // ── Station-side: receive media-library updates pushed by the supervisor ───
   // Lets a primary change / upload / delete reach the station screen live, with
@@ -1202,15 +1215,28 @@ function ScreenTileInner({
   const hasStationInfo = stationInfo !== null;
   useEffect(() => {
     if (publishNetworkStatus || observerMode || hasStationInfo || connectionState !== ConnectionState.Connected) return;
+    let delay = STATE_RETRY_MS;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const ask = () => {
       if (room.remoteParticipants.size > 0) publishControl({ type: "station-state-request" });
     };
+    const next = () => {
+      timer = setTimeout(() => { ask(); next(); }, delay);
+      delay = Math.min(delay * 2, STATE_RETRY_MAX_MS);
+    };
+    // Someone new joined (maybe the station): ask now and restart the backoff.
+    const onJoin = () => {
+      if (timer) clearTimeout(timer);
+      delay = STATE_RETRY_MS;
+      ask();
+      next();
+    };
     ask();
-    const retry = setInterval(ask, STATE_RETRY_MS);
-    room.on(RoomEvent.ParticipantConnected, ask);
+    next();
+    room.on(RoomEvent.ParticipantConnected, onJoin);
     return () => {
-      clearInterval(retry);
-      room.off(RoomEvent.ParticipantConnected, ask);
+      if (timer) clearTimeout(timer);
+      room.off(RoomEvent.ParticipantConnected, onJoin);
     };
   }, [room, publishNetworkStatus, observerMode, hasStationInfo, connectionState, publishControl]);
 
