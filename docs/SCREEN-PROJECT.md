@@ -628,6 +628,16 @@ Tokens are **supervisor tokens** with `canSubscribe: true, canPublish: true` (pu
 
 Real station devices publish `Track.Source.Camera` (confirmed via runtime debug logs). `Track.Source.ScreenShare` is retained as a fallback in `videoTrack.find()`. Microphone/ScreenShareAudio tracks are subscribed for audio playback.
 
+### Station device controls (sliders button)
+
+The manager controls a station's camera, mic, speaker and volumes over the LiveKit data channel. Data messages are not stored, so anyone not in the room when one is sent never gets it. To keep the controls always available:
+
+- The station sends its device list (`station-state`) on connect, 1 s after anyone joins, when its own tracks or active devices change, when a device is plugged or unplugged, when asked (`station-state-request`), and every 30 s.
+- A manager tile with no list asks for it: after 4 s, then 8, 16, 32 and every 60 s, starting over when someone joins. The list is dropped when the station leaves.
+- Load guard: the station sends at most one list per second, however many requests, joins or changes come in at once. A station on an old page that never answers costs one small message a minute per open manager tile.
+- The sliders button is always on a manager's tile. The volume sliders work without the list. Until the list arrives the panel says the station is not connected or that its devices are on the way. A kind with nothing plugged in shows "None plugged in".
+- The manager's chosen devices and volumes are sent again whenever the station (re)joins.
+
 ### Why `display: contents` on LiveKitRoom
 
 `<LiveKitRoom>` renders a `<div>` by default. Setting `style={{ display: "contents" }}` makes it a non-box so the tile's layout is driven entirely by `<ScreenTileInner>`'s root `<div>`.

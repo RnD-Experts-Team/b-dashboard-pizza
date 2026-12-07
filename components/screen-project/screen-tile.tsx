@@ -10,7 +10,7 @@ import {
   useConnectionState,
   useSpeakingParticipants,
 } from "@livekit/components-react";
-import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
+import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, type UsageProbeProps } from "./usage/usage-probe";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
 import { StationWitnessProbe } from "./station/station-witness-probe";
@@ -54,7 +54,30 @@ type StationControlMsg =
   | { type: "device-switch"; kind: "audioinput" | "videoinput" | "audiooutput"; deviceId: string }
   | { type: "fullscreen";    enabled: boolean }
   /** Station playback level, 0..1. "speaker" = supervisor's voice, "media" = media-library video. */
-  | { type: "volume-control"; target: "speaker" | "media"; level: number };
+  | { type: "volume-control"; target: "speaker" | "media"; level: number }
+  /** "Send me your device list" — a manager who joined after the station did. */
+  | { type: "station-state-request" };
+
+const CONTROL_TYPES = new Set<string>([
+  "mic-control", "cam-control", "device-switch", "fullscreen", "volume-control", "station-state-request",
+]);
+
+/**
+ * Data messages are not stored: whoever is not in the room when one is sent
+ * never gets it. So the station re-sends its device list whenever someone
+ * joins, when asked, and every STATE_REFRESH_MS; a manager still without one
+ * asks, from every STATE_RETRY_MS backing off to STATE_RETRY_MAX_MS.
+ */
+const STATE_REFRESH_MS = 30_000;
+const STATE_RETRY_MS = 4_000;
+/** A manager's asks back off up to this, so a station that never answers (old page) costs almost nothing. */
+const STATE_RETRY_MAX_MS = 60_000;
+/**
+ * The station sends at most one list per STATE_SETTLE_MS, however many
+ * requests, joins and changes land at once. The delay also lets a participant
+ * who just joined finish subscribing before the list goes out.
+ */
+const STATE_SETTLE_MS = 1_000;
 
 /**
  * Never resolves to exactly 0: LiveKit's RemoteAudioTrack.attach() re-applies a
@@ -844,7 +867,9 @@ function ScreenTileInner({
 
   // ── Station-side: publish available devices + current state to supervisor ──
   const publishStationState = useCallback(async () => {
-    if (!room.localParticipant.permissions?.canPublishData) return;
+    // No early return on `permissions?.canPublishData`: it can still be unset
+    // right at connect, which used to drop the only list a station ever sent.
+    if (room.state !== ConnectionState.Connected) return;
     const devices = await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[]);
     const cameras  = devices.filter(d => d.kind === "videoinput"  && d.deviceId).map(d => ({ deviceId: d.deviceId, label: d.label || d.deviceId }));
     const mics     = devices.filter(d => d.kind === "audioinput"  && d.deviceId).map(d => ({ deviceId: d.deviceId, label: d.label || d.deviceId }));
@@ -864,9 +889,9 @@ function ScreenTileInner({
       cameras, mics, speakers,
       activeCameraId,
       activeMicId,
-      activeSpeakerId: speakers[0]?.deviceId || "",
-      micEnabled: true,
-      camEnabled: true,
+      activeSpeakerId: room.getActiveDevice("audiooutput") || speakers[0]?.deviceId || "",
+      micEnabled: room.localParticipant.isMicrophoneEnabled,
+      camEnabled: room.localParticipant.isCameraEnabled,
     };
     room.localParticipant.publishData(
       new TextEncoder().encode(JSON.stringify(msg)),
@@ -874,16 +899,45 @@ function ScreenTileInner({
     ).catch(() => {});
   }, [room, onActiveDeviceChange]);
 
+  // Every trigger goes through this: at most one list per STATE_SETTLE_MS.
+  const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueStationState = useCallback(() => {
+    if (stateTimerRef.current) return;
+    stateTimerRef.current = setTimeout(() => {
+      stateTimerRef.current = null;
+      publishStationState();
+    }, STATE_SETTLE_MS);
+  }, [publishStationState]);
+  useEffect(() => () => {
+    if (stateTimerRef.current) clearTimeout(stateTimerRef.current);
+    stateTimerRef.current = null;
+  }, []);
+
+  // Sent on connect, again whenever someone joins (a manager opening the page
+  // after the station was already up), when its own tracks or devices change,
+  // and every STATE_REFRESH_MS as a safety net.
   useEffect(() => {
     if (!publishNetworkStatus || connectionState !== ConnectionState.Connected) return;
-    publishStationState();
-  }, [connectionState, publishNetworkStatus, publishStationState]);
+    queueStationState();
+    room.on(RoomEvent.ParticipantConnected, queueStationState);
+    room.on(RoomEvent.LocalTrackPublished, queueStationState);
+    room.on(RoomEvent.LocalTrackUnpublished, queueStationState);
+    room.on(RoomEvent.ActiveDeviceChanged, queueStationState);
+    const refresh = setInterval(queueStationState, STATE_REFRESH_MS);
+    return () => {
+      room.off(RoomEvent.ParticipantConnected, queueStationState);
+      room.off(RoomEvent.LocalTrackPublished, queueStationState);
+      room.off(RoomEvent.LocalTrackUnpublished, queueStationState);
+      room.off(RoomEvent.ActiveDeviceChanged, queueStationState);
+      clearInterval(refresh);
+    };
+  }, [room, connectionState, publishNetworkStatus, queueStationState]);
 
   useEffect(() => {
     if (!publishNetworkStatus) return;
-    navigator.mediaDevices.addEventListener("devicechange", publishStationState);
-    return () => navigator.mediaDevices.removeEventListener("devicechange", publishStationState);
-  }, [publishNetworkStatus, publishStationState]);
+    navigator.mediaDevices.addEventListener("devicechange", queueStationState);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", queueStationState);
+  }, [publishNetworkStatus, queueStationState]);
 
   // ── Station-side: local Settings-gear device change (not a remote command) —
   // verify against the real track, then sync the confirmed device back to the
@@ -927,10 +981,12 @@ function ScreenTileInner({
         return; // not JSON — ignore
       }
       // Only react to our control message shapes
-      if (!msg || !("type" in msg)) return;
-      if (msg.type !== "mic-control" && msg.type !== "cam-control" && msg.type !== "device-switch" && msg.type !== "fullscreen" && msg.type !== "volume-control") return;
+      if (!msg || typeof msg !== "object" || !CONTROL_TYPES.has(msg.type)) return;
 
       switch (msg.type) {
+        case "station-state-request":
+          queueStationState();
+          break;
         case "mic-control":
           setStationMicWanted(msg.enabled);
           room.localParticipant.setMicrophoneEnabled(msg.enabled)
@@ -991,7 +1047,7 @@ function ScreenTileInner({
     };
     room.on(RoomEvent.DataReceived, handler);
     return () => { room.off(RoomEvent.DataReceived, handler); };
-  }, [room, publishNetworkStatus, publishStationState, onActiveDeviceChange]);
+  }, [room, publishNetworkStatus, publishStationState, queueStationState, onActiveDeviceChange]);
 
   // ── Station-side: receive media-library updates pushed by the supervisor ───
   // Lets a primary change / upload / delete reach the station screen live, with
@@ -1126,20 +1182,63 @@ function ScreenTileInner({
   }, [room, publishNetworkStatus, publishControl]);
 
   // Receive station-state messages — checks msg.type (not topic) for LiveKit compatibility
+  // The list is dropped when the station leaves, so the panel says "waiting"
+  // instead of offering devices of a station that is gone.
+  const stationIdentityRef = useRef<string | null>(null);
   useEffect(() => {
     if (publishNetworkStatus) return;
-    const handler = (payload: Uint8Array) => {
+    const handler = (payload: Uint8Array, participant?: RemoteParticipant) => {
       try {
         const msg = JSON.parse(new TextDecoder().decode(payload));
         if (msg.type !== "station-state") return;
         const state = msg as StationStateMsg;
+        stationIdentityRef.current = participant?.identity ?? null;
         setStationInfo(state);
         onStationStateReceived?.(state);
       } catch { /* ignore malformed */ }
     };
+    const onLeave = (participant: RemoteParticipant) => {
+      if (participant.identity !== stationIdentityRef.current) return;
+      stationIdentityRef.current = null;
+      setStationInfo(null);
+    };
     room.on(RoomEvent.DataReceived, handler);
-    return () => { room.off(RoomEvent.DataReceived, handler); };
+    room.on(RoomEvent.ParticipantDisconnected, onLeave);
+    return () => {
+      room.off(RoomEvent.DataReceived, handler);
+      room.off(RoomEvent.ParticipantDisconnected, onLeave);
+    };
   }, [room, publishNetworkStatus, onStationStateReceived]);
+
+  // Until the list arrives, keep asking: covers a manager who joined after the
+  // station, and a station whose own announcement was lost.
+  const hasStationInfo = stationInfo !== null;
+  useEffect(() => {
+    if (publishNetworkStatus || observerMode || hasStationInfo || connectionState !== ConnectionState.Connected) return;
+    let delay = STATE_RETRY_MS;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ask = () => {
+      if (room.remoteParticipants.size > 0) publishControl({ type: "station-state-request" });
+    };
+    const next = () => {
+      timer = setTimeout(() => { ask(); next(); }, delay);
+      delay = Math.min(delay * 2, STATE_RETRY_MAX_MS);
+    };
+    // Someone new joined (maybe the station): ask now and restart the backoff.
+    const onJoin = () => {
+      if (timer) clearTimeout(timer);
+      delay = STATE_RETRY_MS;
+      ask();
+      next();
+    };
+    ask();
+    next();
+    room.on(RoomEvent.ParticipantConnected, onJoin);
+    return () => {
+      if (timer) clearTimeout(timer);
+      room.off(RoomEvent.ParticipantConnected, onJoin);
+    };
+  }, [room, publishNetworkStatus, observerMode, hasStationInfo, connectionState, publishControl]);
 
   return (
     <div
@@ -1564,7 +1663,8 @@ function ScreenTileInner({
           )}
 
           {/* ── Station device picker (supervisor side only) — sliders button opens camera/mic/speaker selects ── */}
-          {!publishNetworkStatus && stationInfo && (
+          {/* Always shown: volume works without the device list, which fills in when it arrives. */}
+          {!publishNetworkStatus && !observerMode && (
             <>
               {(isMain || !onToggleMyCam) && <div className="ml-auto" />}
               <Popover>
@@ -1588,56 +1688,39 @@ function ScreenTileInner({
                   className="w-64 p-3 space-y-3 bg-neutral-900 border-white/10 text-white"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {stationInfo.cameras.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[0.65rem] font-medium text-white/50 uppercase tracking-wide">Camera</p>
-                      <Select value={stationVideoInput || stationInfo.activeCameraId} onValueChange={(v) => onStationDeviceChange?.("videoinput", v)}>
-                        <SelectTrigger className="h-7 w-full max-w-full text-xs bg-white/5 border-white/15 text-white">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-neutral-900 border-white/10 max-w-[240px]">
-                          {stationInfo.cameras.map(c => (
-                            <SelectItem key={c.deviceId} value={c.deviceId} title={c.label} className="text-xs text-white focus:bg-white/10 focus:text-white">
-                              <span className="block truncate">{c.label}</span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  {stationInfo.mics.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[0.65rem] font-medium text-white/50 uppercase tracking-wide">Microphone</p>
-                      <Select value={stationAudioInput || stationInfo.activeMicId} onValueChange={(v) => onStationDeviceChange?.("audioinput", v)}>
-                        <SelectTrigger className="h-7 w-full max-w-full text-xs bg-white/5 border-white/15 text-white">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-neutral-900 border-white/10 max-w-[240px]">
-                          {stationInfo.mics.map(m => (
-                            <SelectItem key={m.deviceId} value={m.deviceId} title={m.label} className="text-xs text-white focus:bg-white/10 focus:text-white">
-                              <span className="block truncate">{m.label}</span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  {stationInfo.speakers.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[0.65rem] font-medium text-white/50 uppercase tracking-wide">Speaker</p>
-                      <Select value={stationAudioOutput || stationInfo.activeSpeakerId} onValueChange={(v) => onStationDeviceChange?.("audiooutput", v)}>
-                        <SelectTrigger className="h-7 w-full max-w-full text-xs bg-white/5 border-white/15 text-white">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-neutral-900 border-white/10 max-w-[240px]">
-                          {stationInfo.speakers.map(s => (
-                            <SelectItem key={s.deviceId} value={s.deviceId} title={s.label} className="text-xs text-white focus:bg-white/10 focus:text-white">
-                              <span className="block truncate">{s.label}</span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  {stationInfo ? (
+                    ([
+                      { kind: "videoinput" as const,  title: "Camera",     list: stationInfo.cameras,  chosen: stationVideoInput,  active: stationInfo.activeCameraId },
+                      { kind: "audioinput" as const,  title: "Microphone", list: stationInfo.mics,     chosen: stationAudioInput,  active: stationInfo.activeMicId },
+                      { kind: "audiooutput" as const, title: "Speaker",    list: stationInfo.speakers, chosen: stationAudioOutput, active: stationInfo.activeSpeakerId },
+                    ]).map(({ kind, title, list, chosen, active }) => (
+                      <div key={kind} className="space-y-1">
+                        <p className="text-[0.65rem] font-medium text-white/50 uppercase tracking-wide">{title}</p>
+                        {list.length === 0 ? (
+                          <p className="text-xs text-amber-300">None plugged in</p>
+                        ) : (
+                          // A chosen device that was since unplugged falls back to the one in use.
+                          <Select value={list.some((d) => d.deviceId === chosen) ? chosen : active} onValueChange={(v) => onStationDeviceChange?.(kind, v)}>
+                            <SelectTrigger className="h-7 w-full max-w-full text-xs bg-white/5 border-white/15 text-white">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="bg-neutral-900 border-white/10 max-w-[240px]">
+                              {list.map((d) => (
+                                <SelectItem key={d.deviceId} value={d.deviceId} title={d.label} className="text-xs text-white focus:bg-white/10 focus:text-white">
+                                  <span className="block truncate">{d.label}</span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-white/60">
+                      {connectionState === ConnectionState.Connected && room.remoteParticipants.size > 0
+                        ? "Getting the station's devices..."
+                        : "The station is not connected. Its devices show here once it is."}
+                    </p>
                   )}
                   {onStationVolumeChange && (
                     <div className="space-y-2 border-t border-white/10 pt-3">
