@@ -270,6 +270,10 @@ export interface BootsTimes {
   connected: number;
   present: number;
   talking: number;
+  /** Present time not counted: every watched station had its camera or mic switched off from the dashboard. Missing from an older ScreensPizza. */
+  controls_off?: number;
+  /** Time sharing a screen, audio or a link to a station. Missing from an older ScreensPizza. */
+  sharing?: number;
 }
 
 export interface BootsManager extends BootsTimes {
