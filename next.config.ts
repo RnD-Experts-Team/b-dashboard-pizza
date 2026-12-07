@@ -153,10 +153,12 @@ const nextConfig: NextConfig = {
               // via our same-origin proxy. Without this, <video> falls back to
               // default-src 'self' and blob: playback is blocked.
               // Announcement videos play straight from the Notifications host.
-              `media-src 'self' blob: ${notificationsOrigin}`,
+              // https: lets a station play a video link a manager shares (Screen Project).
+              `media-src 'self' blob: https: ${notificationsOrigin}`,
               "font-src 'self' data:",
               `connect-src 'self' ${CHAT_WIDGET_ORIGIN}${apiDomain ? ` ${apiDomain}` : ""} ${livekitDomain} ${livekitWss}${reverbWss ? ` ${reverbWss}` : ""}${reverbAuthDomain ? ` ${reverbAuthDomain}` : ""}${isDev ? " ws://localhost:3000 wss://localhost:3000" : ""}`,
-              `frame-src 'self' ${luminaBase} ${CHAT_WIDGET_ORIGIN}`,
+              // youtube-nocookie: YouTube links a manager shares to a station (Screen Project).
+              `frame-src 'self' ${luminaBase} ${CHAT_WIDGET_ORIGIN} https://www.youtube-nocookie.com`,
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self'",

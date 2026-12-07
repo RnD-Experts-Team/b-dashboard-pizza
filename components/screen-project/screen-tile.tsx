@@ -10,10 +10,15 @@ import {
   useConnectionState,
   useSpeakingParticipants,
 } from "@livekit/components-react";
-import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
+import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, type AudioCaptureOptions, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, type UsageProbeProps } from "./usage/usage-probe";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
 import { StationWitnessProbe } from "./station/station-witness-probe";
+import { StationLinkPlayer } from "./link-share/station-link-player";
+import {
+  type LinkShareMsg, type LinkShareStatusMsg, type SharedLink,
+  LINK_EXPIRY_MS, LINK_HEARTBEAT_MS, LINK_START_TIMEOUT_MS, parseSharedLink, sharedLinkKey,
+} from "./link-share/shared-link";
 import { StationWitnessBadges, useStationWitness } from "./station/station-witness-badges";
 import { Video, VideoOff, Volume2, VolumeX, Camera, CameraOff, AlertTriangle, RefreshCw, SlidersHorizontal, UserCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -128,7 +133,14 @@ function SoundBars({ isMain }: { isMain: boolean }) {
 /*  Public types                                                             */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
-export type ScreenShareMode = "screen" | "audio";
+/** "link" = the station plays a YouTube or video link itself; nothing is captured here. */
+export type ScreenShareMode = "screen" | "audio" | "link";
+/**
+ * Why a share ended without the manager stopping it. "no-audio": an audio-only
+ * share returned no audio. "link-failed": the station could not play the link.
+ * "link-no-answer": the station never confirmed the link (offline or old page).
+ */
+export type ShareStopReason = "no-audio" | "link-failed" | "link-no-answer";
 
 /** An audio-only share was picked, but the browser returned no audio track. */
 class NoAudioShareError extends Error {}
@@ -165,7 +177,11 @@ export interface ScreenTileProps {
    * Fired when the share failed to start, was cancelled, or ended on its own.
    * "no-audio" = an audio-only share was picked but the browser returned no audio.
    */
-  onScreenShareStopped?: (reason?: "no-audio") => void;
+  onScreenShareStopped?: (reason?: ShareStopReason, detail?: string) => void;
+  /** The link the station plays while myScreenShareMode is "link". */
+  myShareLink?: SharedLink | null;
+  /** Ask the browser not to play a shared tab's audio on this device (Chrome / Edge tab shares). */
+  shareMuteLocally?: boolean;
   /** 0-1 local volume gain */
   volume?: number;
   onVolumeChange?: (v: number) => void;
@@ -318,7 +334,9 @@ interface InnerProps {
   myScreenShareEnabled?: boolean;
   myScreenShareMode?: ScreenShareMode;
   onScreenShareStarted?: () => void;
-  onScreenShareStopped?: (reason?: "no-audio") => void;
+  onScreenShareStopped?: (reason?: ShareStopReason, detail?: string) => void;
+  myShareLink?: SharedLink | null;
+  shareMuteLocally?: boolean;
   volume: number;
   onVolumeChange?: (v: number) => void;
   videoQuality: VideoQuality;
@@ -421,6 +439,8 @@ function ScreenTileInner({
   myScreenShareMode = "screen",
   onScreenShareStarted,
   onScreenShareStopped,
+  myShareLink = null,
+  shareMuteLocally = false,
   volume,
   onVolumeChange,
   videoQuality,
@@ -544,13 +564,21 @@ function ScreenTileInner({
   // ScreenShare video track, so it never gets here.
   const stationShowsShare =
     viewerOnly && publishNetworkStatus && !driveThruMic && !observerMode && isVideoEnabled && !!screenShareTrack;
-  const sharerCameraTrack = stationShowsShare
+  // Station side: a link a manager shared, played here. Same rules as a screen
+  // share (standard stations only, while shown); a real screen share wins.
+  const [linkShare, setLinkShare] = useState<{ link: SharedLink; key: string; from: string } | null>(null);
+  const stationShowsLink =
+    viewerOnly && publishNetworkStatus && !driveThruMic && !observerMode && isVideoEnabled && !!linkShare && !screenShareTrack;
+  let sharerIdentity: string | undefined;
+  if (stationShowsShare) sharerIdentity = screenShareTrack?.participant.identity;
+  else if (stationShowsLink) sharerIdentity = linkShare?.from;
+  const sharerCameraTrack = sharerIdentity
     ? allTracks.find(
         (t) =>
           !t.participant.isLocal &&
           !t.publication.isMuted &&
           t.publication.source === Track.Source.Camera &&
-          t.participant.identity === screenShareTrack?.participant.identity,
+          t.participant.identity === sharerIdentity,
       )
     : undefined;
 
@@ -709,7 +737,13 @@ function ScreenTileInner({
    * NotAllowedError) are reported upward so the UI can follow reality instead
    * of an optimistic guess.
    */
-  const appliedShareRef = useRef<ScreenShareMode | null>(null);
+  /** What is applied: "screen", "audio", or "link:<key>" for a link the station plays. */
+  const appliedShareRef = useRef<string | null>(null);
+  const shareMuteLocallyRef = useRef(shareMuteLocally);
+  useEffect(() => { shareMuteLocallyRef.current = shareMuteLocally; });
+  /** The browser's own "don't play the shared tab here" constraint, passed straight to getDisplayMedia. */
+  const shareAudioConstraints = (): boolean | AudioCaptureOptions =>
+    shareMuteLocallyRef.current ? ({ suppressLocalAudioPlayback: true } as unknown as AudioCaptureOptions) : true;
   // The parent passes fresh closures every render; hold them in refs so the
   // effects below don't re-run (and the event listener doesn't re-subscribe)
   // on every parent render.
@@ -740,7 +774,10 @@ function ScreenTileInner({
   }, [room]);
 
   const startAudioShare = useCallback(async () => {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: shareAudioConstraints() as boolean | MediaTrackConstraints,
+    });
     // Stopped or disconnected while the picker was open — discard the capture.
     if (appliedShareRef.current !== "audio") {
       stream.getTracks().forEach((t) => t.stop());
@@ -768,16 +805,48 @@ function ScreenTileInner({
     }
   }, [room, stopAudioShare]);
 
+  // ── Link share (manager side): the station plays it; we only send the link,
+  // re-send it as a heartbeat, and stop it. The station drops it on its own if
+  // the heartbeat stops (we left or lost the connection).
+  const linkSentRef = useRef<SharedLink | null>(null);
+  /** A link may still be playing on the station although we no longer share it (connection dropped). */
+  const linkOrphanRef = useRef(false);
+  const linkConfirmedRef = useRef(false);
+  const linkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sendLinkShare = useCallback((link: SharedLink | null) => {
+    const msg: LinkShareMsg = { type: "link-share", link };
+    room.localParticipant
+      .publishData(new TextEncoder().encode(JSON.stringify(msg)), { reliable: true, topic: "station-link-share" })
+      .catch(() => {});
+  }, [room]);
+  const clearLinkTimer = useCallback(() => {
+    if (linkTimerRef.current) clearTimeout(linkTimerRef.current);
+    linkTimerRef.current = null;
+  }, []);
+  const wantLinkKey =
+    myScreenShareEnabled && myScreenShareMode === "link" && myShareLink ? sharedLinkKey(myShareLink) : null;
+
   useEffect(() => {
     if (connectionState !== ConnectionState.Connected) {
       if (appliedShareRef.current) {
         if (appliedShareRef.current === "audio") stopAudioShare();
+        if (appliedShareRef.current.startsWith("link:")) {
+          clearLinkTimer();
+          linkSentRef.current = null;
+          linkOrphanRef.current = true;
+        }
         appliedShareRef.current = null;
         onShareStoppedRef.current?.();
       }
       return;
     }
-    const want: ScreenShareMode | null = myScreenShareEnabled ? myScreenShareMode : null;
+    let want: string | null = myScreenShareEnabled ? myScreenShareMode : null;
+    if (want === "link") want = wantLinkKey ? `link:${wantLinkKey}` : null;
+    // Back after a dropped connection: stop a link the station may still be playing.
+    if (linkOrphanRef.current && !want?.startsWith("link:")) {
+      linkOrphanRef.current = false;
+      sendLinkShare(null);
+    }
     const applied = appliedShareRef.current;
     if (want === applied) return;
     // Record intent before tearing down, so the unpublish events our own stop
@@ -785,11 +854,35 @@ function ScreenTileInner({
     appliedShareRef.current = want;
     if (applied === "screen") room.localParticipant.setScreenShareEnabled(false).catch(() => {});
     if (applied === "audio") stopAudioShare();
+    if (applied?.startsWith("link:")) {
+      clearLinkTimer();
+      linkSentRef.current = null;
+      // A new link replaces the old one on the station; only send a stop when none follows.
+      if (!want?.startsWith("link:")) sendLinkShare(null);
+    }
     if (!want) return;
+
+    if (want.startsWith("link:")) {
+      if (!myShareLink) return;
+      linkOrphanRef.current = false;
+      linkSentRef.current = myShareLink;
+      linkConfirmedRef.current = false;
+      sendLinkShare(myShareLink);
+      const started = want;
+      linkTimerRef.current = setTimeout(() => {
+        linkTimerRef.current = null;
+        if (appliedShareRef.current !== started || linkConfirmedRef.current) return;
+        appliedShareRef.current = null;
+        linkSentRef.current = null;
+        sendLinkShare(null);
+        onShareStoppedRef.current?.("link-no-answer");
+      }, LINK_START_TIMEOUT_MS);
+      return;
+    }
 
     const start =
       want === "screen"
-        ? room.localParticipant.setScreenShareEnabled(true, { audio: true }).then(() => {})
+        ? room.localParticipant.setScreenShareEnabled(true, { audio: shareAudioConstraints() }).then(() => {})
         : startAudioShare();
     start
       .then(() => {
@@ -800,7 +893,43 @@ function ScreenTileInner({
         appliedShareRef.current = null;
         onShareStoppedRef.current?.(err instanceof NoAudioShareError ? "no-audio" : undefined);
       });
-  }, [myScreenShareEnabled, myScreenShareMode, connectionState, room, startAudioShare, stopAudioShare]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- myShareLink is followed through wantLinkKey
+  }, [myScreenShareEnabled, myScreenShareMode, wantLinkKey, connectionState, room, startAudioShare, stopAudioShare, sendLinkShare, clearLinkTimer]);
+
+  // While a link is shared: heartbeat, re-send when the station (re)joins, and
+  // follow the station's report of whether it plays.
+  useEffect(() => {
+    if (publishNetworkStatus || !wantLinkKey || connectionState !== ConnectionState.Connected) return;
+    const resend = () => { if (linkSentRef.current) sendLinkShare(linkSentRef.current); };
+    const beat = setInterval(resend, LINK_HEARTBEAT_MS);
+    const onData = (payload: Uint8Array) => {
+      let msg: LinkShareStatusMsg;
+      try { msg = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
+      if (msg?.type !== "link-share-status" || msg.key !== wantLinkKey) return;
+      if (appliedShareRef.current !== `link:${wantLinkKey}`) return;
+      if (msg.state === "playing") {
+        if (linkConfirmedRef.current) return;
+        linkConfirmedRef.current = true;
+        clearLinkTimer();
+        onShareStartedRef.current?.();
+        return;
+      }
+      clearLinkTimer();
+      appliedShareRef.current = null;
+      linkSentRef.current = null;
+      sendLinkShare(null);
+      onShareStoppedRef.current?.("link-failed", typeof msg.reason === "string" ? msg.reason : undefined);
+    };
+    room.on(RoomEvent.ParticipantConnected, resend);
+    room.on(RoomEvent.DataReceived, onData);
+    return () => {
+      clearInterval(beat);
+      room.off(RoomEvent.ParticipantConnected, resend);
+      room.off(RoomEvent.DataReceived, onData);
+    };
+  }, [room, publishNetworkStatus, wantLinkKey, connectionState, sendLinkShare, clearLinkTimer]);
+
+  useEffect(() => () => { clearLinkTimer(); }, [clearLinkTimer]);
 
   // Unmounting (e.g. navigating away) disconnects the room, but the captured
   // stream would keep running — and keep the browser's sharing bar up.
@@ -1048,6 +1177,70 @@ function ScreenTileInner({
     room.on(RoomEvent.DataReceived, handler);
     return () => { room.off(RoomEvent.DataReceived, handler); };
   }, [room, publishNetworkStatus, publishStationState, queueStationState, onActiveDeviceChange]);
+
+  // ── Station-side: links shared by a manager ─────────────────────────────────
+  // The link is re-parsed here, so only a YouTube or http(s) video address is
+  // ever loaded. Dropped when its manager stops it, leaves, or goes quiet.
+  const linkHeardAtRef = useRef(0);
+  const linkPlayingKeyRef = useRef<string | null>(null);
+  const sendLinkStatus = useCallback((to: string, key: string, state: LinkShareStatusMsg["state"], reason?: string) => {
+    const msg: LinkShareStatusMsg = { type: "link-share-status", key, state, reason };
+    room.localParticipant
+      .publishData(new TextEncoder().encode(JSON.stringify(msg)), { reliable: true, topic: "station-link-share", destinationIdentities: [to] })
+      .catch(() => {});
+  }, [room]);
+
+  useEffect(() => {
+    if (!publishNetworkStatus || driveThruMic) return;
+    const onData = (payload: Uint8Array, participant?: RemoteParticipant) => {
+      if (!participant) return;
+      let msg: LinkShareMsg;
+      try { msg = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
+      if (msg?.type !== "link-share") return;
+      const from = participant.identity;
+      const raw = msg.link && typeof msg.link === "object" && typeof msg.link.url === "string" ? msg.link.url : null;
+      if (!raw) {
+        setLinkShare((prev) => (prev && prev.from === from ? null : prev));
+        return;
+      }
+      const link = parseSharedLink(raw);
+      if (!link) {
+        sendLinkStatus(from, "", "failed", "The station could not read this link.");
+        return;
+      }
+      const key = sharedLinkKey(link);
+      linkHeardAtRef.current = Date.now();
+      // Already playing it (a heartbeat, or the manager's page came back): confirm again.
+      if (linkPlayingKeyRef.current === key) sendLinkStatus(from, key, "playing");
+      setLinkShare((prev) => (prev && prev.key === key && prev.from === from ? prev : { link, key, from }));
+    };
+    const onLeave = (p: RemoteParticipant) => setLinkShare((prev) => (prev && prev.from === p.identity ? null : prev));
+    const expire = setInterval(() => {
+      if (Date.now() - linkHeardAtRef.current > LINK_EXPIRY_MS) setLinkShare((prev) => (prev ? null : prev));
+    }, LINK_HEARTBEAT_MS / 4);
+    room.on(RoomEvent.DataReceived, onData);
+    room.on(RoomEvent.ParticipantDisconnected, onLeave);
+    return () => {
+      clearInterval(expire);
+      room.off(RoomEvent.DataReceived, onData);
+      room.off(RoomEvent.ParticipantDisconnected, onLeave);
+    };
+  }, [room, publishNetworkStatus, driveThruMic, sendLinkStatus]);
+
+  useEffect(() => {
+    if (linkPlayingKeyRef.current !== linkShare?.key) linkPlayingKeyRef.current = null;
+  }, [linkShare]);
+
+  const handleLinkStatus = useCallback((state: LinkShareStatusMsg["state"], reason?: string) => {
+    if (!linkShare) return;
+    sendLinkStatus(linkShare.from, linkShare.key, state, reason);
+    if (state === "playing") {
+      linkPlayingKeyRef.current = linkShare.key;
+      return;
+    }
+    linkPlayingKeyRef.current = null;
+    setLinkShare(null);
+  }, [linkShare, sendLinkStatus]);
 
   // ── Station-side: receive media-library updates pushed by the supervisor ───
   // Lets a primary change / upload / delete reach the station screen live, with
@@ -1469,6 +1662,19 @@ function ScreenTileInner({
         </div>
       )}
 
+      {/* Shared link — fills the station screen like a screen share, at the voice level. */}
+      {stationShowsLink && linkShare && (
+        <div className="absolute inset-0 z-10 bg-black">
+          <StationLinkPlayer
+            key={linkShare.key}
+            link={linkShare.link}
+            level={stationSpeakerLevel === null ? volume : clampSpeakerLevel(stationSpeakerLevel)}
+            muted={!isAudioEnabled}
+            onStatus={handleLinkStatus}
+          />
+        </div>
+      )}
+
       {/* Station self-view — fixed (not draggable), bottom-left. Station side only. */}
       {showSelfView && (
         <div className="absolute bottom-2 left-2 z-20 h-48 w-72 rounded-lg overflow-hidden ring-2 ring-white/30 shadow-xl bg-neutral-800 pointer-events-none">
@@ -1488,7 +1694,7 @@ function ScreenTileInner({
 
       {/* Sharing manager's camera — fixed, bottom-right, while their screen share
           fills the station screen. Same box as the self-view; not mirrored. */}
-      {stationShowsShare && (
+      {(stationShowsShare || stationShowsLink) && (
         <div className="absolute bottom-2 right-2 z-20 h-48 w-72 rounded-lg overflow-hidden ring-2 ring-white/30 shadow-xl bg-neutral-800 pointer-events-none">
           {sharerCameraTrack ? (
             <VideoTrack
@@ -1901,6 +2107,8 @@ export function ScreenTile({
   myScreenShareMode,
   onScreenShareStarted,
   onScreenShareStopped,
+  myShareLink,
+  shareMuteLocally,
   volume = 1,
   onVolumeChange,
   videoQuality = VideoQuality.HIGH,
@@ -2076,6 +2284,8 @@ export function ScreenTile({
         myScreenShareMode={myScreenShareMode}
         onScreenShareStarted={onScreenShareStarted}
         onScreenShareStopped={onScreenShareStopped}
+        myShareLink={myShareLink}
+        shareMuteLocally={shareMuteLocally}
         volume={volume}
         onVolumeChange={onVolumeChange}
         videoQuality={videoQuality}

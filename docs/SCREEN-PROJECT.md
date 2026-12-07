@@ -628,6 +628,28 @@ Tokens are **supervisor tokens** with `canSubscribe: true, canPublish: true` (pu
 
 Real station devices publish `Track.Source.Camera` (confirmed via runtime debug logs). `Track.Source.ScreenShare` is retained as a fallback in `videoTrack.find()`. Microphone/ScreenShareAudio tracks are subscribed for audio playback.
 
+### Sharing without hearing it, and sharing a link
+
+The share button's menu (pinned to the main station, like every share) has three ways to share:
+
+- **Share screen / Share audio only.** With **Don't play it on my device** ticked (remembered per browser), the capture asks the browser for `suppressLocalAudioPlayback`, so a shared **browser tab** keeps playing on the station but goes silent on the manager's device. It only works for a tab in Chrome or Edge. A whole screen or window share sends the computer's own sound, which the browser cannot silence locally. LiveKit 2.18 ignores its own option of that name, so the constraint goes in through `audio`.
+- **Play a link on the station.** This takes a YouTube video, a YouTube playlist (`playlist?list=`, or `watch?v=…&list=…`), or a direct video file link. Nothing is captured: the manager's tile sends the link over the data channel (topic `station-link-share`), and the station plays it full screen. YouTube plays through `youtube-nocookie.com`; anything else plays in a `<video>`. It loops until stopped.
+
+Rules shared with a screen share:
+
+- **Station:** the share is pinned to one station, can be moved to the main station, and is dropped when that station leaves the selection. It only shows on standard stations, and a real screen share wins.
+- **Manager's camera:** it shows as the inset on the station.
+- **Audio:** it plays at the station's Voice level and goes silent when the station is muted.
+
+Link-share protocol (`link-share/shared-link.ts`):
+
+- **Manager to station:** `{type:"link-share", link}`. The manager re-sends it every 20 s, and again when the station rejoins. `link: null` stops it.
+- **Station to the sharing manager only:** `{type:"link-share-status", key, state:"playing"|"failed", reason}`. The manager's button shows "Starting…" until `playing`. On `failed` the share ends with a toast saying why, for example that the owner does not allow embedding. If nothing confirms within 20 s, the share ends as "did not start" (the station is offline or on an older page).
+- **The station drops the link** when its manager stops it, leaves the room, or has not re-sent it for 65 s. A manager whose connection dropped also sends a stop once it is back.
+- **Re-parsing:** the station parses the link again itself, so only YouTube or http(s) video addresses are ever loaded.
+- **Playlists:** an unplayable video in a playlist that is already playing is skipped.
+- **CSP:** `frame-src` allows `https://www.youtube-nocookie.com` and `media-src` allows `https:`.
+
 ### Station device controls (sliders button)
 
 The manager controls a station's camera, mic, speaker and volumes over the LiveKit data channel. Data messages are not stored, so anyone not in the room when one is sent never gets it. To keep the controls always available:

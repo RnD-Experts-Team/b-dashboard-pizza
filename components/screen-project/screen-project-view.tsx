@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Mic, MicOff, UserCircle2, AlertCircle, RefreshCw, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Radio, Camera, CameraOff, Eye, Monitor, MonitorOff, HelpCircle, LogOut, Check, Maximize, Minimize, AudioLines } from "lucide-react";
+import { Mic, MicOff, UserCircle2, AlertCircle, RefreshCw, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Radio, Camera, CameraOff, Eye, Monitor, MonitorOff, HelpCircle, LogOut, Check, Maximize, Minimize, AudioLines, Link2 } from "lucide-react";
 import { VideoQuality } from "livekit-client";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -13,7 +13,11 @@ import { cn } from "@/lib/utils";
 import { ScreenTile } from "./screen-tile";
 import { UsageDebugPanel, UsageDebugToggle } from "./usage/usage-debug-panel";
 import { MyUsageTodayChip } from "./usage/my-usage-today";
-import type { StationStateMsg, ScreenShareMode } from "./screen-tile";
+import type { StationStateMsg, ScreenShareMode, ShareStopReason } from "./screen-tile";
+import { type SharedLink, parseSharedLink, sharedLinkLabel } from "./link-share/shared-link";
+
+/** Remembers "don't play the shared audio on my device" between visits. */
+const MUTE_SHARE_LOCALLY_KEY = "screen-project.share-mute-locally";
 import { StationsDialog } from "./stations-dialog";
 import { ObserverDialog } from "./observer-dialog";
 import { useScreenProject } from "@/lib/hooks/use-screen-project";
@@ -268,6 +272,18 @@ export function ScreenProjectView() {
   const [sharePending, setSharePending] = useState(false);
   /** Whether the idle share button's "screen / audio only" menu is open. */
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  /** The link the station plays while shareMode is "link". */
+  const [shareLink, setShareLink] = useState<SharedLink | null>(null);
+  const [linkDraft, setLinkDraft] = useState("");
+  const [linkError, setLinkError] = useState<string | null>(null);
+  /** Ask the browser not to play a shared tab's audio on this device. */
+  const [muteShareLocally, setMuteShareLocally] = useState(
+    () => typeof window !== "undefined" && window.localStorage.getItem(MUTE_SHARE_LOCALLY_KEY) === "1",
+  );
+  const toggleMuteShareLocally = useCallback((on: boolean) => {
+    setMuteShareLocally(on);
+    try { window.localStorage.setItem(MUTE_SHARE_LOCALLY_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+  }, []);
   /** Mirror of sharingRoomId, so async reports from a tile can be matched against the latest value. */
   const sharingRoomIdRef = useRef<string | null>(null);
   sharingRoomIdRef.current = sharingRoomId;
@@ -670,6 +686,18 @@ export function ScreenProjectView() {
     setSharingRoomId(roomName);
   }, []);
 
+  /** Share a YouTube video / playlist or a video link: the station plays it itself. */
+  const handleShareLink = useCallback((roomName: string) => {
+    const link = parseSharedLink(linkDraft);
+    if (!link) {
+      setLinkError("Paste a YouTube video or playlist link, or a link to a video file.");
+      return;
+    }
+    setLinkError(null);
+    setShareLink(link);
+    handleStartShare(roomName, "link");
+  }, [linkDraft, handleStartShare]);
+
   const handleStopShare = useCallback(() => {
     setSharePending(false);
     setSharingRoomId(null);
@@ -689,13 +717,19 @@ export function ScreenProjectView() {
    * sharing — while moving a share, the old station's teardown arrives after
    * the new one is already pinned and must not wipe it out.
    */
-  const handleShareStopped = useCallback((roomName: string, reason?: "no-audio") => {
+  const handleShareStopped = useCallback((roomName: string, reason?: ShareStopReason, detail?: string) => {
     if (sharingRoomIdRef.current !== roomName) return; // stale teardown from a station we already moved off
     setSharingRoomId(null);
     setSharePending(false);
     if (reason === "no-audio") {
       toast.error("No audio was shared", {
         description: "Pick a Chrome tab and turn on \"Share tab audio\". Firefox and Safari can't share audio.",
+      });
+    } else if (reason === "link-failed") {
+      toast.error("The station could not play this link", { description: detail });
+    } else if (reason === "link-no-answer") {
+      toast.error("The station did not start the link", {
+        description: "It may be offline, or still on an older page. It updates on its next reload.",
       });
     }
   }, []);
@@ -1216,7 +1250,9 @@ export function ScreenProjectView() {
                   myScreenShareEnabled={s.room_name === sharingRoomId}
                   myScreenShareMode={shareMode}
                   onScreenShareStarted={handleShareStarted}
-                  onScreenShareStopped={(reason) => handleShareStopped(s.room_name, reason)}
+                  onScreenShareStopped={(reason, detail) => handleShareStopped(s.room_name, reason, detail)}
+                  myShareLink={shareLink}
+                  shareMuteLocally={muteShareLocally}
                   onClick={!s.isMain ? () => handleSwap(s.room_name) : undefined}
                   isVideoEnabled={screenStates[s.room_name]?.videoEnabled ?? true}
                   isAudioEnabled={screenStates[s.room_name]?.audioEnabled ?? false}
@@ -1457,10 +1493,15 @@ export function ScreenProjectView() {
 
           {/* Screen share — pinned to one station, named so it's always clear where it's going */}
           {sharingStation ? (() => {
-            const ShareIcon = shareMode === "audio" ? AudioLines : Monitor;
-            const sharingLabel = shareMode === "audio"
-              ? `Sharing audio to ${sharingStation.name}`
-              : `Sharing your screen to ${sharingStation.name}`;
+            const SHARE_ICONS = { screen: Monitor, audio: AudioLines, link: Link2 } as const;
+            const ShareIcon = SHARE_ICONS[shareMode];
+            const linkLabel = shareLink ? sharedLinkLabel(shareLink) : "a link";
+            const SHARING_LABELS = {
+              screen: `Sharing your screen to ${sharingStation.name}`,
+              audio: `Sharing audio to ${sharingStation.name}`,
+              link: `Playing ${linkLabel} on ${sharingStation.name}`,
+            } as const;
+            const sharingLabel = SHARING_LABELS[shareMode];
             return (
               <Popover>
                 <PopoverTrigger asChild>
@@ -1478,7 +1519,7 @@ export function ScreenProjectView() {
                 </PopoverTrigger>
                 <PopoverContent side="top" align="center" className="w-56 border-white/10 bg-neutral-900 p-1 text-white">
                   <p className="px-2 py-1.5 text-[0.65rem] uppercase tracking-wide text-white/50">
-                    {shareMode === "audio" ? "Sharing audio to" : "Sharing to"} {sharingStation.name}
+                    {sharingLabel}
                   </p>
                   {mainStationName && sharingRoomId !== mainId && (
                     <button
@@ -1511,7 +1552,7 @@ export function ScreenProjectView() {
                   <Monitor className="h-4 w-4" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent side="top" align="center" className="w-56 border-white/10 bg-neutral-900 p-1 text-white">
+              <PopoverContent side="top" align="center" className="w-64 border-white/10 bg-neutral-900 p-1 text-white">
                 {mainStationName && (
                   <p className="px-2 py-1.5 text-[0.65rem] uppercase tracking-wide text-white/50">
                     Share to {mainStationName}
@@ -1531,6 +1572,48 @@ export function ScreenProjectView() {
                   <AudioLines className="h-3.5 w-3.5 shrink-0" />
                   Share audio only
                 </button>
+                <label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/5">
+                  <input
+                    type="checkbox"
+                    checked={muteShareLocally}
+                    onChange={(e) => toggleMuteShareLocally(e.target.checked)}
+                    className="mt-0.5 accent-white"
+                  />
+                  <span>
+                    Don&apos;t play it on my device
+                    <span className="block text-[0.65rem] text-white/45">Works when you share a browser tab.</span>
+                  </span>
+                </label>
+                <form
+                  className="mt-1 space-y-1.5 border-t border-white/10 px-2 pb-1.5 pt-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (mainId) handleShareLink(mainId);
+                  }}
+                >
+                  <p className="flex items-center gap-2 text-xs text-white">
+                    <Link2 className="h-3.5 w-3.5 shrink-0" />
+                    Play a link on the station
+                  </p>
+                  <input
+                    type="url"
+                    inputMode="url"
+                    value={linkDraft}
+                    onChange={(e) => { setLinkDraft(e.target.value); setLinkError(null); }}
+                    placeholder="YouTube video, playlist or video link"
+                    aria-label="Link to play on the station"
+                    aria-invalid={!!linkError}
+                    className="h-7 w-full rounded-md border border-white/15 bg-white/5 px-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:ring-1 focus:ring-white/40"
+                  />
+                  {linkError && <p className="text-[0.65rem] text-red-400">{linkError}</p>}
+                  <button
+                    type="submit"
+                    disabled={!linkDraft.trim()}
+                    className="h-7 w-full rounded-md bg-white/10 text-xs text-white hover:bg-white/20 disabled:opacity-40"
+                  >
+                    Play{mainStationName ? ` on ${mainStationName}` : ""}
+                  </button>
+                </form>
               </PopoverContent>
             </Popover>
           )}
