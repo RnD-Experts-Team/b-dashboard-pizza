@@ -16,6 +16,11 @@ import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay"
 import { StationWitnessProbe } from "./station/station-witness-probe";
 import { StationLinkPlayer } from "./link-share/station-link-player";
 import {
+  type DisplayChannelMsg, type DisplayMode, DISPLAY_CHANNEL, DISPLAY_MODES, DISPLAY_MODE_LABELS,
+  isDisplayMode, readDisplayMode, saveDisplayMode, titleWithDisplayMode,
+} from "./station/display-mode";
+import { followCurrentMonitor, readMonitor } from "./station/monitor";
+import {
   type LinkShareMsg, type LinkShareStatusMsg, type SharedLink,
   LINK_EXPIRY_MS, LINK_HEARTBEAT_MS, LINK_START_TIMEOUT_MS, parseSharedLink, sharedLinkKey,
 } from "./link-share/shared-link";
@@ -51,6 +56,10 @@ export interface StationStateMsg {
   activeSpeakerId: string;
   micEnabled: boolean;
   camEnabled: boolean;
+  /** Which monitor(s) the station shows on; null = never chosen (older pages send nothing). */
+  displayMode?: DisplayMode | null;
+  /** How many monitors the station's browser sees (null when it cannot tell). */
+  screens?: number | null;
 }
 
 type StationControlMsg =
@@ -61,10 +70,12 @@ type StationControlMsg =
   /** Station playback level, 0..1. "speaker" = supervisor's voice, "media" = media-library video. */
   | { type: "volume-control"; target: "speaker" | "media"; level: number }
   /** "Send me your device list" — a manager who joined after the station did. */
-  | { type: "station-state-request" };
+  | { type: "station-state-request" }
+  /** Which monitor(s) the station shows on (carried out by the kiosk watchdog). */
+  | { type: "display-control"; mode: DisplayMode };
 
 const CONTROL_TYPES = new Set<string>([
-  "mic-control", "cam-control", "device-switch", "fullscreen", "volume-control", "station-state-request",
+  "mic-control", "cam-control", "device-switch", "fullscreen", "volume-control", "station-state-request", "display-control",
 ]);
 
 /**
@@ -83,6 +94,8 @@ const STATE_RETRY_MAX_MS = 60_000;
  * who just joined finish subscribing before the list goes out.
  */
 const STATE_SETTLE_MS = 1_000;
+/** How often the station re-asserts its monitor choice in the window title. */
+const TITLE_REASSERT_MS = 10_000;
 
 /**
  * Never resolves to exactly 0: LiveKit's RemoteAudioTrack.attach() re-applies a
@@ -278,6 +291,9 @@ export interface ScreenTileProps {
   onToggleStationMic?:      () => void;
   onToggleStationCam?:      () => void;
   onToggleStationFullscreen?: () => void;
+  /** Which monitor(s) the manager chose for the station; "" = not chosen here. */
+  stationDisplayMode?:      DisplayMode | "";
+  onStationDisplayModeChange?: (mode: DisplayMode) => void;
   onStationDeviceChange?:   (kind: "audioinput" | "videoinput" | "audiooutput", deviceId: string) => void;
   onStationVolumeChange?:   (target: "speaker" | "media", level: number) => void;
   onStationStateReceived?:  (state: StationStateMsg) => void;
@@ -370,6 +386,9 @@ interface InnerProps {
   onToggleStationMic?:      () => void;
   onToggleStationCam?:      () => void;
   onToggleStationFullscreen?: () => void;
+  /** Which monitor(s) the manager chose for the station; "" = not chosen here. */
+  stationDisplayMode?:      DisplayMode | "";
+  onStationDisplayModeChange?: (mode: DisplayMode) => void;
   onStationDeviceChange?:   (kind: "audioinput" | "videoinput" | "audiooutput", deviceId: string) => void;
   onStationVolumeChange?:   (target: "speaker" | "media", level: number) => void;
   onStationStateReceived?:  (state: StationStateMsg) => void;
@@ -476,6 +495,8 @@ function ScreenTileInner({
   onStationDeviceChange,
   onStationVolumeChange,
   onStationStateReceived,
+  stationDisplayMode,
+  onStationDisplayModeChange,
   onActiveDeviceChange,
   stationWitness,
   onRemoteParticipantsChange,
@@ -513,6 +534,43 @@ function ScreenTileInner({
   const effectivePrimary = liveMedia
     ? (liveMedia.find((m) => m.is_primary) ?? null)
     : primaryMedia;
+
+  // ── Station side: which monitor(s) it shows on (see station/display-mode.ts) ──
+  const isStationScreen = publishNetworkStatus && !driveThruMic;
+  const [displayMode, setDisplayMode] = useState<DisplayMode | null>(null);
+  const displayModeRef = useRef<DisplayMode | null>(null);
+  useEffect(() => {
+    if (!isStationScreen) return;
+    const saved = readDisplayMode();
+    displayModeRef.current = saved;
+    setDisplayMode(saved);
+  }, [isStationScreen]);
+  // The kiosk watchdog reads the choice from the window title; re-asserted in case something resets the title.
+  useEffect(() => {
+    if (!isStationScreen) return;
+    followCurrentMonitor(displayMode !== null);
+    const apply = () => {
+      const title = titleWithDisplayMode(document.title, displayMode);
+      if (title !== document.title) document.title = title;
+    };
+    apply();
+    const keep = setInterval(apply, TITLE_REASSERT_MS);
+    return () => clearInterval(keep);
+  }, [isStationScreen, displayMode]);
+  // Hands the idle media to the media-only window on the other monitor: same browser, no network.
+  useEffect(() => {
+    if (!isStationScreen || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(DISPLAY_CHANNEL);
+    const send = () => {
+      const msg: DisplayChannelMsg = { type: "primary", media: effectivePrimary };
+      channel.postMessage(msg);
+    };
+    channel.onmessage = (e: MessageEvent<DisplayChannelMsg>) => {
+      if (e.data?.type === "hello") send();
+    };
+    send();
+    return () => channel.close();
+  }, [isStationScreen, effectivePrimary]);
 
   // Downloads + caches the asset and reports progress; keeps the current asset
   // on screen until a *different* primary is fully ready, then swaps.
@@ -1021,6 +1079,8 @@ function ScreenTileInner({
       activeSpeakerId: room.getActiveDevice("audiooutput") || speakers[0]?.deviceId || "",
       micEnabled: room.localParticipant.isMicrophoneEnabled,
       camEnabled: room.localParticipant.isCameraEnabled,
+      displayMode: displayModeRef.current,
+      screens: readMonitor().screens,
     };
     room.localParticipant.publishData(
       new TextEncoder().encode(JSON.stringify(msg)),
@@ -1116,6 +1176,14 @@ function ScreenTileInner({
         case "station-state-request":
           queueStationState();
           break;
+        case "display-control":
+          if (driveThruMic || !isDisplayMode(msg.mode) || displayModeRef.current === msg.mode) break;
+          saveDisplayMode(msg.mode);
+          displayModeRef.current = msg.mode;
+          setDisplayMode(msg.mode);
+          setControlToast({ text: `Shown on: ${DISPLAY_MODE_LABELS[msg.mode]}`, ok: true });
+          queueStationState();
+          break;
         case "mic-control":
           setStationMicWanted(msg.enabled);
           room.localParticipant.setMicrophoneEnabled(msg.enabled)
@@ -1176,7 +1244,7 @@ function ScreenTileInner({
     };
     room.on(RoomEvent.DataReceived, handler);
     return () => { room.off(RoomEvent.DataReceived, handler); };
-  }, [room, publishNetworkStatus, publishStationState, queueStationState, onActiveDeviceChange]);
+  }, [room, publishNetworkStatus, driveThruMic, publishStationState, queueStationState, onActiveDeviceChange]);
 
   // ── Station-side: links shared by a manager ─────────────────────────────────
   // The link is re-parsed here, so only a YouTube or http(s) video address is
@@ -1296,6 +1364,7 @@ function ScreenTileInner({
   const stationFullscreenRef  = useRef(stationFullscreen);
   const stationSpeakerVolumeRef = useRef(stationSpeakerVolume);
   const stationMediaVolumeRef   = useRef(stationMediaVolume);
+  const stationDisplayModeRef   = useRef(stationDisplayMode);
   // Synced after every render (never during it); only read later, from the
   // ParticipantConnected handler.
   useEffect(() => {
@@ -1307,6 +1376,7 @@ function ScreenTileInner({
     stationFullscreenRef.current = stationFullscreen;
     stationSpeakerVolumeRef.current = stationSpeakerVolume;
     stationMediaVolumeRef.current = stationMediaVolume;
+    stationDisplayModeRef.current = stationDisplayMode;
   });
 
   const publishControl = useCallback((msg: StationControlMsg) => {
@@ -1357,6 +1427,12 @@ function ScreenTileInner({
     publishControl({ type: "volume-control", target: "media", level: stationMediaVolume });
   }, [stationMediaVolume, connectionState, publishNetworkStatus, publishControl]);
 
+  // Only a choice made here is sent: "" leaves the station's own (saved) choice alone.
+  useEffect(() => {
+    if (publishNetworkStatus || connectionState !== ConnectionState.Connected || !stationDisplayMode) return;
+    publishControl({ type: "display-control", mode: stationDisplayMode });
+  }, [stationDisplayMode, connectionState, publishNetworkStatus, publishControl]);
+
   // Re-send all commands when the station participant reconnects (e.g. page refresh)
   useEffect(() => {
     if (publishNetworkStatus) return;
@@ -1369,6 +1445,7 @@ function ScreenTileInner({
       if (stationFullscreenRef.current !== undefined)  publishControl({ type: "fullscreen",    enabled: stationFullscreenRef.current! });
       if (stationSpeakerVolumeRef.current !== undefined) publishControl({ type: "volume-control", target: "speaker", level: stationSpeakerVolumeRef.current! });
       if (stationMediaVolumeRef.current !== undefined)   publishControl({ type: "volume-control", target: "media",   level: stationMediaVolumeRef.current! });
+      if (stationDisplayModeRef.current) publishControl({ type: "display-control", mode: stationDisplayModeRef.current });
     };
     room.on(RoomEvent.ParticipantConnected, handler);
     return () => { room.off(RoomEvent.ParticipantConnected, handler); };
@@ -1928,6 +2005,29 @@ function ScreenTileInner({
                         : "The station is not connected. Its devices show here once it is."}
                     </p>
                   )}
+                  {stationInfo && onStationDisplayModeChange && (
+                    <div className="space-y-1 border-t border-white/10 pt-3">
+                      <p className="text-[0.65rem] font-medium text-white/50 uppercase tracking-wide">Monitor</p>
+                      <Select
+                        value={stationDisplayMode || stationInfo.displayMode || ""}
+                        onValueChange={(v) => { if (isDisplayMode(v)) onStationDisplayModeChange(v); }}
+                      >
+                        <SelectTrigger className="h-7 w-full max-w-full text-xs bg-white/5 border-white/15 text-white">
+                          <SelectValue placeholder="As it is now" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-neutral-900 border-white/10 max-w-[240px]">
+                          {DISPLAY_MODES.map((m) => (
+                            <SelectItem key={m} value={m} className="text-xs text-white focus:bg-white/10 focus:text-white">
+                              {DISPLAY_MODE_LABELS[m]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[0.65rem] leading-snug text-white/45">
+                        With one monitor chosen, the other shows the media library or the background.
+                      </p>
+                    </div>
+                  )}
                   {onStationVolumeChange && (
                     <div className="space-y-2 border-t border-white/10 pt-3">
                       <p className="text-[0.65rem] font-medium text-white/50 uppercase tracking-wide">Station volume</p>
@@ -2145,6 +2245,8 @@ export function ScreenTile({
   onStationDeviceChange,
   onStationVolumeChange,
   onStationStateReceived,
+  stationDisplayMode,
+  onStationDisplayModeChange,
   onActiveDeviceChange,
   usage,
   stationWitness,
@@ -2321,6 +2423,8 @@ export function ScreenTile({
         onStationDeviceChange={onStationDeviceChange}
         onStationVolumeChange={onStationVolumeChange}
         onStationStateReceived={onStationStateReceived}
+        stationDisplayMode={stationDisplayMode}
+        onStationDisplayModeChange={onStationDisplayModeChange}
         onActiveDeviceChange={onActiveDeviceChange}
         stationWitness={stationWitness}
         onRemoteParticipantsChange={onRemoteParticipantsChange}

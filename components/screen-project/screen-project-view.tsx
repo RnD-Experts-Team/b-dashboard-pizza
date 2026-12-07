@@ -19,6 +19,7 @@ import { type SharedLink, parseSharedLink, sharedLinkLabel } from "./link-share/
 /** Remembers "don't play the shared audio on my device" between visits. */
 const MUTE_SHARE_LOCALLY_KEY = "screen-project.share-mute-locally";
 import { StationsDialog } from "./stations-dialog";
+import type { DisplayMode } from "./station/display-mode";
 import { ObserverDialog } from "./observer-dialog";
 import { useScreenProject } from "@/lib/hooks/use-screen-project";
 import { useNetworkStatus } from "@/lib/hooks/use-network-status";
@@ -55,6 +56,8 @@ interface ScreenState {
   /** Level (0..1) of media-library video playing on the station screen */
   stationMediaVolume:   number;
   stationDevices:     StationStateMsg | null;
+  /** Which monitor(s) the station shows on, as chosen here; "" = not chosen in this session. */
+  stationDisplayMode: DisplayMode | "";
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -372,6 +375,7 @@ export function ScreenProjectView() {
           stationSpeakerVolume: 1,
           stationMediaVolume:   0,
           stationDevices:     null,
+          stationDisplayMode: "",
         };
       });
       return next;
@@ -787,6 +791,13 @@ export function ScreenProjectView() {
         stationSpeakerVolume: target === "speaker" ? level : prev[roomName].stationSpeakerVolume,
         stationMediaVolume:   target === "media"   ? level : prev[roomName].stationMediaVolume,
       },
+    }));
+  }, []);
+
+  const handleStationDisplayModeChange = useCallback((roomName: string, mode: DisplayMode) => {
+    setScreenStates((prev) => ({
+      ...prev,
+      [roomName]: { ...prev[roomName], stationDisplayMode: mode },
     }));
   }, []);
 
@@ -1283,6 +1294,8 @@ export function ScreenProjectView() {
                   onStationDeviceChange={(kind, deviceId) => handleStationDeviceChange(s.room_name, kind, deviceId)}
                   onStationVolumeChange={(target, level) => handleStationVolumeChange(s.room_name, target, level)}
                   onStationStateReceived={(state) => handleStationStateReceived(s.room_name, state)}
+                  stationDisplayMode={screenStates[s.room_name]?.stationDisplayMode ?? ""}
+                  onStationDisplayModeChange={(mode) => handleStationDisplayModeChange(s.room_name, mode)}
                   usage={{ storeId, surface: "page", isMain: s.isMain, talkAll: broadcastToAll }}
                 />
               </motion.div>

@@ -628,6 +628,15 @@ Tokens are **supervisor tokens** with `canSubscribe: true, canPublish: true` (pu
 
 Real station devices publish `Track.Source.Camera` (confirmed via runtime debug logs). `Track.Source.ScreenShare` is retained as a fallback in `videoTrack.find()`. Microphone/ScreenShareAudio tracks are subscribed for audio playback.
 
+### Station monitor choice
+
+The sliders panel has **Monitor**: *Monitor 1*, *Monitor 2* or *Both (same picture)* (`station/display-mode.ts`).
+
+- **The command:** the manager sends `{type:"display-control", mode}`. It is sent only once chosen in that session, and again when the station rejoins. The station saves it in localStorage (`station-display-mode`) and reports it back in `station-state` (`displayMode`, `screens`).
+- **The title marker:** the station page ends its window title with `[display=1|2|both]`, re-asserted every 10 s. The kiosk watchdog reads it and switches Windows to duplicate or extend. For 1 or 2 it places the station window and opens a media-only window (`/station/<key>?display=media`, `StationMediaWindow`) on the other monitor. See the kiosk README.
+- **The media window:** it gets the station's idle media from the station page over `BroadcastChannel("station-display")`, with the bytes from the shared media cache. It never joins the call or calls the join API, and is always muted.
+- **Monitor check:** once a choice is made, the station's monitor check (`station/monitor.ts`, `followCurrentMonitor`) follows a new monitor label instead of reading it as "the monitor is gone".
+
 ### Sharing without hearing it, and sharing a link
 
 The share button's menu (pinned to the main station, like every share) has three ways to share:
