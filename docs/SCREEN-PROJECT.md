@@ -28,6 +28,7 @@ This document explains the end-to-end architecture of the Screen Project feature
 15. [Drive Thru Station Mic Noise Filter (2026-10-07)](#15-drive-thru-station-mic-noise-filter-2026-10-07)
 16. [Usage Monitoring (2026-10-14)](#16-usage-monitoring-2026-10-14)
 17. [Station witness and anti-cheat (2026-12-02)](#17-station-witness-and-anti-cheat-2026-12-02)
+18. [Drive-thru permission and timed visits (2026-12-08)](#18-drive-thru-permission-and-timed-visits-2026-12-08)
 
 ---
 
@@ -1358,3 +1359,44 @@ Flow: `StationLinksSection` → `useStationLinks` (`lib/hooks/use-station-links.
 All three go through `station-links/_lib/upstream.ts`: `requireAuthorization`, the bearer token
 forwarded, 15 s timeout, `Cache-Control: no-store`, upstream status and body passed through.
 `stationId` must be digits. Access is decided upstream by the pizzasys auth rules.
+
+---
+
+## 18. Drive-thru permission and timed visits (2026-12-08)
+
+One pizzasys permission, `drive thru`, decides two things. It is given to the person **directly** (global, no role), so its rules are unscoped (`none`) and the dashboard probes them with no store.
+
+| Who | Drive Thru | Other stations |
+|---|---|---|
+| Holds `drive thru` | Yes, exactly as before (shared `supervisor:{storeId}` identity, voice only, no timer) | **Timed visits** (below) |
+| `screens user` / `screens manager` without it | **No** (button hidden, server refuses) | Unchanged: untimed, shared identity |
+| Super admin | Yes | Unchanged: untimed (never timed) |
+
+### Timed visits
+
+- **Own identity.** `supervisor:{storeId}:visit:{visitId}` — unique per visit, so a visitor never kicks a manager or another visitor out of a room (LiveKit `DUPLICATE_IDENTITY`), and is never kicked by them. The `supervisor:` prefix keeps the station witness and the usage-debug relay working.
+- **One clock per visit**, covering every station joined. `SCREENS_VISIT_MINUTES` (10). Asking for tokens again (retry, second tab, other stations) reuses the running visit and its deadline; only after it ends does joining start a new one. Rejoining right after is allowed.
+- **Extend** adds `SCREENS_VISIT_EXTEND_MINUTES` (5), and is allowed only in the last `SCREENS_VISIT_EXTEND_WINDOW_SECONDS` (60): one per period, no stacking, unlimited in total. The server refuses earlier (`409 too_early`) and after the end (`410 ended`).
+- **Cut-off.** The browser leaves at the deadline (`ScreenVisitWatcher` → `expiredVisitId` → the page's `exitSession("expired")`, the mini-player closes). ScreensPizza's `screens:end-visits` (every 15 s) also removes the identity from every room of the visit, for a browser that doesn't.
+- The countdown runs on the browser's clock from `expires_in`, so a wrong system clock doesn't matter. The warning sound plays when the extend window opens.
+- Usage is recorded for a visitor only where the `POST /*/usage/segments` rule passes (i.e. they also hold `screens user`).
+
+### API (ScreensPizza)
+
+| Route | What |
+|---|---|
+| `POST /{storeId}/tokens/drive-thru` | The Drive Thru token. 404 `no_drive_thru` when the store has none |
+| `POST /{storeId}/tokens/visit?stations[]=` | Supervisor-style tokens + `visit {id, expires_at, expires_in, extensions, extend_minutes, extend_window}` |
+| `POST /{storeId}/tokens/visit/{visit}/extend` | `{ visit }`, or 409 `too_early` (`opens_in`), 410 `ended`, 404 |
+| `POST /{storeId}/tokens/supervisor` | Never returns the Drive Thru now; 403 `visit_required` for holders of `drive thru` (not super admins) |
+| `POST /{storeId}/tokens/observer` | Never returns the Drive Thru now |
+
+### Files
+
+| File | Role |
+|---|---|
+| `lib/store/screen-visit.store.ts` | The running visit (memory only), extend, expiry |
+| `components/screen-project/visit/` | `VisitTimer` (bar + PiP), `ScreenVisitWatcher` (mounted in the PiP overlay), `use-visit-clock.ts` |
+| `lib/hooks/use-screen-project.ts` | token type `"visit"` |
+| `app/api/screen-project/[storeId]/tokens/{drive-thru,visit,visit/[visitId]/extend}` | BFF proxies (`_lib/forward-token.ts`) |
+| `components/screen-project/drive-thru/*` | gated on `/*/tokens/drive-thru`; media library only where the media rule passes |

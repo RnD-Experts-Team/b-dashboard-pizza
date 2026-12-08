@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { ScreenTile } from "./screen-tile";
 import { UsageDebugPanel, UsageDebugToggle } from "./usage/usage-debug-panel";
 import { MyUsageTodayChip } from "./usage/my-usage-today";
+import { VisitTimer } from "./visit/visit-timer";
+import { useScreenVisitStore } from "@/lib/store/screen-visit.store";
 import type { StationStateMsg, ScreenShareMode, ShareStopReason } from "./screen-tile";
 import { type SharedLink, parseSharedLink, sharedLinkLabel } from "./link-share/shared-link";
 
@@ -216,6 +218,28 @@ export function ScreenProjectView() {
   const locale = useLocale();
   const tMonitoring = useTranslations("screenMonitoring");
   const { isSuperAdmin } = useAuthStore();
+  // Holders of the drive-thru permission join the stations as TIMED VISITS (their own
+  // identity, cut off at the deadline, extended near the end) — super admins never.
+  // The rule is global (`none`), so no store is passed. docs/SCREEN-PROJECT.md §18.
+  const canVisit = useCanAccessRoute({
+    service: "Screens",
+    method: "POST",
+    path: `/${storeId || "store"}/tokens/visit`,
+  });
+  const visitMode = canVisit && !isSuperAdmin();
+  /** May join the stations with controls: untimed (supervisor) or as a timed visit. */
+  const canManage = canSupervisor || visitMode;
+  const managerTokenType: "supervisor" | "visit" = visitMode ? "visit" : "supervisor";
+  // A visitor's usage is recorded only where the usage rule lets them send it.
+  const canRecordUsage = useCanAccessRoute({
+    service: "Screens",
+    method: "POST",
+    path: `/${storeId || "store"}/usage/segments`,
+    storeId: selectedStore?.id,
+  });
+  const recordUsage = !visitMode || canRecordUsage;
+  const tVisit = useTranslations("screenVisit");
+  const expiredVisitId = useScreenVisitStore((s) => s.expiredVisitId);
 
   const networkStatus = useNetworkStatus();
 
@@ -232,7 +256,7 @@ export function ScreenProjectView() {
    */
   const [savedSelection] = useState(() => {
     const saved = useScreenProjectSelectionStore.getState();
-    if (saved.storeId !== storeId || saved.selectedStationIds.length === 0 || !canSupervisor) return null;
+    if (saved.storeId !== storeId || saved.selectedStationIds.length === 0 || !canManage) return null;
     return saved;
   });
 
@@ -240,9 +264,9 @@ export function ScreenProjectView() {
    * Which token type to fetch — set once the user commits to a view.
    * null = user is on the select screen (no tokens needed yet).
    */
-  const [activeTokenType, setActiveTokenType] = useState<"supervisor" | "observer" | null>(() => {
-    if (savedSelection) return "supervisor"; // resuming a persisted selection
-    if (!canSupervisor && canObserver) return "observer"; // observer-only: fetch tokens immediately
+  const [activeTokenType, setActiveTokenType] = useState<"supervisor" | "visit" | "observer" | null>(() => {
+    if (savedSelection) return managerTokenType; // resuming a persisted selection
+    if (!canManage && canObserver) return "observer"; // observer-only: fetch tokens immediately
     return null; // supervisor or both: wait until station selection is committed
   });
 
@@ -309,6 +333,8 @@ export function ScreenProjectView() {
   const [sideScroll, setSideScroll] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
   const [sessionExited, setSessionExited] = useState(false);
+  /** Why the session ended: the person left, or their timed visit ran out. */
+  const [exitReason, setExitReason] = useState<"left" | "expired">("left");
   /**
    * Local viewer fullscreen — distinct from `ScreenState.stationFullscreen`,
    * which is a remote command telling a station device to go fullscreen.
@@ -318,8 +344,8 @@ export function ScreenProjectView() {
   /** "supervisor" = normal tile view, "observer" = station picker grid, "select" = view selector, "station-select" = station checklist before connecting */
   const [viewMode, setViewMode] = useState<"supervisor" | "observer" | "select" | "station-select">(() => {
     if (savedSelection) return "supervisor"; // resuming a persisted selection
-    if (canSupervisor && canObserver) return "select";
-    if (!canSupervisor && canObserver) return "observer";
+    if (canManage && canObserver) return "select";
+    if (!canManage && canObserver) return "observer";
     return "station-select"; // supervisor-only: go to station selection before connecting
   });
   /** room_name of the station currently open in the ObserverDialog */
@@ -471,13 +497,25 @@ export function ScreenProjectView() {
     tokenMap: Record<string, string>;
     serverUrl: string;
     storeId: string;
+    visitMode: boolean;
+    visitId?: number;
+    recordUsage: boolean;
   } | null>(null);
 
   /** Tracks which room_names are currently live (connected + video track). */
   const liveRoomsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    pipHandoffRef.current = { mainId, stations: nonDriveThruStations, tokenMap, serverUrl, storeId };
+    pipHandoffRef.current = {
+      mainId,
+      stations: nonDriveThruStations,
+      tokenMap,
+      serverUrl,
+      storeId,
+      visitMode,
+      visitId: visitMode ? useScreenVisitStore.getState().visit?.id : undefined,
+      recordUsage,
+    };
   });
 
   useEffect(() => {
@@ -488,6 +526,8 @@ export function ScreenProjectView() {
       const snap = pipHandoffRef.current;
       if (!snap) return;
       const { mainId: id, stations: stns, tokenMap: tMap, serverUrl: sUrl, storeId: sId } = snap;
+      // A visitor's mini-player must carry the visit (so it closes with it): none running, no PiP.
+      if (snap.visitMode && snap.visitId === undefined) return;
       if (!id || !sUrl) return;
 
       const liveSet = liveRoomsRef.current;
@@ -506,6 +546,8 @@ export function ScreenProjectView() {
         token,
         serverUrl: sUrl,
         storeId: sId,
+        visitId: snap.visitId,
+        recordUsage: snap.recordUsage,
       });
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -742,6 +784,28 @@ export function ScreenProjectView() {
     setSharePending(false);
     setSharingRoomId(null);
   }, [endShareRecord]);
+
+  /**
+   * Ends the session: every tile unmounts (they render only while !sessionExited), which
+   * disconnects every station. "left" = the Exit button; "expired" = the timed visit ran out.
+   */
+  const exitSession = useCallback((reason: "left" | "expired") => {
+    useScreenProjectSelectionStore.getState().clearSelection();
+    // Tiles unmount right after this without ever reporting "not live" back
+    // here — clear it explicitly so a later navigate-away doesn't find stale
+    // entries and hand off to PiP anyway.
+    liveRoomsRef.current.clear();
+    exitViewerFullscreen();
+    handleStopShare();
+    setExitReason(reason);
+    setSessionExited(true);
+  }, [exitViewerFullscreen, handleStopShare]);
+
+  // The timed visit ran out (ScreenVisitWatcher): leave every station at once.
+  useEffect(() => {
+    if (!visitMode || expiredVisitId === null || viewMode !== "supervisor" || sessionExited) return;
+    exitSession("expired");
+  }, [visitMode, expiredVisitId, viewMode, sessionExited, exitSession]);
 
   /** The share is really publishing now — only then take the camera down. */
   const handleShareStarted = useCallback(() => {
@@ -1075,7 +1139,7 @@ export function ScreenProjectView() {
       const firstSelected = nonDriveThruStations.find((s) => selectedStationIds.includes(s.id));
       if (firstSelected) setMainId(firstSelected.room_name);
       useScreenProjectSelectionStore.getState().setSelection(storeId, selectedStationIds);
-      setActiveTokenType("supervisor");
+      setActiveTokenType(managerTokenType);
       setViewMode("supervisor");
     }
 
@@ -1084,7 +1148,7 @@ export function ScreenProjectView() {
         {/* Header bar */}
         <div className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-2.5 shrink-0 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3 min-w-0">
-            {canSupervisor && canObserver && (
+            {canManage && canObserver && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -1210,12 +1274,12 @@ export function ScreenProjectView() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
           {canMonitor && <UsageDebugToggle open={debugOpen} onToggle={() => setDebugOpen((o) => !o)} />}
-          {canSupervisor && (
+          {canManage && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => {
-                if (canSupervisor && canObserver) {
+                if (canManage && canObserver) {
                   setViewMode("select");
                 } else {
                   setViewMode("station-select");
@@ -1363,7 +1427,7 @@ export function ScreenProjectView() {
                   onStationStateReceived={(state) => handleStationStateReceived(s.room_name, state)}
                   stationDisplayMode={screenStates[s.room_name]?.stationDisplayMode ?? ""}
                   onStationDisplayModeChange={(mode) => handleStationDisplayModeChange(s.room_name, mode)}
-                  usage={{ storeId, surface: "page", isMain: s.isMain, talkAll: broadcastToAll }}
+                  usage={recordUsage ? { storeId, surface: "page", isMain: s.isMain, talkAll: broadcastToAll } : undefined}
                 />
               </motion.div>
             );
@@ -1501,6 +1565,8 @@ export function ScreenProjectView() {
           <div className="w-px h-5 bg-white/10" />
           {/* Your own presence and talking time today, live */}
           <MyUsageTodayChip />
+          {/* Timed visit (drive-thru permission): time left, Extend in the last minute */}
+          {visitMode && <VisitTimer />}
         </div>
 
         {/* ── Center: personal A/V controls ── */}
@@ -1829,17 +1895,7 @@ export function ScreenProjectView() {
                 size="icon"
                 data-guide-id="sp-exit-session"
                 className="h-9 w-9 text-white/50 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
-                onClick={() => {
-                  useScreenProjectSelectionStore.getState().clearSelection();
-                  // Tiles unmount right after this (rendered only while
-                  // !sessionExited) without ever reporting "not live" back
-                  // here — clear it explicitly so a later navigate-away
-                  // doesn't find stale entries and hand off to PiP anyway.
-                  liveRoomsRef.current.clear();
-                  exitViewerFullscreen();
-                  handleStopShare();
-                  setSessionExited(true);
-                }}
+                onClick={() => exitSession("left")}
                 aria-label="Exit session"
               >
                 <LogOut className="h-4 w-4" />
@@ -1866,14 +1922,17 @@ export function ScreenProjectView() {
               <LogOut className="h-7 w-7 text-white/60" />
             </div>
             <div className="flex flex-col gap-1.5">
-              <p className="text-lg font-semibold text-white">You have exited the session</p>
+              <p className="text-lg font-semibold text-white">
+                {exitReason === "expired" ? tVisit("endedTitle") : "You have exited the session"}
+              </p>
               <p className="text-sm text-white/50 leading-relaxed">
-                All station connections have been disconnected.
+                {exitReason === "expired" ? tVisit("endedBody") : "All station connections have been disconnected."}
               </p>
             </div>
             <Button
               onClick={() => {
                 setSessionExited(false);
+                setExitReason("left");
                 setBroadcastToAll(false);
                 handleStopShare(); // otherwise the old share flag pops a picker on reconnect
                 setSelectedStationIds([]);
@@ -1883,7 +1942,7 @@ export function ScreenProjectView() {
               className="gap-2 bg-white text-black hover:bg-white/90 rounded-xl px-6"
             >
               <Radio className="h-4 w-4" />
-              Reconnect
+              {exitReason === "expired" ? tVisit("joinAgain") : "Reconnect"}
             </Button>
           </div>
         </div>

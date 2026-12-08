@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSelectedStoreStore } from "@/lib/store";
 import { screenProjectService } from "@/lib/api/services/screen-project.service";
+import { useScreenVisitStore } from "@/lib/store/screen-visit.store";
 import type { Station } from "@/types/screen-project.types";
 
 interface UseScreenProjectResult {
@@ -21,10 +22,13 @@ interface UseScreenProjectResult {
  *
  * - tokenType "supervisor" → POST /api/screen-project/{storeId}/tokens
  * - tokenType "observer"   → POST /api/screen-project/{storeId}/tokens/observer
+ * - tokenType "visit"      → POST /api/screen-project/{storeId}/tokens/visit — the same
+ *   supervisor tokens inside a timed visit (drive-thru permission holders); the visit itself
+ *   goes to `useScreenVisitStore`. A refetch reuses the running visit, never restarts it.
  * - tokenType null         → no token fetch (user is still on the select screen)
  */
 export function useScreenProject(
-  tokenType: "supervisor" | "observer" | null,
+  tokenType: "supervisor" | "observer" | "visit" | null,
   supervisorStationIds?: number[],
 ): UseScreenProjectResult {
   const selectedStore = useSelectedStoreStore((s) => s.selectedStore);
@@ -64,6 +68,11 @@ export function useScreenProject(
     const tokensPromise =
       tokenType === "supervisor"
         ? screenProjectService.getSupervisorTokens(storeId, signal, supervisorStationIdsRef.current)
+        : tokenType === "visit"
+        ? screenProjectService.startVisit(storeId, signal, supervisorStationIdsRef.current).then((res) => {
+            if (!signal.aborted) useScreenVisitStore.getState().setVisit(storeId, res.visit);
+            return res;
+          })
         : tokenType === "observer"
         ? screenProjectService.getObserverTokens(storeId, signal)
         : Promise.resolve(null);

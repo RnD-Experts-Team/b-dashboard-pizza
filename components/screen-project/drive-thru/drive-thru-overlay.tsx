@@ -6,6 +6,7 @@ import { VideoQuality } from "livekit-client";
 import { X, Volume2, VolumeX, Radio, PhoneOff, AlertTriangle } from "lucide-react";
 import { useDriveThruStore } from "@/lib/store/drive-thru.store";
 import { useSelectedStoreStore } from "@/lib/store";
+import { useCanAccessRoute } from "@/lib/auth/use-auth";
 import { screenProjectService } from "@/lib/api/services/screen-project.service";
 import { playSfx } from "@/lib/uisfx/play";
 import { ScreenTile } from "../screen-tile";
@@ -62,6 +63,14 @@ export function DriveThruOverlay() {
   const isLive = useDriveThruStore((s) => s.isLive);
 
   const selectedStore = useSelectedStoreStore((s) => s.selectedStore);
+  // The drive-thru permission gives the Drive Thru itself; its media library stays
+  // under the stations' media rule (store managers), so it shows only where that passes.
+  const canUseMediaLibrary = useCanAccessRoute({
+    service: "Screens",
+    method: "GET",
+    path: `/${connection?.storeId || "store"}/stations/${connection?.stationId ?? 0}/media`,
+    storeId: selectedStore?.id,
+  });
 
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
 
@@ -198,10 +207,10 @@ export function DriveThruOverlay() {
       refreshTimerRef.current = null;
     }
     if (!connection) return;
-    const { storeId, stationId, roomName } = connection;
+    const { storeId, roomName } = connection;
     refreshTimerRef.current = setInterval(() => {
       screenProjectService
-        .getSupervisorTokens(storeId, undefined, [stationId])
+        .getDriveThruToken(storeId)
         .then((tokenData) => {
           const entry = tokenData.tokens.find((t) => t.room === roomName);
           if (entry) refreshToken(entry.token);
@@ -286,7 +295,7 @@ export function DriveThruOverlay() {
                   <p className="text-xs text-white/50">Drive Thru</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <MediaLibraryTrigger onClick={() => setIsLibraryOpen(true)} />
+                  {canUseMediaLibrary && <MediaLibraryTrigger onClick={() => setIsLibraryOpen(true)} />}
                   <button
                     onClick={handleRequestCloseSheet}
                     className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white transition-colors"

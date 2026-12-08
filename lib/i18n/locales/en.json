@@ -2020,6 +2020,20 @@
       }
     }
   },
+  "screenVisit": {
+    "timedBadge": "Timed visit",
+    "timeLeft": "{time} left",
+    "extend": "Extend +{minutes} min",
+    "extending": "Extending…",
+    "extendHint": "Your time is almost up. Extend to stay connected.",
+    "extendNotYet": "You can extend in the last {seconds} seconds.",
+    "extendFailed": "Couldn't extend. Try again.",
+    "endedTitle": "Your time is up",
+    "endedBody": "Your visit to the stations has ended and every connection was closed.",
+    "joinAgain": "Join again",
+    "timedNote": "Your access to the stations is timed. Near the end you can extend it.",
+    "visitRequired": "Your access to the stations is timed. Reload the page to join them as a visit."
+  },
   "screenMonitoring": {
     "ofConnectedShort": "{share} of connected time",
     "more": {
