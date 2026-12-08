@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import axios from "axios";
+import { Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +25,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { UserX, Clock, User } from "lucide-react";
-import type { ScheduleEmployee, Shift, ActualShift } from "@/types/scheduling.types";
+import type { ScheduleEmployee, Shift, ActualShift, AbsenceReason } from "@/types/scheduling.types";
+import { schedulingService } from "@/lib/api/services/scheduling.service";
+import { activeReasons } from "@/lib/scheduling/absence-reasons";
+import { parseSchedulingError } from "@/lib/scheduling/errors";
 import { SHIFT_PRESETS, calcHours, formatTime } from "@/lib/scheduling/constants";
 import { useShiftPresets } from "@/lib/hooks/use-shift-presets";
 import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
@@ -37,7 +43,16 @@ interface EditActualShiftDialogProps {
   /** The existing actual entry being edited, if any */
   editingActual?: ActualShift | null;
   onSave: (startTime: string, endTime: string, label: string, type: Shift["type"], note: string) => void;
-  onMarkAbsent: () => void;
+  /**
+   * Records the absence with the reason the server requires. Resolves to
+   * whether it worked; the parent closes the dialog itself on success.
+   */
+  onMarkAbsent: (absenceReasonId: number) => Promise<boolean>;
+  /** The store number, which the reasons list needs for its auth check. */
+  storeNumber: string | null;
+  /** The server's message when the last absence write failed. */
+  absentError?: string | null;
+  onClearAbsentError?: () => void;
 }
 
 /**
@@ -60,12 +75,23 @@ export function EditActualShiftDialog({
   editingActual,
   onSave,
   onMarkAbsent,
+  storeNumber,
+  absentError = null,
+  onClearAbsentError,
 }: EditActualShiftDialogProps) {
+  const t = useTranslations("scheduling.absence");
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("16:00");
   const [label, setLabel] = useState("Morning");
   const [type, setType] = useState<Shift["type"]>("morning");
   const [note, setNote] = useState("");
+  // "Mark No Attendance" opens a second step that asks why; nothing is sent before it.
+  const [absentStep, setAbsentStep] = useState(false);
+  const [reasons, setReasons] = useState<AbsenceReason[] | null>(null);
+  const [reasonsError, setReasonsError] = useState<string | null>(null);
+  const [reasonsAttempt, setReasonsAttempt] = useState(0);
+  const [reasonId, setReasonId] = useState("");
+  const [absentBusy, setAbsentBusy] = useState(false);
 
   // The store's own saved labels, listed ahead of the built-in ones.
   const { selectedStore } = useSelectedStoreStore();
@@ -126,7 +152,29 @@ export function EditActualShiftDialog({
       setType("morning");
       setNote("");
     }
+    setAbsentStep(false);
+    setReasonId("");
+    setAbsentBusy(false);
   }, [editingActual, plannedShift, open]);
+
+  // The reasons are loaded when the step opens (and on Try again), never up front.
+  useEffect(() => {
+    if (!absentStep || !storeNumber) return;
+    const controller = new AbortController();
+    const load = async () => {
+      setReasons(null);
+      setReasonsError(null);
+      try {
+        const list = await schedulingService.listAbsenceReasons(storeNumber, controller.signal);
+        setReasons(activeReasons(list));
+      } catch (err) {
+        if (axios.isCancel(err)) return;
+        setReasonsError(parseSchedulingError(err, t("reasonsFailed")).message);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [absentStep, storeNumber, reasonsAttempt, t]);
 
   const hours = useMemo(() => calcHours(startTime, endTime), [startTime, endTime]);
 
@@ -135,13 +183,102 @@ export function EditActualShiftDialog({
     onOpenChange(false);
   };
 
-  const handleMarkAbsent = () => {
-    onMarkAbsent();
-    onOpenChange(false);
+  const openAbsentStep = () => {
+    onClearAbsentError?.();
+    setAbsentStep(true);
+  };
+
+  const closeAbsentStep = () => {
+    onClearAbsentError?.();
+    setAbsentStep(false);
+  };
+
+  const confirmAbsent = async () => {
+    setAbsentBusy(true);
+    try {
+      // On success the parent closes the dialog; on a refusal it stays, with the server's words.
+      await onMarkAbsent(Number(reasonId));
+    } finally {
+      setAbsentBusy(false);
+    }
   };
 
   if (!employee) return null;
 
+  if (absentStep) {
+    const loading = reasons === null && !reasonsError && !!storeNumber;
+    return (
+      <Dialog open={open} onOpenChange={(next) => !absentBusy && onOpenChange(next)}>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("title")}</DialogTitle>
+            <DialogDescription>
+              {t("description", { name: employee.name, day: dayLabel })}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div>
+              <Label htmlFor="absent-reason" className="text-xs">
+                {t("reason")}
+              </Label>
+              <Select
+                value={reasonId}
+                onValueChange={(value) => {
+                  setReasonId(value);
+                  onClearAbsentError?.();
+                }}
+                disabled={absentBusy || reasons === null}
+              >
+                <SelectTrigger id="absent-reason" className="mt-1 w-full">
+                  <SelectValue placeholder={loading ? t("loadingReasons") : t("pickReason")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(reasons ?? []).map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {reasons !== null && reasons.length === 0 && (
+              <p className="text-xs text-muted-foreground">{t("noReasons")}</p>
+            )}
+            {(reasonsError || absentError) && (
+              <p role="alert" className="text-xs text-destructive">
+                {reasonsError ?? absentError}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button variant="outline" disabled={absentBusy} onClick={closeAbsentStep}>
+              {t("back")}
+            </Button>
+            {reasonsError ? (
+              <Button onClick={() => setReasonsAttempt((n) => n + 1)}>{t("retry")}</Button>
+            ) : (
+              <Button
+                variant="destructive"
+                className="gap-1.5"
+                disabled={absentBusy || reasonId === ""}
+                onClick={() => void confirmAbsent()}
+              >
+                {absentBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <UserX className="h-4 w-4" />
+                )}
+                {absentError ? t("retry") : t("confirm")}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -279,7 +416,7 @@ export function EditActualShiftDialog({
             <Button
               variant="outline"
               className="text-destructive hover:text-destructive gap-1.5"
-              onClick={handleMarkAbsent}
+              onClick={openAbsentStep}
             >
               <UserX className="h-4 w-4" />
               Mark No Attendance

@@ -3,7 +3,7 @@ import { BASE_URL, errorJson, proxyGet } from "@/app/api/maintenance-tickets/_li
 
 type Params = { params: Promise<{ section: string }> };
 
-const SECTIONS = new Set(["summary", "activity", "watchlist", "finances", "coverage"]);
+const SECTIONS = new Set(["summary", "activity", "watchlist", "finances", "coverage", "issues"]);
 
 /** Only these reach upstream. */
 const SINGLE = [
@@ -24,7 +24,7 @@ const SINGLE = [
 const MANY = ["stores[]", "issue_ids[]"] as const;
 
 /**
- * GET /maintenance-analytics/{summary|activity|watchlist|finances|coverage}
+ * GET /maintenance-analytics/{summary|activity|watchlist|finances|coverage|issues}
  * -- the analytics page's sections, for the stores named in stores[].
  */
 export async function GET(request: NextRequest, { params }: Params) {

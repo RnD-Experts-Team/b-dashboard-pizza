@@ -14,7 +14,7 @@
  * Nothing here renders; problems come back as codes the dialog translates.
  */
 
-import { format } from "date-fns";
+import { format, isValid, parseISO } from "date-fns";
 import { nameKey } from "@/lib/maintenance/names";
 import { parseDecimal } from "@/lib/maintenance/money";
 import { fixedDirectionFor } from "@/lib/storage/movement-types";
@@ -130,12 +130,64 @@ export function isStockFormDirty(form: StockForm, initial: StockForm): boolean {
     form.locationId !== initial.locationId ||
     form.toLocationId !== initial.toLocationId ||
     form.quantity !== initial.quantity ||
-    form.serials.length > 0 ||
+    JSON.stringify(form.serials) !== JSON.stringify(initial.serials) ||
     form.ticketIssueId !== initial.ticketIssueId ||
     form.technicianId !== initial.technicianId ||
-    form.placeValueIds !== null ||
-    form.note.trim() !== ""
+    form.placeValueIds !== initial.placeValueIds ||
+    form.note.trim() !== initial.note.trim() ||
+    form.movedAt !== initial.movedAt
   );
+}
+
+/* ── Editing a movement ──────────────────────────────────────────────────── */
+
+const POSTABLE: readonly string[] = ["used", "returned", "moved", "opening_stock", "damaged_lost"];
+
+/**
+ * Whether "Edit" applies: a movement recorded by hand (the five "Record
+ * stock" actions) that was not already edited or marked mistaken. Bought
+ * parts are edited on their payment, a count by counting again.
+ */
+export function canEditMovement(movement: Pick<StockMovement, "mistaken" | "type" | "lines">): movement is Pick<StockMovement, "mistaken" | "type" | "lines"> & { type: { value: PostableStockMovementType } } {
+  return !movement.mistaken && POSTABLE.includes(movement.type.value) && (movement.lines?.length ?? 0) > 0;
+}
+
+/**
+ * The form for editing a movement, filled with what it recorded. The dialogs
+ * record one part per movement (a move: its −1 source line and +1 destination
+ * line). Its notes move to the new version on the server, so the note box
+ * starts empty (a new note is added on top).
+ */
+export function stockFormFromMovement(movement: Pick<StockMovement, "type" | "lines" | "movedAt" | "ticketIssue" | "technician">): StockForm {
+  const lines = movement.lines ?? [];
+  const out = lines.find((l) => l.direction < 0);
+  const into = lines.find((l) => l.direction > 0);
+  const first = out ?? into ?? lines[0];
+  const moved = parseISO(movement.movedAt.replace(" ", "T"));
+  return {
+    partId: first?.partId ?? null,
+    locationId: (shapeOf(movement.type.value as PostableStockMovementType).flow === "in" ? into : out ?? into)?.storageLocationId ?? null,
+    toLocationId: movement.type.value === "moved" ? into?.storageLocationId ?? null : null,
+    quantity: first ? String(first.quantity) : "1",
+    serials: first ? [...first.serials] : [],
+    ticketIssueId: movement.ticketIssue?.id ?? null,
+    technicianId: movement.technician?.id ?? null,
+    placeValueIds: null,
+    movedAt: isValid(moved) ? nowLocalDateTime(moved) : nowLocalDateTime(),
+    note: "",
+  };
+}
+
+/**
+ * How much of a part the movement being edited took out of (positive) or put
+ * into (negative) a location: the server undoes it before checking the new
+ * version, so the advisory "only N here" check adds it back.
+ */
+export function givenBackByEdit(movement: Pick<StockMovement, "lines"> | null | undefined, partId: number | null, locationId: number | null): number {
+  if (!movement || partId == null || locationId == null) return 0;
+  return (movement.lines ?? [])
+    .filter((l) => l.partId === partId && l.storageLocationId === locationId)
+    .reduce((sum, l) => sum - l.quantity * l.direction, 0);
 }
 
 /** The quantity the movement carries: the serials picked, or the number typed. */

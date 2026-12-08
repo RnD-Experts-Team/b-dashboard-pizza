@@ -1,5 +1,12 @@
 import axios from "axios";
-import type { Station, SupervisorTokensResponse, ObserverTokensResponse } from "@/types/screen-project.types";
+import type {
+  Station,
+  SupervisorTokensResponse,
+  ObserverTokensResponse,
+  VisitTokensResponse,
+  DriveThruTokenResponse,
+  ScreenVisitInfo,
+} from "@/types/screen-project.types";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Auth helper — reads the Zustand-persisted token from localStorage       */
@@ -93,6 +100,55 @@ export const screenProjectService = {
       { headers: buildHeaders(), timeout: 15_000, signal },
     );
     return data;
+  },
+
+  /**
+   * The store's Drive Thru (holders of the drive-thru permission only).
+   * Proxied through POST /api/screen-project/{storeId}/tokens/drive-thru
+   */
+  async getDriveThruToken(storeId: string, signal?: AbortSignal): Promise<DriveThruTokenResponse> {
+    const { data } = await axios.post<DriveThruTokenResponse>(
+      `/api/screen-project/${storeId}/tokens/drive-thru`,
+      undefined,
+      { headers: buildHeaders(), timeout: 15_000, signal },
+    );
+    return data;
+  },
+
+  /**
+   * Tokens for the chosen stations inside the caller's timed visit (holders of the
+   * drive-thru permission). A visit still running at the store is reused with its own
+   * deadline, so calling again never restarts the clock.
+   * Proxied through POST /api/screen-project/{storeId}/tokens/visit
+   */
+  async startVisit(
+    storeId: string,
+    signal?: AbortSignal,
+    stationIds?: number[],
+  ): Promise<VisitTokensResponse> {
+    const params = new URLSearchParams();
+    stationIds?.forEach(id => params.append("stations[]", String(id)));
+    const qs = params.toString();
+    const { data } = await axios.post<VisitTokensResponse>(
+      `/api/screen-project/${storeId}/tokens/visit${qs ? `?${qs}` : ""}`,
+      undefined,
+      { headers: buildHeaders(), timeout: 15_000, signal },
+    );
+    return data;
+  },
+
+  /**
+   * Adds the extension to a visit's deadline. The server refuses (409 `too_early`) outside
+   * the last extend window and (410 `ended`) once the visit is over.
+   * Proxied through POST /api/screen-project/{storeId}/tokens/visit/{visitId}/extend
+   */
+  async extendVisit(storeId: string, visitId: number): Promise<ScreenVisitInfo> {
+    const { data } = await axios.post<{ visit: ScreenVisitInfo }>(
+      `/api/screen-project/${storeId}/tokens/visit/${visitId}/extend`,
+      undefined,
+      { headers: buildHeaders(), timeout: 15_000 },
+    );
+    return data.visit;
   },
 
   /**

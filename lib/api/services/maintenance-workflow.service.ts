@@ -48,6 +48,35 @@ import type { StorageLocationRef, TicketAttachment, TicketNote, TroubleshootingS
  * Which issue: the store number (null for a ticket at no store -- a storage
  * location or a place written in words), the ticket, the ticket issue.
  */
+/** Edit bodies (MAINTENANCE §7). Only the fields sent change on an inspection. */
+export interface EditInfoRequestPayload {
+  question: string;
+  /** Only once answered. */
+  answer?: string;
+  answeredByName?: string | null;
+}
+export interface EditInspectionPayload {
+  inspectionFee?: string | null;
+  findings?: string;
+  recommendedRepair?: string | null;
+  partsNeeded?: string | null;
+  estimatedCost?: string | null;
+}
+export interface EditApprovalPayload {
+  amount: string;
+  decision: "approved" | "rejected";
+  approverName: string;
+  note?: string | null;
+  inspectionId?: number | null;
+}
+export interface EditSchedulePayload {
+  technicianId: number;
+  date: string;
+  time?: string | null;
+  timeTo?: string | null;
+  expectedCompletionDate?: string | null;
+}
+
 export interface IssueKey {
   store: string | null;
   ticketId: number;
@@ -297,6 +326,28 @@ export const maintenanceWorkflowService = {
   cancel: (key: IssueKey, payload: CancelIssuePayload) => step(key, "cancel", payload),
   setAssignedPriority: (key: IssueKey, assignedPriority: Priority | null) =>
     step(key, "assigned-priority", { assignedPriority }),
+
+  /*
+   * Edits (MAINTENANCE §7): the old version is kept, marked mistaken, and the
+   * new one says who edited it. The issue's status never moves. Each answers
+   * with the issue's full read, like a step.
+   */
+  editInfoRequest: (key: IssueKey, requestId: number, payload: EditInfoRequestPayload) =>
+    step(key, `info-requests/${seg(requestId)}/edit`, payload),
+  editInspection: (key: IssueKey, inspectionId: number, payload: EditInspectionPayload) =>
+    step(key, `inspections/${seg(inspectionId)}/edit`, payload),
+  editApproval: (key: IssueKey, approvalId: number, payload: EditApprovalPayload) =>
+    step(key, `approvals/${seg(approvalId)}/edit`, payload),
+  /** May return a new trip link (the booking moved to another technician or day). */
+  editSchedule: (key: IssueKey, scheduleId: number, payload: EditSchedulePayload) =>
+    step(key, `schedules/${seg(scheduleId)}/edit`, payload),
+  editDelay: (key: IssueKey, scheduleId: number, delayId: number, payload: { reason: string }) =>
+    step(key, `schedules/${seg(scheduleId)}/delays/${seg(delayId)}/edit`, payload),
+  /** Warranties hang off the ticket (they reach it through its issues). */
+  async editWarranty(key: IssueKey, warrantyId: number, payload: { body: string; expiryDate: string }): Promise<WorkflowResult> {
+    const body = await request<RawWorkflowBody>("POST", `${ticketPath(key.store, key.ticketId)}/warranties/${seg(warrantyId)}/edit`, { body: payload });
+    return toResult(body);
+  },
 
   /** "Add update": a note with photos; `isPrivate` = MOS only. */
   addNote(key: IssueKey, note: { body: string; isPrivate?: boolean; files?: File[] }): Promise<TicketNote> {

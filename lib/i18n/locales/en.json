@@ -2020,7 +2020,29 @@
       }
     }
   },
+  "screenVisit": {
+    "timedBadge": "Timed visit",
+    "timeLeft": "{time} left",
+    "extend": "Extend +{minutes} min",
+    "extending": "Extending…",
+    "extendHint": "Your time is almost up. Extend to stay connected.",
+    "extendNotYet": "You can extend in the last {seconds} seconds.",
+    "extendFailed": "Couldn't extend. Try again.",
+    "endedTitle": "Your time is up",
+    "endedBody": "Your visit to the stations has ended and every connection was closed.",
+    "joinAgain": "Join again",
+    "timedNote": "Your access to the stations is timed. Near the end you can extend it.",
+    "visitRequired": "Your access to the stations is timed. Reload the page to join them as a visit."
+  },
   "screenMonitoring": {
+    "ofConnectedShort": "{share} of connected time",
+    "more": {
+      "show": "More details",
+      "hide": "Fewer details",
+      "hint": "Camera, mic, station checks, blocked time, flags and the control log",
+      "allColumns": "All columns",
+      "fewerColumns": "Fewer columns"
+    },
     "title": "Screen Monitoring",
     "description": "How managers use Screen Project: presence, camera, mic and favorite screens",
     "openLink": "Monitoring",
@@ -7184,6 +7206,39 @@
         "empty": "Nothing here yet",
         "creating": "Adding…",
         "create": "Add \"{name}\""
+      },
+      "edit": {
+        "button": "Edit",
+        "help": "Saving keeps the old version in the history, marked as edited, with your name. The issue stays on the same step.",
+        "save": "Save changes",
+        "saved": "Saved. The old version is kept in the history.",
+        "edited": "Edited",
+        "editedBy": "Edited by {name}",
+        "replaced": "Edited",
+        "titles": {
+          "infoRequest": "Edit the question",
+          "inspection": "Edit the inspection",
+          "approval": "Edit the decision",
+          "schedule": "Edit the booking",
+          "delay": "Edit why it was moved",
+          "warranty": "Edit the warranty",
+          "purchase": "Edit the purchase"
+        },
+        "inspectionNotDone": "Only the fee can change until the result is recorded. The old version is kept in the history.",
+        "scheduleHelp": "Fix who goes and when. The job moves to that technician's trip for the day; the old booking stays in the history, marked as edited. To move a booking that was right, use Move instead.",
+        "answeredBy": "Who answered",
+        "technician": "Technician",
+        "day": "Day",
+        "movedTo": "Moved to {date}:",
+        "questions": "Questions to the store",
+        "notAnswered": "Not answered yet",
+        "purchaseHelp": "The old version stays in the history, marked as edited, and its receipts move to the new one. Once paid back, edit the payment instead.",
+        "description": "What was bought",
+        "totalCost": "Total cost",
+        "quantity": "Quantity",
+        "supplier": "Where it was bought",
+        "serial": "Serial number",
+        "descriptionRequired": "Say what was bought."
       }
     },
     "troubleshooting": {
@@ -7586,7 +7641,8 @@
             "mistaken": "Stop removed",
             "closed": "Stop closed",
             "reopened": "Stop reopened",
-            "link_issued": "New link made"
+            "link_issued": "New link made",
+            "edited": "Stop edited"
           },
           "event": {
             "created": "Entry added",
@@ -7639,6 +7695,15 @@
         "change": "Pick another store",
         "save": "Add stop",
         "added": "Stop added"
+      },
+      "editStop": {
+        "title": "Edit stop",
+        "help": "Change the place or the jobs. The old stop stays in the history, marked as edited, and what already happened there (arrival, jobs done) carries over. Work or inspection applies to jobs you add.",
+        "save": "Save changes",
+        "saved": "Stop saved",
+        "editedBy": "Edited by {name}",
+        "edited": "Edited",
+        "replaced": "Edited"
       }
     },
     "tripPortal": {
@@ -8018,6 +8083,7 @@
     "analytics": {
       "tabs": {
         "overview": "Overview",
+        "issues": "Issues",
         "finances": "Finances",
         "coverage": "Coverage"
       },
@@ -8117,7 +8183,74 @@
       "legendMore": "Four or more",
       "legendThree": "Three",
       "allTechnicians": "All technicians",
-      "techniciansPicked": "{count, plural, one {Showing # technician.} other {Showing # technicians together.}}"
+      "techniciansPicked": "{count, plural, one {Showing # technician.} other {Showing # technicians together.}}",
+      "issueTypes": "Issue types",
+      "allIssueTypes": "All issue types",
+      "issues": {
+        "mostReported": "Most reported issues",
+        "mostCostly": "Most costly issues",
+        "storesByCount": "Stores with the most issues",
+        "reported": "Reported",
+        "cost": "Cost",
+        "days": "{days} days",
+        "reportedNote": "{tickets} tickets · {stores} stores · {types} issue types",
+        "stillOpen": "Still open",
+        "statusNote": "{closed} closed · {cancelled} cancelled",
+        "timeToClose": "Days to close",
+        "medianNote": "Median {median}",
+        "totalCost": "What they cost",
+        "perIssueNote": "{amount} per issue",
+        "parts": "Parts",
+        "partsNote": "{quantity} pieces bought or used",
+        "repeats": "Repeat issues",
+        "repeatsNote": "Same issue at the same store twice or more",
+        "trendTitle": "Reported and closed",
+        "trendHelp": "Issues reported in each period, and how many of them were closed in it.",
+        "byMonth": "By month",
+        "byWeek": "By week",
+        "nothing": "No issues were reported in this range.",
+        "closed": "Closed",
+        "period": "Period",
+        "typesTitle": "Every issue type",
+        "typesHelp": "Each kind of problem reported in the range: how many, how fast they were fixed and everything they cost so far (paid later included).",
+        "issueType": "Issue",
+        "open": "Open",
+        "cancelled": "Cancelled",
+        "stores": "Stores",
+        "labor": "Labor",
+        "inspection": "Inspection",
+        "partsCost": "Parts",
+        "otherCosts": "Gas & other",
+        "perReport": "Per report",
+        "partsQty": "Pieces",
+        "repeatsAt": "Repeats at",
+        "lastReported": "Last reported",
+        "storesTitle": "Every store",
+        "storesHelp": "What each store reported, how fast it was fixed, what it cost and its most common issue.",
+        "store": "Store",
+        "topIssue": "Most common",
+        "topIssueValue": "{title} ×{count}",
+        "costByType": "Where the money went",
+        "costByTypeHelp": "Every cost of these issues by kind. Parts include those used from storage.",
+        "partsBought": "Parts bought",
+        "partsFromStorage": "Parts from storage",
+        "gas": "Gas",
+        "fixed": "Fixed price",
+        "other": "Other",
+        "gridTitle": "Store × issue",
+        "gridHelp": "Each issue at each store; repeats in bold.",
+        "byStatus": "By status now",
+        "byPriority": "By priority",
+        "byImpact": "By impact on the store",
+        "byResolution": "How they were closed",
+        "byResolutionHelp": "Closed issues by resolution.",
+        "partsTitle": "Parts that went into these issues",
+        "partsHelp": "Bought for them on a payment or used from storage, biggest value first.",
+        "noParts": "No parts went into these issues.",
+        "part": "Part",
+        "onIssues": "Issues",
+        "mostUsedOn": "Most used on"
+      }
     },
     "storage": {
       "page": {
@@ -8262,7 +8395,15 @@
         "mistakeBody": "The stock goes back to how it was before this, and the entry stays in the history, struck through.",
         "markedMistake": "Marked as a mistake. The stock was put back.",
         "empty": "Nothing has been recorded yet.",
-        "emptyFiltered": "Nothing in the stock history matches these filters."
+        "emptyFiltered": "Nothing in the stock history matches these filters.",
+        "edit": "Edit",
+        "editTitle": "Edit: {action}",
+        "editHelp": "Saving replaces this entry: the old one is marked as a mistake (its stock put back) and kept in the history, and the corrected one is recorded in its place with your name.",
+        "saveEdit": "Save changes",
+        "edited": "Saved. The old entry stays in the history, marked as edited.",
+        "editedBy": "Edited by {name} · replaces #{id}",
+        "editedOf": "Edit of #{id}",
+        "replacedBy": "Edited · now #{id}"
       },
       "counts": {
         "count": "Count",
@@ -8409,6 +8550,23 @@
       "totalPaidNote": "Total paid is every payment to the supplier so far; mistakes are left out.",
       "showDeleted": "Show deleted",
       "deletedBadge": "Deleted"
+    },
+    "revisions": {
+      "edit": "Edit",
+      "editNote": "Edit note",
+      "editNoteHelp": "The old wording stays in the history (under \"Earlier versions\") and is no longer counted. Your name is saved with the edit.",
+      "save": "Save changes",
+      "noteSaved": "Note saved. The earlier version is kept in its history.",
+      "failed": "Could not save. Try again.",
+      "editedBy": "Edited by {name} · {when}",
+      "edited": "Edited",
+      "earlier": "Earlier versions ({count})",
+      "hideEarlier": "Hide earlier versions",
+      "versionMeta": "{name} · replaced {when}",
+      "replaceFile": "Replace {name}",
+      "fileReplaced": "File replaced. The old file is kept in its history.",
+      "replacedBy": "Replaced by {name} · earlier files",
+      "replaced": "Replaced · earlier files"
     }
   },
   "reportBuilder": {
@@ -9560,5 +9718,19 @@
     "emptyUnread": "All caught up!",
     "emptyGroup": "No {group} notifications",
     "retry": "Retry"
+  },
+  "scheduling": {
+    "absence": {
+      "title": "Mark no attendance",
+      "description": "Say why {name} did not attend on {day}. A reason is required.",
+      "reason": "Reason",
+      "pickReason": "Choose a reason",
+      "loadingReasons": "Loading reasons...",
+      "reasonsFailed": "Could not load the absence reasons.",
+      "noReasons": "No absence reasons are available. Ask an administrator to add one.",
+      "back": "Back",
+      "confirm": "Mark absent",
+      "retry": "Try again"
+    }
   }
 }

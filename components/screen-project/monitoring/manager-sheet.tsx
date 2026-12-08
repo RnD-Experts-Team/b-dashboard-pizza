@@ -17,6 +17,7 @@ import { BreakdownChart } from "./usage-charts";
 import { DayTimeline } from "./day-timeline";
 import { MetricNote } from "./metric-definitions";
 import { cn } from "@/lib/utils";
+import { MoreDetails } from "./more-details";
 
 /**
  * Everything about one manager in the selected range — the numbers, where the
@@ -80,6 +81,15 @@ export function ManagerSheet({
         ]
       : [];
 
+  // What leads the sheet: the time the store really saw and heard them.
+  const headline: { label: string; value: string; note: string }[] = user
+    ? [
+        { label: t("columns.present"), value: formatDuration(user.present), note: t("ofConnectedShort", { share: percent(user.present, user.on_screen) }) },
+        { label: t("columns.talking"), value: formatDuration(user.talking), note: t("ofConnectedShort", { share: percent(user.talking, user.on_screen) }) },
+        { label: t("columns.onScreen"), value: formatDuration(user.on_screen), note: t("visits", { count: user.visits }) },
+      ]
+    : [];
+
   const stats: { label: string; value: string; note?: string; warn?: boolean }[] = user
     ? [
         { label: t("columns.onScreen"), value: formatDuration(user.on_screen), note: t("visits", { count: user.visits }) },
@@ -116,6 +126,17 @@ export function ManagerSheet({
             </SheetHeader>
 
             <div className="space-y-5 px-6 py-6">
+              <div className="grid grid-cols-3 gap-3">
+                {headline.map((s) => (
+                  <div key={s.label} className="rounded-lg border bg-muted/20 px-3 py-3">
+                    <p className="truncate text-xs font-medium text-muted-foreground">{s.label}</p>
+                    <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">{s.value}</p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.note}</p>
+                  </div>
+                ))}
+              </div>
+
+              <MoreDetails className="space-y-5">
               <SheetSection title={t("sections.figures")}>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {stats.map((s) => (
@@ -224,6 +245,7 @@ export function ManagerSheet({
                   <p className="text-sm text-muted-foreground">{t("controls.pickDay")}</p>
                 )}
               </SheetSection>
+              </MoreDetails>
             </div>
           </>
         )}

@@ -153,6 +153,7 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     titleKey: "screenProject",
     requirements: (storeId) => [
       { service: "Screens", method: "POST", path: "/*/tokens/supervisor", storeId },
+      { service: "Screens", method: "POST", path: "/*/tokens/visit" }, // drive-thru permission: timed visits
     ],
   },
   {
