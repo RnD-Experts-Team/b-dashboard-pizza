@@ -46,6 +46,7 @@ import { DebriefNotepad } from "@/components/layout/debrief-notepad";
 import { DueKeyValueSheet } from "@/components/due-keys/due-key-value-sheet";
 import { FillAllKeysSheet } from "@/components/due-keys/fill-all-keys-sheet";
 import { CompleteTaskForm, StatusPill, formatDate } from "@/components/cleaning";
+import { DeadlineLabel } from "@/components/cleaning/deadline-label";
 import { useCreateEmployeeDebrief } from "@/lib/hooks/use-employee-debriefs";
 import { useDueKeys, useSetDueKeyValue, useSetDueKeysBulk } from "@/lib/hooks/use-due-keys";
 import { todayIso } from "@/lib/hooks/use-cleaning";
@@ -57,6 +58,7 @@ import { useDebriefActionStore } from "@/lib/store/debrief-action.store";
 import type { DebriefPanelTab } from "@/lib/store/debrief-action.store";
 import { useFabPositionStore } from "@/lib/store/fab-position.store";
 import { canAccessCleaningTab } from "@/lib/auth/cleaning-access";
+import { isDoneStatus } from "@/lib/cleaning/status";
 import { playSfx } from "@/lib/uisfx/play";
 import { cn } from "@/lib/utils";
 import type { DueKeyItem, DueKeyValuePayload } from "@/types/due-key.types";
@@ -284,7 +286,7 @@ export function FloatingDebriefButton() {
 
   const cleaningItems = useMemo(() => dueData?.items ?? [], [dueData]);
   const cleaningPendingCount = useMemo(
-    () => cleaningItems.filter((i) => i.status !== "done").length,
+    () => cleaningItems.filter((i) => !isDoneStatus(i.status)).length,
     [cleaningItems]
   );
 
@@ -403,7 +405,7 @@ export function FloatingDebriefButton() {
       cleaningPending: cleaningPendingCount,
       cleaningTotal: cleaningItems.length,
       cleaningPendingLabels: cleaningItems
-        .filter((i) => i.status !== "done")
+        .filter((i) => !isDoneStatus(i.status))
         .map((i) => i.label),
       cleaningDate: cleaningDate,
       cleaningReady: !dueLoading && dueData != null,
@@ -456,7 +458,7 @@ export function FloatingDebriefButton() {
     if (dueData.date !== cleaningTaskTarget.date || dueData.storeId !== cleaningStore.id) return;
     const item = dueData.items.find((i) => i.taskId === cleaningTaskTarget.taskId);
     setCleaningTaskTarget(null);
-    if (item && item.status !== "done") setCleaningCompleteItem(item);
+    if (item && !isDoneStatus(item.status)) setCleaningCompleteItem(item);
   }, [cleaningTaskTarget, dueLoading, dueData, cleaningStore]);
 
   // Position of the item currently shown in the sheet within the visible list, so the
@@ -1025,6 +1027,7 @@ export function FloatingDebriefButton() {
                       <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
                         {t(`frequency.${item.frequency}`)} · {item.period[0]} → {item.period[1]}
                       </p>
+                      <DeadlineLabel item={item} className="mt-0.5 text-[10px]" />
                       {item.doneBy.length > 0 && (
                         <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                           <User className="h-3 w-3 shrink-0" />
@@ -1046,7 +1049,7 @@ export function FloatingDebriefButton() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       <StatusPill status={item.status} />
-                      {item.status === "done" ? (
+                      {isDoneStatus(item.status) ? (
                         <Button
                           variant="outline"
                           size="sm"

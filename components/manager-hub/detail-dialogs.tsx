@@ -18,12 +18,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DialogShell } from "@/components/workbooks/dialog-shell";
-import { PhotoThumbs } from "@/components/cleaning/cleaning-ui";
+import { MediaThumbs } from "@/components/cleaning/media-thumbs";
 import { getValueDisplay } from "@/components/due-keys/due-key-value-format";
 import { DueKeyHistoryDialog } from "@/components/due-keys/due-key-history-dialog";
 import { cn } from "@/lib/utils";
-import { formatDateOnlyWithWeekday } from "@/lib/utils/date-display";
+import { formatDateOnly, formatDateOnlyWithWeekday } from "@/lib/utils/date-display";
 import type { DatedEmployeeDebrief } from "@/lib/manager-hub/employee-debriefs";
+import { isDoneStatus } from "@/lib/cleaning/status";
 import type { DueItem } from "@/types/cleaning.types";
 import type { DueKeyItem } from "@/types/due-key.types";
 import type { DebriefAttachment } from "@/types/employee-debrief.types";
@@ -257,6 +258,19 @@ function TaskBody({ item, date, missed }: { item: DueItem; date: string; missed:
           <span className="tabular-nums">{formatPeriod(item.period)}</span>
         </Field>
         <Field label={t("photo")}>{item.photoRequired ? t("photoRequired") : t("photoOptional")}</Field>
+        {item.dueTime && item.frequency !== "hourly" && (
+          <Field label={t("deadline")}>
+            {/* A weekly/monthly task's time means nothing without its day —
+                "10:00" alone reads as today. Same rule as DeadlineLabel:
+                the configured time plus the period's LAST day, never due_at
+                converted to this viewer's time zone. */}
+            <span className="tabular-nums">
+              {item.period[1] && item.period[0] !== item.period[1]
+                ? `${formatDateOnly(item.period[1], "EEE, MMM d")} · ${item.dueTime}`
+                : item.dueTime}
+            </span>
+          </Field>
+        )}
         {item.doneBy.length > 0 && <Field label={t("doneBy")}>{item.doneBy.join(", ")}</Field>}
         {item.doneAt && <Field label={t("doneAt")}>{shortTime(item.doneAt)}</Field>}
         <Field label={t("completions")}>
@@ -271,10 +285,10 @@ function TaskBody({ item, date, missed }: { item: DueItem; date: string; missed:
         </>
       )}
 
-      {item.photos.length > 0 && (
+      {item.media.length > 0 && (
         <>
-          <BlockTitle>{t("photos", { count: item.photos.length })}</BlockTitle>
-          <PhotoThumbs photos={item.photos} />
+          <BlockTitle>{t("photos", { count: item.media.length })}</BlockTitle>
+          <MediaThumbs media={item.media} />
         </>
       )}
     </div>
@@ -392,7 +406,7 @@ export function HubDetailDialog({
     );
   } else if (shown.kind === "cleaning") {
     const { item, date } = shown;
-    const done = item.status === "done";
+    const done = isDoneStatus(item.status);
     title = item.label;
     description = tKind("cleaning");
     body = <TaskBody item={item} date={date} missed={shown.missed} />;

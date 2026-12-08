@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
-import type { BootsOnTheGround, UsageReport, UsageReportParams, UsageTimelineSegment } from "@/lib/screen-usage/types";
+import type { BootsOnTheGround, UsageReport, UsageReportParams, UsageTimeline } from "@/lib/screen-usage/types";
 
 interface Loaded<T> {
   key: string;
@@ -51,7 +51,7 @@ export function useScreenUsageReport(params: UsageReportParams | null) {
 
 /** One manager's segments over one day. */
 export function useScreenUsageTimeline(params: { stores: string[]; userId: number; from: string; to: string } | null) {
-  return useKeyedLoad<UsageTimelineSegment[]>(params ? JSON.stringify(params) : null, (signal) =>
+  return useKeyedLoad<UsageTimeline>(params ? JSON.stringify(params) : null, (signal) =>
     screenUsageService.getTimeline(params!, signal),
   );
 }

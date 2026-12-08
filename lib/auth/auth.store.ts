@@ -17,11 +17,13 @@ import { useScreenProjectPiPStore } from "@/lib/store/screen-project-pip.store";
 import { useScreenProjectSelectionStore } from "@/lib/store/screen-project-selection.store";
 import { useBreaksStore } from "@/lib/store/breaks.store";
 import { useBottomNavStore } from "@/lib/store/bottom-nav.store";
+import { useCleaningFeedbackStore } from "@/lib/store/cleaning-feedback.store";
 import type { OverviewStore } from "@/lib/api/services/auth.service";
 import type { AuthUser, LoginCredentials, AuthUserStore } from "@/types/auth.types";
 import type { AuthRule } from "@/types/auth-rule.types";
 import {
   canAccess as canAccessFn,
+  hasMatchingRule,
   normalizeAuthPermissions,
   type CanAccessParams,
 } from "./can-access";
@@ -102,7 +104,14 @@ interface AuthState {
    * Use this for dynamic UI rendering decisions.
    */
   canAccessRoute: (params: CanAccessParams) => boolean;
-  
+  /**
+   * Is there ANY active auth rule for this route? `canAccessRoute` answers false
+   * both when a rule says no and when none exists (default deny); this tells the
+   * two apart, for a control that must not vanish just because the backend has
+   * not registered its route's rule yet.
+   */
+  hasAuthRule: (params: CanAccessParams) => boolean;
+
   // Store helpers
   getUserStores: () => AuthUserStore[];
   hasStoreAccess: (storeId: string) => boolean;
@@ -178,6 +187,8 @@ function resetIdentityScopedCaches() {
     useScreenProjectSelectionStore.getState().clearSelection();
     useBreaksStore.getState().reset();
     useBottomNavStore.getState().reset();
+    // Feedback messages belong to the previous user — never show them to the next.
+    useCleaningFeedbackStore.getState().reset();
   } catch {
     // ignore client-side cache cleanup failures
   }
@@ -240,6 +251,7 @@ export const useAuthStore = create<AuthState>()(
             // so identity-scoped break state is also dropped on sign-in —
             // otherwise the previous account's allowance/milestones linger.
             useBreaksStore.getState().reset();
+            useCleaningFeedbackStore.getState().reset();
             set({
               user,
               token: response.data.token,
@@ -547,6 +559,8 @@ export const useAuthStore = create<AuthState>()(
           state.user?.globalRoles?.map((r) => r.name) ?? []
         );
       },
+
+      hasAuthRule: (params: CanAccessParams) => hasMatchingRule(params, get().authRules),
 
       // Store access helpers
       getUserStores: () => {

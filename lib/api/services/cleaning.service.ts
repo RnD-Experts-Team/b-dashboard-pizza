@@ -1,6 +1,8 @@
 import axios from "axios";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { shrinkImages } from "@/lib/utils/shrink-image";
+import { resolveMedia } from "@/lib/cleaning/media";
+import { normalizeDueTime } from "@/lib/cleaning/status";
 import type {
   ApiDueResponse,
   DueResponse,
@@ -68,6 +70,14 @@ import type {
   AllocationRemoveSkip,
   ApiAllocationRemoveResult,
   AllocationRemoveResult,
+  ApiCleaningFeedback,
+  ApiFeedbackListResponse,
+  CleaningFeedback,
+  CreateFeedbackPayload,
+  FeedbackList,
+  ListFeedbackQuery,
+  ApiMediaUsage,
+  MediaUsage,
 } from "@/types/cleaning.types";
 import { BUSY_MESSAGE } from "@/lib/api/utils/error";
 
@@ -82,6 +92,9 @@ export type CleaningErrorCode =
   | "NOT_FOUND"
   | "NOT_SYNCED"
   | "VALIDATION_ERROR"
+  | "FILE_TOO_LARGE"
+  /** The person cancelled the request themselves — not a failure to report. */
+  | "CANCELLED"
   | "CONFLICT"
   | "RATE_LIMITED"
   | "TIMEOUT"
@@ -296,6 +309,15 @@ function toCleaningError(err: unknown): CleaningError {
           : undefined
       );
     }
+    if (status === 413) {
+      // PHP's / the proxy's own body limit, hit BEFORE the app could validate —
+      // so there's no per-field message to show. It's a server configuration
+      // limit, not something the user did wrong with this file.
+      return new CleaningError(
+        "The file is too large for the server to accept. Try a shorter clip or a smaller file — and if it keeps happening, report it to support.",
+        "FILE_TOO_LARGE"
+      );
+    }
     if (status === 409) {
       // Two distinct 409s share this status: finalize-with-ungraded-cells
       // (carries `missing[]`) and any write on an already-finalized/locked
@@ -357,7 +379,11 @@ function transformDueItem(raw: ApiDueItem): DueItem {
     doneBy: raw.done_by ?? [],
     hasPhoto: raw.has_photo ?? false,
     photos: raw.photos ?? [],
+    media: resolveMedia(raw.media, raw.photos),
     note: raw.note ?? null,
+    dueTime: normalizeDueTime(raw.due_time),
+    dueAt: raw.due_at ?? null,
+    isLate: raw.is_late ?? raw.status === "done_late",
     completionId: raw.completion_id ?? null,
     hasHistory: raw.has_history ?? false,
     completionsCount: raw.completions_count ?? 0,
@@ -397,7 +423,11 @@ function transformHistory(raw: ApiHistoryEntry): HistoryEntry {
     doneBy: raw.done_by ?? [],
     hasPhoto: raw.has_photo ?? false,
     photos: raw.photos ?? [],
+    media: resolveMedia(raw.media, raw.photos),
     note: raw.note ?? null,
+    dueTime: normalizeDueTime(raw.due_time),
+    dueAt: raw.due_at ?? null,
+    isLate: raw.is_late ?? raw.status === "done_late",
   };
 }
 
@@ -413,7 +443,8 @@ function transformTask(raw: ApiCleaningTask): CleaningTask {
     intervalHours: raw.interval_hours ?? null,
     startsAt: raw.starts_at ?? null,
     endsAt: raw.ends_at ?? null,
-    dueTime: raw.due_time ?? null,
+    // "HH:MM" always, so the edit form's diff never sees "10:00" ≠ "10:00:00".
+    dueTime: normalizeDueTime(raw.due_time),
     dueTime2: raw.due_time_2 ?? null,
     photoRequired: raw.photo_required,
     stores: (raw.stores ?? []).map((s) => ({
@@ -438,6 +469,7 @@ function transformChartCell(raw: ApiChartCell): ChartCell {
     verdict: raw.verdict ?? null,
     note: raw.note ?? null,
     photos: raw.photos ?? [],
+    media: resolveMedia(raw.media, raw.photos),
     historical: raw.historical ?? false,
 
     verdictSource: raw.verdict_source ?? null,
@@ -465,13 +497,16 @@ function transformChartCell(raw: ApiChartCell): ChartCell {
  * API can't blank (or crash) the grid.
  */
 function transformItemCell(raw: ApiItemCell | undefined): ItemCell {
-  if (raw == null) return { value: "empty", weight: 1, note: null, photos: [] };
-  if (typeof raw === "string") return { value: raw, weight: 1, note: null, photos: [] };
+  if (raw == null) return { value: "empty", weight: 1, note: null, photos: [], media: [] };
+  if (typeof raw === "string") {
+    return { value: raw, weight: 1, note: null, photos: [], media: [] };
+  }
   return {
     value: raw.value ?? "empty",
     weight: raw.weight ?? 1,
     note: raw.note ?? null,
     photos: raw.photos ?? [],
+    media: resolveMedia(raw.media, raw.photos),
   };
 }
 
@@ -617,6 +652,21 @@ function transformSettings(raw: ApiCleaningSettings): CleaningSettings {
     chartRequiresCompletion: raw.chart_requires_completion ?? true,
     completionRule: raw.completion_rule ?? "any",
     completionThreshold: raw.completion_threshold ?? 100,
+
+    // Dec 2026 keys — defaults are the guide's, so an older backend that
+    // doesn't send them yet behaves exactly as it did before.
+    mediaMaxUploadMb: raw.media_max_upload_mb ?? 200,
+    mediaVideoMaxSeconds: raw.media_video_max_seconds ?? 120,
+    mediaVideoCrf: raw.media_video_crf ?? 28,
+    mediaVideoMaxHeight: raw.media_video_max_height ?? 720,
+    mediaImageMaxEdge: raw.media_image_max_edge ?? 1600,
+    mediaAutoArchive: raw.media_auto_archive ?? true,
+    mediaArchiveAfterDays: raw.media_archive_after_days ?? 14,
+    mediaDeleteAfterDays: raw.media_delete_after_days ?? 90,
+    mediaProtectFinalizedDays: raw.media_protect_finalized_days ?? 30,
+    taskDueTimeEnabled: raw.task_due_time_enabled ?? true,
+    taskDefaultDueTime: normalizeDueTime(raw.task_default_due_time),
+    taskLateCountsAsDone: raw.task_late_counts_as_done ?? true,
   };
 }
 
@@ -696,6 +746,76 @@ function transformAllocationCopy(raw: ApiAllocationCopyResponse): AllocationCopy
   };
 }
 
+function transformFeedback(raw: ApiCleaningFeedback): CleaningFeedback {
+  return {
+    id: raw.id,
+    storeId: raw.store_id,
+    cleaningTaskId: raw.cleaning_task_id ?? null,
+    evaluationId: raw.evaluation_id ?? null,
+    body: raw.body ?? "",
+    createdBy: raw.created_by,
+    readAt: raw.read_at ?? null,
+    readBy: raw.read_by ?? null,
+    createdAt: raw.created_at,
+    author: raw.author ? { id: raw.author.id, name: raw.author.name } : null,
+    task: raw.task ? { id: raw.task.id, name: raw.task.name } : null,
+  };
+}
+
+/**
+ * The feedback list is FLAT — `{ store_id, unread_count, data: [...] }` with
+ * `data` being the array itself — so it must NOT go through `unwrap()` (which
+ * would hand back just the array and lose `unread_count`). A nested
+ * `data.data` array (a paginated shape) is tolerated rather than assumed away.
+ */
+function transformFeedbackList(raw: ApiFeedbackListResponse, storeId: number): FeedbackList {
+  const rows: ApiCleaningFeedback[] = Array.isArray(raw?.data)
+    ? raw.data
+    : Array.isArray((raw?.data as unknown as { data?: unknown })?.data)
+      ? ((raw.data as unknown as { data: ApiCleaningFeedback[] }).data)
+      : [];
+  return {
+    storeId: raw?.store_id ?? storeId,
+    unreadCount: raw?.unread_count ?? 0,
+    items: rows.map(transformFeedback),
+  };
+}
+
+function transformMediaUsage(raw: ApiMediaUsage): MediaUsage {
+  const t = raw?.totals;
+  const sweep = raw?.next_sweep;
+  return {
+    totals: {
+      files: t?.files ?? 0,
+      videos: t?.videos ?? 0,
+      bytes: t?.bytes ?? 0,
+      human: t?.human ?? "",
+      savedBytes: t?.saved_bytes ?? 0,
+      savedHuman: t?.saved_human ?? "",
+      savedPercent: t?.saved_percent ?? 0,
+      archived: t?.archived ?? 0,
+      purged: t?.purged ?? 0,
+      processing: t?.processing ?? 0,
+      failed: t?.failed ?? 0,
+    },
+    // `by_source` has no documented field list — accept a bucket object or a
+    // bare count, and never throw on an unexpected shape.
+    bySource: Object.entries(raw?.by_source ?? {}).map(([key, value]) => ({
+      key,
+      files: typeof value === "number" ? value : (value?.files ?? null),
+      human: typeof value === "object" && value ? (value.human ?? null) : null,
+    })),
+    nextSweep: sweep
+      ? {
+          archiveAfterDays: sweep.archive_after_days,
+          deleteAfterDays: sweep.delete_after_days,
+          enabled: sweep.enabled,
+          dueNow: sweep.due_now ?? 0,
+        }
+      : null,
+  };
+}
+
 function unwrap<T>(data: unknown): T {
   // Endpoints return either `{ data: ... }` or a flat object.
   if (data && typeof data === "object" && "data" in (data as Record<string, unknown>)) {
@@ -750,17 +870,33 @@ export const cleaningService = {
       fd.append("date", payload.date);
       payload.employeeIds.forEach((id) => fd.append("employee_ids[]", String(id)));
       if (payload.note?.trim()) fd.append("note", payload.note.trim());
-      // Shrink first — the upstream API rejects any photo over 10 MB.
-      const photos = await shrinkImages(payload.photos ?? []);
-      photos.forEach((file) => fd.append("photos[]", file, file.name));
+      // Upload the ORIGINALS. Photos and videos used to be shrunk here to fit a
+      // 10 MB cap; the cap is now a server setting (default 200 MB) and the
+      // server resizes photos and compresses videos in the background. Doing it
+      // in the browser too would only spend the employee's battery and time.
+      (payload.photos ?? []).forEach((file) => fd.append("photos[]", file, file.name));
 
       // NOTE: do not set Content-Type — the browser adds the multipart boundary.
       await axios.post(
         `/api/cleaning/stores/${storeId}/tasks/${taskId}/complete`,
         fd,
-        { headers: authHeaders(), timeout: 120_000 }
+        {
+          headers: authHeaders(),
+          // A video can be hundreds of MB over a slow store connection. The
+          // server side of this proxy allows ten minutes; so does this.
+          timeout: 10 * 60_000,
+          maxBodyLength: Infinity,
+          maxContentLength: Infinity,
+          signal: payload.signal,
+          onUploadProgress: (event) => {
+            if (!payload.onUploadProgress || !event.total) return;
+            payload.onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+          },
+        }
       );
     } catch (err) {
+      // Cancelled by the person — say so, rather than "unable to connect".
+      if (axios.isCancel(err)) throw new CleaningError("Upload cancelled.", "CANCELLED");
       throw toCleaningError(err);
     }
   },
@@ -1184,6 +1320,100 @@ export const cleaningService = {
         timeout: 15_000,
       });
       return transformSettings(unwrap<ApiCleaningSettings>(res.data));
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /* ── Feedback to the store manager (Dec 2026 guide §4) ── */
+
+  async listFeedback(
+    storeId: number,
+    query: ListFeedbackQuery = {},
+    signal?: AbortSignal
+  ): Promise<FeedbackList> {
+    try {
+      const res = await axios.get<ApiFeedbackListResponse>(
+        `/api/cleaning/stores/${storeId}/feedback`,
+        {
+          params: {
+            ...(query.unreadOnly ? { unread: 1 } : {}),
+            ...(query.cleaningTaskId != null ? { cleaning_task_id: query.cleaningTaskId } : {}),
+            ...(query.limit != null ? { limit: query.limit } : {}),
+          },
+          headers: authHeaders(),
+          timeout: 15_000,
+          signal,
+        }
+      );
+      return transformFeedbackList(res.data, storeId);
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /** 201. Also queues an in-app notification to the store's manager(s) — the
+   *  frontend does nothing for that. */
+  async createFeedback(
+    storeId: number,
+    payload: CreateFeedbackPayload
+  ): Promise<CleaningFeedback> {
+    try {
+      const res = await axios.post(
+        `/api/cleaning/stores/${storeId}/feedback`,
+        {
+          body: payload.body.trim(),
+          ...(payload.cleaningTaskId != null ? { cleaning_task_id: payload.cleaningTaskId } : {}),
+          ...(payload.evaluationId != null ? { evaluation_id: payload.evaluationId } : {}),
+        },
+        { headers: { ...authHeaders(), "Content-Type": "application/json" }, timeout: 20_000 }
+      );
+      return transformFeedback(unwrap<ApiCleaningFeedback>(res.data));
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /**
+   * Idempotent: reading twice keeps the FIRST `read_at`. Returns the updated
+   * message, or `null` if the server answered with an empty body.
+   *
+   * The URL carries no store, so the store the message belongs to goes in
+   * `X-Store-Id` (its human code) for the backend's store-scoped rule — falling
+   * back to the dashboard's selected store when the caller doesn't know it.
+   */
+  async markFeedbackRead(
+    feedbackId: number,
+    storeCode?: string | null
+  ): Promise<CleaningFeedback | null> {
+    try {
+      const res = await axios.post(
+        `/api/cleaning/feedback/${feedbackId}/read`,
+        undefined,
+        {
+          headers: storeCode
+            ? { ...authHeaders(), "X-Store-Id": storeCode }
+            : storeScopedHeaders(),
+          timeout: 15_000,
+        }
+      );
+      const row = unwrap<ApiCleaningFeedback | null>(res.data);
+      return row && typeof row === "object" && "id" in row ? transformFeedback(row) : null;
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /* ── Storage usage (Dec 2026 guide §6) ── */
+
+  async getMediaUsage(signal?: AbortSignal): Promise<MediaUsage> {
+    try {
+      const res = await axios.get(`/api/cleaning/media/usage`, {
+        headers: authHeaders(),
+        timeout: 20_000,
+        signal,
+      });
+      return transformMediaUsage(unwrap<ApiMediaUsage>(res.data));
     } catch (err) {
       throw toCleaningError(err);
     }

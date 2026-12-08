@@ -628,6 +628,60 @@ Tokens are **supervisor tokens** with `canSubscribe: true, canPublish: true` (pu
 
 Real station devices publish `Track.Source.Camera` (confirmed via runtime debug logs). `Track.Source.ScreenShare` is retained as a fallback in `videoTrack.find()`. Microphone/ScreenShareAudio tracks are subscribed for audio playback.
 
+### Monitoring the station controls
+
+Three additions to the usage data (ScreensPizza `ScreenUsageReport`, mirrored in `lib/screen-usage/live-totals.ts`):
+
+- **Control log.**
+  - **What is recorded:** every remote change a manager makes to a station from the Screens page:
+    - station mic or camera on / off;
+    - camera, mic or speaker switched;
+    - voice or media volume (logged where the slider comes to rest, after 1.5 s);
+    - full screen;
+    - monitor;
+    - share started or stopped.
+  - **How it travels:** `usageRecorder.control()` adds a zero-length `control` row, with `action` and `value`, to the usage journal. It goes out with the segments to the same `POST /{store}/usage/segments`, so it is journaled offline and retried like them, with no extra requests. The backend keeps these rows in `screen_control_events` (re-sends ignored), not in the segments table.
+  - **Where it shows:** `GET /usage/timeline` returns them as `controls`. The manager sheet lists them under **Control log** for the chosen day.
+- **Sharing time.** Each share is a `share` segment on the station's room, with state `screen`, `audio` or `link`, from the moment it really started until it stopped. It is reported per manager as `sharing`.
+- **Station mic or camera switched off.**
+  - **What the station records:** when a manager switches a station's mic or camera off, the station records `st_mic` / `st_camera` state `off` instead of nothing. It is not counted as unplugged, and appears in the Stations table as *Cam switched off* and *Mic switched off*.
+  - **The counting rule:** present time while every station showing the manager had its camera or mic switched off is not counted as present (`present_controls_off`, shown as **Controls off** in the manager sheet). One station showing them with both on is enough.
+  - **Voice volume:** a station whose voice volume is set to 0 already reports its speaker `silent`, so that talking already counts as unheard.
+
+The daily aggregate (`screen_usage_daily`) and both CSV exports carry `present_controls_off` and `sharing`. Older ScreensPizza builds refuse the new kinds with a 422. The recorder then re-sends the batch without them, as it does for the flag kinds.
+
+### Station monitor choice
+
+The sliders panel has **Monitor**: *Monitor 1*, *Monitor 2* or *Both (same picture)* (`station/display-mode.ts`).
+
+- **The command:** the manager sends `{type:"display-control", mode}`. It is sent only once chosen in that session, and again when the station rejoins. The station saves it in localStorage (`station-display-mode`) and reports it back in `station-state` (`displayMode`, `screens`).
+- **The title marker:** the station page ends its window title with `[display=1|2|both]`, re-asserted every 10 s. The kiosk watchdog reads it and switches Windows to duplicate or extend. For 1 or 2 it places the station window and opens a media-only window (`/station/<key>?display=media`, `StationMediaWindow`) on the other monitor. See the kiosk README.
+- **The media window:** it gets the station's idle media from the station page over `BroadcastChannel("station-display")`, with the bytes from the shared media cache. It never joins the call or calls the join API, and is always muted.
+- **Monitor check:** once a choice is made, the station's monitor check (`station/monitor.ts`, `followCurrentMonitor`) follows a new monitor label instead of reading it as "the monitor is gone".
+
+### Sharing without hearing it, and sharing a link
+
+The share button's menu (pinned to the main station, like every share) has three ways to share:
+
+- **Share screen / Share audio only.** With **Don't play it on my device** ticked (remembered per browser), the capture asks the browser for `suppressLocalAudioPlayback`, so a shared **browser tab** keeps playing on the station but goes silent on the manager's device. It only works for a tab in Chrome or Edge. A whole screen or window share sends the computer's own sound, which the browser cannot silence locally. LiveKit 2.18 ignores its own option of that name, so the constraint goes in through `audio`.
+- **Play a link on the station.** This takes a YouTube video, a YouTube playlist (`playlist?list=`, or `watch?v=…&list=…`), or a direct video file link. Nothing is captured: the manager's tile sends the link over the data channel (topic `station-link-share`), and the station plays it full screen. YouTube plays through the `youtube.com` embed; anything else plays in a `<video>`. It loops until stopped.
+
+Rules shared with a screen share:
+
+- **Station:** the share is pinned to one station, can be moved to the main station, and is dropped when that station leaves the selection. It only shows on standard stations, and a real screen share wins.
+- **Manager's camera:** it shows as the inset on the station.
+- **Audio:** it plays at the station's Voice level and goes silent when the station is muted.
+
+Link-share protocol (`link-share/shared-link.ts`):
+
+- **Manager to station:** `{type:"link-share", link}`. The manager re-sends it every 20 s, and again when the station rejoins. `link: null` stops it.
+- **Station to the sharing manager only:** `{type:"link-share-status", key, state:"playing"|"failed", reason}`. The manager's button shows "Starting…" until `playing`. On `failed` the share ends with a toast saying why, for example that the owner does not allow embedding. If nothing confirms within 20 s, the share ends as "did not start" (the station is offline or on an older page).
+- **The station drops the link** when its manager stops it, leaves the room, or has not re-sent it for 65 s. A manager whose connection dropped also sends a stop once it is back.
+- **Re-parsing:** the station parses the link again itself, so only YouTube or http(s) video addresses are ever loaded.
+- **Playlists:** an unplayable video in a playlist that is already playing is skipped.
+- **YouTube's sign-in (bot) check.** YouTube may refuse to play on a station with "Sign in to confirm you're not a bot", typically from a shared store IP with no signed-in account. It sends no error, so the station reports a YouTube link that has not played after 15 s as failed with that reason. Signing in to YouTube once in the station's browser profile usually clears the check for that station, which is why the embed is `youtube.com` and not `youtube-nocookie.com`.
+- **CSP:** `frame-src` allows `https://www.youtube.com` and `media-src` allows `https:`.
+
 ### Station device controls (sliders button)
 
 The manager controls a station's camera, mic, speaker and volumes over the LiveKit data channel. Data messages are not stored, so anyone not in the room when one is sent never gets it. To keep the controls always available:

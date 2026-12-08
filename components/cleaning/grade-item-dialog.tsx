@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
 import { VALUE_ACCENT } from "./cleaning-ui";
 import { MAX_PHOTOS, PhotoPicker } from "./photo-picker";
-import type { ItemCell, ItemValue } from "@/types/cleaning.types";
+import type { CleaningMedia, ItemCell, ItemValue } from "@/types/cleaning.types";
 
 const VERDICTS: ItemValue[] = ["pass", "fail", "auto_fail", "not_applicable", "empty"];
 
@@ -56,10 +56,24 @@ export interface GradeTarget {
  */
 export function GradeItemDialog({
   target,
+  liveMedia,
+  mediaStalled = false,
+  onRetryMedia,
   onOpenChange,
   onSubmit,
 }: {
   target: GradeTarget | null;
+  /**
+   * The cell's attachments as the grid has them NOW. `target.cell` is a copy
+   * taken when the dialog opened, so a photo still being compressed would stay
+   * "processing" forever; this keeps the list fresh while `target` itself stays
+   * the same object (a new `target` re-seeds the form and would wipe what the
+   * auditor is typing).
+   */
+  liveMedia?: CleaningMedia[];
+  /** Background checks gave up while something was still processing. */
+  mediaStalled?: boolean;
+  onRetryMedia?: () => void;
   onOpenChange: (open: boolean) => void;
   onSubmit: (args: {
     storeId: number;
@@ -113,7 +127,8 @@ export function GradeItemDialog({
 
   // Whether this cell currently has something an "Empty" save would delete.
   const cellHasNote = Boolean(target?.cell.note?.trim());
-  const cellPhotoCount = target?.cell.photos.length ?? 0;
+  const savedMedia = liveMedia ?? target?.cell.media ?? [];
+  const cellPhotoCount = savedMedia.length;
 
   const handleSubmit = async () => {
     if (!target) return;
@@ -214,7 +229,9 @@ export function GradeItemDialog({
             <PhotoPicker
               files={images}
               onChange={setImages}
-              existing={target?.cell.photos ?? []}
+              existingMedia={savedMedia}
+              mediaStalled={mediaStalled}
+              onRetryMedia={onRetryMedia}
               disabled={saving}
             />
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

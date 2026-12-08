@@ -21,3 +21,5 @@ export { PeriodPicker } from "./period-picker";
 export { MyStoreResults } from "./my-store-results";
 export { AllocateWeightDialog, type AllocateTarget } from "./allocate-weight-dialog";
 export { CleaningSettingsDialog } from "./cleaning-settings-dialog";
+export { FeedbackTab } from "./feedback-tab";
+export { FeedbackComposeDialog } from "./feedback-compose";

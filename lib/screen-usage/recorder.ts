@@ -28,7 +28,7 @@
 
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
 import type { FaceDetectorStatus } from "./face-detector";
-import type { UsageKind, UsageSegmentReport, UsageState, UsageSurface } from "./types";
+import type { ControlAction, UsageKind, UsageSegmentReport, UsageState, UsageSurface } from "./types";
 
 const FLUSH_INTERVAL_MS = 5 * 60_000;
 /** After a station disconnects, wait for its sibling tiles to close too, then push once. */
@@ -37,6 +37,9 @@ const DISCONNECT_FLUSH_DELAY_MS = 1_500;
 const HEARTBEAT_MS = 30_000;
 /** A journal whose tab hasn't saved a heartbeat for this long belongs to a dead tab. */
 const ORPHAN_AFTER_MS = 3 * 60_000;
+/** The backend keeps at most this many characters of a control value (a device label, a link). */
+const CONTROL_VALUE_MAX = 120;
+
 /** Open segments longer than this are split so no single row grows unbounded. */
 const ROLLOVER_MS = 6 * 60 * 60_000;
 const MAX_PER_REQUEST = 500;
@@ -60,6 +63,9 @@ interface Entry {
   /** Set while the manager is speaking into this (mic / talk_all) segment. */
   speakingSince: number | null;
   endReason: string | null;
+  /** kind `control` only: what was changed on the station, and to what. */
+  action?: ControlAction;
+  value?: string | null;
 }
 
 // Declared before anything that builds an id at module load (tabId below).
@@ -304,6 +310,39 @@ export const usageRecorder = {
     }
   },
 
+  /**
+   * A remote change the manager made to a station (the control log): a moment, sent with the
+   * segments and kept by the backend in its own table. Never throws.
+   */
+  control(storeId: string, room: string, action: ControlAction, value: string | null = null) {
+    try {
+      if (!storeId || !room) return;
+      ensureStarted();
+      const at = Date.now();
+      const id = ulid(at);
+      entries.set(id, {
+        id,
+        storeId,
+        room,
+        kind: "control",
+        state: null,
+        surface: "page",
+        startedAt: at,
+        endedAt: at,
+        lastSeenAt: at,
+        talkingMs: 0,
+        speakingSince: null,
+        endReason: null,
+        action,
+        value: value === null ? null : value.slice(0, CONTROL_VALUE_MAX),
+      });
+      trim();
+      persistSoon();
+    } catch {
+      /* never break the call */
+    }
+  },
+
   /** Idempotent: closing an already-closed (or unknown) id does nothing. */
   close(id: string | null, opts: { endReason?: string; at?: number } = {}) {
     try {
@@ -351,11 +390,15 @@ function report(e: Entry, now: number): UsageSegmentReport {
     ended_at: new Date(end).toISOString(),
     talking_seconds: Math.min(Math.round((end - e.startedAt) / 1000), Math.round(talking / 1000)),
     end_reason: e.endReason,
+    ...(e.kind === "control" ? { action: e.action, value: e.value ?? null } : {}),
   };
 }
 
-/** Added on 2026-12-02 (docs/SCREEN-PROJECT.md §17): the flag kinds and the `unverified` camera state. */
-const FLAG_KINDS: readonly UsageKind[] = ["tab", "device", "liveness"];
+/**
+ * Kinds an older ScreensPizza refuses: the flag kinds and the `unverified` camera state
+ * (2026-12-02, docs/SCREEN-PROJECT.md §17), shares and the control log (2026-12-08).
+ */
+const FLAG_KINDS: readonly UsageKind[] = ["tab", "device", "liveness", "share", "control"];
 const isAntiCheatSegment = (r: UsageSegmentReport) => FLAG_KINDS.includes(r.kind) || r.state === "unverified";
 const UNPROCESSABLE = 422;
 

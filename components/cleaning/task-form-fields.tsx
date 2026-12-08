@@ -12,6 +12,13 @@ import { MultiSelect, type MultiSelectOption } from "@/components/shared/multi-s
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import type { CleaningFrequency } from "@/types/cleaning.types";
+import {
+  ChoiceSelect,
+  DeadlineField,
+  ProofField,
+  type DeadlineMode,
+  type ProofMode,
+} from "./task-completion-fields";
 
 export const FREQUENCIES: CleaningFrequency[] = ["daily", "weekly", "monthly", "hourly"];
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -22,8 +29,10 @@ export const taskFormSchema = z.object({
   weight: z.string().optional(),
   interval: z.string().optional(),
   intervalHours: z.string().optional(),
-  /** First (required) daily due time. */
-  dueTime: z.string().min(1, "Due time is required"),
+  /** Deadline `"HH:MM"` — only meaningful while the deadline control is set to
+   *  "By a time"; the dialogs enforce that, an empty value otherwise means
+   *  "no deadline" (the API takes `null`). */
+  dueTime: z.string().optional(),
 });
 export type TaskFormValues = z.infer<typeof taskFormSchema>;
 
@@ -68,6 +77,24 @@ interface TaskFormFieldsProps {
   storesLoading: boolean;
   storeIds: number[];
   setStoreIds: (ids: number[]) => void;
+  proofMode: ProofMode;
+  setProofMode: (mode: ProofMode) => void;
+  /** Create offers "Auto (by frequency)"; Edit shows the task's real value. */
+  allowAutoProof: boolean;
+  deadlineMode: DeadlineMode;
+  setDeadlineMode: (mode: DeadlineMode) => void;
+  /** Settings flag `task_due_time_enabled` — `false` hides the deadline entirely. */
+  dueTimeEnabled: boolean;
+}
+
+/**
+ * Whether the deadline control is shown for a frequency. Hourly tasks have no
+ * deadline ("every 2 hours, before 10:00" contradicts itself), and the whole
+ * feature can be switched off in settings. The dialogs use this too, so a
+ * hidden control never leaves an invisible value in a payload.
+ */
+export function isDeadlineVisible(frequency: CleaningFrequency, dueTimeEnabled: boolean): boolean {
+  return dueTimeEnabled && frequency !== "hourly";
 }
 
 /**
@@ -90,6 +117,12 @@ export function TaskFormFields({
   storesLoading,
   storeIds,
   setStoreIds,
+  proofMode,
+  setProofMode,
+  allowAutoProof,
+  deadlineMode,
+  setDeadlineMode,
+  dueTimeEnabled,
 }: TaskFormFieldsProps) {
   const t = useTranslations("cleaningChart.taskForm");
   const tFreq = useTranslations("cleaningChart.frequency");
@@ -129,15 +162,26 @@ export function TaskFormFields({
               {...register("weight")}
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ct-due-time">
-              {t("dueTime")} <span className="text-destructive">*</span>
-            </Label>
-            <Input id="ct-due-time" type="time" {...register("dueTime")} />
-            {errors.dueTime && (
-              <p className="text-xs text-destructive">{errors.dueTime.message}</p>
-            )}
-          </div>
+        </div>
+      </section>
+
+      {/* ── Completion rules: proof + deadline ── */}
+      <section className="space-y-4">
+        <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("sections.completion")}
+        </h3>
+        {/* Side by side from sm: two short dropdowns instead of two rows of cards. */}
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <ProofField value={proofMode} onChange={setProofMode} allowAuto={allowAutoProof} />
+          {isDeadlineVisible(frequency, dueTimeEnabled) && frequency !== "hourly" && (
+            <DeadlineField
+              mode={deadlineMode}
+              onModeChange={setDeadlineMode}
+              frequency={frequency}
+              register={register}
+              errors={errors}
+            />
+          )}
         </div>
       </section>
 
@@ -147,31 +191,17 @@ export function TaskFormFields({
           {t("sections.schedule")}
         </h3>
 
-        <div className="space-y-1.5">
-          <Label>{t("frequency")}</Label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {FREQUENCIES.map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFrequency(f)}
-                className={cn(
-                  "flex flex-col items-start rounded-lg border px-3 py-2 text-start transition-colors",
-                  frequency === f
-                    ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                    : "hover:bg-muted"
-                )}
-              >
-                <span className="text-sm font-medium">{tFreq(f)}</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {t(`frequencyHint.${f}`)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <ChoiceSelect<CleaningFrequency>
+            label={t("frequency")}
+            value={frequency}
+            onChange={setFrequency}
+            options={FREQUENCIES.map((f) => ({
+              value: f,
+              label: tFreq(f),
+              hint: t(`frequencyHint.${f}`),
+            }))}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="ct-interval">{t("repeatEvery")}</Label>
             <div className="flex items-center gap-2">
@@ -287,10 +317,9 @@ export function TaskFormSkeleton() {
       </div>
       <div className="space-y-4">
         <div className="h-3 w-20 animate-pulse rounded bg-muted" />
-        <div className="grid grid-cols-4 gap-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-14 animate-pulse rounded-lg bg-muted" />
-          ))}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="h-9 animate-pulse rounded-md bg-muted" />
+          <div className="h-9 animate-pulse rounded-md bg-muted" />
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="h-9 animate-pulse rounded-md bg-muted" />

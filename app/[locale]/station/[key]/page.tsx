@@ -1,8 +1,10 @@
 import { StationLinkView } from "@/components/screen-project/station/station-link-view";
+import { StationMediaWindow } from "@/components/screen-project/station/station-media-window";
+import { MEDIA_WINDOW_PARAM } from "@/components/screen-project/station/display-mode";
 
 interface Props {
   params: Promise<{ locale: string; key: string }>;
-  searchParams: Promise<{ debug?: string | string[] }>;
+  searchParams: Promise<{ debug?: string | string[]; display?: string | string[] }>;
 }
 
 /**
@@ -11,9 +13,21 @@ interface Props {
  * the first device that opens it). Lives outside the (dashboard) group, so
  * there is no auth gate and no dashboard shell. Made for a locked kiosk: it
  * needs no interaction at all. `?debug=1` shows the witness's live readings.
+ *
+ * `?display=media`: the window the kiosk opens on a station's other monitor.
+ * It only shows the station's media (fed by the station page in the same
+ * browser), never joins the call and never uses the link.
  */
 export default async function StationLinkPage({ params, searchParams }: Props) {
-  const [{ key }, { debug }] = await Promise.all([params, searchParams]);
+  const [{ key }, { debug, display }] = await Promise.all([params, searchParams]);
+
+  if (display === MEDIA_WINDOW_PARAM) {
+    return (
+      <main className="relative h-dvh overflow-hidden bg-black">
+        <StationMediaWindow />
+      </main>
+    );
+  }
 
   return (
     <main className="h-dvh overflow-hidden bg-background text-foreground">

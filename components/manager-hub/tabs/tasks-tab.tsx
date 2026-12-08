@@ -6,7 +6,13 @@ import { CalendarX2, CheckCircle2, ExternalLink, Lock, SearchX, Sparkles } from 
 import { Button } from "@/components/ui/button";
 import { formatDateOnly } from "@/lib/utils/date-display";
 import { matchesSearch, searchTerms } from "@/lib/manager-hub/search";
-import type { DueItem, DueStatus } from "@/types/cleaning.types";
+import type { DueItem } from "@/types/cleaning.types";
+import {
+  DUE_STATUS_ORDER,
+  countByStatus,
+  matchesStatusFilter,
+  type DueStatusFilter,
+} from "@/lib/cleaning/status";
 import {
   DayHeading,
   HubEmpty,
@@ -24,7 +30,7 @@ import type { HubTabProps } from "./tab-props";
 /*  never done in the last 7 days. Read-only: "Complete" opens the panel.    */
 /* ────────────────────────────────────────────────────────────────────────── */
 
-type StatusFilter = "all" | DueStatus;
+type StatusFilter = DueStatusFilter;
 
 export function TasksTab({ data, summary, actions, onDetail, isToday }: HubTabProps) {
   const t = useTranslations("managerHub.tasks");
@@ -45,18 +51,14 @@ export function TasksTab({ data, summary, actions, onDetail, isToday }: HubTabPr
     ]);
 
   const items = useMemo(() => cleaningToday.data?.items ?? [], [cleaningToday.data]);
-  const counts = useMemo(() => {
-    const c = { all: items.length, pending: 0, done: 0, overdue: 0 };
-    for (const it of items) c[it.status]++;
-    return c;
-  }, [items]);
+  // `done_late` is done — it counts under "Done" and never as missing.
+  const counts = useMemo(() => countByStatus(items), [items]);
 
   // Overdue first, then pending, then done — the order they need attention in.
   const visible = useMemo(() => {
-    const order: Record<DueStatus, number> = { overdue: 0, pending: 1, done: 2 };
     return items
-      .filter((i) => (status === "all" || i.status === status) && matches(i))
-      .sort((a, b) => order[a.status] - order[b.status]);
+      .filter((i) => matchesStatusFilter(i.status, status) && matches(i))
+      .sort((a, b) => DUE_STATUS_ORDER[a.status] - DUE_STATUS_ORDER[b.status]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, status, terms]);
 

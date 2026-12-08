@@ -5,7 +5,7 @@ import type {
   UsageReport,
   UsageReportParams,
   UsageSegmentReport,
-  UsageTimelineSegment,
+  UsageTimeline,
 } from "@/lib/screen-usage/types";
 
 /* Reads the Zustand-persisted token, same as screen-project.service.ts */
@@ -79,15 +79,15 @@ export const screenUsageService = {
   async getTimeline(
     params: { stores: string[]; userId: number; from: string; to: string },
     signal?: AbortSignal,
-  ): Promise<UsageTimelineSegment[]> {
+  ): Promise<UsageTimeline> {
     const query = new URLSearchParams({ user_id: String(params.userId), from: params.from, to: params.to });
     params.stores.forEach((s) => query.append("stores[]", s));
-    const { data } = await axios.get<{ segments: UsageTimelineSegment[] }>(`/api/screen-project/usage/timeline?${query}`, {
+    const { data } = await axios.get<UsageTimeline>(`/api/screen-project/usage/timeline?${query}`, {
       headers: buildHeaders(),
       timeout: 30_000,
       signal,
     });
-    return data.segments;
+    return { segments: data.segments ?? [], controls: data.controls ?? [] };
   },
 
   /**

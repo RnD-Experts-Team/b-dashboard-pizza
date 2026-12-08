@@ -34,9 +34,15 @@ export async function POST(request: NextRequest) {
     return errorResponse("INVALID_PARAM", "Invalid JSON in request body.", 400);
   }
 
-  return forwardJson(`${CLEANING_BASE_URL}/tasks`, {
-    method: "POST",
-    headers: jsonHeaders(request),
-    body: JSON.stringify(body),
-  });
+  // `retries: 0` — creating is NOT idempotent: a retry after a slow 5xx that
+  // arrived once the upstream had already saved the task would create it twice.
+  return forwardJson(
+    `${CLEANING_BASE_URL}/tasks`,
+    {
+      method: "POST",
+      headers: jsonHeaders(request),
+      body: JSON.stringify(body),
+    },
+    { retries: 0 }
+  );
 }

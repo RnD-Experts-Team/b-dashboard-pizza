@@ -29,22 +29,23 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { ValueBadge, ScoreText, PhotoThumbs } from "./cleaning-ui";
+import { ValueBadge, ScoreText } from "./cleaning-ui";
+import { MediaThumbs } from "./media-thumbs";
 import { PeriodPicker } from "./period-picker";
 import { useCleaningEvaluation, useEffectiveStoreId } from "@/lib/hooks/use-cleaning";
-import type { ChartCell, ItemCell } from "@/types/cleaning.types";
+import type { ChartCell, CleaningMedia, ItemCell } from "@/types/cleaning.types";
 
 interface DetailTarget {
   label: string;
   note: string | null;
-  photos: string[];
+  media: CleaningMedia[];
 }
 
-const EMPTY_ITEM_CELL: ItemCell = { value: "empty", weight: 1, note: null, photos: [] };
+const EMPTY_ITEM_CELL: ItemCell = { value: "empty", weight: 1, note: null, photos: [], media: [] };
 
-/** True once a cell carries a note and/or at least one photo. */
-function isAnnotated(cell: { note: string | null; photos: string[] }): boolean {
-  return Boolean(cell.note?.trim()) || cell.photos.length > 0;
+/** True once a cell carries a note and/or at least one photo or video. */
+function isAnnotated(cell: { note: string | null; media: CleaningMedia[] }): boolean {
+  return Boolean(cell.note?.trim()) || cell.media.length > 0;
 }
 
 /** Threshold-coloured progress fill — same bands as ScoreText's passOnly tone. */
@@ -135,14 +136,14 @@ function SectionHeading({
 /** Tiny "has note" / "has N photos" clarification chips shown under an item's name. */
 function AnnotationHints({
   note,
-  photos,
+  media,
   t,
 }: {
   note: string | null;
-  photos: string[];
+  media: CleaningMedia[];
   t: ReturnType<typeof useTranslations>;
 }) {
-  if (!note?.trim() && photos.length === 0) return null;
+  if (!note?.trim() && media.length === 0) return null;
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
       {note?.trim() && (
@@ -151,12 +152,12 @@ function AnnotationHints({
           {t("hasNote")}
         </span>
       )}
-      {photos.length > 0 && (
+      {media.length > 0 && (
         <span className="inline-flex items-center gap-1">
           <ImageIcon className="h-3 w-3" />
-          {photos.length === 1
-            ? t("hasPhoto", { count: photos.length })
-            : t("hasPhotoPlural", { count: photos.length })}
+          {media.length === 1
+            ? t("hasPhoto", { count: media.length })
+            : t("hasPhotoPlural", { count: media.length })}
         </span>
       )}
     </div>
@@ -258,7 +259,7 @@ export function MyStoreResults() {
                                   setDetail({
                                     label: item.name,
                                     note: cell.note,
-                                    photos: cell.photos,
+                                    media: cell.media,
                                   })
                               : undefined
                           }
@@ -267,7 +268,7 @@ export function MyStoreResults() {
                               ? (e) => {
                                   if (e.key === "Enter" || e.key === " ") {
                                     e.preventDefault();
-                                    setDetail({ label: item.name, note: cell.note, photos: cell.photos });
+                                    setDetail({ label: item.name, note: cell.note, media: cell.media });
                                   }
                                 }
                               : undefined
@@ -276,7 +277,7 @@ export function MyStoreResults() {
                         >
                           <TableCell className="max-w-[280px]">
                             <p className="truncate font-medium">{item.name}</p>
-                            <AnnotationHints note={cell.note} photos={cell.photos} t={t} />
+                            <AnnotationHints note={cell.note} media={cell.media} t={t} />
                           </TableCell>
                           <TableCell className="text-end">
                             <ValueBadge value={cell.value} />
@@ -337,7 +338,7 @@ export function MyStoreResults() {
                                     setDetail({
                                       label: cell.name,
                                       note: cell.note,
-                                      photos: cell.photos,
+                                      media: cell.media,
                                     })
                                   }
                                   className="flex items-center gap-2.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
@@ -348,12 +349,12 @@ export function MyStoreResults() {
                                       {t("hasNote")}
                                     </span>
                                   )}
-                                  {cell.photos.length > 0 && (
+                                  {cell.media.length > 0 && (
                                     <span className="inline-flex items-center gap-1">
                                       <ImageIcon className="h-3 w-3" />
-                                      {cell.photos.length === 1
-                                        ? t("hasPhoto", { count: cell.photos.length })
-                                        : t("hasPhotoPlural", { count: cell.photos.length })}
+                                      {cell.media.length === 1
+                                        ? t("hasPhoto", { count: cell.media.length })
+                                        : t("hasPhotoPlural", { count: cell.media.length })}
                                     </span>
                                   )}
                                 </button>
@@ -383,7 +384,7 @@ export function MyStoreResults() {
                 “{detail.note}”
               </blockquote>
             )}
-            {detail && detail.photos.length > 0 && <PhotoThumbs photos={detail.photos} />}
+            {detail && detail.media.length > 0 && <MediaThumbs media={detail.media} />}
           </div>
         </DialogContent>
       </Dialog>

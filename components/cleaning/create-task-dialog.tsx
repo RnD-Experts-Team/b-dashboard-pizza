@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,13 +16,16 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
+import { useCleaningSettings } from "@/lib/hooks/use-cleaning-settings";
 import {
   TaskFormFields,
+  isDeadlineVisible,
   taskFormSchema,
   useTaskStoreOptions,
   num,
   type TaskFormValues,
 } from "./task-form-fields";
+import type { DeadlineMode, ProofMode } from "./task-completion-fields";
 import type { CleaningFrequency, CreateTaskPayload } from "@/types/cleaning.types";
 
 interface Props {
@@ -39,28 +42,52 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
   const [storeIds, setStoreIds] = useState<number[]>([]);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
+  // Create starts on "Auto" — the server derives proof from the frequency
+  // unless the user picks a side explicitly.
+  const [proofMode, setProofMode] = useState<ProofMode>("auto");
+  const [deadlineMode, setDeadlineMode] = useState<DeadlineMode>("none");
   const [submitting, setSubmitting] = useState(false);
+  const { dueTimeEnabled, defaultDueTime } = useCleaningSettings();
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    setError,
+    setFocus,
+    clearErrors,
     formState: { errors },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
-    defaultValues: { name: "", interval: "1" },
+    defaultValues: { name: "", interval: "1", dueTime: "" },
   });
+
+  /** Pre-fill the settings' default deadline (`task_default_due_time`), if any. */
+  const applyDeadlineDefault = () => {
+    setDeadlineMode(defaultDueTime ? "time" : "none");
+    setValue("dueTime", defaultDueTime ?? "");
+  };
+
+  // The dialog stays mounted while closed, so the default has to be re-applied
+  // on every open (and once settings arrive, if they load after the first open).
+  useEffect(() => {
+    if (open) applyDeadlineDefault();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultDueTime]);
 
   const toggleWeekday = (n: number) =>
     setWeekDays((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
 
   const resetAll = () => {
-    reset();
+    reset({ name: "", interval: "1", dueTime: defaultDueTime ?? "" });
     setFrequency("weekly");
     setWeekDays([]);
     setStoreIds([]);
     setStartsAt("");
     setEndsAt("");
+    setProofMode("auto");
+    setDeadlineMode(defaultDueTime ? "time" : "none");
   };
 
   const onSubmit = async (values: TaskFormValues) => {
@@ -69,6 +96,16 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
     const intervalHours = num(values.intervalHours);
     if (frequency === "hourly" && !intervalHours) {
       return toast.error(t("toasts.hourlyIntervalRequired"));
+    }
+    // A hidden control (hourly, or the feature switched off) never contributes
+    // a deadline — only a visible "By a time" with a time filled in does.
+    const deadlineVisible = isDeadlineVisible(frequency, dueTimeEnabled);
+    if (deadlineVisible && deadlineMode === "time" && !values.dueTime) {
+      // Say it under the time field and put the cursor there, rather than in a
+      // toast that vanishes while the field it is about is out of sight.
+      setError("dueTime", { type: "required", message: t("toasts.deadlineRequired") });
+      setFocus("dueTime");
+      return;
     }
 
     const payload: CreateTaskPayload = {
@@ -79,7 +116,11 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
       interval: num(values.interval) ?? 1,
       starts_at: startsAt,
       ends_at: endsAt || null,
-      due_time: values.dueTime || null,
+      // "Auto" omits the field entirely so the server derives it.
+      ...(proofMode !== "auto" ? { photo_required: proofMode === "required" } : {}),
+      ...(deadlineVisible
+        ? { due_time: deadlineMode === "time" ? values.dueTime || null : null }
+        : {}),
       store_ids: storeIds,
       ...(frequency === "weekly" && weekDays.length > 0 ? { week_days: weekDays } : {}),
       ...(frequency === "hourly" ? { interval_hours: intervalHours ?? null } : {}),
@@ -129,6 +170,15 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
               storesLoading={storesLoading}
               storeIds={storeIds}
               setStoreIds={setStoreIds}
+              proofMode={proofMode}
+              setProofMode={setProofMode}
+              allowAutoProof
+              deadlineMode={deadlineMode}
+              setDeadlineMode={(mode) => {
+                clearErrors("dueTime");
+                setDeadlineMode(mode);
+              }}
+              dueTimeEnabled={dueTimeEnabled}
             />
           </div>
 

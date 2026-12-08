@@ -198,7 +198,7 @@ export function TaskDetailSheet({ taskId, open, onOpenChange, onEdit, onDelete }
                   </Field>
                 )}
 
-                {task.dueTime && (
+                {task.dueTime && task.frequency !== "hourly" && (
                   <Field icon={<Clock className="h-3.5 w-3.5" />} label={t("dueTime")}>
                     {task.dueTime}
                   </Field>

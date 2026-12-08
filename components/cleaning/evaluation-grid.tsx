@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
@@ -34,6 +34,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
+import { processingIds } from "@/lib/cleaning/media";
+import { useMediaPolling } from "@/lib/hooks/use-cleaning-media-polling";
 import type {
   EvaluationGrid as Grid,
   EvalRow,
@@ -65,7 +67,7 @@ import { CopyAllocationDialog, type CopyTarget } from "./copy-allocation-dialog"
 import { RemoveAllocationDialog, type RemoveTarget } from "./remove-allocation-dialog";
 import { CleaningSettingsDialog } from "./cleaning-settings-dialog";
 
-const EMPTY_CELL = { value: "empty" as ItemValue, weight: 1, note: null, photos: [] };
+const EMPTY_CELL = { value: "empty" as ItemValue, weight: 1, note: null, photos: [], media: [] };
 
 const CHART_GROUPS: {
   key: keyof Grid["rows"][number]["chart"];
@@ -229,12 +231,25 @@ interface Props {
   /** Re-fetches the current period's grid — used after a completion-lock 422
    *  (guide §2.1) to bring a stale cell back in sync with the server. */
   onRefetchGrid: () => Promise<void>;
+  /** SILENT re-read of the grid (no loading state, failures ignored) — polled
+   *  while an open grade dialog still has attachments being compressed. */
+  onRefreshGrid?: () => Promise<void>;
   /** Gated by the "cleaning specialist" permission (not Super Admin only —
    *  confirmed against the live permission registry). Omit/false hides the
    *  settings gear entirely rather than showing a control the backend
    *  would 403 on save. */
   canManageSettings?: boolean;
+  /** A task to bring into view — set when the auditor came from the Due list's
+   *  "View in Evaluation" link. The grid opens that store's detail, scrolls to
+   *  the task's cell and flashes it once, then reports back (`onFocusHandled`)
+   *  so the request is not replayed. Only passed once the grid on screen IS
+   *  the period the link points at. */
+  focusCell?: { storeId: number; taskId: number } | null;
+  onFocusHandled?: () => void;
 }
+
+/** How long a linked cell stays highlighted. */
+const FOCUS_FLASH_MS = 2600;
 
 export function EvaluationGrid({
   grid,
@@ -254,10 +269,34 @@ export function EvaluationGrid({
   onCopyAllocation,
   onRemoveAllocations,
   onRefetchGrid,
+  onRefreshGrid,
   canManageSettings,
+  focusCell = null,
+  onFocusHandled,
 }: Props) {
   const t = useTranslations("cleaningChart");
   const [gradeTarget, setGradeTarget] = useState<GradeTarget | null>(null);
+  // `${storeId}-${taskId}` of the cell that is flashing after a Due-list link.
+  const [flashCell, setFlashCell] = useState<string | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+
+  // The open grade dialog holds a COPY of its cell, so attachments that were
+  // still being compressed when it opened would stay "processing" for good.
+  // Read the cell's media from the live grid, and re-ask quietly until it's ready.
+  const liveGradeMedia = useMemo(() => {
+    if (!gradeTarget) return undefined;
+    return grid.rows.find((r) => r.storeId === gradeTarget.storeId)?.itemValues[gradeTarget.itemName]
+      ?.media;
+  }, [gradeTarget, grid.rows]);
+  const gradeMediaIds = useMemo(
+    () => (gradeTarget ? processingIds(liveGradeMedia ?? gradeTarget.cell.media) : []),
+    [gradeTarget, liveGradeMedia]
+  );
+  const { stalled: gradeMediaStalled, retry: retryGradeMedia } = useMediaPolling(
+    onRefreshGrid != null ? gradeMediaIds : [],
+    () => onRefreshGrid?.()
+  );
   const [newItem, setNewItem] = useState("");
   const [newItemWeight, setNewItemWeight] = useState("1");
   const [busy, setBusy] = useState<string | null>(null);
@@ -288,6 +327,29 @@ export function EvaluationGrid({
       return next;
     });
   };
+
+  // Arrived from the Due list: open that store, scroll to the task, flash it.
+  // The timer lives in a ref (not this effect's cleanup) because reporting
+  // back clears `focusCell`, which would otherwise cancel the flash at once.
+  useEffect(() => {
+    if (!focusCell) return;
+    const { storeId, taskId } = focusCell;
+    if (grid.rows.some((r) => r.storeId === storeId)) {
+      setExpanded((prev) => (prev.has(storeId) ? prev : new Set(prev).add(storeId)));
+      setFlashCell(`${storeId}-${taskId}`);
+      clearTimeout(flashTimer.current);
+      flashTimer.current = setTimeout(() => setFlashCell(null), FOCUS_FLASH_MS);
+      // The detail row only exists after the expand above has rendered.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          document
+            .querySelector(`[data-eval-cell="${storeId}-${taskId}"]`)
+            ?.scrollIntoView({ behavior: "smooth", block: "center" })
+        )
+      );
+    }
+    onFocusHandled?.();
+  }, [focusCell, grid.rows, onFocusHandled]);
 
   const items = grid.items;
 
@@ -379,7 +441,7 @@ export function EvaluationGrid({
   const renderItemBadge = (row: EvalRow, item: InspectionItem, locked: boolean) => {
     const cell = row.itemValues[item.name] ?? EMPTY_CELL;
     const savingKey = `i-${row.storeId}-${item.id}`;
-    const annotated = Boolean(cell.note) || cell.photos.length > 0;
+    const annotated = Boolean(cell.note) || cell.media.length > 0;
     return (
       <div className="relative inline-flex">
         <ValueBadge
@@ -459,7 +521,14 @@ export function EvaluationGrid({
       ? cell.allocatedFrom.reduce((sum, a) => sum + a.amount, 0)
       : 0;
     return (
-      <div key={cell.taskId} className="relative">
+      <div
+        key={cell.taskId}
+        data-eval-cell={`${row.storeId}-${cell.taskId}`}
+        className={cn(
+          "relative rounded-lg transition-shadow duration-700",
+          flashCell === `${row.storeId}-${cell.taskId}` && "ring-2 ring-primary/60 ring-offset-2 ring-offset-background"
+        )}
+      >
         <button
           type="button"
           disabled={cellLocked || busy === savingKey}
@@ -490,7 +559,7 @@ export function EvaluationGrid({
             className={cn(
               "shrink-0 rounded px-1 py-px text-[9px] font-bold tabular-nums",
               isAllocated
-                ? "bg-amber-500/20 text-amber-700 dark:text-amber-400"
+                ? "bg-foreground/10 text-foreground"
                 : "bg-muted text-muted-foreground"
             )}
           >
@@ -501,11 +570,12 @@ export function EvaluationGrid({
               so stacking another red icon on top just reads as noise. Only
               the amber Clock (pending — nothing has failed) earns its own
               color; historical and blocked stay neutral slate and are told
-              apart by shape (Lock = frozen record, Ban = refused/read-only)
-              plus the tooltip, matching guide §2's "must not look the same"
-              without piling on color. */}
+              apart by shape (Lock = frozen record, Ban = refused/read-only,
+              Clock = still waiting) plus the tooltip, matching guide §2's
+              "must not look the same" without piling on color (the Clock was
+              amber until 2026-12-04 — a shape is enough). */}
           {pendingLocked && (
-            <Clock className="h-2.5 w-2.5 shrink-0 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+            <Clock className="h-2.5 w-2.5 shrink-0 text-slate-400" aria-hidden="true" />
           )}
           {cell.historical && <Lock className="h-2.5 w-2.5 shrink-0 text-slate-400" aria-hidden="true" />}
           {blockedLocked && <Ban className="h-2.5 w-2.5 shrink-0 text-slate-400" aria-hidden="true" />}
@@ -670,7 +740,7 @@ export function EvaluationGrid({
           className="flex items-center gap-1"
           title={t("evaluation.legendAllocatedExplain")}
         >
-          <span className="rounded bg-amber-500/20 px-1 py-px text-[9px] font-bold text-amber-700 dark:text-amber-400">
+          <span className="rounded bg-foreground/10 px-1 py-px text-[9px] font-bold text-foreground">
             3+2
           </span>
           <span className="font-medium text-foreground/80">{t("evaluation.legendAllocated")}</span>
@@ -684,7 +754,7 @@ export function EvaluationGrid({
           <span className="font-medium text-foreground/80">{t("evaluation.legendHistorical")}</span>
         </span>
         <span className="flex items-center gap-1.5" title={t("evaluation.legendPendingExplain")}>
-          <Clock className="h-3 w-3 shrink-0 text-amber-500 dark:text-amber-400" />
+          <Clock className="h-3 w-3 shrink-0 text-slate-400" />
           <span className="font-medium text-foreground/80">{t("evaluation.legendPending")}</span>
         </span>
         <span className="flex items-center gap-1.5" title={t("evaluation.legendAutoFailExplain")}>
@@ -836,7 +906,7 @@ export function EvaluationGrid({
                             {((!locked && !row.isComplete && !unevaluated) ||
                               monthlyAbsentTasks.length > 0 ||
                               (row.completionEnforced && row.tasksAutoFailed > 0)) && (
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-muted/50 px-3 py-2 text-xs text-foreground">
                                 {!locked && !row.isComplete && !unevaluated && (
                                   <span title={t("evaluation.completionHintExplain")}>
                                     {t("evaluation.completionHint", {
@@ -1022,6 +1092,9 @@ export function EvaluationGrid({
       {/* Grade an inspection-item cell (verdict + note + images) */}
       <GradeItemDialog
         target={gradeTarget}
+        liveMedia={liveGradeMedia}
+        mediaStalled={gradeMediaStalled}
+        onRetryMedia={retryGradeMedia}
         onOpenChange={(o) => !o && setGradeTarget(null)}
         onSubmit={({ storeId, itemId, itemName, value, note, images }) =>
           onSetItemCell(storeId, itemId, itemName, value, note, images)
