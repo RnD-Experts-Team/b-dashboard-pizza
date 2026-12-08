@@ -318,7 +318,7 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     icon: Monitor,
     requirements: [
       { service: "Screens", method: "POST", path: `/*/tokens/supervisor`, storeId: effectiveStoreId },
-      { service: "Screens", method: "POST", path: `/*/tokens/visit` }, // drive-thru permission: timed visits
+      { service: "Screens", method: "POST", path: `/*/tokens/visit`, storeId: effectiveStoreId }, // drive-thru permission: timed visits
     ],
   };
 

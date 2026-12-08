@@ -1364,7 +1364,7 @@ forwarded, 15 s timeout, `Cache-Control: no-store`, upstream status and body pas
 
 ## 18. Drive-thru permission and timed visits (2026-12-08)
 
-One pizzasys permission, `drive thru`, decides two things. It is given to the person **directly** (global, no role), so its rules are unscoped (`none`) and the dashboard probes them with no store.
+One pizzasys permission, `drive thru`, decides two things. It is given through a **role held at the store**, so its rules are `scoped` and the dashboard probes them with the store's numeric id: it works at the stores where the role is held. (A global `none` rule would ignore a store role — that is why it is scoped.) ScreensPizza also reads it from `ext.store.per_store_permissions`, which pizzasys sends for a scoped rule, to send holders' `/tokens/supervisor` to a visit.
 
 | Who | Drive Thru | Other stations |
 |---|---|---|
