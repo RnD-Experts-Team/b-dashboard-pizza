@@ -1401,3 +1401,53 @@ One pizzasys permission, `drive thru`, decides two things. It is given through a
 | `lib/hooks/use-screen-project.ts` | token type `"visit"` |
 | `app/api/screen-project/[storeId]/tokens/{drive-thru,visit,visit/[visitId]/extend}` | BFF proxies (`_lib/forward-token.ts`) |
 | `components/screen-project/drive-thru/*` | gated on `/*/tokens/drive-thru`; media library only where the media rule passes |
+
+---
+
+## 19. Media library across stores (2026-12-08)
+
+Holders of the **`screens media`** permission send one image or video to many stores at once, and see
+and control every station's media at their stores. Page: `/dashboard/screen-project/media` (sidebar:
+Screen Project › Media Library, and its bottom-nav mirror), shown when `GET /media-library` is allowed
+at any of the user's stores.
+
+**Permission.** `screens media` is store-scoped: it comes through a role held AT a store (pizzasys role
+"Screens Media"); the head holds the role globally too. Every endpoint is a `scoped` rule with
+`store_match_policy` all, reading the stores from ONE field (`stores` in the query or body, `store` on a
+chunk), so one store the person lacks refuses the whole request. The page only ever offers the stores
+where `canAccessRoute(GET /media-library, store)` passes. The per-station library (the sheet on a tile)
+is unchanged and still `screens user` / `screens manager`.
+
+**Upload once, copied by the server.** The browser uploads the file ONE time (2 MB chunks, the same
+retry/stall logic as the per-station library: `withRetry`, `describeUpload` exported from
+`use-screen-project-media.ts`). ScreensPizza joins the chunks into a master file, answers 202, and after
+the response (`CopyMediaBroadcast` → `MediaBroadcaster`) copies it **once per chosen store**
+(`station-media/{store}/shared/broadcast-{id}.ext`); every station of that store gets a `station_media`
+row pointing at the store's copy, with `broadcast_id` set. The Drive Thru gets it only when "Include the
+Drive Thru" is on. "Make it the primary media" makes it each station's primary. Each store's stations are
+told at once over LiveKit (server `SendData`, the same `media-update` message on topic `station-media` a
+supervisor's sheet sends), so a running station switches without a reload; an offline one gets it from its
+next token. A copy run a deploy or crash stops is finished by `screens:media-broadcasts:resume` (every
+5 min; stores already done are skipped).
+
+**Deleting.** A store's copy is shared by its stations, so the file goes only with the last row that
+points at it (`StationMedia::deleteWithFile`, also used by the per-station bulk delete).
+
+| Call (ScreensPizza) | BFF | What |
+|---|---|---|
+| `GET /media-library?stores[]=` | `GET /api/screen-project/media-library?stores=` | every station's media + the last 30 uploads sent to those stores (cut to them) |
+| `POST /media-library/uploads` `{stores, total_chunks}` | same path | starts an upload for those stores |
+| `POST /media-library/uploads/{id}/chunks/{i}?store=X` | same path | one chunk; X is one of the upload's stores |
+| `POST /media-library/uploads/{id}/complete` `{stores, type, …, is_primary, include_drive_thru}` | same path | joins the file, 202, copies after |
+| `POST /media-library/media/primary` `{stores, ids}` | same path | each id becomes its station's primary |
+| `DELETE /media-library/media` `{stores, ids}` | same path | deletes them |
+
+An upload belongs to whoever started it (404 for anyone else), and `complete` may only name stores chosen
+at the start. A media id at a store the request does not name is a 404.
+
+**Page** (`components/screen-project/media-library/all-stores/`): "Send to stores" (pick stores, the two
+switches, the same dropzone), "Recent uploads" (copy progress `n of N` while the server copies — the page
+polls every 3 s until it is done — failures per store, and "Make primary everywhere" / "Delete everywhere"
+over every copy still on a screen), and "Screens by store" (each store folds open to its stations, each
+with the same `MediaGrid` as the per-station sheet). Hook `lib/hooks/use-screen-media-library.ts`, service
+`lib/api/services/screen-media-library.service.ts`, BFF `app/api/screen-project/media-library/**`.
