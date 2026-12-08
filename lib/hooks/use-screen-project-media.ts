@@ -11,10 +11,10 @@ import type {
 
 // Small chunks: on a store's slow line a 2 MB chunk still goes through well
 // inside the stall window, and a retry re-sends little.
-const CHUNK_SIZE = 2 * 1024 * 1024;
+export const CHUNK_SIZE = 2 * 1024 * 1024;
 // Chunk requests in flight at once, across every file of the batch. Sending
 // them all together made each one share the line and time out together.
-const PARALLEL_CHUNKS = 3;
+export const PARALLEL_CHUNKS = 3;
 // Attempts per request before the file is marked failed.
 const MAX_ATTEMPTS = 6;
 const RETRY_BASE_DELAY_MS = 1_000;
@@ -54,7 +54,7 @@ function retryDelay(err: unknown, attempt: number): number {
   return Math.min(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1), RETRY_MAX_DELAY_MS);
 }
 
-async function withRetry<T>(send: () => Promise<T>): Promise<T> {
+export async function withRetry<T>(send: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await send();
@@ -135,7 +135,7 @@ function getVideoDuration(file: File): Promise<number | null> {
 }
 
 /** The finalize payload for one file, with its dimensions or duration read client-side. */
-async function describeUpload(
+export async function describeUpload(
   file: File,
   uploadId: string,
   totalChunks: number,
