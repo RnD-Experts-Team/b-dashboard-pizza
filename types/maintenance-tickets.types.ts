@@ -731,7 +731,11 @@ export interface ApiTroubleshootingStep {
 
 export interface ApiTroubleshootingGuide {
   id: number;
-  issue_id: number;
+  /** Every issue the guide is linked to (since 2026-12-08). */
+  issue_ids?: number[];
+  issues?: { id: number; title: string }[];
+  /** Before 2026-12-08 a guide had exactly one issue. */
+  issue_id?: number;
   title: string;
   steps: ApiTroubleshootingStep[];
   link_url: string | null;
@@ -769,12 +773,14 @@ export interface TroubleshootingStep {
 }
 
 /**
- * What to try for one specific problem with a catalog issue ("Oven" ->
- * "Won't heat"). An issue can have several.
+ * What to try for one specific problem ("Won't heat"). An issue can have
+ * several, and one guide can be linked to several issues: it is one guide, so
+ * an edit shows on every issue it is linked to.
  */
 export interface TroubleshootingGuide {
   id: number;
-  issueId: number;
+  /** Every issue the guide is shown for, by title. */
+  issues: { id: number; title: string }[];
   /** The specific problem: "Won't heat". */
   title: string;
   /** In order: what to try first, then next. */
@@ -817,6 +823,8 @@ export interface TroubleshootingSnapshot {
 export interface TroubleshootingGuideSummary {
   id: number;
   title: string;
+  /** Every issue the guide is linked to; more than one means it is shared. */
+  issueIds: number[];
   stepsCount: number;
   version: number;
   fixedCount: number;
@@ -836,6 +844,12 @@ export interface TroubleshootingGuideInput {
   title: string;
   steps: { id?: number; body: string }[];
   link_url: string | null;
+  /**
+   * The issues the guide is linked to. Creating: other issues besides the one
+   * it is created on. Saving: the whole list (at least one); leave it out to
+   * keep the links as they are.
+   */
+  issue_ids?: number[];
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
