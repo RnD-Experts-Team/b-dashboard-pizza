@@ -254,7 +254,7 @@ function transformLinks(raw: ApiTicketsListResponse): LaravelPaginationLinks {
 export function transformTroubleshootingGuide(raw: ApiTroubleshootingGuide): TroubleshootingGuide {
   return {
     id: raw.id,
-    issueId: raw.issue_id,
+    issues: raw.issues ?? (raw.issue_id != null ? [{ id: raw.issue_id, title: "" }] : []),
     title: raw.title,
     steps: (raw.steps ?? []).map((step) => ({
       id: step.id,
@@ -963,7 +963,7 @@ export const maintenanceTicketsService = {
           issue_id: number;
           title: string;
           description: string | null;
-          guides: Array<{ id: number; title: string; steps_count: number; version: number; fixed_count: number; not_fixed_count: number; updated_at: string }>;
+          guides: Array<{ id: number; title: string; issue_ids?: number[]; steps_count: number; version: number; fixed_count: number; not_fixed_count: number; updated_at: string }>;
         }>;
       }>("/api/maintenance-tickets/troubleshooting", {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(storeId ? { "X-Store-Id": storeId } : {}) },
@@ -977,6 +977,7 @@ export const maintenanceTicketsService = {
         guides: (row.guides ?? []).map((g) => ({
           id: g.id,
           title: g.title,
+          issueIds: g.issue_ids ?? [row.issue_id],
           stepsCount: g.steps_count,
           version: g.version,
           fixedCount: g.fixed_count,
