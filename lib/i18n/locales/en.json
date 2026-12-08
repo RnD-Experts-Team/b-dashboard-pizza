@@ -7295,7 +7295,17 @@
       "noneMatch": "None of these describe my problem",
       "ticketNote": "“This fixed it” is logged and no ticket is opened for this issue. The other two take you back to the ticket.",
       "browseLogPrompt": "Did a guide fix it at {store}? Log it, so we know the steps work{hasGuide, select, yes { (“{guide}”)} other {}}.",
-      "browseSelectStore": "Select a store at the top of the page to log a problem these steps fixed."
+      "browseSelectStore": "Select a store at the top of the page to log a problem these steps fixed.",
+      "issuesLabel": "Issues this guide is for",
+      "issuesHint": "Link it to other issues the same problem belongs to -- it stays one guide, edited once.",
+      "sharedNote": "Shared by {count} issues: saving changes it on all of them.",
+      "linkIssue": "Link to another issue",
+      "unlinkIssue": "Take this guide off {issue}",
+      "searchIssues": "Search issues…",
+      "noIssuesToLink": "No other issues match.",
+      "alsoFor": "Also used for {issues}",
+      "unlinkedToast": "The guide is no longer shown for {issue}.",
+      "removeSharedConfirm": "Remove the \"{title}\" guide from all {count} issues it is used for? Tickets already opened keep the steps they tried. To take it off one issue only, edit it and remove that issue instead."
     },
     "workflow": {
       "steps": {
