@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { useSelectedStoreStore } from "@/lib/store";
 import { useDriveThruStore } from "@/lib/store/drive-thru.store";
 import { useCanAccessRoute } from "@/lib/auth/use-auth";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import { screenProjectService } from "@/lib/api/services/screen-project.service";
 import type { Station } from "@/types/screen-project.types";
 
@@ -30,12 +31,15 @@ import type { Station } from "@/types/screen-project.types";
 export function DriveThruButton() {
   const selectedStore = useSelectedStoreStore((s) => s.selectedStore);
   const storeId = selectedStore?.storeId ?? ""; // human-readable code, used for API calls below
-  // Only holders of the drive-thru permission (held globally, so the rule is
-  // unscoped and no store is passed) — docs/SCREEN-PROJECT.md §18.
+  const overviewStores = useAuthStore((s) => s.overviewStores);
+  // Only holders of the drive-thru permission, through a role held at THIS store
+  // (scoped rule: the numeric id keys storePermissions) — docs/SCREEN-PROJECT.md §18.
+  const effectiveStoreId = selectedStore?.id ?? overviewStores?.[0]?.id;
   const canAccess = useCanAccessRoute({
     service: "Screens",
     method: "POST",
     path: `/*/tokens/drive-thru`,
+    storeId: effectiveStoreId,
   });
 
   const connection = useDriveThruStore((s) => s.connection);
