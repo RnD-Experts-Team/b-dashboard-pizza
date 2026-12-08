@@ -12,7 +12,6 @@ import type { BootsManager, BootsOnTheGround, BootsTimes } from "@/lib/screen-us
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import type { Period } from "../category";
 import { V1Card, type V1Span } from "../v1-card";
 import { V1Empty, V1Metric, V1MetricGrid, V1Progress, V1SubLabel, V1Toggle } from "../v1-ui";
@@ -266,18 +265,6 @@ function BootsLoaded({ data, range }: { data: BootsOnTheGround; range: { from: s
         />
       </V1MetricGrid>
 
-      <div className="flex items-baseline justify-between gap-2 text-[11px] text-muted-foreground">
-        <span title="Presence not counted: every station they watched had its camera or mic switched off from the dashboard">
-          Controls off{" "}
-          <span className={cn("font-semibold tabular-nums", (times.controls_off ?? 0) > 0 ? "text-amber-700 dark:text-amber-400" : "text-foreground/80")}>
-            {formatDuration(times.controls_off ?? 0)}
-          </span>
-        </span>
-        <span title="Time sharing a screen, audio or a link to a station">
-          Sharing <span className="font-semibold tabular-nums text-foreground/80">{formatDuration(times.sharing ?? 0)}</span>
-        </span>
-      </div>
-
       <div className="space-y-1">
         <V1SubLabel>Station Presence Breakdown</V1SubLabel>
         {rows.length === 0 && <p className="text-[11px] text-muted-foreground">No stations set up.</p>}
@@ -285,7 +272,7 @@ function BootsLoaded({ data, range }: { data: BootsOnTheGround; range: { from: s
           <div
             key={r.key}
             className="space-y-0.5"
-            title={`Connected ${formatDuration(r.times.connected)} · Present ${formatDuration(r.times.present)} · Talking ${formatDuration(r.times.talking)} · Controls off ${formatDuration(r.times.controls_off ?? 0)} · Sharing ${formatDuration(r.times.sharing ?? 0)}`}
+            title={`Connected ${formatDuration(r.times.connected)} · Present ${formatDuration(r.times.present)} · Talking ${formatDuration(r.times.talking)}`}
           >
             <div className="flex items-baseline justify-between gap-2 text-[11px]">
               <span className="font-semibold tabular-nums">{formatDuration(r.times.present)}</span>
