@@ -9704,5 +9704,19 @@
     "emptyUnread": "All caught up!",
     "emptyGroup": "No {group} notifications",
     "retry": "Retry"
+  },
+  "scheduling": {
+    "absence": {
+      "title": "Mark no attendance",
+      "description": "Say why {name} did not attend on {day}. A reason is required.",
+      "reason": "Reason",
+      "pickReason": "Choose a reason",
+      "loadingReasons": "Loading reasons...",
+      "reasonsFailed": "Could not load the absence reasons.",
+      "noReasons": "No absence reasons are available. Ask an administrator to add one.",
+      "back": "Back",
+      "confirm": "Mark absent",
+      "retry": "Try again"
+    }
   }
 }
