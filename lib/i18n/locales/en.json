@@ -2021,6 +2021,14 @@
     }
   },
   "screenMonitoring": {
+    "ofConnectedShort": "{share} of connected time",
+    "more": {
+      "show": "More details",
+      "hide": "Fewer details",
+      "hint": "Camera, mic, station checks, blocked time, flags and the control log",
+      "allColumns": "All columns",
+      "fewerColumns": "Fewer columns"
+    },
     "title": "Screen Monitoring",
     "description": "How managers use Screen Project: presence, camera, mic and favorite screens",
     "openLink": "Monitoring",
