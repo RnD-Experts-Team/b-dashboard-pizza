@@ -220,11 +220,12 @@ export function ScreenProjectView() {
   const { isSuperAdmin } = useAuthStore();
   // Holders of the drive-thru permission join the stations as TIMED VISITS (their own
   // identity, cut off at the deadline, extended near the end) — super admins never.
-  // The rule is global (`none`), so no store is passed. docs/SCREEN-PROJECT.md §18.
+  // The permission comes through a role held at the store (scoped rule). docs/SCREEN-PROJECT.md §18.
   const canVisit = useCanAccessRoute({
     service: "Screens",
     method: "POST",
     path: `/${storeId || "store"}/tokens/visit`,
+    storeId: selectedStore?.id,
   });
   const visitMode = canVisit && !isSuperAdmin();
   /** May join the stations with controls: untimed (supervisor) or as a timed visit. */
