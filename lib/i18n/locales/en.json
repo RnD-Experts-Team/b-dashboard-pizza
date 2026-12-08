@@ -2036,6 +2036,16 @@
     "visitRequired": "Your access to the stations is timed. Reload the page to join them as a visit."
   },
   "screenMediaLibrary": {
+    "screensTitle": "Screens",
+    "loadingScreens": "Loading the screens…",
+    "noScreens": "These stores have no screens.",
+    "screensLoadError": "The screens could not be loaded.",
+    "sameScreenEverywhere": "Pick by screen name",
+    "selectAllScreens": "All",
+    "clearScreens": "None",
+    "screensChosen": "{chosen} of {total} screens",
+    "pickScreensFirst": "Pick at least one screen",
+    "sendingToScreens": "Will be sent to {screens, plural, one {# screen} other {# screens}} in {stores, plural, one {# store} other {# stores}}",
     "title": "Media Library · All Stores",
     "description": "Send one image or video to many stores at once, and manage every station's media",
     "refresh": "Refresh",

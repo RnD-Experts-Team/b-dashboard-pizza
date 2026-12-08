@@ -82,7 +82,7 @@ export const screenMediaLibraryService = {
   async complete(
     uploadId: string,
     item: Omit<FinalizeUploadItem, "upload_id" | "is_primary">,
-    options: { stores: string[]; is_primary: boolean; include_drive_thru: boolean },
+    options: { stores: string[]; stations: number[]; is_primary: boolean },
   ): Promise<{ broadcast: { id: number } }> {
     const { data } = await axios.post<{ broadcast: { id: number } }>(
       `${BASE}/uploads/${uploadId}/complete`,

@@ -168,8 +168,8 @@ export function useScreenMediaLibrary(stores: string[]) {
           // Single attempt: the server removes the chunks once it has joined them.
           await screenMediaLibraryService.complete(upload_id, item, {
             stores: options.stores,
+            stations: options.stations,
             is_primary: options.isPrimary,
-            include_drive_thru: options.includeDriveThru,
           });
           update(key, () => ({ status: "sent" }));
         } catch (err) {
