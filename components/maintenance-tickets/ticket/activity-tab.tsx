@@ -31,6 +31,7 @@ import type { TimelineEntry } from "@/types/maintenance-system";
 import { AttachmentGallery } from "../attachment-gallery";
 import { LocalTimestamp } from "../local-timestamp";
 import { ReadMoreText } from "../read-more-text";
+import { NoteEditButton, NoteRevisionInfo } from "../revisions";
 
 const ICONS: Record<string, LucideIcon> = {
   ArrowRightLeft,
@@ -99,7 +100,9 @@ export function ActivityTab({ entries }: { entries: TimelineEntry[] }) {
                     {t("mosOnly")}
                   </span>
                 ) : null}
+                {e.note ? <NoteEditButton note={e.note} className="ms-auto" /> : null}
               </p>
+              {e.note ? <NoteRevisionInfo note={e.note} /> : null}
             </div>
           </li>
         );

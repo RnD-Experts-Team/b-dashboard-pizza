@@ -25,6 +25,7 @@ import {
   tripStoreNumbers,
 } from "@/lib/maintenance-trips";
 import type { Trip, TripEvent, TripSession, TripStop } from "@/types/maintenance-system";
+import { RevisionScopeProvider, useGlobalRevisionScope } from "@/components/maintenance-tickets/revisions";
 import { AddStopDialog } from "./add-stop-dialog";
 import { EventDialog } from "./event-dialog";
 import { ReasonDialog } from "./reason-dialog";
@@ -118,6 +119,12 @@ function DrawerBody({
   const [sessionDialog, setSessionDialog] = useState<{ session: TripSession | null } | null>(null);
   const [eventDialog, setEventDialog] = useState<{ session: TripSession; event: TripEvent | null } | null>(null);
   const [addingStop, setAddingStop] = useState(false);
+  const [editingStop, setEditingStop] = useState<TripStop | null>(null);
+  // Edit a note / replace a file anywhere on the trip (MOS); reload the trip after.
+  const revisionScope = useGlobalRevisionScope(() => {
+    void refresh();
+    onChanged();
+  });
 
   if (isLoading && !trip) return <DrawerSkeleton />;
   if (error && !trip) {
@@ -175,7 +182,7 @@ function DrawerBody({
   };
 
   return (
-    <>
+    <RevisionScopeProvider value={revisionScope}>
       <DrawerHeader trip={trip} />
       <div className="flex-1 space-y-6 overflow-y-auto px-5 pt-5 pb-6">
         <LinkSection
@@ -189,6 +196,7 @@ function DrawerBody({
           trip={trip}
           readOnly={readOnly}
           onMarkStopMistaken={(stop) => setConfirm({ kind: "stopMistaken", stop })}
+          onEditStop={setEditingStop}
           onAddStop={() => setAddingStop(true)}
         />
         <SessionsSection trip={trip} readOnly={readOnly} handlers={handlers} />
@@ -255,8 +263,16 @@ function DrawerBody({
         onOpenChange={setAddingStop}
         onAdd={(stop) => write((id) => maintenanceTripsService.addStop(id, stop), t("trips.addStop.added"))}
       />
+      <AddStopDialog
+        open={!!editingStop}
+        onOpenChange={(open) => !open && setEditingStop(null)}
+        editing={editingStop}
+        onAdd={(stop) =>
+          write((id) => maintenanceTripsService.editStop(id, (editingStop as TripStop).id, stop), t("trips.editStop.saved"))
+        }
+      />
       <ConfirmDialogs confirm={confirm} onClose={() => setConfirm(null)} write={write} issueLink={issueLink} />
-    </>
+    </RevisionScopeProvider>
   );
 }
 

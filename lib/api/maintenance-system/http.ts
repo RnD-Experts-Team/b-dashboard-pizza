@@ -110,6 +110,10 @@ function camelizeValue(key: string, raw: unknown): unknown {
   if (ATTACHMENT_KEYS.has(key) && Array.isArray(raw)) {
     return raw.filter(isPlainObject).map((a) => transformAttachment(a as unknown as ApiTicketAttachment));
   }
+  // A timeline entry's own note (kind "note"): one note object.
+  if (key === "note" && isPlainObject(raw) && looksLikeNote(raw)) {
+    return transformNote(raw as unknown as ApiTicketNote);
+  }
   if (key === NOTES_KEY && Array.isArray(raw) && raw.every(looksLikeNote)) {
     return raw.map((n) => transformNote(n as unknown as ApiTicketNote));
   }

@@ -1,0 +1,10 @@
+import { NextRequest } from "next/server";
+import { BASE_URL, proxyJsonPost } from "@/app/api/maintenance-tickets/_lib/proxy";
+
+type Params = { params: Promise<{ note: string }> };
+
+/** POST {body} -- edit any note (the MOS). Upstream keeps the old version as history. */
+export async function POST(request: NextRequest, { params }: Params) {
+  const { note } = await params;
+  return proxyJsonPost(request, `${BASE_URL}/notes/${encodeURIComponent(note)}/edit`);
+}

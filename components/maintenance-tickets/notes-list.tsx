@@ -12,6 +12,7 @@ import {
 import type { TicketNote } from "@/types/maintenance-tickets.types";
 import { AttachmentGallery } from "./attachment-gallery";
 import { ReadMoreText } from "./read-more-text";
+import { NoteEditButton, NoteRevisionInfo } from "./revisions";
 
 /**
  * Who may lock notes, and where. Only ticket-side notes can be private, so this
@@ -72,7 +73,10 @@ export function NotesList({
               </span>
             )}
             <span>{formatTimestamp(note.createdAt)}</span>
-            {privacy?.canLock && <LockToggle note={note} privacy={privacy} />}
+            <span className="ms-auto inline-flex items-center gap-1.5">
+              <NoteEditButton note={note} />
+              {privacy?.canLock && <LockToggle note={note} privacy={privacy} />}
+            </span>
           </div>
           {note.body && (
             <ReadMoreText
@@ -83,6 +87,7 @@ export function NotesList({
               className="text-xs text-foreground"
             />
           )}
+          <NoteRevisionInfo note={note} />
           <AttachmentGallery attachments={note.attachments} />
         </div>
       ))}
@@ -114,7 +119,7 @@ function LockToggle({ note, privacy }: { note: TicketNote; privacy: NotePrivacy 
   }
 
   return (
-    <span className="ms-auto inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5">
       {error && <span className="text-destructive">{error}</span>}
       <button
         type="button"

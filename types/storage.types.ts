@@ -153,6 +153,16 @@ export interface StockMovement {
   attachments: TicketAttachment[] | null;
   createdBy: number | null;
   creator: UserRef | null;
+  /** Who did it (took, moved, returned the parts), when recorded. */
+  technician: { id: number; name: string } | null;
+  /**
+   * Edits (POST stock-movements/{id}/edit): the old movement is marked
+   * mistaken (and undone) and `replacedById` names the new version, which
+   * carries `revisionOfId` and who edited it.
+   */
+  revisionOfId: number | null;
+  replacedById: number | null;
+  editedBy: { id: number; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -546,6 +556,14 @@ export interface ApiStockMovement {
   attachments?: ApiTicketAttachment[] | null;
   created_by?: number | null;
   creator?: { id: number; name: string; email?: string | null } | null;
+  /** Who did it (took, moved, returned the parts). */
+  technician?: { id: number; name: string } | null;
+  /** An edit: the movement it replaced. */
+  revision_of_id?: number | null;
+  /** An edited movement: the movement that replaced it. */
+  replaced_by_id?: number | null;
+  /** An edit: who made it. */
+  edited_by?: { id: number; name: string } | null;
   created_at: string;
   updated_at: string;
 }

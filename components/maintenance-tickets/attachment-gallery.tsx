@@ -4,6 +4,7 @@ import { Paperclip } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { TicketAttachment } from "@/types/maintenance-tickets.types";
+import { AttachmentReplaceButton, AttachmentRevisionInfo } from "./revisions";
 
 /** The small "Before" / "After" tag on a job photo (attachment `kind`). */
 function KindTag({ kind, overlay }: { kind: NonNullable<TicketAttachment["kind"]>; overlay?: boolean }) {
@@ -49,62 +50,63 @@ export function AttachmentGallery({
   if (!attachments || attachments.length === 0) return null;
   return (
     <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5", className)}>
-      {attachments.map((attachment, index) => {
-        const hasUrl = Boolean(attachment.url);
-        const label = attachment.fileName || `Attachment ${index + 1}`;
-
-        if (!hasUrl) {
-          return (
-            <span
-              key={attachment.id}
-              className="inline-flex items-center gap-1 text-[10px] text-muted-foreground/40"
-              title={`${label} (missing URL)`}
-            >
-              <Paperclip className="h-3 w-3" />
-              <span>{label}</span>
-            </span>
-          );
-        }
-
-        if (isImageAttachment(attachment)) {
-          return (
-            <a
-              key={attachment.id}
-              href={attachment.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="relative inline-flex items-center"
-              title={label}
-              aria-label={`Open ${label} in new tab`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host */}
-              <img
-                src={attachment.url}
-                alt={label}
-                className="h-16 w-16 rounded-sm border object-cover"
-                loading="lazy"
-              />
-              {attachment.kind && <KindTag kind={attachment.kind} overlay />}
-            </a>
-          );
-        }
-
-        return (
-          <a
-            key={attachment.id}
-            href={attachment.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground"
-            title={label}
-            aria-label={`Open ${label} in new tab`}
-          >
-            <Paperclip className="h-3 w-3" />
-            {attachment.kind && <KindTag kind={attachment.kind} />}
-            <span>{label}</span>
-          </a>
-        );
-      })}
+      {attachments.map((attachment, index) => (
+        // The file, then (where the screen allows it) "replace" and its earlier versions.
+        <span key={attachment.id} className="inline-flex flex-col items-start gap-0.5">
+          <span className="inline-flex items-center gap-0.5">
+            <AttachmentItem attachment={attachment} index={index} />
+            <AttachmentReplaceButton attachment={attachment} />
+          </span>
+          <AttachmentRevisionInfo attachment={attachment} />
+        </span>
+      ))}
     </div>
+  );
+}
+
+/** One file: an image thumbnail, a labelled paperclip link, or a greyed name when the URL is missing. */
+function AttachmentItem({ attachment, index }: { attachment: TicketAttachment; index: number }) {
+  const hasUrl = Boolean(attachment.url);
+  const label = attachment.fileName || `Attachment ${index + 1}`;
+
+  if (!hasUrl) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground/40" title={`${label} (missing URL)`}>
+        <Paperclip className="h-3 w-3" />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  if (isImageAttachment(attachment)) {
+    return (
+      <a
+        href={attachment.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative inline-flex items-center"
+        title={label}
+        aria-label={`Open ${label} in new tab`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host */}
+        <img src={attachment.url} alt={label} className="h-16 w-16 rounded-sm border object-cover" loading="lazy" />
+        {attachment.kind && <KindTag kind={attachment.kind} overlay />}
+      </a>
+    );
+  }
+
+  return (
+    <a
+      href={attachment.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+      title={label}
+      aria-label={`Open ${label} in new tab`}
+    >
+      <Paperclip className="h-3 w-3" />
+      {attachment.kind && <KindTag kind={attachment.kind} />}
+      <span>{label}</span>
+    </a>
   );
 }

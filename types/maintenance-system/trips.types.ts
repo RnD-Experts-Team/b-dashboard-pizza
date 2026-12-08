@@ -86,6 +86,14 @@ export interface TripStop {
   /** Notes on this visit (the technician's are never private). */
   notes?: TicketNote[] | null;
   sortOrder?: number | null;
+  /**
+   * Edits (POST trips/{trip}/stops/{stop}/edit): the old stop is marked
+   * mistaken and `replacedById` names the stop that took its place, which
+   * carries `revisionOfId` and who edited it. Dashboard only.
+   */
+  revisionOfId?: number | null;
+  replacedById?: number | null;
+  editedBy?: { id: number; name: string } | null;
 }
 
 export interface TripEvent {
