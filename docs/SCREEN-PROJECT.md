@@ -1380,6 +1380,7 @@ One pizzasys permission, `drive thru`, decides two things. It is given through a
 - **Cut-off.** The browser leaves at the deadline (`ScreenVisitWatcher` → `expiredVisitId` → the page's `exitSession("expired")`, the mini-player closes). ScreensPizza's `screens:end-visits` (every 15 s) also removes the identity from every room of the visit, for a browser that doesn't.
 - The countdown runs on the browser's clock from `expires_in`, so a wrong system clock doesn't matter. The warning sound plays when the extend window opens.
 - Usage is recorded for a visitor only where the `POST /*/usage/segments` rule passes (i.e. they also hold `screens user`).
+- **Shared rooms.** A station room can now hold several managers at once (the store manager and visitors). `screen-tile.tsx` therefore picks video by identity: a manager's tile shows the station (`station:`) only, never another manager; the station screen shows every manager (`supervisor:`) on camera, side by side from two (`stationCameraGrid`); a screen share still fills it. Everyone hears everyone. Settings are re-sent to the station only when the STATION (re)connects, and a tile that joins a room another manager is already in does not push its own defaults (mic, camera, volumes, full screen, monitor) over theirs — only changes made after joining are sent.
 
 ### API (ScreensPizza)
 
