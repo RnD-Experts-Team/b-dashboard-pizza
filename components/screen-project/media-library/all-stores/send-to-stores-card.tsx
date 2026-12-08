@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Send } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,13 +8,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { StoreMultiSelect, type StoreOption } from "@/components/business-reports/store-multi-select";
 import { MediaUploadDropzone } from "@/components/screen-project/media-library/media-upload-dropzone";
+import { screenMediaLibraryService } from "@/lib/api/services/screen-media-library.service";
 import { cn } from "@/lib/utils";
 import type { StoreSelection } from "@/types/business-reports.types";
 import type { MediaUploadJob } from "@/types/screen-project-media.types";
-import type { SendToStoresOptions, StoresUploadJob } from "@/types/screen-media-library.types";
+import type { LibraryStore, SendToStoresOptions, StoresUploadJob } from "@/types/screen-media-library.types";
+import { ScreenPicker } from "./screen-picker";
 
 interface SendToStoresCardProps {
   storeOptions: StoreOption[];
+  storeLabel: (storeNumber: string) => string;
   jobs: StoresUploadJob[];
   onSend: (files: File[], options: SendToStoresOptions) => void;
 }
@@ -31,19 +34,78 @@ function asDropzoneJob(job: StoresUploadJob): MediaUploadJob {
   };
 }
 
+/** The chosen stores' screens, read again when the store choice changes. */
+function useStoreScreens(stores: string[]) {
+  const [data, setData] = useState<LibraryStore[] | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const key = stores.join("|");
+
+  useEffect(() => {
+    const list = key ? key.split("|") : [];
+    if (list.length === 0) {
+      setData(null);
+      setFailed(false);
+      return;
+    }
+    let live = true;
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        const res = await screenMediaLibraryService.list(list);
+        if (!live) return;
+        setData(res.stores);
+        setFailed(false);
+      } catch {
+        if (live) setFailed(true);
+      } finally {
+        if (live) setIsLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      live = false;
+    };
+  }, [key]);
+
+  return { data, isLoading, failed };
+}
+
 /**
- * Pick the stores, then drop files: each file is uploaded once and the server copies it to
- * every chosen store (every station there; the Drive Thru only when switched on), optionally
- * as the primary media.
+ * Pick the stores, then the screens there, then drop files: each file is uploaded once and
+ * the server copies it to every chosen store, onto the chosen screens only, optionally as
+ * the primary media.
  */
-export function SendToStoresCard({ storeOptions, jobs, onSend }: SendToStoresCardProps) {
+export function SendToStoresCard({ storeOptions, storeLabel, jobs, onSend }: SendToStoresCardProps) {
   const t = useTranslations("screenMediaLibrary");
   const [targets, setTargets] = useState<StoreSelection>([]);
   const [isPrimary, setIsPrimary] = useState(false);
-  const [includeDriveThru, setIncludeDriveThru] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const stores = targets === "all" ? storeOptions.map((o) => o.id) : targets;
-  const ready = stores.length > 0;
+  const screens = useStoreScreens(stores);
+
+  // A store's screens start chosen when they first appear (all but the Drive Thru);
+  // choices already made stay as they are.
+  const seen = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    const fresh = (screens.data ?? []).flatMap((s) => s.stations).filter((st) => !seen.current.has(st.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((st) => seen.current.add(st.id));
+    setSelected((prev) => new Set([...prev, ...fresh.filter((st) => st.type !== "drive_through").map((st) => st.id)]));
+  }, [screens.data]);
+
+  // Only screens of the stores still chosen count, and only stores with a chosen screen are sent.
+  const shown = screens.data ?? [];
+  const chosenStations = shown.flatMap((s) => s.stations.filter((st) => selected.has(st.id)).map((st) => st.id));
+  const chosenStores = shown.filter((s) => s.stations.some((st) => selected.has(st.id))).map((s) => s.store_number);
+  const ready = chosenStations.length > 0 && !screens.isLoading;
+
+  const hint = () => {
+    if (stores.length === 0) return t("pickTargetsFirst");
+    if (chosenStations.length === 0) return t("pickScreensFirst");
+    return t("sendingToScreens", { screens: chosenStations.length, stores: chosenStores.length });
+  };
 
   return (
     <Card>
@@ -64,25 +126,29 @@ export function SendToStoresCard({ storeOptions, jobs, onSend }: SendToStoresCar
             <Switch id="sm-primary" checked={isPrimary} onCheckedChange={setIsPrimary} />
             <Label htmlFor="sm-primary" className="text-sm font-normal">{t("makePrimary")}</Label>
           </div>
-          <div className="flex items-center gap-2">
-            <Switch id="sm-drive-thru" checked={includeDriveThru} onCheckedChange={setIncludeDriveThru} />
-            <Label htmlFor="sm-drive-thru" className="text-sm font-normal">{t("includeDriveThru")}</Label>
-          </div>
         </div>
 
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {ready ? t("sendingTo", { count: stores.length }) : t("pickTargetsFirst")}
-        </p>
+        {stores.length > 0 && (
+          <div className="space-y-1.5">
+            <span className="text-sm font-medium">{t("screensTitle")}</span>
+            <ScreenPicker
+              stores={screens.data}
+              isLoading={screens.isLoading}
+              failed={screens.failed}
+              storeLabel={storeLabel}
+              selected={selected}
+              onChange={setSelected}
+            />
+          </div>
+        )}
 
-        {/* Until a store is picked, the dropzone is shown but cannot be used. */}
-        <div
-          aria-disabled={!ready}
-          inert={!ready}
-          className={cn(!ready && "pointer-events-none opacity-50")}
-        >
+        <p className="text-xs text-muted-foreground" aria-live="polite">{hint()}</p>
+
+        {/* Until a screen is chosen, the dropzone is shown but cannot be used. */}
+        <div aria-disabled={!ready} inert={!ready} className={cn(!ready && "pointer-events-none opacity-50")}>
           <MediaUploadDropzone
             uploadJobs={jobs.map(asDropzoneJob)}
-            onUploadFiles={(files) => onSend(files, { stores, isPrimary, includeDriveThru })}
+            onUploadFiles={(files) => onSend(files, { stores: chosenStores, stations: chosenStations, isPrimary })}
           />
         </div>
       </CardContent>

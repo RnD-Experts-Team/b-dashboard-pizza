@@ -95,7 +95,7 @@ export function MediaLibraryView() {
         </div>
       ) : (
         <>
-          <SendToStoresCard storeOptions={storeOptions} jobs={library.jobs} onSend={send} />
+          <SendToStoresCard storeOptions={storeOptions} storeLabel={storeLabel} jobs={library.jobs} onSend={send} />
 
           {library.data && (
             <RecentUploads

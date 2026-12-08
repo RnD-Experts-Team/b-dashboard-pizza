@@ -1422,9 +1422,11 @@ is unchanged and still `screens user` / `screens manager`.
 retry/stall logic as the per-station library: `withRetry`, `describeUpload` exported from
 `use-screen-project-media.ts`). ScreensPizza joins the chunks into a master file, answers 202, and after
 the response (`CopyMediaBroadcast` → `MediaBroadcaster`) copies it **once per chosen store**
-(`station-media/{store}/shared/broadcast-{id}.ext`); every station of that store gets a `station_media`
-row pointing at the store's copy, with `broadcast_id` set. The Drive Thru gets it only when "Include the
-Drive Thru" is on. "Make it the primary media" makes it each station's primary. Each store's stations are
+(`station-media/{store}/shared/broadcast-{id}.ext`); the screens CHOSEN on the page (`stations`, station ids,
+each at one of the chosen stores, else 422) get a `station_media` row pointing at the store's copy, with
+`broadcast_id` set. The page picks screens by name across stores ("Make line" everywhere) or one by one
+under each store; a store's screens start chosen except the Drive Thru. Without `stations` every station
+of the store gets it (the Drive Thru only with `include_drive_thru`). "Make it the primary media" makes it each station's primary. Each store's stations are
 told at once over LiveKit (server `SendData`, the same `media-update` message on topic `station-media` a
 supervisor's sheet sends), so a running station switches without a reload; an offline one gets it from its
 next token. A copy run a deploy or crash stops is finished by `screens:media-broadcasts:resume` (every

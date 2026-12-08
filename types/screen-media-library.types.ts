@@ -43,9 +43,11 @@ export interface MediaLibraryResponse {
 }
 
 export interface SendToStoresOptions {
+  /** Only stores that have at least one chosen screen. */
   stores: string[];
+  /** The chosen screens (station ids), each at one of `stores`. */
+  stations: number[];
   isPrimary: boolean;
-  includeDriveThru: boolean;
 }
 
 /** One file being sent to many stores, as the page shows it. */

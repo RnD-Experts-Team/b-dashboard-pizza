@@ -2035,6 +2035,16 @@
     "visitRequired": "وصولك إلى الشاشات محدد الوقت. أعد تحميل الصفحة للانضمام كزيارة."
   },
   "screenMediaLibrary": {
+    "screensTitle": "الشاشات",
+    "loadingScreens": "جارٍ تحميل الشاشات…",
+    "noScreens": "لا توجد شاشات في هذه المتاجر.",
+    "screensLoadError": "تعذر تحميل الشاشات.",
+    "sameScreenEverywhere": "اختر حسب اسم الشاشة",
+    "selectAllScreens": "الكل",
+    "clearScreens": "لا شيء",
+    "screensChosen": "{chosen} من {total} شاشة",
+    "pickScreensFirst": "اختر شاشة واحدة على الأقل",
+    "sendingToScreens": "سيُرسل إلى {screens, plural, one {شاشة واحدة} other {# شاشات}} في {stores, plural, one {متجر واحد} other {# متاجر}}",
     "title": "مكتبة الوسائط · كل المتاجر",
     "description": "أرسل صورة أو فيديو واحدًا إلى عدة متاجر دفعة واحدة، وأدر وسائط كل محطة",
     "refresh": "تحديث",
