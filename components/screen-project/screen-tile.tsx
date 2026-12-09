@@ -149,6 +149,23 @@ function SoundBars({ isMain }: { isMain: boolean }) {
 
 /** "link" = the station plays a YouTube or video link itself; nothing is captured here. */
 export type ScreenShareMode = "screen" | "audio" | "link";
+
+/**
+ * LiveKit identities in a station room: the station is `station:{id}`; a manager is
+ * `supervisor:{store}` (the store's managers share it) or `supervisor:{store}:visit:{id}`
+ * (a timed visit, docs/SCREEN-PROJECT.md §18). Since visits, one room can hold several
+ * managers at once, so a tile must pick tracks by WHO sent them, never "the first remote one".
+ */
+const STATION_IDENTITY_PREFIX = "station:";
+const MANAGER_IDENTITY_PREFIX = "supervisor:";
+/** The station screen shows up to this many managers side by side in two columns, more in three. */
+const TWO_COLUMN_MAX = 4;
+
+/** The identities a tile shows video from: a station shows its managers, a manager's tile the station. Observers see everyone. */
+function shownIdentityPrefix(isStationScreen: boolean, observerMode: boolean | undefined): string {
+  if (observerMode) return "";
+  return isStationScreen ? MANAGER_IDENTITY_PREFIX : STATION_IDENTITY_PREFIX;
+}
 /**
  * Why a share ended without the manager stopping it. "no-audio": an audio-only
  * share returned no audio. "link-failed": the station could not play the link.
@@ -602,21 +619,28 @@ function ScreenTileInner({
     Track.Source.ScreenShareAudio,
   ]);
 
+  // Whose video this tile shows: on the station screen, the managers in the room; on a
+  // manager's tile, the station only — never another manager who joined the same room.
+  const shownPrefix = shownIdentityPrefix(!!publishNetworkStatus, observerMode);
+  const isShownVideo = (t: (typeof allTracks)[number]) =>
+    !t.participant.isLocal && !t.publication.isMuted && t.participant.identity.startsWith(shownPrefix);
+
   // Prefer ScreenShare over Camera — when a supervisor shares their screen it
   // takes priority over their camera feed.
   const screenShareTrack = allTracks.find(
-    (t) =>
-      !t.participant.isLocal &&
-      !t.publication.isMuted &&
-      t.publication.source === Track.Source.ScreenShare,
+    (t) => isShownVideo(t) && t.publication.source === Track.Source.ScreenShare,
   );
-  const cameraTrack = allTracks.find(
-    (t) =>
-      !t.participant.isLocal &&
-      !t.publication.isMuted &&
-      t.publication.source === Track.Source.Camera,
+  const cameraTracks = allTracks.filter(
+    (t) => isShownVideo(t) && t.publication.source === Track.Source.Camera,
   );
+  const cameraTrack = cameraTracks[0];
   const videoTrack = screenShareTrack ?? cameraTrack;
+
+  // Station screen: with several managers' cameras on (the store manager and a visitor),
+  // they all show, side by side. A screen share or shared link still fills the screen.
+  const stationCameraGrid =
+    !!publishNetworkStatus && !observerMode && isVideoEnabled && !screenShareTrack && cameraTracks.length > 1;
+  const stationGridColumns = cameraTracks.length <= TWO_COLUMN_MAX ? "grid-cols-2" : "grid-cols-3";
 
   // Station side (standard stations): while a manager's screen share fills the
   // screen, that same manager's camera stays visible as a fixed inset, so the
@@ -1394,57 +1418,82 @@ function ScreenTileInner({
     ).catch(() => {});
   }, [room]);
 
+  // Joining a room another manager is already in (the store manager and a timed visitor),
+  // this tile does not push its own defaults (station mic on, volumes, full screen…) over
+  // what the other one set: only the settings changed here afterwards are sent. Effects run
+  // in order, so the connect pass is flagged before the effects below and cleared after them.
+  const joinedSharedRoomRef = useRef(false);
+  const connectPassRef = useRef(false);
+  useEffect(() => {
+    if (publishNetworkStatus || connectionState !== ConnectionState.Connected) return;
+    connectPassRef.current = true;
+    joinedSharedRoomRef.current = [...room.remoteParticipants.values()].some((p) =>
+      p.identity.startsWith(MANAGER_IDENTITY_PREFIX),
+    );
+  }, [connectionState, room, publishNetworkStatus]);
+  const publishSetting = useCallback((msg: StationControlMsg) => {
+    if (connectPassRef.current && joinedSharedRoomRef.current) return;
+    publishControl(msg);
+  }, [publishControl]);
+
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || stationMicEnabled === undefined) return;
-    publishControl({ type: "mic-control", enabled: stationMicEnabled });
-  }, [stationMicEnabled, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "mic-control", enabled: stationMicEnabled });
+  }, [stationMicEnabled, connectionState, publishNetworkStatus, publishSetting]);
 
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || stationCamEnabled === undefined) return;
-    publishControl({ type: "cam-control", enabled: stationCamEnabled });
-  }, [stationCamEnabled, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "cam-control", enabled: stationCamEnabled });
+  }, [stationCamEnabled, connectionState, publishNetworkStatus, publishSetting]);
 
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || !stationAudioInput) return;
-    publishControl({ type: "device-switch", kind: "audioinput", deviceId: stationAudioInput });
-  }, [stationAudioInput, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "device-switch", kind: "audioinput", deviceId: stationAudioInput });
+  }, [stationAudioInput, connectionState, publishNetworkStatus, publishSetting]);
 
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || !stationVideoInput) return;
-    publishControl({ type: "device-switch", kind: "videoinput", deviceId: stationVideoInput });
-  }, [stationVideoInput, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "device-switch", kind: "videoinput", deviceId: stationVideoInput });
+  }, [stationVideoInput, connectionState, publishNetworkStatus, publishSetting]);
 
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || !stationAudioOutput) return;
-    publishControl({ type: "device-switch", kind: "audiooutput", deviceId: stationAudioOutput });
-  }, [stationAudioOutput, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "device-switch", kind: "audiooutput", deviceId: stationAudioOutput });
+  }, [stationAudioOutput, connectionState, publishNetworkStatus, publishSetting]);
 
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || stationFullscreen === undefined) return;
-    publishControl({ type: "fullscreen", enabled: stationFullscreen });
-  }, [stationFullscreen, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "fullscreen", enabled: stationFullscreen });
+  }, [stationFullscreen, connectionState, publishNetworkStatus, publishSetting]);
 
   // Guard on `=== undefined`, not truthiness — a level of 0 must still be sent.
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || stationSpeakerVolume === undefined) return;
-    publishControl({ type: "volume-control", target: "speaker", level: stationSpeakerVolume });
-  }, [stationSpeakerVolume, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "volume-control", target: "speaker", level: stationSpeakerVolume });
+  }, [stationSpeakerVolume, connectionState, publishNetworkStatus, publishSetting]);
 
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || stationMediaVolume === undefined) return;
-    publishControl({ type: "volume-control", target: "media", level: stationMediaVolume });
-  }, [stationMediaVolume, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "volume-control", target: "media", level: stationMediaVolume });
+  }, [stationMediaVolume, connectionState, publishNetworkStatus, publishSetting]);
 
   // Only a choice made here is sent: "" leaves the station's own (saved) choice alone.
   useEffect(() => {
     if (publishNetworkStatus || connectionState !== ConnectionState.Connected || !stationDisplayMode) return;
-    publishControl({ type: "display-control", mode: stationDisplayMode });
-  }, [stationDisplayMode, connectionState, publishNetworkStatus, publishControl]);
+    publishSetting({ type: "display-control", mode: stationDisplayMode });
+  }, [stationDisplayMode, connectionState, publishNetworkStatus, publishSetting]);
 
-  // Re-send all commands when the station participant reconnects (e.g. page refresh)
+  // The connect pass is over once the effects above have run.
+  useEffect(() => {
+    connectPassRef.current = false;
+  });
+
+  // Re-send all commands when the station participant reconnects (e.g. page refresh).
+  // Only the station: another manager joining the room must not re-send them.
   useEffect(() => {
     if (publishNetworkStatus) return;
-    const handler = () => {
+    const handler = (participant: RemoteParticipant) => {
+      if (!participant.identity.startsWith(STATION_IDENTITY_PREFIX)) return;
       if (stationMicEnabledRef.current !== undefined)  publishControl({ type: "mic-control",   enabled: stationMicEnabledRef.current! });
       if (stationCamEnabledRef.current !== undefined)  publishControl({ type: "cam-control",   enabled: stationCamEnabledRef.current! });
       if (stationAudioInputRef.current)  publishControl({ type: "device-switch", kind: "audioinput",  deviceId: stationAudioInputRef.current });
@@ -1615,6 +1664,18 @@ function ScreenTileInner({
                   <span className="text-[0.65rem] text-white/40">Not streaming</span>
                 </div>
               )}
+            </div>
+          ))}
+        </div>
+      ) : stationCameraGrid ? (
+        /* Station screen with several managers on camera: everyone, side by side. */
+        <div className={cn("absolute inset-0 grid auto-rows-fr gap-1 bg-black p-1", stationGridColumns)}>
+          {cameraTracks.map((t) => (
+            <div key={t.publication.trackSid} className="relative overflow-hidden rounded-lg bg-neutral-900">
+              <VideoTrack
+                trackRef={t}
+                className={cn("absolute inset-0 h-full w-full object-cover", mirrorVideo && "scale-x-[-1]")}
+              />
             </div>
           ))}
         </div>

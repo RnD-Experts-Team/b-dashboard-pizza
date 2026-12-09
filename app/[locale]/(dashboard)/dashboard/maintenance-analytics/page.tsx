@@ -12,13 +12,14 @@ import { viewerTimeZone } from "@/lib/maintenance-tickets/local-range";
 import { AnalyticsFilterBar } from "@/components/maintenance-analytics/analytics-filter-bar";
 import { CoverageTab } from "@/components/maintenance-analytics/coverage-tab";
 import { FinancesTab } from "@/components/maintenance-analytics/finances-tab";
+import { IssuesTab } from "@/components/maintenance-analytics/issues-tab";
 import { OverviewTab } from "@/components/maintenance-analytics/overview-tab";
 import { ANALYTICS_TABS, useAnalyticsFilters, type AnalyticsTab } from "@/components/maintenance-analytics/use-analytics-filters";
 
 /**
  * Maintenance analytics (docs/MAINTENANCE-UI.md §8):
- * `?tab=overview|finances|coverage`, one shared filter bar (days, stores,
- * technician category) — every filter in the URL.
+ * `?tab=overview|issues|finances|coverage`, one shared filter bar (days, stores,
+ * technician category, issue types) — every filter in the URL.
  */
 function MaintenanceAnalytics() {
   const t = useTranslations("maintenanceSystem");
@@ -60,6 +61,9 @@ function MaintenanceAnalytics() {
           <AnalyticsFilterBar filters={{ ...filters, tab }} />
           <TabsContent value="overview" className="mt-0">
             {tab === "overview" && <OverviewTab locale={locale} filters={filters} />}
+          </TabsContent>
+          <TabsContent value="issues" className="mt-0">
+            {tab === "issues" && <IssuesTab filters={filters} />}
           </TabsContent>
           <TabsContent value="finances" className="mt-0">
             {tab === "finances" && <FinancesTab locale={locale} filters={filters} />}

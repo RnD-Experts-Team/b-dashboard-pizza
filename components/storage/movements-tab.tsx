@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, History, Loader2, MoreHorizontal, Undo2 } from "lucide-react";
+import { ArrowRight, History, Loader2, MoreHorizontal, Pencil, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,7 @@ import { isCancelled } from "@/lib/api/maintenance-tickets-errors";
 import { useStockMovements, useStorageWrites } from "@/lib/hooks/use-storage";
 import { formatMoney, formatQuantity } from "@/lib/maintenance/money";
 import { MOVEMENT_TYPES, vocabOptions } from "@/lib/maintenance/vocabulary";
-import { canMarkMovementMistaken, partHint, summarizeMovement } from "@/lib/storage/stock-forms";
+import { canEditMovement, canMarkMovementMistaken, partHint, summarizeMovement } from "@/lib/storage/stock-forms";
 import { hasMovementFilters, toMovementApiFilters, type MovementUrlFilters } from "@/lib/storage/storage-url";
 import { formatWireDateTime } from "@/lib/utils/date-display";
 import {
@@ -45,14 +45,17 @@ import {
   TD,
   TH,
 } from "./storage-shared";
+import { StockActionDialog } from "./stock-action-dialog";
 import type { Part } from "@/types/maintenance-system";
-import type { StockMovement, StorageLocation } from "@/types/storage.types";
+import type { PostableStockMovementType, StockMovement, StorageLocation } from "@/types/storage.types";
 
 /**
  * Movements: the append-only ledger in plain words (Bought · Used · Returned ·
  * Moved · Opening stock · Stock count · Damaged or lost · Undone). A mistake is
  * never deleted: "Mark as mistake" writes an Undone movement that puts the
- * stock back, and the original stays here, struck through.
+ * stock back, and the original stays here, struck through. "Edit" does the
+ * same and records the corrected version in its place, which says who
+ * edited it; the old one says it was replaced.
  */
 
 const ALL = "__all__";
@@ -63,15 +66,24 @@ export interface MovementsTabProps {
   parts: readonly Part[];
   locations: readonly StorageLocation[];
   canMarkMistaken: boolean;
+  /** POST stock-movements/{id}/edit is allowed. */
+  canEdit: boolean;
   revision: number;
   onChanged: () => void;
 }
 
-export function MovementsTab({ filters, onFiltersChange, parts, locations, canMarkMistaken, revision, onChanged }: MovementsTabProps) {
+export function MovementsTab({ filters, onFiltersChange, parts, locations, canMarkMistaken, canEdit, revision, onChanged }: MovementsTabProps) {
   const t = useTranslations("maintenanceSystem");
   const apiFilters = useMemo(() => toMovementApiFilters(filters), [filters]);
   const { rows, meta, isLoading, isRefreshing, error, refresh } = useStockMovements(apiFilters, true, revision);
   const [confirming, setConfirming] = useState<StockMovement | null>(null);
+  const [editing, setEditing] = useState<StockMovement | null>(null);
+  const actions = (m: StockMovement) => ({
+    canMarkMistaken,
+    canEdit,
+    onMarkMistaken: () => setConfirming(m),
+    onEdit: () => setEditing(m),
+  });
   const filtered = hasMovementFilters(filters);
 
   const partOptions = useMemo(
@@ -165,7 +177,7 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
           {/* Phone: one card per movement, so nothing (the undo menu included) is scrolled off. */}
           <ul className={cn("space-y-1.5 sm:hidden", isRefreshing && "opacity-70")}>
             {rows.map((m) => (
-              <MovementCard key={m.id} movement={m} canMarkMistaken={canMarkMistaken} onMarkMistaken={() => setConfirming(m)} />
+              <MovementCard key={m.id} movement={m} {...actions(m)} />
             ))}
           </ul>
           <div className={cn("hidden overflow-x-auto rounded-md border bg-card sm:block", isRefreshing && "opacity-70")}>
@@ -185,7 +197,7 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
               </thead>
               <tbody>
                 {rows.map((m) => (
-                  <MovementRow key={m.id} movement={m} canMarkMistaken={canMarkMistaken} onMarkMistaken={() => setConfirming(m)} />
+                  <MovementRow key={m.id} movement={m} {...actions(m)} />
                 ))}
               </tbody>
             </table>
@@ -209,23 +221,56 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
           onChanged();
         }}
       />
+
+      {editing && canEditMovement(editing) && (
+        <StockActionDialog
+          key={editing.id}
+          open
+          onOpenChange={(open) => !open && setEditing(null)}
+          type={editing.type.value as PostableStockMovementType}
+          parts={parts}
+          locations={locations}
+          editing={editing}
+          onRecorded={() => {
+            setEditing(null);
+            onChanged();
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function MovementRow({
-  movement,
-  canMarkMistaken,
-  onMarkMistaken,
-}: {
-  movement: StockMovement;
+interface MovementActionProps {
   canMarkMistaken: boolean;
+  canEdit: boolean;
   onMarkMistaken: () => void;
-}) {
+  onEdit: () => void;
+}
+
+/** "Edited by Dana" on a new version; "Edited" on the one it replaced (instead of "Mistake"). */
+function RevisionBadge({ movement, className }: { movement: StockMovement; className?: string }) {
   const t = useTranslations("maintenanceSystem");
+  if (movement.mistaken) {
+    return (
+      <Badge variant="outline" className={cn("h-4 border-red-500/40 px-1 text-[10px] text-red-700 dark:text-red-400", className)}>
+        {movement.replacedById ? t("storage.movements.replacedBy", { id: movement.replacedById }) : t("common.mistaken")}
+      </Badge>
+    );
+  }
+  if (!movement.revisionOfId) return null;
+  return (
+    <Badge variant="outline" className={cn("h-4 px-1 text-[10px] text-muted-foreground", className)}>
+      {movement.editedBy
+        ? t("storage.movements.editedBy", { name: movement.editedBy.name, id: movement.revisionOfId })
+        : t("storage.movements.editedOf", { id: movement.revisionOfId })}
+    </Badge>
+  );
+}
+
+function MovementRow({ movement, ...actions }: { movement: StockMovement } & MovementActionProps) {
   const summary = summarizeMovement(movement);
   const struck = movement.mistaken && "line-through decoration-muted-foreground/60";
-  const canUndo = canMarkMistaken && canMarkMovementMistaken(movement);
 
   return (
     <tr className={cn(movement.mistaken && "bg-muted/30 text-muted-foreground")}>
@@ -235,11 +280,7 @@ function MovementRow({
       </td>
       <td className={TD}>
         <MovementTypeLabel type={movement.type.value} serverLabel={movement.type.label} className={cn("font-medium", struck)} />
-        {movement.mistaken && (
-          <Badge variant="outline" className="mt-1 h-4 border-red-500/40 px-1 text-[10px] text-red-700 dark:text-red-400">
-            {t("common.mistaken")}
-          </Badge>
-        )}
+        <RevisionBadge movement={movement} className="mt-1 block w-fit" />
       </td>
       <td className={cn(TD, struck)}>
         <ul className="space-y-0.5">
@@ -260,7 +301,7 @@ function MovementRow({
       </td>
       <td className={cn(TD, "text-end tabular-nums", struck)}>{movement.totalCost ? formatMoney(movement.totalCost) : "—"}</td>
       <td className={cn(TD, "text-end")}>
-        {canUndo && <MovementActions movement={movement} onMarkMistaken={onMarkMistaken} />}
+        <MovementActions movement={movement} {...actions} />
       </td>
     </tr>
   );
@@ -294,8 +335,11 @@ function MovementLinks({ movement }: { movement: StockMovement }) {
   );
 }
 
-function MovementActions({ movement, onMarkMistaken }: { movement: StockMovement; onMarkMistaken: () => void }) {
+function MovementActions({ movement, canMarkMistaken, canEdit, onMarkMistaken, onEdit }: { movement: StockMovement } & MovementActionProps) {
   const t = useTranslations("maintenanceSystem");
+  const undo = canMarkMistaken && canMarkMovementMistaken(movement);
+  const edit = canEdit && canEditMovement(movement);
+  if (!undo && !edit) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -304,29 +348,27 @@ function MovementActions({ movement, onMarkMistaken }: { movement: StockMovement
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onMarkMistaken} className="text-destructive focus:text-destructive">
-          <Undo2 className="me-2 h-3.5 w-3.5" aria-hidden="true" />
-          {t("common.markAsMistake")}
-        </DropdownMenuItem>
+        {edit && (
+          <DropdownMenuItem onSelect={onEdit}>
+            <Pencil className="me-2 h-3.5 w-3.5" aria-hidden="true" />
+            {t("storage.movements.edit")}
+          </DropdownMenuItem>
+        )}
+        {undo && (
+          <DropdownMenuItem onSelect={onMarkMistaken} className="text-destructive focus:text-destructive">
+            <Undo2 className="me-2 h-3.5 w-3.5" aria-hidden="true" />
+            {t("common.markAsMistake")}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
 /** A movement as a card, for phones: what happened and when, the parts, where, links, value, undo. */
-function MovementCard({
-  movement,
-  canMarkMistaken,
-  onMarkMistaken,
-}: {
-  movement: StockMovement;
-  canMarkMistaken: boolean;
-  onMarkMistaken: () => void;
-}) {
-  const t = useTranslations("maintenanceSystem");
+function MovementCard({ movement, ...actions }: { movement: StockMovement } & MovementActionProps) {
   const summary = summarizeMovement(movement);
   const struck = movement.mistaken && "line-through decoration-muted-foreground/60";
-  const canUndo = canMarkMistaken && canMarkMovementMistaken(movement);
 
   return (
     <li className={cn("space-y-1.5 rounded-md border bg-card px-3 py-2.5 text-sm", movement.mistaken && "bg-muted/30 text-muted-foreground")}>
@@ -339,13 +381,9 @@ function MovementCard({
           </p>
         </div>
         <span className={cn("shrink-0 tabular-nums", struck)}>{movement.totalCost ? formatMoney(movement.totalCost) : "—"}</span>
-        {canUndo && <MovementActions movement={movement} onMarkMistaken={onMarkMistaken} />}
+        <MovementActions movement={movement} {...actions} />
       </div>
-      {movement.mistaken && (
-        <Badge variant="outline" className="h-4 border-red-500/40 px-1 text-[10px] text-red-700 dark:text-red-400">
-          {t("common.mistaken")}
-        </Badge>
-      )}
+      <RevisionBadge movement={movement} />
       <ul className={cn("space-y-0.5", struck)}>
         {summary.parts.map((p) => (
           <li key={p.id}>

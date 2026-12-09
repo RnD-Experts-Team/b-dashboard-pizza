@@ -13,7 +13,7 @@ import type {
 } from "@/types/maintenance-analytics.types";
 import { maintenanceAnalyticsService } from "@/lib/api/services/maintenance-analytics.service";
 import { keyOf, useMaintenanceResource } from "@/lib/hooks/use-maintenance-resource";
-import type { CoverageParams, FinancesParams } from "@/types/maintenance-system";
+import type { CoverageParams, FinancesParams, IssuesParams } from "@/types/maintenance-system";
 
 type Section = "summary" | "activity" | "watchlist";
 
@@ -115,6 +115,14 @@ export function useMaintenanceFinances(params: FinancesParams | null) {
     maintenanceAnalyticsService.getFinances(params as FinancesParams, signal),
   );
   return { ...res, finances: res.data };
+}
+
+/** Issues tab: the issues reported in the range, by issue type and store, with their cost and parts. */
+export function useMaintenanceIssueAnalytics(params: IssuesParams | null) {
+  const res = useMaintenanceResource(params ? keyOf("analytics-issues", params) : null, (signal) =>
+    maintenanceAnalyticsService.getIssues(params as IssuesParams, signal),
+  );
+  return { ...res, report: res.data };
 }
 
 /** Coverage tab: KPI tiles and the store × issue grid (gap when ≤ 1 technician). */

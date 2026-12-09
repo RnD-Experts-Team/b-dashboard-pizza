@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Image as ImageIcon, Paperclip, Pencil, Phone, ShieldCheck, User, Wrench } from "lucide-react";
+import { FileText, Image as ImageIcon, MessageCircleQuestion, Paperclip, Pencil, Phone, ShieldCheck, User, Wrench } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { NotesList } from "../notes-list";
 import { ReadMoreText } from "../read-more-text";
 import { TroubleshootingSteps } from "../troubleshooting/troubleshooting-steps";
 import { formatDay } from "./format";
+import { EditedByNote, EditRecordButton } from "./record-edit";
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -170,6 +171,31 @@ export function OverviewTab({
         </Section>
       ) : null}
 
+      {/* Questions to the store, each with its answer (editable where allowed) */}
+      {issue.infoRequests.some((r) => !r.mistaken) ? (
+        <Section title={t("tickets.edit.questions")} icon={MessageCircleQuestion}>
+          <ul className="space-y-3">
+            {issue.infoRequests
+              .filter((r) => !r.mistaken)
+              .map((r) => (
+                <li key={r.id} className="space-y-1 text-sm">
+                  <ReadMoreText text={r.question} title={t("tickets.edit.questions")} attachments={r.attachments ?? []} />
+                  {r.answer ? (
+                    <ReadMoreText text={r.answer} title={t("tickets.dialogs.answer.answer")} className="text-muted-foreground" />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{t("tickets.edit.notAnswered")}</p>
+                  )}
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {r.answeredByName ? t("tickets.overview.answeredByName", { name: r.answeredByName }) : null}
+                    <EditedByNote record={r} />
+                    <EditRecordButton target={{ kind: "infoRequest", record: r }} className="ms-auto" />
+                  </p>
+                </li>
+              ))}
+          </ul>
+        </Section>
+      ) : null}
+
       {/* Warranties */}
       {issue.warranties.some((w) => !w.mistaken) ? (
         <Section title={t("tickets.overview.warranties")} icon={ShieldCheck}>
@@ -179,7 +205,11 @@ export function OverviewTab({
               .map((w) => (
                 <li key={w.id} className="text-sm">
                   {w.body ? <ReadMoreText text={w.body} title={t("tickets.overview.warranties")} attachments={w.attachments} /> : null}
-                  <p className="text-xs text-muted-foreground">{t("tickets.overview.warrantyUntil", { date: formatDay(w.expiryDate) })}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {t("tickets.overview.warrantyUntil", { date: formatDay(w.expiryDate) })}
+                    <EditedByNote record={w} />
+                    <EditRecordButton target={{ kind: "warranty", record: w }} className="ms-auto" />
+                  </p>
                 </li>
               ))}
           </ul>

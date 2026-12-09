@@ -329,6 +329,10 @@ function transformMovement(raw: ApiStockMovement): StockMovement {
     attachments: mapRelation(raw.attachments, transformAttachment),
     createdBy: raw.created_by ?? null,
     creator: transformUserRef(raw.creator),
+    technician: raw.technician ? { id: raw.technician.id, name: raw.technician.name } : null,
+    revisionOfId: raw.revision_of_id ?? null,
+    replacedById: raw.replaced_by_id ?? null,
+    editedBy: raw.edited_by ? { id: raw.edited_by.id, name: raw.edited_by.name } : null,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
   };
@@ -621,6 +625,25 @@ export const storageService = {
       const res = await axios.post<ApiStockMovementResponse>(
         `${BASE}/stock-movements`,
         buildNestedFormData(payload, files),
+        { headers: authHeaders(token), timeout: UPLOAD_TIMEOUT_MS }
+      );
+      return transformMovement(res.data.data);
+    } catch (err) {
+      return handleAxiosError(err);
+    }
+  },
+
+  /**
+   * Edits a movement recorded by hand (same body as create): the server marks
+   * the old one mistaken (writing its undo) and records the new version in
+   * its place. Returns the new version.
+   */
+  async editStockMovement(id: number, payload: CreateStockMovementPayload): Promise<StockMovement> {
+    const token = requireToken();
+    try {
+      const res = await axios.post<ApiStockMovementResponse>(
+        `${BASE}/stock-movements/${id}/edit`,
+        buildNestedFormData(payload),
         { headers: authHeaders(token), timeout: UPLOAD_TIMEOUT_MS }
       );
       return transformMovement(res.data.data);

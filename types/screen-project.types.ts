@@ -63,3 +63,31 @@ export interface ObserverTokensResponse {
   tokens: ObserverTokenEntry[];
   permissions: Record<string, boolean>;
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  Drive-thru permission: the Drive Thru and timed visits (SCREEN-PROJECT §18) */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/** A timed visit to a store's stations, as ScreensPizza returns it. */
+export interface ScreenVisitInfo {
+  id: number;
+  started_at: string;
+  expires_at: string;
+  /** Seconds left when the server answered — count down from this, not from expires_at. */
+  expires_in: number;
+  extensions: number;
+  /** Minutes one extension adds (SCREENS_VISIT_EXTEND_MINUTES). */
+  extend_minutes: number;
+  /** Extending is allowed only in this many last seconds (SCREENS_VISIT_EXTEND_WINDOW_SECONDS). */
+  extend_window: number;
+}
+
+/** POST /{storeId}/tokens/visit — supervisor-style tokens inside a timed visit. */
+export interface VisitTokensResponse extends SupervisorTokensResponse {
+  visit: ScreenVisitInfo;
+}
+
+/** POST /{storeId}/tokens/drive-thru — the store's Drive Thru station. */
+export interface DriveThruTokenResponse extends SupervisorTokensResponse {
+  station: { id: number; name: string; room_name: string };
+}

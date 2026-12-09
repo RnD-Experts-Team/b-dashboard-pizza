@@ -16,7 +16,7 @@ import type {
   TicketNote,
 } from "./common.types";
 import type { UnpaidSession } from "./trips.types";
-import type { InspectionStatus } from "./workflow.types";
+import type { InspectionStatus, RevisionInfo } from "./workflow.types";
 
 /** `App\Enums\PaymentLineType`. */
 export type PaymentLineType = "hourly" | "fixed" | "inspection" | "parts" | "gas" | "other";
@@ -297,7 +297,7 @@ export interface UnpaidWork {
 
 /* ── Technician purchases ────────────────────────────────────────────────── */
 
-export interface TechnicianPurchase {
+export interface TechnicianPurchase extends RevisionInfo {
   id: number;
   technician: IdName;
   tripId: number | null;

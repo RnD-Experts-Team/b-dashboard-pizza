@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/maintenance/money";
 import { ISSUE_STATUSES, RESOLUTIONS, WHOSE_TURN, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
-import { actionMeta, issuePhase, phaseStatus, splitNextActions, stepDots, whoseTurn, type IssuePhase, type StepDotState } from "@/lib/maintenance-workflow";
+import { actionMeta, issuePhase, newestFirst, phaseStatus, splitNextActions, stepDots, whoseTurn, type IssuePhase, type StepDotState } from "@/lib/maintenance-workflow";
 import type { TicketIssueDetail, WorkflowNextAction } from "@/types/maintenance-system";
 import { AttachmentGallery } from "../attachment-gallery";
 import { LocalTimestamp } from "../local-timestamp";
@@ -16,6 +16,7 @@ import { ChecklistView } from "./dialogs/finish-dialogs";
 import { InlineAnswer, InlineConfirmation, openInfoRequest } from "./dialogs/review-store-dialogs";
 import type { RunStep } from "./dialogs/types";
 import { formatDayTime } from "./format";
+import { EditedByNote, EditRecordButton } from "./record-edit";
 import { useActionLabel } from "./ticket-footer";
 import { visitedStatuses } from "./ticket-top";
 
@@ -121,7 +122,7 @@ function StepFacts({ issue, isMos, canAnswer, canConfirm, run }: { issue: Ticket
   const t = useTranslations("maintenanceSystem");
   const status = issue.status.value;
   const request = openInfoRequest(issue);
-  const inspection = issue.inspections.filter((i) => !i.mistaken).sort((a, b) => b.id - a.id)[0] ?? null;
+  const inspection = issue.inspections.filter((i) => !i.mistaken).sort(newestFirst((i) => i.createdAt))[0] ?? null;
   const booking = issue.schedules.filter((s) => !s.mistaken && !s.endedAt && s.kind === "work").sort((a, b) => b.id - a.id)[0] ?? null;
   const answered = status === "in_review" ? [...issue.infoRequests].reverse().find((r) => !r.mistaken && r.answeredAt) ?? null : null;
   const level = status === "waiting_approval" ? issue.workflow?.approvalLevelFor ?? null : null;
@@ -135,6 +136,8 @@ function StepFacts({ issue, isMos, canAnswer, canConfirm, run }: { issue: Ticket
         <p className="text-xs text-muted-foreground">
           {t("tickets.overview.openQuestion")}
           {request.askedBy?.name ? ` · ${request.askedBy.name}` : ""}
+          <EditedByNote record={request} className="ms-2" />
+          <EditRecordButton target={{ kind: "infoRequest", record: request }} className="ms-2" />
         </p>
         <ReadMoreText text={request.question} title={t("tickets.overview.openQuestion")} attachments={request.attachments ?? []} />
         <AttachmentGallery attachments={request.attachments ?? []} />
@@ -153,6 +156,8 @@ function StepFacts({ issue, isMos, canAnswer, canConfirm, run }: { issue: Ticket
               <LocalTimestamp iso={answered.answeredAt} showZone={false} />
             </>
           ) : null}
+          <EditedByNote record={answered} className="ms-2" />
+          <EditRecordButton target={{ kind: "infoRequest", record: answered }} className="ms-2" />
         </p>
         <ReadMoreText text={answered.question} title={t("tickets.overview.openQuestion")} size="short" className="text-xs text-muted-foreground" />
         <ReadMoreText text={answered.answer ?? ""} title={answered.answeredByName ? t("tickets.overview.answeredByName", { name: answered.answeredByName }) : t("tickets.overview.answeredByStore")} attachments={answered.attachments ?? []} />
@@ -190,7 +195,7 @@ function StepFacts({ issue, isMos, canAnswer, canConfirm, run }: { issue: Ticket
   }
 
   const phase = issuePhase(issue);
-  const approval = issue.approvals.filter((a) => !a.mistaken).sort((a, b) => b.id - a.id)[0] ?? null;
+  const approval = issue.approvals.filter((a) => !a.mistaken).sort(newestFirst((a) => a.decidedAt))[0] ?? null;
   if (phase === "approved" && approval) {
     facts.push(
       <Fact key="approved" icon={Stamp}>

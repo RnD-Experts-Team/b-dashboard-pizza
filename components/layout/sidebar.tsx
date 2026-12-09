@@ -56,6 +56,7 @@ import {
   Activity,
   Route,
   FileSpreadsheet,
+  Clapperboard,
 } from "lucide-react";
 import {
   Dialog,
@@ -318,6 +319,7 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     icon: Monitor,
     requirements: [
       { service: "Screens", method: "POST", path: `/*/tokens/supervisor`, storeId: effectiveStoreId },
+      { service: "Screens", method: "POST", path: `/*/tokens/visit`, storeId: effectiveStoreId }, // drive-thru permission: timed visits
     ],
   };
 
@@ -334,13 +336,28 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     })),
   };
 
-  // Screen Project collapses into a group only when both of its pages are
+  // The media library across stores (`screens media`, held per store): shown when it is
+  // allowed at any of the user's stores.
+  const screenMediaLibraryItem: NavItem = {
+    title: t("screenMediaLibrary"),
+    href: `/${locale}/dashboard/screen-project/media`,
+    icon: Clapperboard,
+    // With no stores loaded yet, one store-less probe: an empty list would mean "no requirements" = shown.
+    requirements: overviewStores?.length
+      ? overviewStores.map((s) => ({ service: "Screens", method: "GET", path: "/media-library", storeId: s.id }))
+      : [{ service: "Screens", method: "GET", path: "/media-library" }],
+  };
+
+  // Screen Project collapses into a group when two or more of its pages are
   // reachable; with just one, that page stays a flat link.
   const screenProjectGroup: NavGroup = {
     label: t("screenProject"),
     icon: Monitor,
-    // `exact`: the screens page is a prefix of the monitoring page's URL.
-    items: [{ ...screenProjectItem, title: t("screens"), exact: true }, screenMonitoringItem],
+    items: [
+      { ...screenProjectItem, title: t("screens"), exact: true }, // `exact`: a prefix of the other pages' URLs
+      screenMonitoringItem,
+      screenMediaLibraryItem,
+    ],
   };
 
   const dashboardItem: NavItem = {
@@ -923,6 +940,8 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     return { ...group, items: visibleItems };
   };
 
+  const visibleScreenProjectGroup = filterGroup(screenProjectGroup);
+
   // Pre-filter all groups and flat items
   const visibleDashboardsGroup = filterGroup(dashboardsGroup);
   const visibleStoreManagementGroup = filterGroup(storeManagementGroup);
@@ -1094,10 +1113,10 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
           {/* 1a. Announcements */}
           {renderNavLink(announcementsItem)}
 
-          {/* 1b. Screen Project — a group when both pages are reachable, else the one flat link */}
-          {isNavItemVisible(screenProjectItem) && isNavItemVisible(screenMonitoringItem) ? (
+          {/* 1b. Screen Project — a group when two or more pages are reachable, else the one flat link */}
+          {visibleScreenProjectGroup && visibleScreenProjectGroup.items.length > 1 ? (
             <SidebarNavGroup
-              group={screenProjectGroup}
+              group={visibleScreenProjectGroup}
               pathname={pathname}
               locale={locale}
               collapsed={collapsed}
@@ -1108,6 +1127,7 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
             <>
               {isNavItemVisible(screenProjectItem) && renderNavLink(screenProjectItem)}
               {isNavItemVisible(screenMonitoringItem) && renderNavLink(screenMonitoringItem)}
+              {isNavItemVisible(screenMediaLibraryItem) && renderNavLink(screenMediaLibraryItem)}
             </>
           )}
 

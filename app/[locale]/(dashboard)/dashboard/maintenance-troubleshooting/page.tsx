@@ -81,6 +81,9 @@ export default function MaintenanceTroubleshootingPage() {
     );
   }, [items, query]);
 
+  // Every issue in the library, by id -- to name a shared guide's other issues.
+  const titleOf = useMemo(() => new Map(items.map((i) => [i.issueId, i.title])), [items]);
+
   const withoutGuide = useMemo(() => {
     const has = new Set(items.map((i) => i.issueId));
     return catalog.filter((issue) => !has.has(issue.id)).sort((a, b) => a.title.localeCompare(b.title));
@@ -167,6 +170,7 @@ export default function MaintenanceTroubleshootingPage() {
                     <span className="text-sm font-medium">{g.title}</span>
                     <span className="text-xs text-muted-foreground">
                       {g.stepsCount === 1 ? "1 step" : `${g.stepsCount} steps`}
+                      {g.issueIds.length > 1 ? ` · shared with ${g.issueIds.filter((id) => id !== item.issueId).map((id) => titleOf.get(id) ?? `#${id}`).join(", ")}` : ""}
                       {g.fixedCount > 0 ? ` · fixed it ${times(g.fixedCount)}` : ""}
                       {g.notFixedCount > 0 ? ` · didn't fix ${times(g.notFixedCount)}` : ""}
                       {" · updated "}

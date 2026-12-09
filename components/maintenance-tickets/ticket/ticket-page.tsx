@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PaymentDialog } from "@/components/maintenance-payments/payment-dialog";
-import { maintenanceTicketsService } from "@/lib/api/services/maintenance-tickets.service";
+import { maintenanceTicketsService, ticketPath } from "@/lib/api/services/maintenance-tickets.service";
+import { RevisionScopeProvider, type RevisionScope } from "../revisions";
+import type { EditKind } from "./dialogs/edit-record-dialog";
+import { RecordEditProvider, type RecordEditScope } from "./record-edit";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useMaintenanceResource } from "@/lib/hooks/use-maintenance-resource";
 import { useTicketPage } from "@/lib/hooks/use-ticket-issue";
@@ -36,6 +39,15 @@ const P = "placeholder";
 /** Rule paths are written for a store ticket; a storeless ticket's drop the /stores/{store} part. */
 const STORE_PREFIX = `/stores/${P}`;
 const ISSUE_PATH = `${STORE_PREFIX}/tickets/${P}/issues/${P}`;
+/** The rule each record's Edit is checked against (the old version is kept, MAINTENANCE §7). */
+const EDIT_PATHS: Record<EditKind, string> = {
+  infoRequest: `${ISSUE_PATH}/info-requests/${P}/edit`,
+  inspection: `${ISSUE_PATH}/inspections/${P}/edit`,
+  approval: `${ISSUE_PATH}/approvals/${P}/edit`,
+  schedule: `${ISSUE_PATH}/schedules/${P}/edit`,
+  delay: `${ISSUE_PATH}/schedules/${P}/delays/${P}/edit`,
+  warranty: `${STORE_PREFIX}/tickets/${P}/warranties/${P}/edit`,
+};
 
 /** The ticket page's shape while it loads: header, badges, progress, tabs, two cards. */
 export function TicketPageSkeleton() {
@@ -147,6 +159,22 @@ export function TicketPage() {
     void privateNotes.refresh();
   }, [page, privateNotes]);
 
+  /** Edit a note / replace a file on this ticket: the ticket's route for those who may add notes, the global one for the MOS. */
+  const revisionScope: RevisionScope = {
+    ticketPath: ticket ? ticketPath(storeNumber, ticket.id) : null,
+    canEditOnTicket: allowedAt("POST", `${STORE_PREFIX}/tickets/${P}/notes/${P}/edit`),
+    canEditAny: canAccessRoute({ service: "Maintenance", method: "POST", path: "/notes/*/edit" }),
+    canReplaceOnTicket: allowedAt("POST", `${STORE_PREFIX}/tickets/${P}/attachments/${P}/edit`),
+    canReplaceAny: canAccessRoute({ service: "Maintenance", method: "POST", path: "/attachments/*/edit" }),
+    onChanged: refreshAll,
+  };
+  /** Edit an issue's record: who may, per kind, and how the form opens. */
+  const recordEditScope: RecordEditScope = {
+    can: (kind) => allowedAt("POST", EDIT_PATHS[kind]),
+    open: (target) => setOpenAction({ id: "edit", target }),
+    refresh: refreshAll,
+  };
+
 
   if (page.isLoading && !page.data) return <TicketPageSkeleton />;
 
@@ -204,6 +232,8 @@ export function TicketPage() {
   const dialogBase = { issue, run: act, storeNumber, isMos, ticketId, onBooked: setBookedDate, onTicketCancelled: refreshAll };
 
   return (
+    <RevisionScopeProvider value={revisionScope}>
+    <RecordEditProvider value={recordEditScope}>
     <div className="space-y-6">
       <TicketHeader
         ticket={ticket}
@@ -327,5 +357,7 @@ export function TicketPage() {
         onAddUpdate={() => setAddUpdateOpen(true)}
       />
     </div>
+    </RecordEditProvider>
+    </RevisionScopeProvider>
   );
 }

@@ -28,6 +28,7 @@ This document explains the end-to-end architecture of the Screen Project feature
 15. [Drive Thru Station Mic Noise Filter (2026-10-07)](#15-drive-thru-station-mic-noise-filter-2026-10-07)
 16. [Usage Monitoring (2026-10-14)](#16-usage-monitoring-2026-10-14)
 17. [Station witness and anti-cheat (2026-12-02)](#17-station-witness-and-anti-cheat-2026-12-02)
+18. [Drive-thru permission and timed visits (2026-12-08)](#18-drive-thru-permission-and-timed-visits-2026-12-08)
 
 ---
 
@@ -1461,3 +1462,97 @@ Flow: `StationLinksSection` → `useStationLinks` (`lib/hooks/use-station-links.
 All three go through `station-links/_lib/upstream.ts`: `requireAuthorization`, the bearer token
 forwarded, 15 s timeout, `Cache-Control: no-store`, upstream status and body passed through.
 `stationId` must be digits. Access is decided upstream by the pizzasys auth rules.
+
+---
+
+## 18. Drive-thru permission and timed visits (2026-12-08)
+
+One pizzasys permission, `drive thru`, decides two things. It is given through a **role held at the store**, so its rules are `scoped` and the dashboard probes them with the store's numeric id: it works at the stores where the role is held. (A global `none` rule would ignore a store role — that is why it is scoped.) ScreensPizza also reads it from `ext.store.per_store_permissions`, which pizzasys sends for a scoped rule, to send holders' `/tokens/supervisor` to a visit.
+
+| Who | Drive Thru | Other stations |
+|---|---|---|
+| Holds `drive thru` | Yes, exactly as before (shared `supervisor:{storeId}` identity, voice only, no timer) | **Timed visits** (below) |
+| `screens user` / `screens manager` without it | **No** (button hidden, server refuses) | Unchanged: untimed, shared identity |
+| Super admin | Yes | Unchanged: untimed (never timed) |
+
+### Timed visits
+
+- **Own identity.** `supervisor:{storeId}:visit:{visitId}` — unique per visit, so a visitor never kicks a manager or another visitor out of a room (LiveKit `DUPLICATE_IDENTITY`), and is never kicked by them. The `supervisor:` prefix keeps the station witness and the usage-debug relay working.
+- **One clock per visit**, covering every station joined. `SCREENS_VISIT_MINUTES` (10). Asking for tokens again (retry, second tab, other stations) reuses the running visit and its deadline; only after it ends does joining start a new one. Rejoining right after is allowed.
+- **Extend** adds `SCREENS_VISIT_EXTEND_MINUTES` (5), and is allowed only in the last `SCREENS_VISIT_EXTEND_WINDOW_SECONDS` (60): one per period, no stacking, unlimited in total. The server refuses earlier (`409 too_early`) and after the end (`410 ended`).
+- **Cut-off.** The browser leaves at the deadline (`ScreenVisitWatcher` → `expiredVisitId` → the page's `exitSession("expired")`, the mini-player closes). ScreensPizza's `screens:end-visits` (every 15 s) also removes the identity from every room of the visit, for a browser that doesn't.
+- The countdown runs on the browser's clock from `expires_in`, so a wrong system clock doesn't matter. The warning sound plays when the extend window opens.
+- Usage is recorded for a visitor only where the `POST /*/usage/segments` rule passes (i.e. they also hold `screens user`).
+- **Shared rooms.** A station room can now hold several managers at once (the store manager and visitors). `screen-tile.tsx` therefore picks video by identity: a manager's tile shows the station (`station:`) only, never another manager; the station screen shows every manager (`supervisor:`) on camera, side by side from two (`stationCameraGrid`); a screen share still fills it. Everyone hears everyone. Settings are re-sent to the station only when the STATION (re)connects, and a tile that joins a room another manager is already in does not push its own defaults (mic, camera, volumes, full screen, monitor) over theirs — only changes made after joining are sent.
+
+### API (ScreensPizza)
+
+| Route | What |
+|---|---|
+| `POST /{storeId}/tokens/drive-thru` | The Drive Thru token. 404 `no_drive_thru` when the store has none |
+| `POST /{storeId}/tokens/visit?stations[]=` | Supervisor-style tokens + `visit {id, expires_at, expires_in, extensions, extend_minutes, extend_window}` |
+| `POST /{storeId}/tokens/visit/{visit}/extend` | `{ visit }`, or 409 `too_early` (`opens_in`), 410 `ended`, 404 |
+| `POST /{storeId}/tokens/supervisor` | Never returns the Drive Thru now; 403 `visit_required` for holders of `drive thru` (not super admins) |
+| `POST /{storeId}/tokens/observer` | Never returns the Drive Thru now |
+
+### Files
+
+| File | Role |
+|---|---|
+| `lib/store/screen-visit.store.ts` | The running visit (memory only), extend, expiry |
+| `components/screen-project/visit/` | `VisitTimer` (bar + PiP), `ScreenVisitWatcher` (mounted in the PiP overlay), `use-visit-clock.ts` |
+| `lib/hooks/use-screen-project.ts` | token type `"visit"` |
+| `app/api/screen-project/[storeId]/tokens/{drive-thru,visit,visit/[visitId]/extend}` | BFF proxies (`_lib/forward-token.ts`) |
+| `components/screen-project/drive-thru/*` | gated on `/*/tokens/drive-thru`; media library only where the media rule passes |
+
+---
+
+## 19. Media library across stores (2026-12-08)
+
+Holders of the **`screens media`** permission send one image or video to many stores at once, and see
+and control every station's media at their stores. Page: `/dashboard/screen-project/media` (sidebar:
+Screen Project › Media Library, and its bottom-nav mirror), shown when `GET /media-library` is allowed
+at any of the user's stores.
+
+**Permission.** `screens media` is store-scoped: it comes through a role held AT a store (pizzasys role
+"Screens Media"); the head holds the role globally too. Every endpoint is a `scoped` rule with
+`store_match_policy` all, reading the stores from ONE field (`stores` in the query or body, `store` on a
+chunk), so one store the person lacks refuses the whole request. The page only ever offers the stores
+where `canAccessRoute(GET /media-library, store)` passes. The per-station library (the sheet on a tile)
+is unchanged and still `screens user` / `screens manager`.
+
+**Upload once, copied by the server.** The browser uploads the file ONE time (2 MB chunks, the same
+retry/stall logic as the per-station library: `withRetry`, `describeUpload` exported from
+`use-screen-project-media.ts`). ScreensPizza joins the chunks into a master file, answers 202, and after
+the response (`CopyMediaBroadcast` → `MediaBroadcaster`) copies it **once per chosen store**
+(`station-media/{store}/shared/broadcast-{id}.ext`); the screens CHOSEN on the page (`stations`, station ids,
+each at one of the chosen stores, else 422) get a `station_media` row pointing at the store's copy, with
+`broadcast_id` set. The page picks screens by name across stores ("Make line" everywhere) or one by one
+under each store; a store's screens start chosen except the Drive Thru. Without `stations` every station
+of the store gets it (the Drive Thru only with `include_drive_thru`). "Make it the primary media" makes it each station's primary. Each store's stations are
+told at once over LiveKit (server `SendData`, the same `media-update` message on topic `station-media` a
+supervisor's sheet sends), so a running station switches without a reload; an offline one gets it from its
+next token. A copy run a deploy or crash stops is finished by `screens:media-broadcasts:resume` (every
+5 min; stores already done are skipped).
+
+**Deleting.** A store's copy is shared by its stations, so the file goes only with the last row that
+points at it (`StationMedia::deleteWithFile`, also used by the per-station bulk delete).
+
+| Call (ScreensPizza) | BFF | What |
+|---|---|---|
+| `GET /media-library?stores[]=` | `GET /api/screen-project/media-library?stores=` | every station's media + the last 30 uploads sent to those stores (cut to them) |
+| `POST /media-library/uploads` `{stores, total_chunks}` | same path | starts an upload for those stores |
+| `POST /media-library/uploads/{id}/chunks/{i}?store=X` | same path | one chunk; X is one of the upload's stores |
+| `POST /media-library/uploads/{id}/complete` `{stores, type, …, is_primary, include_drive_thru}` | same path | joins the file, 202, copies after |
+| `POST /media-library/media/primary` `{stores, ids}` | same path | each id becomes its station's primary |
+| `DELETE /media-library/media` `{stores, ids}` | same path | deletes them |
+
+An upload belongs to whoever started it (404 for anyone else), and `complete` may only name stores chosen
+at the start. A media id at a store the request does not name is a 404.
+
+**Page** (`components/screen-project/media-library/all-stores/`): "Send to stores" (pick stores, the two
+switches, the same dropzone), "Recent uploads" (copy progress `n of N` while the server copies — the page
+polls every 3 s until it is done — failures per store, and "Make primary everywhere" / "Delete everywhere"
+over every copy still on a screen), and "Screens by store" (each store folds open to its stations, each
+with the same `MediaGrid` as the per-station sheet). Hook `lib/hooks/use-screen-media-library.ts`, service
+`lib/api/services/screen-media-library.service.ts`, BFF `app/api/screen-project/media-library/**`.

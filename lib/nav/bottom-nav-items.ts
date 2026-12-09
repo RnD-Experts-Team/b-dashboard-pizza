@@ -39,6 +39,7 @@ import {
   HardHat,
   Route,
   FileSpreadsheet,
+  Clapperboard,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
@@ -153,6 +154,7 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     titleKey: "screenProject",
     requirements: (storeId) => [
       { service: "Screens", method: "POST", path: "/*/tokens/supervisor", storeId },
+      { service: "Screens", method: "POST", path: "/*/tokens/visit", storeId }, // drive-thru permission: timed visits
     ],
   },
   {
@@ -162,6 +164,15 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     titleKey: "screenMonitoring",
     requirements: (storeId) => [
       { service: "Screens", method: "GET", path: "/usage/report", storeId },
+    ],
+  },
+  {
+    id: "screenMediaLibrary",
+    href: (locale) => `/${locale}/dashboard/screen-project/media`,
+    icon: Clapperboard,
+    titleKey: "screenMediaLibrary",
+    requirements: (storeId) => [
+      { service: "Screens", method: "GET", path: "/media-library", storeId },
     ],
   },
 

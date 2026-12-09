@@ -254,7 +254,7 @@ function transformLinks(raw: ApiTicketsListResponse): LaravelPaginationLinks {
 export function transformTroubleshootingGuide(raw: ApiTroubleshootingGuide): TroubleshootingGuide {
   return {
     id: raw.id,
-    issueId: raw.issue_id,
+    issues: raw.issues ?? (raw.issue_id != null ? [{ id: raw.issue_id, title: "" }] : []),
     title: raw.title,
     steps: (raw.steps ?? []).map((step) => ({
       id: step.id,
@@ -447,6 +447,15 @@ export function transformAttachment(raw: ApiTicketAttachment): TicketAttachment 
     kind: raw.kind ?? null,
     createdBy: raw.created_by ?? null,
     createdAt: raw.created_at,
+    editedBy: raw.edited_by ?? null,
+    history: (raw.history ?? []).map((v) => ({
+      id: v.id,
+      url: v.url,
+      fileName: v.original_name ?? `attachment-${v.id}`,
+      contentType: v.mime_type ?? null,
+      uploadedBy: v.uploaded_by ?? null,
+      replacedAt: v.replaced_at,
+    })),
   };
 }
 
@@ -464,6 +473,9 @@ export function transformNote(raw: ApiTicketNote): TicketNote {
     creator: raw.creator ? { id: raw.creator.id, name: raw.creator.name, email: raw.creator.email ?? null } : null,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
+    editedBy: raw.edited_by ?? null,
+    editedAt: raw.edited_at ?? null,
+    history: (raw.history ?? []).map((v) => ({ id: v.id, body: v.body, writtenBy: v.written_by ?? null, replacedAt: v.replaced_at })),
   };
 }
 
@@ -490,6 +502,11 @@ export function transformNote(raw: ApiTicketNote): TicketNote {
  * a storage location or a place written in words has no store (`null`) and
  * is reached without that segment (upstream's storeless twin, MOS only).
  */
+/** Editing a note: a small JSON post. */
+const REVISION_TIMEOUT_MS = 15_000;
+/** Replacing a file: an upload of up to 10 MB. */
+const REPLACE_FILE_TIMEOUT_MS = 120_000;
+
 export function ticketPath(store: string | null, ticket: number): string {
   return store ? `/stores/${encodeURIComponent(store)}/tickets/${ticket}` : `/tickets/${ticket}`;
 }
@@ -764,6 +781,42 @@ export const maintenanceTicketsService = {
     }
   },
 
+  /**
+   * Edit a note: the server keeps the old version as history and returns the
+   * new one. `via` = a ticket (`/[stores/{store}/]tickets/{id}`) for whoever
+   * may add notes there, or null for the global MOS route.
+   */
+  async editNote(via: string | null, noteId: number, body: string): Promise<TicketNote> {
+    const token = requireToken();
+    try {
+      const res = await axios.post<{ data: ApiTicketNote }>(
+        `/api/maintenance-tickets${via ?? ""}/notes/${noteId}/edit`,
+        { body },
+        { headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" }, timeout: REVISION_TIMEOUT_MS }
+      );
+      return transformNote(res.data.data);
+    } catch (err) {
+      return handleAxiosError(err);
+    }
+  },
+
+  /** Replace a file (multipart `file`): the old one is kept as history. `via` as in editNote. */
+  async replaceAttachment(via: string | null, attachmentId: number, file: File): Promise<TicketAttachment> {
+    const token = requireToken();
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const res = await axios.post<{ data: ApiTicketAttachment }>(
+        `/api/maintenance-tickets${via ?? ""}/attachments/${attachmentId}/edit`,
+        body,
+        { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, timeout: REPLACE_FILE_TIMEOUT_MS }
+      );
+      return transformAttachment(res.data.data);
+    } catch (err) {
+      return handleAxiosError(err);
+    }
+  },
+
   /** Load catalog issues (for dropdowns). Requests a large page so all issues come back in one shot. */
   async getCatalogIssues(
     signal?: AbortSignal,
@@ -910,7 +963,7 @@ export const maintenanceTicketsService = {
           issue_id: number;
           title: string;
           description: string | null;
-          guides: Array<{ id: number; title: string; steps_count: number; version: number; fixed_count: number; not_fixed_count: number; updated_at: string }>;
+          guides: Array<{ id: number; title: string; issue_ids?: number[]; steps_count: number; version: number; fixed_count: number; not_fixed_count: number; updated_at: string }>;
         }>;
       }>("/api/maintenance-tickets/troubleshooting", {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(storeId ? { "X-Store-Id": storeId } : {}) },
@@ -924,6 +977,7 @@ export const maintenanceTicketsService = {
         guides: (row.guides ?? []).map((g) => ({
           id: g.id,
           title: g.title,
+          issueIds: g.issue_ids ?? [row.issue_id],
           stepsCount: g.steps_count,
           version: g.version,
           fixedCount: g.fixed_count,
