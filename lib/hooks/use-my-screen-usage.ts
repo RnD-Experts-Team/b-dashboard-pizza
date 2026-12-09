@@ -71,6 +71,9 @@ interface Saved {
   segments: MyUsageSegment[];
   offset: number;
   verifyFrom: number | null;
+  factsFrom: number | null;
+  /** room → reporting days (ms), when the server sends them. */
+  reporting: Record<string, [number, number][]> | undefined;
   shiftGapMs: number;
   shiftMaxMs: number;
   rooms: Record<string, string>;
@@ -156,6 +159,15 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
           segments: res.segments,
           offset: Math.abs(skew) > SKEW_TOLERANCE_MS ? Math.round(skew) : 0,
           verifyFrom: res.verify_from ?? null,
+          factsFrom: res.facts_from ?? null,
+          reporting: res.reporting_days
+            ? Object.fromEntries(
+                Object.entries(res.reporting_days).flatMap(([stationId, days]) => {
+                  const room = res.rooms?.[stationId];
+                  return room ? [[room, days] as const] : [];
+                }),
+              )
+            : undefined,
           shiftGapMs: (res.shift_gap_seconds ?? DEFAULT_SHIFT_GAP_S) * MS_PER_SECOND,
           shiftMaxMs: (res.shift_max_seconds ?? DEFAULT_SHIFT_MAX_S) * MS_PER_SECOND,
           rooms: res.rooms ?? {},
@@ -201,7 +213,12 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
         currentShiftStart(sessions, now, saved?.shiftGapMs ?? DEFAULT_SHIFT_GAP_S * MS_PER_SECOND, saved?.shiftMaxMs ?? DEFAULT_SHIFT_MAX_S * MS_PER_SECOND) ??
         now;
       setView({
-        totals: liveTotals(segments, { from: since, to: now + TICK_MS }, { from: saved?.verifyFrom ?? null, until: now - PROVISIONAL_MS }),
+        totals: liveTotals(
+          segments,
+          { from: since, to: now + TICK_MS },
+          { from: saved?.verifyFrom ?? null, until: now - PROVISIONAL_MS },
+          { from: saved?.factsFrom ?? null, reporting: saved?.reporting },
+        ),
         now: nowState(snap.probes),
         at: snap.now,
         since: since - offset,

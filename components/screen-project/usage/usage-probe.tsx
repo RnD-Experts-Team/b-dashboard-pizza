@@ -27,6 +27,10 @@
  * mic state confirmed after a few samples is back-dated to the first sample
  * that showed it. Talking time comes from LiveKit's speaking start/stop events,
  * not from sampling (background tabs throttle timers to once a minute).
+ *
+ * FACE HOLD (lib/screen-usage/face-hold.ts): after the last detected face the camera
+ * stays `visible` for up to 60 s; if no face comes back the segment is cut at the last
+ * face + 60 s. Covered and camera off end it at once.
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -41,6 +45,7 @@ import {
   type FaceDetectorStatus,
   type FaceReading,
 } from "@/lib/screen-usage/face-detector";
+import { faceHoldStep } from "@/lib/screen-usage/face-hold";
 import type { UsageKind, UsageState, UsageSurface } from "@/lib/screen-usage/types";
 
 export interface UsageProbeProps {
@@ -76,8 +81,13 @@ export function isVirtualCameraLabel(label: string): boolean {
   return VIRTUAL_CAMERA_NAMES.some((n) => name.includes(n)) || VIRTUAL_CAMERA_WORDS.some((w) => words.includes(w));
 }
 
-/** Covered camera = very dark, or a flat image (a finger, tape, a shutter). */
-const CAMERA_SAMPLE_MS = 3_000;
+/**
+ * Covered camera = very dark, or a flat image (a finger, tape, a shutter). Sampled every
+ * second (contract §6). Only the tiles whose camera is on sample, and the face detector's
+ * answer is shared by every tile using the same camera device (face-detector.ts), so more
+ * tiles do not mean more detections.
+ */
+const CAMERA_SAMPLE_MS = 1_000;
 const COVERED_MEAN_LUMA = 20;
 const COVERED_LUMA_STDDEV = 3;
 /** Consecutive identical readings needed before the camera state changes. */
@@ -104,8 +114,8 @@ const HAVE_CURRENT_DATA = 2;
 const LIVENESS_WINDOW_MS = 180_000; // 3 minutes
 const LIVENESS_MAX_CENTRE_MOVE = 0.004;
 const LIVENESS_MAX_SIZE_CHANGE = 0.004;
-/** At a 3 s cadence the window holds 60 samples; fewer than this many is too thin to call. */
-const LIVENESS_MIN_SAMPLES = 30;
+/** At a 1 s cadence the window holds 180 samples; fewer than this many (half) is too thin to call. */
+const LIVENESS_MIN_SAMPLES = 90;
 /** Samples further apart than this (a throttled or frozen page) are not one continuous look: the window starts over. */
 const LIVENESS_MAX_GAP_MS = 15_000;
 
@@ -302,9 +312,18 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
     let pendingSince = 0;
     let streak = 0;
     let cantTellSince: number | null = null;
+    /** The last sample that found a face: the face hold runs from here. */
+    let lastFaceAt: number | null = null;
     let still: StillWindow | null = null;
     const label = track?.label ?? "";
     const virtual = isVirtualCameraLabel(label);
+    // The same camera in every station room shares one detector answer (face-detector.ts).
+    let cameraKey = track?.id ?? "";
+    try {
+      cameraKey = track?.getSettings().deviceId || cameraKey;
+    } catch {
+      /* keep the track id */
+    }
 
     cameraIdRef.current = usageRecorder.open({ storeId, room, kind: "camera", surface, state: current });
     usageDebug.setProbe(debugKey, {
@@ -362,7 +381,7 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
       const frame = track && ctx && video.readyState >= HAVE_CURRENT_DATA ? measureFrame(ctx, video) : null;
       const fd = faceDetectorNow();
       const covered = frame !== null && (frame.mean < COVERED_MEAN_LUMA || frame.stddev < COVERED_LUMA_STDDEV);
-      const face = track && frame && !covered && fd.detector ? detectFace(fd.detector, video, track.id) : null;
+      const face = track && frame && !covered && fd.detector ? detectFace(fd.detector, video, cameraKey) : null;
       const verdict = verdictOf({ frame, detector: fd.status, face });
       followFace(verdict, face, sampledAt);
 
@@ -370,9 +389,16 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
       cantTellSince = waitingSince;
       const expired = waitingSince !== null && sampledAt - waitingSince > CANT_TELL_GRACE_MS;
       const reading: CameraState | null = verdict ?? (expired ? "unverified" : null);
+      if (verdict === "visible") lastFaceAt = sampledAt;
+      const hold = faceHoldStep(current, reading, lastFaceAt, sampledAt);
 
-      if (reading === current) {
+      if (hold.kind === "hold" || reading === current) {
         streak = 0;
+      } else if (hold.kind === "cut" && reading !== null) {
+        // No face for the whole hold: the camera stopped being visible at the last face + hold.
+        current = reading;
+        streak = 0;
+        cameraIdRef.current = usageRecorder.transition(cameraIdRef.current, current, hold.at);
       } else if (reading !== null) {
         if (reading === pending && streak > 0) {
           streak += 1;
