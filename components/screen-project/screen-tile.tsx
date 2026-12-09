@@ -14,6 +14,7 @@ import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type Remo
 import { UsageProbe, type UsageProbeProps } from "./usage/usage-probe";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
 import { StationWitnessProbe } from "./station/station-witness-probe";
+import { managerUserIdOf } from "./station/manager-media";
 import { StationLinkPlayer } from "./link-share/station-link-player";
 import {
   type DisplayChannelMsg, type DisplayMode, DISPLAY_CHANNEL, DISPLAY_MODES, DISPLAY_MODE_LABELS,
@@ -326,10 +327,11 @@ export interface ScreenTileProps {
    */
   onConnectError?: (message: string) => void;
   /**
-   * How many other participants are in the room (0 while not connected). Lets
-   * an unattended station pick a quiet moment to reload itself.
+   * How many other participants are in the room, and how many of them are managers
+   * (`supervisor:` with a user id), 0 while not connected. Lets an unattended station
+   * pick a quiet moment to reload itself and tell its kit when it is idle.
    */
-  onRemoteParticipantsChange?: (count: number) => void;
+  onRemoteParticipantsChange?: (count: number, managers: number) => void;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -394,7 +396,7 @@ interface InnerProps {
   onStationStateReceived?:  (state: StationStateMsg) => void;
   onActiveDeviceChange?:    (kind: "audioinput" | "videoinput" | "audiooutput", deviceId: string, label?: string) => void;
   stationWitness?: { key: string; device: string; debug?: boolean };
-  onRemoteParticipantsChange?: (count: number) => void;
+  onRemoteParticipantsChange?: (count: number, managers: number) => void;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -699,14 +701,20 @@ function ScreenTileInner({
   // Unattended station: how many others are in the room (to reload at a quiet moment).
   useEffect(() => {
     if (!onRemoteParticipantsChange) return;
-    const report = () =>
-      onRemoteParticipantsChange(connectionState === ConnectionState.Connected ? room.remoteParticipants.size : 0);
+    const report = () => {
+      const connected = connectionState === ConnectionState.Connected;
+      const managers = Array.from(room.remoteParticipants.values()).filter((p) => managerUserIdOf(p) !== null).length;
+      onRemoteParticipantsChange(connected ? room.remoteParticipants.size : 0, connected ? managers : 0);
+    };
     report();
     room.on(RoomEvent.ParticipantConnected, report);
     room.on(RoomEvent.ParticipantDisconnected, report);
+    // The user id arrives as a participant attribute, possibly after the join.
+    room.on(RoomEvent.ParticipantAttributesChanged, report);
     return () => {
       room.off(RoomEvent.ParticipantConnected, report);
       room.off(RoomEvent.ParticipantDisconnected, report);
+      room.off(RoomEvent.ParticipantAttributesChanged, report);
     };
   }, [room, connectionState, onRemoteParticipantsChange]);
 
@@ -2074,7 +2082,8 @@ function ScreenTileInner({
           linkKey={stationWitness.key}
           device={stationWitness.device}
           debug={stationWitness.debug}
-          speakerMuted={!isAudioEnabled || (stationSpeakerLevel ?? volume) <= 0}
+          pageMuted={!isAudioEnabled}
+          pageLevel={stationSpeakerLevel === null ? volume : clampSpeakerLevel(stationSpeakerLevel)}
           micWanted={myMicEnabled && stationMicWanted}
           cameraWanted={myCamEnabled && stationCamWanted}
         />

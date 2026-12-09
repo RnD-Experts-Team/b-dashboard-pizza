@@ -27,8 +27,13 @@ export const FACE_MIN_CONFIDENCE = 0.5;
 export const FACE_DETECTOR_GRACE_MS = 20_000;
 /** A failed (or hung) load is tried again this often. */
 export const FACE_DETECTOR_RETRY_MS = 60_000;
-/** Several tiles can sample the same camera; reuse a recent answer for the same track. */
-const RESULT_TTL_MS = 2_500;
+/**
+ * Several tiles sample the same camera (one track per station room, one device): a recent
+ * answer for the same camera is reused, so the detector runs about once a second per camera
+ * however many tiles are open. Shorter than the 1 s sampling, so one tile never gets its own
+ * previous answer back.
+ */
+const RESULT_TTL_MS = 900;
 /** The detector reports every candidate from this score up; the caller compares the best one to FACE_MIN_CONFIDENCE. */
 const MIN_REPORTED_CONFIDENCE = 0.2;
 /** HTMLMediaElement.HAVE_CURRENT_DATA: the video has a frame to read. */
@@ -139,10 +144,10 @@ export function faceDetectorNow(): { detector: FaceDetector | null; status: Face
  * can't tell (frame not ready, detector error) — the caller decides how long
  * it tolerates that. A face counts at FACE_MIN_CONFIDENCE or above.
  */
-export function detectFace(faceDetector: FaceDetector, video: HTMLVideoElement, trackId: string): FaceReading | null {
+export function detectFace(faceDetector: FaceDetector, video: HTMLVideoElement, cameraKey: string): FaceReading | null {
   try {
     const now = performance.now();
-    const cached = recent.get(trackId);
+    const cached = recent.get(cameraKey);
     if (cached && now - cached.at < RESULT_TTL_MS) return cached.reading;
     const width = video.videoWidth;
     if (video.readyState < HAVE_CURRENT_DATA || width === 0) return null;
@@ -164,7 +169,7 @@ export function detectFace(faceDetector: FaceDetector, video: HTMLVideoElement, 
       },
       { score: 0, box: null },
     );
-    recent.set(trackId, { at: now, reading });
+    recent.set(cameraKey, { at: now, reading });
     return reading;
   } catch {
     return null;

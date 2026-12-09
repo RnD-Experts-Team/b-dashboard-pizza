@@ -3,8 +3,9 @@
 /**
  * Manager side of the station witness: listens to the station's
  * `station-witness` data messages and shows a compact warning on the tile when
- * the station says its page is not on screen, its speaker is not audible or
- * its camera is covered.
+ * the station PROVES its page is not on screen, its speaker is not audible or
+ * its camera is covered (the station's decisions, lib/station-witness/decisions.ts:
+ * nothing is shown for "unknown").
  *
  * A station on the old (password) page sends nothing: after 20 s without a
  * message nothing is shown.
@@ -18,6 +19,7 @@ import {
   STATION_WITNESS_STALE_MS,
   parseStationWitnessMsg,
   type StationWitnessMsg,
+  type WitnessAudioReason,
   type WitnessDisplayReason,
 } from "./witness-message";
 
@@ -29,6 +31,7 @@ function sameReport(a: StationWitnessMsg, b: StationWitnessMsg): boolean {
     a.display === b.display &&
     a.displayReason === b.displayReason &&
     a.audio === b.audio &&
+    a.audioReason === b.audioReason &&
     a.camera === b.camera &&
     a.mic === b.mic
   );
@@ -75,7 +78,24 @@ const DISPLAY_DETAIL: Record<WitnessDisplayReason, string> = {
   tab_hidden: "The station page is hidden behind another tab or window",
   unfocused: "Another window is in front of the station page",
   windowed: "The station page does not fill the station's screen",
-  no_monitor: "The station's monitor is unplugged, off or was replaced",
+  no_monitor: "The station PC has no monitor connected",
+  display_off: "The station's screen is switched off or asleep",
+};
+
+/** The badge's short label for a hidden page; any other reason reads "Screen covered". */
+const DISPLAY_LABEL: Partial<Record<WitnessDisplayReason, string>> = {
+  no_monitor: "No monitor",
+  display_off: "Screen off",
+};
+
+const AUDIO_DETAIL: Record<WitnessAudioReason, string> = {
+  page_muted: "The station page has the sound switched off",
+  page_low: "The station's voice volume is set below 30%",
+  no_speaker: "The station's speaker is unplugged or missing",
+  speaker_muted: "The station's speaker is muted in Windows",
+  speaker_low: "The station's speaker volume in Windows is below 30%",
+  too_quiet: "The voice volume and the Windows volume together are below 30%",
+  no_output: "Your voice reaches the station but nothing comes out of its speaker",
 };
 
 const MIC_TROUBLE = {
@@ -94,14 +114,14 @@ function flagsOf(report: StationWitnessMsg): Flag[] {
   const all: (Flag | false)[] = [
     report.display === "hidden" && {
       key: "display",
-      label: report.displayReason === "no_monitor" ? "No monitor" : "Screen covered",
+      label: (report.displayReason && DISPLAY_LABEL[report.displayReason]) || "Screen covered",
       detail: report.displayReason ? DISPLAY_DETAIL[report.displayReason] : "The station page is not on screen",
       Icon: MonitorOff,
     },
     report.audio === "silent" && {
       key: "audio",
       label: "Speaker muted",
-      detail: "Sound played by the station is not coming out of its speaker",
+      detail: report.audioReason ? AUDIO_DETAIL[report.audioReason] : "Sound played by the station is not coming out of its speaker",
       Icon: VolumeX,
     },
     report.camera === "covered" && {

@@ -2021,6 +2021,63 @@
     }
   },
   "screenMonitoring": {
+    "kit": {
+      "title": "Stations kit",
+      "hint": "{problems} of {total} stations need attention · current kit {version}. Screen, speaker and microphone are what Windows reported last.",
+      "hintNoVersion": "{problems} of {total} stations need attention. Screen, speaker and microphone are what Windows reported last.",
+      "loadError": "Couldn't load the station kits.",
+      "empty": "No stations in these stores.",
+      "never": "Never",
+      "columns": {
+        "status": "Status",
+        "store": "Store",
+        "station": "Station",
+        "linked": "Link",
+        "kit": "Kit version",
+        "lastSeen": "Last seen",
+        "screen": "Screen",
+        "speaker": "Speaker",
+        "mic": "Microphone",
+        "updater": "Updater"
+      },
+      "problem": {
+        "not_linked": "Not linked",
+        "old_kit": "Old kit",
+        "not_reporting": "Not reporting",
+        "outdated": "Outdated",
+        "fine": "Fine"
+      },
+      "linked": {
+        "yes": "Opened on a device",
+        "no": "No device"
+      },
+      "screen": {
+        "front": "In front",
+        "notFront": "Behind another window",
+        "fullscreen": "Full screen",
+        "notFullscreen": "Not full screen",
+        "monitors": "{count, plural, =0 {No monitor} one {# monitor} other {# monitors}}",
+        "displayOff": "Display off"
+      },
+      "speaker": {
+        "none": "No speaker",
+        "level": "{level}%",
+        "muted": "Muted"
+      },
+      "mic": {
+        "missing": "No microphone",
+        "muted": "Muted",
+        "dead": "No signal for {minutes} min",
+        "ok": "Working"
+      },
+      "updater": {
+        "ok": "OK",
+        "applying": "Updating",
+        "rolled_back": "Rolled back",
+        "verify_failed": "Signature check failed",
+        "error": "Error"
+      }
+    },
     "ofConnectedShort": "{share} of connected time",
     "more": {
       "show": "More details",
@@ -2293,7 +2350,7 @@
       },
       "present": {
         "term": "Present",
-        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device. If the face check cannot run, the time is \"not verified\", never present. Time the station being watched reported its page was not on its screen (Blocked) is taken off: the manager was there, but the store could not see them. Time no station reported on still counts."
+        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every second (a face counts at 50% confidence or more); no image leaves the device. After the last detected face the camera still counts for up to 60 seconds (looking away, leaning out of frame); a covered or switched-off camera ends it at once. If the face check cannot run, the time is \"not verified\", never present. Time the station being watched reported its page was not on its screen (Blocked) is taken off: the manager was there, but the store could not see them. Time no station reported on still counts."
       },
       "noFace": {
         "term": "No face",
@@ -2361,7 +2418,7 @@
       },
       "delivered": {
         "term": "Delivered",
-        "how": "Present time during which the station being watched reported that its page was really on its screen: the tab visible, the window in front, and covering at least 90% of the screen."
+        "how": "Present time during which the station being watched reported that its page was really on its screen: Windows on the station PC reported the station window in front and filling its monitor, with the monitor connected and switched on. A station without the reporting kit only reports a hidden browser tab."
       },
       "blocked": {
         "term": "Blocked",
@@ -2369,11 +2426,11 @@
       },
       "heard": {
         "term": "Heard",
-        "how": "Talking time during which the station's own sound check found its speaker audible."
+        "how": "Talking time during which the station proved its speaker could be heard: its sound on at 30% or more, and Windows on the station PC reported the speaker connected, not muted, at 30% or more, with both volumes together at 30% or more, and sound actually coming out."
       },
       "unheard": {
         "term": "Unheard",
-        "how": "Talking time, not counted as Talking, during which the station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+        "how": "Talking time, not counted as Talking, during which the station proved its speaker could not be heard: sound switched off or below 30% on the station page, the speaker missing or muted in Windows, the Windows volume below 30%, both volumes together below 30%, or no sound coming out for 10 seconds while the manager's voice was arriving."
       },
       "notVerified": {
         "term": "Not verified",
@@ -2397,7 +2454,7 @@
       },
       "stationShown": {
         "term": "Shown",
-        "how": "The station page was really on the station's screen: the tab visible, the window in front, and covering at least 90% of the screen."
+        "how": "The station page was really on the station's screen: Windows on the station PC reported the station window in front and filling its monitor, with the monitor connected and switched on. A station without the reporting kit only reports a hidden browser tab."
       },
       "stationHidden": {
         "term": "Hidden",
@@ -2405,11 +2462,11 @@
       },
       "stationHeard": {
         "term": "Speaker heard",
-        "how": "The station's sound check found its speaker audible. Time when it could not check is in neither Heard nor Silent."
+        "how": "The station proved its speaker could be heard while it played a manager's voice: its sound on at 30% or more, and Windows on the station PC reported the speaker connected, not muted, loud enough, and sound actually coming out. Time when it could not tell (no reporting kit) is in neither Heard nor Silent."
       },
       "stationSilent": {
         "term": "Speaker silent",
-        "how": "The station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+        "how": "The station proved its speaker could not be heard: sound switched off or below 30% on the station page, the speaker missing or muted in Windows, the Windows volume below 30%, both volumes together below 30%, or no sound coming out for 10 seconds while the manager's voice was arriving."
       },
       "stationCovered": {
         "term": "Station camera covered",
@@ -2429,11 +2486,11 @@
       },
       "stationMicMissing": {
         "term": "Microphone unplugged or dead",
-        "how": "The station was online but had no working microphone: unplugged, removed, or giving no signal at all."
+        "how": "The station was online but had no working microphone: unplugged or removed, or, as Windows on the station PC reported, giving no signal at all for 2 minutes."
       },
       "stationUnchecked": {
         "term": "Not checked",
-        "how": "The station was online but its page check or its speaker check gave no answer. That time is in neither Shown nor Hidden, neither Heard nor Silent."
+        "how": "The station was online but its page check or its speaker check gave no answer, for example a station PC without the reporting kit. That time is in neither Shown nor Hidden, neither Heard nor Silent."
       }
     },
     "debug": {

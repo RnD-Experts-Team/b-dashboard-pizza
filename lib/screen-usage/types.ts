@@ -57,7 +57,8 @@ export type UsageSurface = "page" | "pip";
  * What a station reported while a manager was connected to it (surface `station`), saved
  * under that manager: connected to them, page shown / hidden, speaker heard / silent.
  */
-export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic";
+/** st_talk (state `speaking`) / st_video (state `receiving`): what reached the station from the manager (contract §5). */
+export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic" | "st_talk" | "st_video";
 
 /** What the browser sends. `room` is the station's LiveKit room (null for talk_all). */
 export interface UsageSegmentReport {
@@ -319,4 +320,34 @@ export interface MyUsage {
   /** station_id → LiveKit room name, for the stations in `segments`. */
   rooms?: Record<string, string>;
   segments: MyUsageSegment[];
+}
+
+/* ── Station kits (GET /kiosk/stations, HQ only) — shared contract §4 ── */
+
+export type KioskUpdaterState = "ok" | "applying" | "rolled_back" | "verify_failed" | "error";
+
+/** One station and the state of the station kit on its PC. */
+export interface KioskStationRow {
+  /** Store number. */
+  store: string;
+  station_id: number;
+  name: string;
+  type: "standard" | "drive_through" | (string & {});
+  /** The secret link was opened by a device. */
+  linked: boolean;
+  /** The kit version from the last heartbeat; null: never reported (an older kit, or none). */
+  kit: string | null;
+  kit_current: boolean;
+  last_seen: string | null;
+  /** Seen less than 3 minutes ago. */
+  online: boolean;
+  /** The kit's last `/facts` (KitFacts in lib/station-witness/kit-facts.ts), as sent. */
+  facts: unknown;
+  updater: { state: KioskUpdaterState | (string & {}); note?: string | null } | null;
+}
+
+export interface KioskStations {
+  stations: KioskStationRow[];
+  /** The newest released kit version. */
+  current_version: string | null;
 }
