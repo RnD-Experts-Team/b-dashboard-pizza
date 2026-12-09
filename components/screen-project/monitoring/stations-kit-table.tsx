@@ -3,11 +3,12 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
-import { Pager, ReportTable, SectionError, TD, TH, usePaged } from "@/components/maintenance-tickets/analytics/analytics-sections";
+import { Pager, ReportTable, SectionError, TD, usePaged } from "@/components/maintenance-tickets/analytics/analytics-sections";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useKioskStations } from "@/lib/hooks/use-kiosk-stations";
-import { kitRowsOf, type KitProblem, type KitRow } from "@/lib/station-witness/kit-status";
+import { KIT_PROBLEMS, kitRowsOf, type KitProblem, type KitRow } from "@/lib/station-witness/kit-status";
+import { useSortable } from "./use-sortable";
 import { DEAD_MIC_ZERO_SECONDS, MIN_AUDIBLE_LEVEL } from "@/lib/station-witness/decisions";
 
 /**
@@ -35,6 +36,50 @@ const PROBLEM_TONE: Record<KitProblem, string> = {
 
 const BAD = "text-red-600 dark:text-red-400";
 const MUTED = "text-muted-foreground";
+/**
+ * A row with one sortable value per column. Numbers sort highest first on the first click,
+ * so each one is "more of a problem" or "more recent" when higher: the default order
+ * (severity, then the problems-first order kitRowsOf already gave) stays worst first.
+ */
+type SortableKitRow = KitRow & {
+  severity: number;
+  linked_sort: number;
+  kit_sort: string;
+  last_seen_sort: number;
+  screen_sort: number;
+  speaker_sort: number;
+  mic_sort: number;
+  updater_sort: string;
+};
+
+const TEXT_KEYS: (keyof SortableKitRow & string)[] = ["store", "name", "kit_sort", "updater_sort"];
+/** Kit versions compared part by part as numbers: "2026.12.9.3" before "2026.12.10.1". */
+const VERSION_PAD = 6;
+const kitSortOf = (kit: string | null) =>
+  kit ? kit.split(".").map((part) => part.padStart(VERSION_PAD, "0")).join(".") : "";
+
+function sortableOf(row: KitRow): SortableKitRow {
+  const display = row.parsed?.display;
+  const speaker = row.parsed?.speakers.find((s) => s.default);
+  const mic = row.parsed?.mic;
+  const micTrouble = !mic ? -1 : !mic.present ? 2 : mic.muted || mic.zeroFor >= DEAD_MIC_ZERO_SECONDS ? 1 : 0;
+  return {
+    ...row,
+    severity: KIT_PROBLEMS.length - 1 - KIT_PROBLEMS.indexOf(row.problem),
+    linked_sort: row.linked ? 1 : 0,
+    kit_sort: kitSortOf(row.kit),
+    last_seen_sort: row.last_seen ? Date.parse(row.last_seen) : 0,
+    // How many screen facts are wrong (-1: no facts).
+    screen_sort: display
+      ? Number(!display.front) + Number(!display.fullscreen) + Number(display.monitors < 1) + Number(display.displayOn === false)
+      : -1,
+    // The speaker's volume, 0 when muted (-1: no facts or no speaker).
+    speaker_sort: speaker ? (speaker.muted ? 0 : speaker.level) : -1,
+    mic_sort: micTrouble,
+    updater_sort: row.updater?.state ?? "",
+  };
+}
+
 const shortDate = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function ScreenCell({ row }: { row: KitRow }) {
@@ -106,7 +151,8 @@ export function StationsKitTable({ stores }: { stores: string[] }) {
   const t = useTranslations("screenMonitoring.kit");
   const tm = useTranslations("screenMonitoring");
   const { access, data, isLoading, failed, refetch } = useKioskStations(stores);
-  const rows = useMemo(() => kitRowsOf(data?.stations ?? []), [data]);
+  const kitRows = useMemo(() => kitRowsOf(data?.stations ?? []).map(sortableOf), [data]);
+  const { rows, head } = useSortable(kitRows, "severity", TEXT_KEYS);
   const paged = usePaged(rows, rows.length, PAGE_SIZE);
 
   if (access !== "allowed") return null;
@@ -138,16 +184,16 @@ export function StationsKitTable({ stores }: { stores: string[] }) {
           <table className="w-full text-sm [&_td]:whitespace-nowrap">
             <thead className="border-b bg-muted/40">
               <tr>
-                <th className={TH}>{t("columns.status")}</th>
-                <th className={TH}>{t("columns.store")}</th>
-                <th className={TH}>{t("columns.station")}</th>
-                <th className={TH}>{t("columns.linked")}</th>
-                <th className={TH}>{t("columns.kit")}</th>
-                <th className={TH}>{t("columns.lastSeen")}</th>
-                <th className={TH}>{t("columns.screen")}</th>
-                <th className={TH}>{t("columns.speaker")}</th>
-                <th className={TH}>{t("columns.mic")}</th>
-                <th className={TH}>{t("columns.updater")}</th>
+                {head("severity", t("columns.status"))}
+                {head("store", t("columns.store"))}
+                {head("name", t("columns.station"))}
+                {head("linked_sort", t("columns.linked"))}
+                {head("kit_sort", t("columns.kit"))}
+                {head("last_seen_sort", t("columns.lastSeen"))}
+                {head("screen_sort", t("columns.screen"))}
+                {head("speaker_sort", t("columns.speaker"))}
+                {head("mic_sort", t("columns.mic"))}
+                {head("updater_sort", t("columns.updater"))}
               </tr>
             </thead>
             <tbody className="divide-y">
