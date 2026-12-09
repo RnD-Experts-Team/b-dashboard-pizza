@@ -14,7 +14,11 @@
  *    kick: the real station waits 15 s and takes its room back.
  *  - An unknown link or a link registered to another device shows a full-screen
  *    message and is re-checked every 60 s (HQ can fix both without a visit).
- *  - Once a day, at a quiet moment, the page reloads itself to pick up new deploys.
+ *  - It asks `/api/build` every 10 minutes; on a new deploy it reloads at the first
+ *    moment no manager is connected, or 60 minutes later whatever happens (and still
+ *    once a day, at a quiet moment, as a safety net).
+ *  - It tells the station kit's watchdog how many managers are connected (kit-link.ts),
+ *    so the kit's updater applies a new kit only while the station is idle.
  *  - The LiveKit token lives in memory only.
  *
  * Standard stations also act as a witness (station-witness-probe.tsx).
@@ -30,6 +34,14 @@ import { ScreenTile } from "../screen-tile";
 import { MicTestPanel } from "../drive-thru/mic/mic-test-panel";
 import { quietly } from "./speaker-check";
 import { readMonitor, startMonitorWatch } from "./monitor";
+import { useKitPageReport } from "./kit-link";
+import {
+  BUILD_POLL_MS,
+  BUILD_URL,
+  buildReloadDue,
+  observeBuild,
+  type BuildReloadState,
+} from "@/lib/station-witness/build-reload";
 import type { StationMedia } from "@/types/screen-project-media.types";
 
 /* ── Constants ─────────────────────────────────────────────────────────── */
@@ -143,7 +155,10 @@ interface Control {
   offlineSince: number;
   lastSessionMs: number;
   remoteParticipants: number;
+  /** Managers (`supervisor:` with a user id) among them. */
+  managers: number;
   reloading: boolean;
+  build: BuildReloadState;
 }
 
 /* ── Device secret + join request ──────────────────────────────────────── */
@@ -322,6 +337,18 @@ async function reloadIfReachable(): Promise<boolean> {
   }
 }
 
+/** The server's current build id; null when it can't be read (offline, old server). */
+async function fetchBuildId(): Promise<string | null> {
+  try {
+    const res = await fetch(BUILD_URL, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { build?: unknown };
+    return typeof data.build === "string" ? data.build : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The self-healing join loop. Returns the current session (null while there is
  * none), what to show instead, and the callbacks the tile needs.
@@ -343,8 +370,11 @@ function useStationSession(linkKey: string) {
     offlineSince: 0,
     lastSessionMs: 0,
     remoteParticipants: 0,
+    managers: 0,
     reloading: false,
+    build: { running: null, latest: null, newSince: 0 },
   });
+  const [managers, setManagers] = useState(0);
   const secret = useRef<DeviceSecret | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -475,8 +505,10 @@ function useStationSession(linkKey: string) {
     if (c.offlineSince === 0) c.offlineSince = Date.now();
   }, []);
 
-  const onRemoteParticipants = useCallback((count: number) => {
+  const onRemoteParticipants = useCallback((count: number, managerCount: number) => {
     control.current.remoteParticipants = count;
+    control.current.managers = managerCount;
+    setManagers(managerCount);
   }, []);
 
   // Watchdog: a tile that stays disconnected with nothing planned is re-joined.
@@ -505,6 +537,31 @@ function useStationSession(linkKey: string) {
     const timer = setInterval(() => void check(), RELOAD_CHECK_MS);
     return () => clearInterval(timer);
   }, []);
+
+  // A new deploy: reload when no manager is connected, or 60 minutes after it was first seen.
+  useEffect(() => {
+    const poll = async () => {
+      const c = control.current;
+      c.build = observeBuild(c.build, await fetchBuildId(), Date.now());
+    };
+    const check = async () => {
+      const c = control.current;
+      if (c.reloading || !buildReloadDue(c.build, c.managers, Date.now())) return;
+      c.reloading = true;
+      c.reloading = await reloadIfReachable();
+    };
+    void poll();
+    const pollTimer = setInterval(() => void poll(), BUILD_POLL_MS);
+    const checkTimer = setInterval(() => void check(), RELOAD_CHECK_MS);
+    return () => {
+      clearInterval(pollTimer);
+      clearInterval(checkTimer);
+    };
+  }, []);
+
+  // No session: nobody can be connected to this station.
+  const reportedManagers = session ? managers : 0;
+  useKitPageReport(reportedManagers);
 
   return { session, epoch, phase, storageBlocked, onDisconnected, onConnectError, onConnection, onRemoteParticipants };
 }

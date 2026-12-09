@@ -57,7 +57,8 @@ export type UsageSurface = "page" | "pip";
  * What a station reported while a manager was connected to it (surface `station`), saved
  * under that manager: connected to them, page shown / hidden, speaker heard / silent.
  */
-export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic";
+/** st_talk (state `speaking`) / st_video (state `receiving`): what reached the station from the manager (contract §5). */
+export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic" | "st_talk" | "st_video";
 
 /** What the browser sends. `room` is the station's LiveKit room (null for talk_all). */
 export interface UsageSegmentReport {
@@ -313,10 +314,48 @@ export interface MyUsage {
   now: number;
   /** From this moment (ms) only station-confirmed time counts; null: never. Missing from an older ScreensPizza. */
   verify_from?: number | null;
+  /** From this moment (ms) the fact-based rules count (shared contract §7); null: never. Missing from an older ScreensPizza. */
+  facts_from?: number | null;
+  /**
+   * Optional (not sent yet): station_id → [start, end) ms of the days that station reported facts,
+   * from any manager's rows (ScreenUsageReport::reportingDays). Without it the browser reads them
+   * from this person's own st_talk / st_video rows.
+   */
+  reporting_days?: Record<string, [number, number][]>;
   /** The report's shift rules: a new shift after this long without being connected, none longer than max. */
   shift_gap_seconds?: number;
   shift_max_seconds?: number;
   /** station_id → LiveKit room name, for the stations in `segments`. */
   rooms?: Record<string, string>;
   segments: MyUsageSegment[];
+}
+
+/* ── Station kits (GET /kiosk/stations, HQ only) — shared contract §4 ── */
+
+export type KioskUpdaterState = "ok" | "applying" | "rolled_back" | "verify_failed" | "error";
+
+/** One station and the state of the station kit on its PC. */
+export interface KioskStationRow {
+  /** Store number. */
+  store: string;
+  station_id: number;
+  name: string;
+  type: "standard" | "drive_through" | (string & {});
+  /** The secret link was opened by a device. */
+  linked: boolean;
+  /** The kit version from the last heartbeat; null: never reported (an older kit, or none). */
+  kit: string | null;
+  kit_current: boolean;
+  last_seen: string | null;
+  /** Seen less than 3 minutes ago. */
+  online: boolean;
+  /** The kit's last `/facts` (KitFacts in lib/station-witness/kit-facts.ts), as sent. */
+  facts: unknown;
+  updater: { state: KioskUpdaterState | (string & {}); note?: string | null } | null;
+}
+
+export interface KioskStations {
+  stations: KioskStationRow[];
+  /** The newest released kit version. */
+  current_version: string | null;
 }

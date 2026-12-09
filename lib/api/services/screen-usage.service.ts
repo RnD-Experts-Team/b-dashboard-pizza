@@ -1,6 +1,8 @@
 import axios from "axios";
 import type {
   BootsOnTheGround,
+  KioskStationRow,
+  KioskStations,
   MyUsage,
   UsageReport,
   UsageReportParams,
@@ -24,6 +26,17 @@ function buildHeaders() {
   const token = getToken();
   if (!token) throw new Error("Not logged in.");
   return { Authorization: `Bearer ${token}`, Accept: "application/json" };
+}
+
+/** The answer of GET /kiosk/stations: `{ stations, current_version }` (a bare list is accepted too). */
+function kioskStationsOf(data: unknown): KioskStations {
+  if (Array.isArray(data)) return { stations: data as KioskStationRow[], current_version: null };
+  const body = (data ?? {}) as { stations?: unknown; data?: unknown; current_version?: unknown };
+  const list = [body.stations, body.data].find(Array.isArray) ?? [];
+  return {
+    stations: list as KioskStationRow[],
+    current_version: typeof body.current_version === "string" ? body.current_version : null,
+  };
 }
 
 /** Statuses retrying can't fix — the recorder drops those segments instead of resending them forever. */
@@ -102,6 +115,21 @@ export const screenUsageService = {
       signal,
     });
     return data;
+  },
+
+  /**
+   * The station kit of every station of these stores (HQ only: 403 for anyone else).
+   * Proxied through GET /api/screen-project/kiosk/stations
+   */
+  async getKioskStations(stores: string[], signal?: AbortSignal): Promise<KioskStations> {
+    const query = new URLSearchParams();
+    stores.forEach((s) => query.append("stores[]", s));
+    const { data } = await axios.get<unknown>(`/api/screen-project/kiosk/stations?${query}`, {
+      headers: buildHeaders(),
+      timeout: 30_000,
+      signal,
+    });
+    return kioskStationsOf(data);
   },
 
   /**

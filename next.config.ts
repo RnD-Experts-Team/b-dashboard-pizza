@@ -103,6 +103,42 @@ const notificationsOrigin =
 // Allowed in script-src / connect-src / frame-src below. Remove with the <Script>.
 const CHAT_WIDGET_ORIGIN = "https://chat.rdexperts.tech";
 
+// The station kit's watchdog on the station PC (ScreensPizza/kiosk, docs/SCREEN-PROJECT.md §17):
+// the station page reads http://127.0.0.1:47613/facts and posts /page. Station page only.
+// Must match KIT_ORIGIN in lib/station-witness/kit-facts.ts.
+const STATION_KIT_ORIGIN = "http://127.0.0.1:47613";
+
+/**
+ * The Content-Security-Policy. The station page (`/{locale}/station/{key}`) also may reach the
+ * station kit on the PC's loopback; it leaves out upgrade-insecure-requests so that one
+ * http:// loopback address is never rewritten to https:// (it loads nothing else over http).
+ */
+function contentSecurityPolicy(stationPage: boolean): string {
+  return [
+    "default-src 'self'",
+    // 'wasm-unsafe-eval' lets the drive-thru mic's RNNoise worklet compile its
+    // WebAssembly (not JS eval). Dev's 'unsafe-eval' would hide a missing one.
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${CHAT_WIDGET_ORIGIN}${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    // Station media plays from blob: object URLs (cached bytes) served
+    // via our same-origin proxy. Without this, <video> falls back to
+    // default-src 'self' and blob: playback is blocked.
+    // Announcement videos play straight from the Notifications host.
+    // https: lets a station play a video link a manager shares (Screen Project).
+    `media-src 'self' blob: https: ${notificationsOrigin}`,
+    "font-src 'self' data:",
+    `connect-src 'self' ${CHAT_WIDGET_ORIGIN}${apiDomain ? ` ${apiDomain}` : ""} ${livekitDomain} ${livekitWss}${reverbWss ? ` ${reverbWss}` : ""}${reverbAuthDomain ? ` ${reverbAuthDomain}` : ""}${isDev ? " ws://localhost:3000 wss://localhost:3000" : ""}${stationPage ? ` ${STATION_KIT_ORIGIN}` : ""}`,
+    // youtube.com: YouTube links a manager shares to a station (Screen Project).
+    `frame-src 'self' ${luminaBase} ${CHAT_WIDGET_ORIGIN} https://www.youtube.com`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+    ...(!isDev && !stationPage ? ["upgrade-insecure-requests"] : []),
+  ].join("; ");
+}
+
 const nextConfig: NextConfig = {
   // Security headers
   async headers() {
@@ -142,29 +178,18 @@ const nextConfig: NextConfig = {
             : []),
           {
             key: "Content-Security-Policy",
-            value: [
-              "default-src 'self'",
-              // 'wasm-unsafe-eval' lets the drive-thru mic's RNNoise worklet compile its
-              // WebAssembly (not JS eval). Dev's 'unsafe-eval' would hide a missing one.
-              `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${CHAT_WIDGET_ORIGIN}${isDev ? " 'unsafe-eval'" : ""}`,
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https:",
-              // Station media plays from blob: object URLs (cached bytes) served
-              // via our same-origin proxy. Without this, <video> falls back to
-              // default-src 'self' and blob: playback is blocked.
-              // Announcement videos play straight from the Notifications host.
-              // https: lets a station play a video link a manager shares (Screen Project).
-              `media-src 'self' blob: https: ${notificationsOrigin}`,
-              "font-src 'self' data:",
-              `connect-src 'self' ${CHAT_WIDGET_ORIGIN}${apiDomain ? ` ${apiDomain}` : ""} ${livekitDomain} ${livekitWss}${reverbWss ? ` ${reverbWss}` : ""}${reverbAuthDomain ? ` ${reverbAuthDomain}` : ""}${isDev ? " ws://localhost:3000 wss://localhost:3000" : ""}`,
-              // youtube.com: YouTube links a manager shares to a station (Screen Project).
-              `frame-src 'self' ${luminaBase} ${CHAT_WIDGET_ORIGIN} https://www.youtube.com`,
-              "object-src 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-              "frame-ancestors 'self'",
-              ...(!isDev ? ["upgrade-insecure-requests"] : []),
-            ].join("; "),
+            value: contentSecurityPolicy(false),
+          },
+        ],
+      },
+      {
+        // The station page: same policy plus the station kit on loopback. Declared last, so
+        // its Content-Security-Policy replaces the one above for these paths.
+        source: "/:locale/station/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy(true),
           },
         ],
       },
