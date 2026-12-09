@@ -11,7 +11,8 @@
  *                       missing, it tries every 15 s to bring the track back on
  *                       any device that is left.
  *  - `useDeadMic`       the published microphone reads no signal at all for 20 s
- *                       (same rule and thresholds as the manager probe).
+ *                       (same rule and thresholds as the manager probe). `?debug=1`
+ *                       only: "dead" is now decided from the kit's facts (decisions.ts).
  *
  * The recovery loop is the only place the witness touches the station's tracks,
  * and only when one is already gone. Every failure is swallowed.
@@ -46,9 +47,11 @@ export interface DeviceCensus {
   speakers: number | null;
   /** The default output's name (null: none, or the browser hides it). */
   speakerLabel: string | null;
+  /** Every output's id and name, to name the output the page chose. */
+  outputs: { deviceId: string; label: string }[];
 }
 
-const UNKNOWN_CENSUS: DeviceCensus = { cameras: null, mics: null, speakers: null, speakerLabel: null };
+const UNKNOWN_CENSUS: DeviceCensus = { cameras: null, mics: null, speakers: null, speakerLabel: null, outputs: [] };
 
 type HealthSource = Track.Source.Camera | Track.Source.Microphone;
 
@@ -62,6 +65,7 @@ async function takeCensus(): Promise<DeviceCensus> {
       mics: devices.filter((d) => d.kind === "audioinput").length,
       speakers: outputs.length,
       speakerLabel: speaker?.label || null,
+      outputs: outputs.map((d) => ({ deviceId: d.deviceId, label: d.label })),
     };
   } catch {
     return UNKNOWN_CENSUS;
@@ -69,7 +73,13 @@ async function takeCensus(): Promise<DeviceCensus> {
 }
 
 function sameCensus(a: DeviceCensus, b: DeviceCensus): boolean {
-  return a.cameras === b.cameras && a.mics === b.mics && a.speakers === b.speakers && a.speakerLabel === b.speakerLabel;
+  return (
+    a.cameras === b.cameras &&
+    a.mics === b.mics &&
+    a.speakers === b.speakers &&
+    a.speakerLabel === b.speakerLabel &&
+    JSON.stringify(a.outputs) === JSON.stringify(b.outputs)
+  );
 }
 
 /** The devices the browser lists, refreshed on `devicechange` and every 10 s. */

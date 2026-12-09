@@ -3,6 +3,11 @@
  * itself to everyone in its room, every 5 s and on change (reliable).
  * Receivers check `type`, not the topic (the convention in screen-tile.tsx:
  * the topic can arrive undefined with some LiveKit server versions).
+ *
+ * It carries the same fact-based decisions as the witness journal
+ * (lib/station-witness/decisions.ts). A badge is only ever shown for a proven fault:
+ * an unknown display is sent as "shown" (older manager pages accept only shown | hidden),
+ * an unknown speaker as "unknown", a fine mic as "ok".
  */
 
 export const STATION_WITNESS_TYPE = "station-witness";
@@ -14,8 +19,17 @@ export const STATION_WITNESS_REPEAT_MS = 5_000;
 export const STATION_WITNESS_STALE_MS = 20_000;
 
 export type WitnessDisplay = "shown" | "hidden";
-export type WitnessDisplayReason = "tab_hidden" | "unfocused" | "windowed" | "no_monitor";
+export type WitnessDisplayReason = "tab_hidden" | "unfocused" | "windowed" | "no_monitor" | "display_off";
 export type WitnessAudio = "heard" | "silent" | "unknown";
+/** Why the speaker is silent (AudioReason in decisions.ts). */
+export type WitnessAudioReason =
+  | "page_muted"
+  | "page_low"
+  | "no_speaker"
+  | "speaker_muted"
+  | "speaker_low"
+  | "too_quiet"
+  | "no_output";
 export type WitnessCamera = "ok" | "covered" | "missing" | "unknown";
 export type WitnessMic = "ok" | "missing" | "dead";
 
@@ -25,6 +39,8 @@ export interface StationWitnessMsg {
   display: WitnessDisplay;
   displayReason: WitnessDisplayReason | null;
   audio: WitnessAudio;
+  /** Set with audio "silent" (absent from an older station page). */
+  audioReason?: WitnessAudioReason | null;
   camera: WitnessCamera;
   mic: WitnessMic;
   /** The default audio output's name (null: none, or unknown). */
@@ -37,7 +53,8 @@ const DISPLAYS: readonly string[] = ["shown", "hidden"];
 const AUDIOS: readonly string[] = ["heard", "silent", "unknown"];
 const CAMERAS: readonly string[] = ["ok", "covered", "missing", "unknown"];
 const MICS: readonly string[] = ["ok", "missing", "dead"];
-const REASONS: readonly string[] = ["tab_hidden", "unfocused", "windowed", "no_monitor"];
+const REASONS: readonly string[] = ["tab_hidden", "unfocused", "windowed", "no_monitor", "display_off"];
+const AUDIO_REASONS: readonly string[] = ["page_muted", "page_low", "no_speaker", "speaker_muted", "speaker_low", "too_quiet", "no_output"];
 
 /** Reads a data-channel payload; null when it is not a well-formed witness message. */
 export function parseStationWitnessMsg(payload: Uint8Array): StationWitnessMsg | null {
@@ -55,6 +72,10 @@ export function parseStationWitnessMsg(payload: Uint8Array): StationWitnessMsg |
           : null,
       // A value this version doesn't know is "unknown", never a false accusation.
       audio: typeof msg.audio === "string" && AUDIOS.includes(msg.audio) ? (msg.audio as WitnessAudio) : "unknown",
+      audioReason:
+        typeof msg.audioReason === "string" && AUDIO_REASONS.includes(msg.audioReason)
+          ? (msg.audioReason as WitnessAudioReason)
+          : null,
       camera: typeof msg.camera === "string" && CAMERAS.includes(msg.camera) ? (msg.camera as WitnessCamera) : "unknown",
       mic: typeof msg.mic === "string" && MICS.includes(msg.mic) ? (msg.mic as WitnessMic) : "ok",
       speaker: typeof msg.speaker === "string" ? msg.speaker : null,
