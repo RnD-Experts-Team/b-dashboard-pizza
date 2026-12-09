@@ -3,9 +3,12 @@
 /**
  * Per manager, what actually ARRIVES at the station (shared contract §5):
  *  - talk   the manager's microphone audio is received at speaking level: the station's
- *           RTCRtpReceiver for that track, `getSynchronizationSources()[0].audioLevel`, every
- *           100 ms (bursts and joining in lib/station-witness/decisions.ts). Screen-share
- *           audio is a different track and never counts.
+ *           RTCRtpReceiver for that track, inbound-rtp audio stats every 100 ms, level =
+ *           sqrt(Δ totalAudioEnergy / Δ totalSamplesDuration), fresh while
+ *           totalSamplesReceived grows (LiveKit does not forward the ssrc-audio-level
+ *           extension, so getSynchronizationSources() has no audioLevel at the station).
+ *           Bursts and joining in lib/station-witness/decisions.ts. Screen-share audio is a
+ *           different track and never counts.
  *  - video  the manager's camera frames are arriving and being decoded: inbound-rtp
  *           `framesDecoded` grew in the last 2 s, sampled every second.
  * Both are journaled through the witness recorder with state = the manager's user id.
@@ -17,9 +20,11 @@ import { useEffect, useRef, useState } from "react";
 import { Track, type RemoteParticipant, type Room } from "livekit-client";
 import { witnessRecorder, type WitnessKind } from "@/lib/station-witness/recorder";
 import {
-  TALK_MIN_LEVEL,
+  audioLevelBetween,
   createTalkTracker,
   createVideoTracker,
+  isSpeaking,
+  type AudioCounters,
   type SegmentEvent,
   type TalkTracker,
   type VideoTracker,
@@ -53,8 +58,10 @@ interface Lane<T> {
 interface ManagerLanes {
   talk: Lane<TalkTracker>;
   video: Lane<VideoTracker>;
-  /** The receiver's last synchronization-source timestamp: an unchanged one is no new audio. */
-  lastAudioAt: number | null;
+  /** The receiver's last inbound-rtp audio counters (null: none yet, or the track changed). */
+  lastAudio: AudioCounters | null;
+  /** The receiver they belong to: a new track starts its counters over. */
+  lastReceiver: RTCRtpReceiver | null;
   level: number | null;
   frames: number | null;
 }
@@ -100,11 +107,28 @@ function receiverOf(participant: RemoteParticipant, source: Track.Source): RTCRt
   return pub.track.receiver ?? null;
 }
 
-/** The current audioLevel, and whether it comes from audio that arrived since the last sample. */
-function audioLevelOf(receiver: RTCRtpReceiver, lastAt: number | null): { level: number; fresh: boolean; at: number } | null {
-  const [source] = receiver.getSynchronizationSources();
-  if (!source) return null;
-  return { level: source.audioLevel ?? 0, fresh: source.timestamp !== lastAt, at: source.timestamp };
+/** The receiver's cumulative inbound-rtp audio counters; null when the stats don't carry them. */
+async function audioCountersOf(receiver: RTCRtpReceiver): Promise<AudioCounters | null> {
+  const stats = await receiver.getStats();
+  let counters: AudioCounters | null = null;
+  stats.forEach(
+    (report: { type?: string; kind?: string; totalAudioEnergy?: number; totalSamplesDuration?: number; totalSamplesReceived?: number }) => {
+      if (
+        report.type === "inbound-rtp" &&
+        report.kind === "audio" &&
+        typeof report.totalAudioEnergy === "number" &&
+        typeof report.totalSamplesDuration === "number" &&
+        typeof report.totalSamplesReceived === "number"
+      ) {
+        counters = {
+          totalAudioEnergy: report.totalAudioEnergy,
+          totalSamplesDuration: report.totalSamplesDuration,
+          totalSamplesReceived: report.totalSamplesReceived,
+        };
+      }
+    },
+  );
+  return counters;
 }
 
 async function framesDecodedOf(receiver: RTCRtpReceiver): Promise<number | null> {
@@ -127,6 +151,7 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
     const lanes = new Map<`${number}`, ManagerLanes>();
     let disposed = false;
     let videoBusy = false;
+    let talkBusy = false;
 
     const lanesOf = (userId: `${number}`): ManagerLanes => {
       const existing = lanes.get(userId);
@@ -134,7 +159,8 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
       const fresh: ManagerLanes = {
         talk: { tracker: createTalkTracker(), segmentId: null },
         video: { tracker: createVideoTracker(), segmentId: null },
-        lastAudioAt: null,
+        lastAudio: null,
+        lastReceiver: null,
         level: null,
         frames: null,
       };
@@ -157,20 +183,30 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
       }));
     };
 
-    const talkTick = () => {
+    const talkTick = async () => {
+      if (talkBusy) return;
+      talkBusy = true;
       try {
-        const now = Date.now();
         const present = managersOf(room);
+        const readings = await Promise.all(
+          present.map(async ({ userId, participant }) => {
+            const receiver = receiverOf(participant, Track.Source.Microphone);
+            const counters = receiver ? await audioCountersOf(receiver).catch(() => null) : null;
+            return { userId, receiver, counters };
+          }),
+        );
+        if (disposed) return;
+        const now = Date.now();
         let playing = false;
-        present.forEach(({ userId, participant }) => {
+        readings.forEach(({ userId, receiver, counters }) => {
           const m = lanesOf(userId);
-          const receiver = receiverOf(participant, Track.Source.Microphone);
-          const reading = receiver ? audioLevelOf(receiver, m.lastAudioAt) : null;
           playing ||= receiver !== null;
-          m.lastAudioAt = reading?.at ?? null;
-          m.level = reading?.level ?? null;
-          const speaking = reading !== null && reading.fresh && reading.level >= TALK_MIN_LEVEL;
-          m.talk.segmentId = journal("talk", userId, m.talk.segmentId, m.talk.tracker.sample(now, speaking));
+          const prev = receiver !== null && receiver === m.lastReceiver ? m.lastAudio : null;
+          const reading = audioLevelBetween(prev, counters);
+          m.lastAudio = counters;
+          m.lastReceiver = receiver;
+          m.level = reading.level;
+          m.talk.segmentId = journal("talk", userId, m.talk.segmentId, m.talk.tracker.sample(now, isSpeaking(reading)));
         });
         // A manager who left: whatever was open ends where it was last proven.
         const here = new Set(present.map((p) => p.userId));
@@ -185,6 +221,8 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
         publish();
       } catch {
         /* never break the call */
+      } finally {
+        talkBusy = false;
       }
     };
 
@@ -214,7 +252,7 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
       }
     };
 
-    const talkTimer = setInterval(talkTick, TALK_SAMPLE_MS);
+    const talkTimer = setInterval(() => void talkTick(), TALK_SAMPLE_MS);
     const videoTimer = setInterval(() => void videoTick(), VIDEO_SAMPLE_MS);
 
     return () => {

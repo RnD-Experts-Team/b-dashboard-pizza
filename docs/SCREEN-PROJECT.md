@@ -1191,7 +1191,7 @@ so a PC with an older kit never shows a permission prompt nobody could click.
 | Decision | With kit facts | Without kit facts |
 |---|---|---|
 | display | `hidden` unless in front AND full screen AND at least one monitor AND the display not off (`displayOn` unknown counts as on); reason `unfocused` / `windowed` / `no_monitor` / `display_off` | `hidden` (`tab_hidden`) only while `document.visibilityState === "hidden"`, else no row |
-| audio (only while a manager's mic plays) | `silent` when the page has Sound off, the page level < 30 %, the output endpoint (the default one, or the one named like the page's chosen output) is missing or muted, its level < 30, page level × endpoint level < 30 %, or its meter stayed at 0 for 10 s while a talk burst was arriving; else `heard` | `silent` on the page's own Sound off / level < 30 %, else no row |
+| audio (only while a manager's mic plays) | `silent` when the page has Sound off, the page level < 30 %, the output endpoint (the default one, or the one named like the page's chosen output) is missing or muted, its level < 30, page level × endpoint level < 30 %, or its meter read 0 for 10 s of talking (added up across bursts, reset only by the meter above 0 while talking; the row is back-dated to the first such moment); else `heard` | `silent` on the page's own Sound off / level < 30 %, else no row |
 | mic | `missing` (kit `present: false`, or the browser can't open it), `dead` (kit `zeroFor` ≥ 120 s, back-dated) | only `missing` |
 | camera | unchanged | unchanged |
 
@@ -1208,9 +1208,11 @@ station fault".
 
 **Talk and video per manager** (`station/manager-media.ts`). For every `supervisor:` participant with
 a `user_id`: every 100 ms the station's `RTCRtpReceiver` of that manager's **microphone** track
-(screen-share audio is another track and never counts) gives
-`getSynchronizationSources()[0].audioLevel`; speaking = level ≥ 0.02 on audio that arrived since the
-last sample (an unchanged timestamp is no audio). A burst counts from 300 ms (the segment opens
+(screen-share audio is another track and never counts) gives its inbound-rtp audio stats; level =
+√(Δ`totalAudioEnergy` / Δ`totalSamplesDuration`) over the sample, fresh while `totalSamplesReceived`
+grows; speaking = a fresh level ≥ 0.02 (an unknown level is never speaking and never 0). LiveKit does
+not forward the ssrc-audio-level extension to subscribers, so `getSynchronizationSources()` has no
+`audioLevel` at the station (found on a real LiveKit 1.13 call). A burst counts from 300 ms (the segment opens
 back-dated to its start), bursts less than 1.5 s apart are joined, and the segment closes at the last
 speaking sample. Every second the receiver of the manager's **camera** track gives inbound-rtp
 `framesDecoded`; `video` is open while it grew within the last 2 s (opens at the sample that showed

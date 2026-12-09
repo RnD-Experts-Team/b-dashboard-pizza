@@ -103,8 +103,38 @@ export interface AudioInputs {
   facts: KitFacts | null;
   /** The label of the output the page chose; null = the default output. */
   sinkLabel: string | null;
-  /** How long the endpoint peak has been exactly 0 while a talk burst was being received (0: it is not). */
+  /**
+   * Talking time (added up across bursts) during which the endpoint peak read exactly 0, since the
+   * last time it read above 0 while talking (zeroPeakStep()).
+   */
   zeroPeakWhileTalkMs: number;
+}
+
+/** The "nothing comes out" tally: talking time with the endpoint meter at exactly 0. */
+export interface ZeroPeakTally {
+  /** The first moment of the tally (the silent row is back-dated to it); null: nothing counted. */
+  firstAt: number | null;
+  /** Talking time with the meter at 0, added up across bursts. */
+  ms: number;
+  /** The previous reading was talking with the meter at 0, at this time (null: it was not). */
+  lastAt: number | null;
+}
+
+export const NO_ZERO_PEAK: ZeroPeakTally = { firstAt: null, ms: 0, lastAt: null };
+/** Readings further apart than this (a throttled page) add only this much. */
+const ZERO_PEAK_MAX_STEP_MS = 2_000;
+
+/**
+ * One reading (about every second): while a talk burst is arriving and the endpoint meter reads
+ * exactly 0, the time since the previous such reading is added; a pause in the talk (gaps of
+ * any length) adds nothing and resets nothing. Only the meter above 0 while talking resets it.
+ * `peak` null = no endpoint / no kit facts: unknown, nothing changes.
+ */
+export function zeroPeakStep(tally: ZeroPeakTally, at: number, talking: boolean, peak: number | null): ZeroPeakTally {
+  if (!talking || peak === null) return tally.lastAt === null ? tally : { ...tally, lastAt: null };
+  if (peak > 0) return NO_ZERO_PEAK;
+  const step = tally.lastAt === null ? 0 : Math.min(Math.max(0, at - tally.lastAt), ZERO_PEAK_MAX_STEP_MS);
+  return { firstAt: tally.firstAt ?? at, ms: tally.ms + step, lastAt: at };
 }
 
 /**
@@ -144,6 +174,40 @@ export function decideMic(facts: KitFacts | null, browserMissingSince: number | 
   if (!facts.mic.present) return { value: "missing", since: now };
   if (facts.mic.zeroFor >= DEAD_MIC_ZERO_SECONDS) return { value: "dead", since: now - facts.mic.zeroFor * MS_PER_SECOND };
   return null;
+}
+
+/* ── Received audio level ──────────────────────────────────────────────── */
+
+/**
+ * The cumulative inbound-rtp audio counters of one receiver. Through the LiveKit SFU the
+ * station gets no ssrc-audio-level header extension, so getSynchronizationSources() has no
+ * audioLevel there; the decoded audio's own energy is what is measured (contract §5).
+ */
+export interface AudioCounters {
+  totalAudioEnergy: number;
+  totalSamplesDuration: number;
+  totalSamplesReceived: number;
+}
+
+export interface AudioLevelReading {
+  /** RMS level 0..1 over the interval; null = unknown (no new audio duration to measure). */
+  level: number | null;
+  /** New samples arrived since the previous reading. */
+  fresh: boolean;
+}
+
+/** level = sqrt(Δ totalAudioEnergy / Δ totalSamplesDuration); fresh = totalSamplesReceived grew. */
+export function audioLevelBetween(prev: AudioCounters | null, cur: AudioCounters | null): AudioLevelReading {
+  if (!prev || !cur) return { level: null, fresh: false };
+  const duration = cur.totalSamplesDuration - prev.totalSamplesDuration;
+  const energy = cur.totalAudioEnergy - prev.totalAudioEnergy;
+  const level = duration > 0 && energy >= 0 ? Math.min(1, Math.sqrt(energy / duration)) : null;
+  return { level, fresh: cur.totalSamplesReceived > prev.totalSamplesReceived };
+}
+
+/** Speaking = fresh audio at TALK_MIN_LEVEL or above; an unknown level is never speaking (and never 0). */
+export function isSpeaking(reading: AudioLevelReading): boolean {
+  return reading.fresh && reading.level !== null && reading.level >= TALK_MIN_LEVEL;
 }
 
 /* ── Talk bursts ───────────────────────────────────────────────────────── */

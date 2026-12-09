@@ -41,10 +41,13 @@ import { witnessRecorder, type WitnessKind, type WitnessState } from "@/lib/stat
 import type { KitFacts } from "@/lib/station-witness/kit-facts";
 import {
   MIN_AUDIBLE_LEVEL,
+  NO_ZERO_PEAK,
   decideAudio,
   decideDisplay,
   decideMic,
   outputEndpoint,
+  zeroPeakStep,
+  type ZeroPeakTally,
   type AudioReason,
   type DisplayReason,
 } from "@/lib/station-witness/decisions";
@@ -484,7 +487,7 @@ function debugLines(d: StationWitnessDebug): string[] {
     ...kitLines(d),
     `→ display: ${dec.display ? `${dec.display.state}${dec.display.reason ? ` (${dec.display.reason})` : ""}` : "unknown (no row)"}`,
     `sound: ${d.sound.muted ? "OFF" : "on"} · level ${Math.round(d.sound.level * PERCENT)}% · output "${d.sound.output ?? "default"}" → endpoint ${d.sound.endpoint ? `"${d.sound.endpoint}"` : "–"} · needs ${Math.round(MIN_AUDIBLE_LEVEL * PERCENT)}%`,
-    `→ audio: ${dec.audio ? `${dec.audio.state}${dec.audio.reason ? ` (${dec.audio.reason})` : ""}` : "unknown (no row)"} · playing ${d.managers.playing ? "yes" : "no"} · talking ${d.managers.talking ? "yes" : "no"} · speaker meter at 0 for ${fmt(d.sound.zeroPeakMs / MS_PER_SECOND)} s`,
+    `→ audio: ${dec.audio ? `${dec.audio.state}${dec.audio.reason ? ` (${dec.audio.reason})` : ""}` : "unknown (no row)"} · playing ${d.managers.playing ? "yes" : "no"} · talking ${d.managers.talking ? "yes" : "no"} · speaker meter at 0 for ${fmt(d.sound.zeroPeakMs / MS_PER_SECOND)} s of talking`,
     `→ mic: ${dec.mic} · camera ${dec.camera} · luma ${fmt(d.camera.mean)} · spread ${fmt(d.camera.stddev)}${d.camera.pending ? ` · pending ${d.camera.pending}` : ""}`,
     `managers: ${managers}`,
     `debug only, decides nothing: acoustic check ${acoustic?.verdict ?? "–"} (alike ${fmt(acoustic?.lastWindow?.correlation ?? null)}, capture ${acoustic?.capture ?? "none"}) · browser mic RMS dead ${d.browserMicDead ? "YES" : "no"}`,
@@ -609,15 +612,15 @@ export function StationWitnessProbe({
 
   // Every decision, re-made on every kit reading (each second) and on every change of the page's own facts.
   const [decided, setDecided] = useState<Decided>(NOTHING_DECIDED);
-  const zeroPeakSince = useRef<number | null>(null);
+  const zeroPeak = useRef<ZeroPeakTally>(NO_ZERO_PEAK);
   useEffect(() => {
     const now = Date.now();
     const facts = kit.facts;
     const endpoint = facts ? outputEndpoint(facts.speakers, sinkLabel) : null;
-    // The endpoint meter at exactly 0 while a manager's speech is arriving.
-    const zero = media.talking && endpoint !== null && endpoint.peak === 0;
-    zeroPeakSince.current = zero ? (zeroPeakSince.current ?? now) : null;
-    const zeroPeakMs = zeroPeakSince.current === null ? 0 : now - zeroPeakSince.current;
+    // Talking time with the endpoint meter at exactly 0, added up across bursts (zeroPeakStep()).
+    zeroPeak.current = zeroPeakStep(zeroPeak.current, now, media.talking, endpoint?.peak ?? null);
+    const zeroPeakMs = zeroPeak.current.ms;
+    const zeroPeakSince = zeroPeak.current.firstAt;
 
     const display = decideDisplay(facts, visibility);
     const audio = decideAudio({ playing: media.playing, pageMuted, pageLevel, facts, sinkLabel, zeroPeakWhileTalkMs: zeroPeakMs });
@@ -625,13 +628,15 @@ export function StationWitnessProbe({
     setDecided((prev) => ({
       display: keepOrStart<DisplayState>(prev.display, display, now),
       // "Nothing came out" is proven from the moment the meter stopped while speech arrived.
-      audio: keepOrStart<AudioState>(prev.audio, audio, audio?.reason === "no_output" && zeroPeakSince.current !== null ? zeroPeakSince.current : now),
+      audio: keepOrStart<AudioState>(prev.audio, audio, audio?.reason === "no_output" && zeroPeakSince !== null ? zeroPeakSince : now),
       mic: keepOrStart<Timed<"missing" | "dead">>(prev.mic, mic && { value: mic.value }, mic?.since ?? now),
       zeroPeakMs,
     }));
   }, [kit, visibility, media.playing, media.talking, pageMuted, pageLevel, sinkLabel, micMissingSince]);
   useEffect(() => {
-    if (!connected) setDecided(NOTHING_DECIDED);
+    if (connected) return;
+    zeroPeak.current = NO_ZERO_PEAK;
+    setDecided(NOTHING_DECIDED);
   }, [connected]);
 
   const displayId = useWitnessSegment(connected && decided.display !== null, "display", decided.display);

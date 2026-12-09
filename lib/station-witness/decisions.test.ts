@@ -7,12 +7,16 @@ import assert from "node:assert/strict";
 import { parseKitFacts, isFresh, type KitFacts } from "./kit-facts";
 import {
   MIN_AUDIBLE_LEVEL,
+  NO_ZERO_PEAK,
+  audioLevelBetween,
   createTalkTracker,
   createVideoTracker,
   decideAudio,
   decideDisplay,
   decideMic,
+  isSpeaking,
   outputEndpoint,
+  zeroPeakStep,
   type AudioInputs,
   type SegmentEvent,
 } from "./decisions";
@@ -245,5 +249,76 @@ describe("video arriving", () => {
     tracker.sample(2_000, null);
     assert.equal(tracker.isOpen(), true);
     assert.deepEqual(tracker.end(), [{ type: "close", at: 1_000 }]);
+  });
+});
+
+describe("received audio level (inbound-rtp)", () => {
+  const counters = (energy: number, duration: number, samples: number) => ({
+    totalAudioEnergy: energy,
+    totalSamplesDuration: duration,
+    totalSamplesReceived: samples,
+  });
+
+  it("level = sqrt(Δ energy / Δ duration); fresh while samples grow", () => {
+    // 0.1 s of audio at RMS 0.1: energy grows by 0.1² × 0.1 = 0.001.
+    const r = audioLevelBetween(counters(1, 10, 480_000), counters(1.001, 10.1, 484_800));
+    assert.ok(r.level !== null && Math.abs(r.level - 0.1) < 1e-9);
+    assert.equal(r.fresh, true);
+    assert.equal(isSpeaking(r), true);
+  });
+
+  it("quiet audio is fresh but not speaking", () => {
+    const r = audioLevelBetween(counters(1, 10, 480_000), counters(1.00001, 10.1, 484_800)); // RMS 0.01
+    assert.equal(r.fresh, true);
+    assert.equal(isSpeaking(r), false);
+  });
+
+  it("no new samples, or no first reading: unknown, never 0, never speaking", () => {
+    const stalled = audioLevelBetween(counters(1, 10, 480_000), counters(1, 10, 480_000));
+    assert.deepEqual(stalled, { level: null, fresh: false });
+    assert.deepEqual(audioLevelBetween(null, counters(1, 10, 480_000)), { level: null, fresh: false });
+    assert.equal(isSpeaking({ level: null, fresh: true }), false);
+  });
+
+  it("a counter that went back (new track) is unknown", () => {
+    assert.equal(audioLevelBetween(counters(5, 10, 480_000), counters(0.001, 0.1, 4_800)).level, null);
+  });
+});
+
+describe("zero-peak tally (no_output)", () => {
+  /** Readings every second: [talking, peak]. */
+  const run = (readings: [boolean, number | null][]) =>
+    readings.reduce((tally, [talking, peak], i) => zeroPeakStep(tally, 1_000 * i, talking, peak), NO_ZERO_PEAK);
+
+  it("adds talking time with the meter at 0 across bursts; pauses reset nothing", () => {
+    // 6 s of talk, a 5 s pause, 6 more s of talk, the meter at 0 all along.
+    const tally = run([
+      ...Array.from({ length: 6 }, (): [boolean, number] => [true, 0]),
+      ...Array.from({ length: 5 }, (): [boolean, number] => [false, 0]),
+      ...Array.from({ length: 6 }, (): [boolean, number] => [true, 0]),
+    ]);
+    assert.equal(tally.ms, 10_000);
+    assert.equal(tally.firstAt, 0);
+    const audio = decideAudio({
+      playing: true,
+      pageMuted: false,
+      pageLevel: 1,
+      facts: facts(),
+      sinkLabel: null,
+      zeroPeakWhileTalkMs: tally.ms,
+    });
+    assert.deepEqual(audio, { value: "silent", reason: "no_output" });
+  });
+
+  it("the meter above 0 while talking resets it; above 0 while not talking does not", () => {
+    assert.deepEqual(run([[true, 0], [true, 0], [true, 0.2]]), NO_ZERO_PEAK);
+    const kept = run([[true, 0], [true, 0], [false, 0.2], [true, 0], [true, 0]]);
+    assert.equal(kept.ms, 2_000);
+    assert.equal(kept.firstAt, 0);
+  });
+
+  it("unknown peak (no endpoint, no facts) changes nothing", () => {
+    const tally = run([[true, 0], [true, 0], [true, null], [true, 0]]);
+    assert.equal(tally.ms, 1_000);
   });
 });
