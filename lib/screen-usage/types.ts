@@ -314,6 +314,14 @@ export interface MyUsage {
   now: number;
   /** From this moment (ms) only station-confirmed time counts; null: never. Missing from an older ScreensPizza. */
   verify_from?: number | null;
+  /** From this moment (ms) the fact-based rules count (shared contract §7); null: never. Missing from an older ScreensPizza. */
+  facts_from?: number | null;
+  /**
+   * Optional (not sent yet): station_id → [start, end) ms of the days that station reported facts,
+   * from any manager's rows (ScreenUsageReport::reportingDays). Without it the browser reads them
+   * from this person's own st_talk / st_video rows.
+   */
+  reporting_days?: Record<string, [number, number][]>;
   /** The report's shift rules: a new shift after this long without being connected, none longer than max. */
   shift_gap_seconds?: number;
   shift_max_seconds?: number;

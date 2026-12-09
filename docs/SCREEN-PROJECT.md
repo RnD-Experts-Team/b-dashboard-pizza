@@ -1267,6 +1267,15 @@ cut-off keeps the rules it was counted with.
 (connected time chained across breaks under 4 h, at most 16 h: the report's work day), not the
 calendar day, and applies the same blocked / unheard / unconfirmed rules. The stations report
 once a minute, so the last 2.5 minutes count on the manager's side until their reports arrive.
+From `facts_from` (sent by `GET /usage/mine` in ms) the chip applies the fact-based rules
+(`liveTotals(…, facts)` in `lib/screen-usage/live-totals.ts`, the same cases as ScreensPizza's
+`FactBasedReportTest` in `live-totals.test.ts`); earlier time keeps the rules above unchanged.
+One gap: the report reads a station's reporting days from ANY manager's `st_talk` / `st_video`
+rows, but `/usage/mine` only returns this person's own rows. The chip therefore reads them from
+the person's own rows, and accepts an optional `reporting_days` (station id → [start, end) ms)
+from `/usage/mine` once ScreensPizza sends it. Until then, a manager whose video never reached a
+station that reported facts for other managers that day can see more present time on the chip
+than in the report.
 
 **Live badge.** The station also publishes `{ type: "station-witness", display, displayReason, audio,
 audioReason, camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile
