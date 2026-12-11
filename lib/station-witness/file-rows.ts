@@ -18,6 +18,7 @@
 
 import type { CountedSegment } from "@/lib/screen-usage/live-totals";
 import type { WitnessSegment } from "./recorder";
+import { sha256Hex } from "./sha256";
 
 const MS_PER_SECOND = 1_000;
 const SECONDS_PER_DAY = 86_400;
@@ -43,7 +44,21 @@ const MEASURED_STATE: Record<string, string> = { st_talk: "speaking", st_video: 
  */
 const DIGITS = /^\d+$/;
 
-/** A filed row: the counter's segment plus the id the server stores it under (or a stand-in). */
+/** The table's ids are 26 characters. */
+const ID_LENGTH = 26;
+const ids = new Map<string, string>();
+/** The id the server gives a state row cut to one connection: the same pair always gives the same row. */
+export function cutRowId(stateId: string, managerId: string): string {
+  const key = `${stateId}|${managerId}`;
+  let id = ids.get(key);
+  if (id === undefined) {
+    id = sha256Hex(key).slice(0, ID_LENGTH);
+    ids.set(key, id);
+  }
+  return id;
+}
+
+/** A filed row: the counter's segment plus the id the server stores it under. */
 export interface FiledRow extends CountedSegment {
   id: string;
 }
@@ -116,7 +131,7 @@ export function fileStationRows(
     if (owner !== userId) return [];
     const cut = states
       .filter(([, , , a, b]) => Math.min(b, to) > Math.max(a, from))
-      .map(([stateId, kind, state, a, b]) => row(`${stateId}|${managerId}`, kind, state, Math.max(a, from), Math.min(b, to)));
+      .map(([stateId, kind, state, a, b]) => row(cutRowId(stateId, managerId), kind, state, Math.max(a, from), Math.min(b, to)));
     return [row(managerId, "st_online", null, from, to), ...cut];
   });
   return [...filed, ...measured];

@@ -4,7 +4,7 @@
  * React: the tiles write (use-station-live-rows.ts), the live counter reads
  * (lib/hooks/use-my-screen-usage.ts).
  *
- * Rows are kept by id and only replaced by a newer copy, never dropped while the shift may
+ * Rows are kept by id, each send's copy replacing the one before, never dropped while the shift may
  * still need them, so a row the station has delivered (and stopped sending) is still here
  * until the counter's next read of the server has it. A room is `live` while its tile is
  * connected: only then does it hold the counter back to the station's latest send.
@@ -63,14 +63,14 @@ function stateOf(room: string): RoomState {
   return state;
 }
 
-/** The room after a complete send: rows by id (a newer copy only ends later), old ones gone. */
+/**
+ * The room after a complete send: its rows replace the kept copies (the newest copy is the right
+ * one: a row closed since ends where it closed, which can be before the end it was sent with
+ * while open), rows it no longer carries stay (delivered and final), old ones go.
+ */
 function applied(state: RoomState, rows: WitnessSegment[], at: number, receivedAt: number): RoomState {
   const next = new Map(state.rows);
-  rows.forEach((row) => {
-    const kept = next.get(row.id);
-    // The station extends rows, never shortens them.
-    if (!kept || Date.parse(row.ended_at) >= Date.parse(kept.ended_at)) next.set(row.id, row);
-  });
+  rows.forEach((row) => next.set(row.id, row));
   const fresh = new Map([...next].filter(([, row]) => receivedAt - Date.parse(row.ended_at) <= KEEP_MS));
   return { ...state, rows: fresh, at: Math.max(state.at, at), receivedAt };
 }
@@ -92,6 +92,8 @@ export const stationLive = {
         return;
       }
       state.pending.delete(msg.seq);
+      // A send older than one already applied (parts can cross) would bring back older copies.
+      if (msg.at < state.at) return;
       rooms.set(room, applied(state, [...send.parts.values()].flat(), msg.at, receivedAt));
       notify();
     } catch {

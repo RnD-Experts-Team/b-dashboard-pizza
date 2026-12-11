@@ -8,7 +8,8 @@
  *  - this page's rows: both ends to the nearest second plus the page's clock correction,
  *    talking capped at the stored length (ScreenUsageController::store);
  *  - the stations' rows: filed under this person as StationLinkController::witness() files
- *    them (file-rows.ts), each station's clock corrected as the server corrects it;
+ *    them (file-rows.ts), under the same ids, each station's clock corrected as the server
+ *    corrects it; the station's copy replaces the server's (it is the newer one);
  *  - a station sending facts today has today as a reporting day (ScreenUsageReport::reportingDays);
  *  - `liveUntil`: the latest moment every connected station has sent its rows for, less
  *    LIVE_MARGIN_MS. Time after it is not counted: a station's rows for it have not arrived,
@@ -71,8 +72,6 @@ export interface MirrorOutput {
 /** A client timestamp as the server stores it: to the nearest second, plus its clock correction (s). */
 export const storedIso = (iso: string, skewS: number) => new Date((roundedSeconds(iso) + skewS) * MS_PER_SECOND).toISOString();
 
-const later = (a: CountedSegment | undefined, b: CountedSegment) => !a || Date.parse(b.ended_at) >= Date.parse(a.ended_at);
-
 export function mirrorRows(input: MirrorInput): MirrorOutput {
   const { clock, rowSkew, now } = input;
   const nowS = Math.floor(now / MS_PER_SECOND);
@@ -100,8 +99,10 @@ export function mirrorRows(input: MirrorInput): MirrorOutput {
     const earlier = [...byId.entries()]
       .filter(([, s]) => s.kind === "st_online" && s.room === room)
       .map(([id, s]) => ({ id, from: Date.parse(s.started_at) / MS_PER_SECOND, to: Date.parse(s.ended_at) / MS_PER_SECOND }));
+    // The station's copy is the newest: an open row it has since closed ends where it closed, which
+    // can be before the end the server got while it was open (a talk stretch ends at its last voice).
     fileStationRows(station.rows, station.userId, room, skewS, nowS, earlier).forEach(({ id, ...row }) => {
-      if (later(byId.get(id), row)) byId.set(id, row);
+      byId.set(id, row);
     });
     if (reporting && station.rows.some((r) => (r.kind === "talk" || r.kind === "video") && r.state !== null)) {
       const [a, b] = workDayOf(nowS).map((sec) => sec * MS_PER_SECOND);

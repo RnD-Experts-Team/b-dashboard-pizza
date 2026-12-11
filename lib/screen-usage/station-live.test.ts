@@ -1,6 +1,6 @@
 /**
  * The stations' live rows on the manager page: the message is split into parts and put back
- * together, a send applies only once whole, a newer copy of a row only ends later, and the
+ * together, a send applies only once whole, the newest send's copy of a row stands, and the
  * rows stay after the tile leaves. Run: `npm test`.
  */
 import { describe, it } from "node:test";
@@ -20,6 +20,7 @@ const STALE_S = 12;
 const SEND_1 = 5_000;
 const SEND_2 = 7_000;
 const OLDER_SEND = 6_000;
+const SEND_3 = 9_000;
 const LATENCY = 100;
 const TWO_PARTS = 2;
 
@@ -52,7 +53,7 @@ describe("the station-rows message", () => {
 });
 
 describe("the live rows store", () => {
-  it("applies a send once all its parts arrived, keeps the later end, and keeps rows after the tile leaves", () => {
+  it("applies a send once all its parts arrived, keeps the newest copy, and keeps rows after the tile leaves", () => {
     const rows = rowsOf(LIVE_ROWS_PER_PART + 1);
     const [first, second] = liveRowsParts(rows, SEND_1);
     stationLive.receive("room-a", first, "42", SEND_1 + LATENCY);
@@ -60,12 +61,15 @@ describe("the live rows store", () => {
     stationLive.receive("room-a", second, "42", SEND_1 + LATENCY);
     assert.equal(stationLive.snapshot().get("room-a")?.rows.length, rows.length);
 
-    // A later send with the first row extended, then an older copy of it: the later end stays.
+    // A later send with the first row extended, then an older send: the older one changes nothing.
     stationLive.receive("room-a", liveRowsParts([row(0, EXTENDED_S)], SEND_2)[0], "42", SEND_2 + LATENCY);
     stationLive.receive("room-a", liveRowsParts([row(0, STALE_S)], OLDER_SEND)[0], "42", SEND_2 + LATENCY);
-    const kept = stationLive.snapshot().get("room-a")?.rows.find((r) => r.id === ulid(0));
-    assert.equal(kept?.ended_at, row(0, EXTENDED_S).ended_at);
-    assert.equal(stationLive.snapshot().get("room-a")?.at, SEND_2);
+    const kept = () => stationLive.snapshot().get("room-a")?.rows.find((r) => r.id === ulid(0));
+    assert.equal(kept()?.ended_at, row(0, EXTENDED_S).ended_at);
+    // The station closed the row earlier than it was open to (a talk stretch ends at its last voice): that end stands.
+    stationLive.receive("room-a", liveRowsParts([row(0, STALE_S)], SEND_3)[0], "42", SEND_3 + LATENCY);
+    assert.equal(kept()?.ended_at, row(0, STALE_S).ended_at);
+    assert.equal(stationLive.snapshot().get("room-a")?.at, SEND_3);
 
     stationLive.end("room-a");
     const after = stationLive.snapshot().get("room-a");
