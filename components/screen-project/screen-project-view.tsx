@@ -15,8 +15,20 @@ import { UsageDebugPanel, UsageDebugToggle } from "./usage/usage-debug-panel";
 import { MyUsageTodayChip } from "./usage/my-usage-today";
 import { VisitTimer } from "./visit/visit-timer";
 import { useScreenVisitStore } from "@/lib/store/screen-visit.store";
-import type { StationStateMsg, ScreenShareMode, ShareStopReason } from "./screen-tile";
-import { type SharedLink, parseSharedLink, sharedLinkLabel } from "./link-share/shared-link";
+import type { StationStateMsg, ShareStopReason, TileShare } from "./screen-tile";
+import { parseSharedLink, sharedLinkKey, sharedLinkLabel } from "./link-share/shared-link";
+import { capture as captureShare, NoAudioShareError, onEnded as onCaptureEnded, release as releaseCapture, type Capture, type CaptureMode } from "./share-captures";
+import {
+  addShare,
+  capturesInUse,
+  followTo,
+  keepRooms,
+  markStarted,
+  removeCapture,
+  removeShare,
+  setFollow,
+  type ShareItem,
+} from "@/lib/screen-share/shares";
 
 /** A volume slider is logged once it has rested this long, not at every step of a drag. */
 const VOLUME_LOG_SETTLE_MS = 1_500;
@@ -290,26 +302,27 @@ export function ScreenProjectView() {
   );
 
   const [mainId, setMainId] = useState<string>("");
+  const mainIdRef = useRef(mainId);
+  mainIdRef.current = mainId;
   const [screenStates, setScreenStates] = useState<Record<string, ScreenState>>({});
 
   const [myMicMuted, setMyMicMuted] = useState(true);
   const [myVideoOff, setMyVideoOff] = useState(true);
   /**
-   * room_name of the station the screen share is pinned to, or null.
-   * The share stays with the station it started on, so switching the main
-   * screen never disturbs it (and never triggers a fresh browser picker).
+   * Everything the manager shares, on any number of stations at once (lib/screen-share/shares.ts):
+   * each share stays on its station while they move between stations, unless set to follow them.
    */
-  const [sharingRoomId, setSharingRoomId] = useState<string | null>(null);
-  /** What the share sends: the whole screen (with audio), or the captured audio alone. */
-  const [shareMode, setShareMode] = useState<ScreenShareMode>("screen");
+  const [shares, setShares] = useState<ShareItem[]>([]);
+  const sharesRef = useRef<ShareItem[]>([]);
+  sharesRef.current = shares;
+  /** Screen / audio captures, made once and sent to every station that shares them (share-captures.ts). */
+  const capturesRef = useRef(new Map<string, { capture: Capture; unsubscribe: () => void }>());
+  const [captureVersion, setCaptureVersion] = useState(0);
   /** True while the browser's share picker is open, so the control can't be double-fired. */
   const [sharePending, setSharePending] = useState(false);
-  /** Whether the idle share button's "screen / audio only" menu is open. */
+  /** Whether the share menu is open. */
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
-  /** The link the station plays while shareMode is "link". */
-  const [shareLink, setShareLink] = useState<SharedLink | null>(null);
-  const shareLinkRef = useRef<SharedLink | null>(null);
-  shareLinkRef.current = shareLink;
+  const shareIdRef = useRef(0);
   const [linkDraft, setLinkDraft] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   /** Ask the browser not to play a shared tab's audio on this device. */
@@ -320,11 +333,6 @@ export function ScreenProjectView() {
     setMuteShareLocally(on);
     try { window.localStorage.setItem(MUTE_SHARE_LOCALLY_KEY, on ? "1" : "0"); } catch { /* private mode */ }
   }, []);
-  /** Mirror of sharingRoomId, so async reports from a tile can be matched against the latest value. */
-  const sharingRoomIdRef = useRef<string | null>(null);
-  sharingRoomIdRef.current = sharingRoomId;
-  const shareModeRef = useRef<ScreenShareMode>("screen");
-  shareModeRef.current = shareMode;
   const [myCamVisible, setMyCamVisible] = useState(false);
   /** Self-view size multiplier, 1 = base size, capped at SELF_VIEW_MAX_SCALE. */
   const [selfViewScale, setSelfViewScale] = useState(1);
@@ -560,21 +568,61 @@ export function ScreenProjectView() {
       ? nonDriveThruStations.filter((s) => selectedStationIds.includes(s.id))
       : nonDriveThruStations;
 
-  /** The station currently receiving the screen share, if it's still on screen. */
-  const sharingStation = sharingRoomId
-    ? visibleStations.find((s) => s.room_name === sharingRoomId) ?? null
-    : null;
   /** Name of the station currently in the main slot — the default share target. */
   const mainStationName = visibleStations.find((s) => s.room_name === mainId)?.name ?? null;
+  const stationNameOf = (room: string) => visibleStations.find((s) => s.room_name === room)?.name ?? room;
 
-  // Drop the share if the station it was pinned to is no longer on screen
-  // (deselected or deleted), so it can't keep running with no way to stop it.
+  // A share whose station is no longer on screen (deselected or deleted) ends, so it can't keep
+  // running with no way to stop it.
+  const visibleRoomsKey = visibleStations.map((s) => s.room_name).join("|");
   useEffect(() => {
-    if (sharingRoomId && !sharingStation) {
-      setSharingRoomId(null);
-      setSharePending(false);
+    const visible = new Set(visibleRoomsKey.split("|"));
+    setShares((prev) => (prev.every((s) => visible.has(s.room)) ? prev : keepRooms(prev, visible)));
+  }, [visibleRoomsKey]);
+
+  // The manager opened another station: a share set to follow them moves there (never onto a
+  // station with a pinned share); every other share stays where it is.
+  useEffect(() => {
+    if (!mainId) return;
+    const { list, blocked } = followTo(sharesRef.current, mainId);
+    if (list.some((s, i) => s.room !== sharesRef.current[i]?.room)) setShares(list);
+    if (blocked.length > 0) {
+      toast("A share stayed where it was", { description: "This station already has a share pinned to it." });
     }
-  }, [sharingRoomId, sharingStation]);
+  }, [mainId]);
+
+  // A capture no share sends any more is ended (the browser's sharing bar goes away).
+  useEffect(() => {
+    const used = capturesInUse(shares);
+    capturesRef.current.forEach(({ capture, unsubscribe }, id) => {
+      if (used.has(id)) return;
+      unsubscribe();
+      releaseCapture(capture);
+      capturesRef.current.delete(id);
+    });
+  }, [shares]);
+  useEffect(() => {
+    const captures = capturesRef.current;
+    return () => captures.forEach(({ capture, unsubscribe }) => {
+      unsubscribe();
+      releaseCapture(capture);
+    });
+  }, []);
+
+  /** What each station's tile shares, by room. */
+  const tileShares = useMemo(() => {
+    const out = new Map<string, TileShare>();
+    shares.forEach((sh) => {
+      if (sh.mode === "link" && sh.link) {
+        out.set(sh.room, { key: `${sh.id}:${sharedLinkKey(sh.link)}`, mode: "link", link: sh.link, video: null, audio: null });
+        return;
+      }
+      const c = sh.captureId ? capturesRef.current.get(sh.captureId)?.capture : undefined;
+      if (c) out.set(sh.room, { key: `${sh.id}:${c.id}`, mode: sh.mode, link: null, video: c.video, audio: c.audio });
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- captureVersion: a capture was added to the ref
+  }, [shares, captureVersion]);
 
   const hasSidePanel = visibleStations.length > 1;
   const anyAudioEnabled = visibleStations.some((s) => screenStates[s.room_name]?.audioEnabled);
@@ -748,25 +796,61 @@ export function ScreenProjectView() {
     const timers = volumeLogTimers.current;
     return () => timers.forEach(clearTimeout);
   }, []);
-  /** The open `share` segment, and the station it is on. */
-  const shareRecordRef = useRef<{ id: string | null; room: string; mode: ScreenShareMode } | null>(null);
-  const endShareRecord = useCallback(() => {
-    const open = shareRecordRef.current;
+  /** Each share's open `share` segment, and the station it is on (monitoring: sharing time). */
+  const shareRecordsRef = useRef(new Map<string, { segment: string | null; room: string; mode: ShareItem["mode"] }>());
+  const closeShareRecord = useCallback((shareId: string) => {
+    const open = shareRecordsRef.current.get(shareId);
     if (!open) return;
-    shareRecordRef.current = null;
-    usageRecorder.close(open.id);
+    shareRecordsRef.current.delete(shareId);
+    usageRecorder.close(open.segment);
     usageRecorder.control(storeIdRef.current, open.room, "share_stop", open.mode);
   }, []);
-  useEffect(() => endShareRecord, [endShareRecord]);
+  // A share that ended or moved closes its segment.
+  useEffect(() => {
+    shareRecordsRef.current.forEach((open, shareId) => {
+      const share = shares.find((s) => s.id === shareId);
+      if (!share || share.room !== open.room) closeShareRecord(shareId);
+    });
+  }, [shares, closeShareRecord]);
+  useEffect(() => {
+    const records = shareRecordsRef.current;
+    return () => [...records.keys()].forEach(closeShareRecord);
+  }, [closeShareRecord]);
 
-  /** Start (or move) the share on a given station. */
-  const handleStartShare = useCallback((roomName: string, mode: ScreenShareMode) => {
-    endShareRecord();
+  const nextShareId = () => {
+    shareIdRef.current += 1;
+    return `share-${shareIdRef.current}`;
+  };
+
+  /**
+   * Share the screen or its audio to a station. The capture already running is sent again (no
+   * picker); otherwise the browser's picker opens once.
+   */
+  const handleStartCapture = useCallback(async (roomName: string, mode: CaptureMode) => {
     setShareMenuOpen(false);
-    setSharePending(true);
-    setShareMode(mode);
-    setSharingRoomId(roomName);
-  }, []);
+    const used = capturesInUse(sharesRef.current);
+    let entry = [...capturesRef.current.values()].find(({ capture }) => capture.mode === mode && used.has(capture.id));
+    if (!entry) {
+      setSharePending(true);
+      try {
+        const capture = await captureShare(mode, muteShareLocally);
+        entry = { capture, unsubscribe: onCaptureEnded(capture, () => setShares((prev) => removeCapture(prev, capture.id))) };
+        capturesRef.current.set(capture.id, entry);
+        setCaptureVersion((v) => v + 1);
+      } catch (err) {
+        if (err instanceof NoAudioShareError) {
+          toast.error("No audio was shared", {
+            description: "Pick a Chrome tab and turn on \"Share tab audio\". Firefox and Safari can't share audio.",
+          });
+        }
+        return;
+      } finally {
+        setSharePending(false);
+      }
+    }
+    const captureId = entry.capture.id;
+    setShares((prev) => addShare(prev, { id: nextShareId(), room: roomName, mode, link: null, captureId, follow: false, started: false }));
+  }, [muteShareLocally]);
 
   /** Share a YouTube video / playlist or a video link: the station plays it itself. */
   const handleShareLink = useCallback((roomName: string) => {
@@ -776,15 +860,22 @@ export function ScreenProjectView() {
       return;
     }
     setLinkError(null);
-    setShareLink(link);
-    handleStartShare(roomName, "link");
-  }, [linkDraft, handleStartShare]);
+    setShareMenuOpen(false);
+    setShares((prev) => addShare(prev, { id: nextShareId(), room: roomName, mode: "link", link, captureId: null, follow: false, started: false }));
+  }, [linkDraft]);
 
-  const handleStopShare = useCallback(() => {
-    endShareRecord();
+  const handleStopShare = useCallback((shareId: string) => {
+    setShares((prev) => removeShare(prev, shareId));
+  }, []);
+
+  const handleStopAllShares = useCallback(() => {
     setSharePending(false);
-    setSharingRoomId(null);
-  }, [endShareRecord]);
+    setShares([]);
+  }, []);
+
+  const handleShareFollow = useCallback((shareId: string, follow: boolean) => {
+    setShares((prev) => setFollow(prev, shareId, follow));
+  }, []);
 
   /**
    * Ends the session: every tile unmounts (they render only while !sessionExited), which
@@ -797,10 +888,10 @@ export function ScreenProjectView() {
     // entries and hand off to PiP anyway.
     liveRoomsRef.current.clear();
     exitViewerFullscreen();
-    handleStopShare();
+    handleStopAllShares();
     setExitReason(reason);
     setSessionExited(true);
-  }, [exitViewerFullscreen, handleStopShare]);
+  }, [exitViewerFullscreen, handleStopAllShares]);
 
   // The timed visit ran out (ScreenVisitWatcher): leave every station at once.
   useEffect(() => {
@@ -808,34 +899,26 @@ export function ScreenProjectView() {
     exitSession("expired");
   }, [visitMode, expiredVisitId, viewMode, sessionExited, exitSession]);
 
-  /** The share is really publishing now — only then take the camera down. */
-  const handleShareStarted = useCallback(() => {
-    setSharePending(false);
-    const room = sharingRoomIdRef.current;
-    const mode = shareModeRef.current;
-    if (room && shareRecordRef.current?.room !== room) {
-      endShareRecord();
-      const id = usageRecorder.open({ storeId: storeIdRef.current, room, kind: "share", state: mode, surface: "page" });
-      shareRecordRef.current = { id, room, mode };
-      const link = shareLinkRef.current;
-      logControl(room, "share_start", mode === "link" && link ? `link: ${link.url}` : mode);
+  /** A share is really playing on a station now. */
+  const handleShareStarted = useCallback((roomName: string) => {
+    const share = sharesRef.current.find((s) => s.room === roomName);
+    if (!share) return;
+    setShares((prev) => markStarted(prev, roomName));
+    const open = shareRecordsRef.current.get(share.id);
+    if (open?.room !== roomName) {
+      if (open) closeShareRecord(share.id);
+      const segment = usageRecorder.open({ storeId: storeIdRef.current, room: roomName, kind: "share", state: share.mode, surface: "page" });
+      shareRecordsRef.current.set(share.id, { segment, room: roomName, mode: share.mode });
+      logControl(roomName, "share_start", share.mode === "link" && share.link ? `link: ${share.link.url}` : share.mode);
     }
-    // Camera and screen share compete for the station's one video slot;
-    // audio-only has no video, so the camera is left alone.
-    if (shareModeRef.current === "screen") setMyVideoOff(true);
-  }, [endShareRecord, logControl]);
+    // Camera and screen share compete for the station's one video slot; the camera goes to the
+    // station on the main screen only.
+    if (share.mode === "screen" && roomName === mainIdRef.current) setMyVideoOff(true);
+  }, [closeShareRecord, logControl]);
 
-  /**
-   * The share failed to start, was cancelled in the picker, or ended on its own.
-   * Only clear when the report belongs to the station we currently believe is
-   * sharing — while moving a share, the old station's teardown arrives after
-   * the new one is already pinned and must not wipe it out.
-   */
+  /** A share failed to start on a station, or ended there on its own. */
   const handleShareStopped = useCallback((roomName: string, reason?: ShareStopReason, detail?: string) => {
-    if (sharingRoomIdRef.current !== roomName) return; // stale teardown from a station we already moved off
-    if (shareRecordRef.current?.room === roomName) endShareRecord();
-    setSharingRoomId(null);
-    setSharePending(false);
+    setShares((prev) => prev.filter((s) => s.room !== roomName));
     if (reason === "no-audio") {
       toast.error("No audio was shared", {
         description: "Pick a Chrome tab and turn on \"Share tab audio\". Firefox and Safari can't share audio.",
@@ -847,7 +930,7 @@ export function ScreenProjectView() {
         description: "It may be offline, or still on an older page. It updates on its next reload.",
       });
     }
-  }, [endShareRecord]);
+  }, []);
 
   const handleCamToAllToggle = useCallback(() => {
     const target = !anyMyCamEnabled;
@@ -1390,12 +1473,9 @@ export function ScreenProjectView() {
                   myMicEnabled={!myMicMuted && (broadcastToAll || s.isMain)}
                   myCamEnabled={!myVideoOff && (s.isMain || (screenStates[s.room_name]?.myCamEnabled ?? false))}
                   onToggleMyCam={!s.isMain ? () => handleToggleMyCam(s.room_name) : undefined}
-                  myScreenShareEnabled={s.room_name === sharingRoomId}
-                  myScreenShareMode={shareMode}
-                  onScreenShareStarted={handleShareStarted}
+                  myShare={tileShares.get(s.room_name) ?? null}
+                  onScreenShareStarted={() => handleShareStarted(s.room_name)}
                   onScreenShareStopped={(reason, detail) => handleShareStopped(s.room_name, reason, detail)}
-                  myShareLink={shareLink}
-                  shareMuteLocally={muteShareLocally}
                   onClick={!s.isMain ? () => handleSwap(s.room_name) : undefined}
                   isVideoEnabled={screenStates[s.room_name]?.videoEnabled ?? true}
                   isAudioEnabled={screenStates[s.room_name]?.audioEnabled ?? false}
@@ -1602,9 +1682,9 @@ export function ScreenProjectView() {
           <button
             ref={camButtonRef}
             onClick={() => {
-              // Camera and screen share are mutually exclusive — viewers only ever
-              // see the share, so leaving both on streams the camera invisibly.
-              if (myVideoOff) handleStopShare();
+              // Camera and screen share are mutually exclusive on a station — it only ever
+              // shows the share, so the camera's station (the main one) stops sharing its screen.
+              if (myVideoOff) setShares((prev) => prev.filter((sh) => !(sh.room === mainId && sh.mode === "screen")));
               setMyVideoOff((v) => !v);
             }}
             title={myVideoOff ? "Turn on camera" : "Turn off camera"}
@@ -1638,132 +1718,151 @@ export function ScreenProjectView() {
             <UserCircle2 className="h-4 w-4" />
           </button>
 
-          {/* Screen share — pinned to one station, named so it's always clear where it's going */}
-          {sharingStation ? (() => {
+          {/* Sharing — several at once, each on its own station; it stays there unless set to follow you */}
+          {(() => {
             const SHARE_ICONS = { screen: Monitor, audio: AudioLines, link: Link2 } as const;
-            const ShareIcon = SHARE_ICONS[shareMode];
-            const linkLabel = shareLink ? sharedLinkLabel(shareLink) : "a link";
-            const SHARING_LABELS = {
-              screen: `Sharing your screen to ${sharingStation.name}`,
-              audio: `Sharing audio to ${sharingStation.name}`,
-              link: `Playing ${linkLabel} on ${sharingStation.name}`,
-            } as const;
-            const sharingLabel = SHARING_LABELS[shareMode];
+            const shareWhat = (sh: ShareItem) =>
+              sh.mode === "link" && sh.link ? sharedLinkLabel(sh.link) : sh.mode === "screen" ? "Your screen" : "Your audio";
+            const used = capturesInUse(shares);
+            const running = (mode: CaptureMode) => [...capturesRef.current.values()].some(({ capture }) => capture.mode === mode && used.has(capture.id));
+            const onMain = shares.find((sh) => sh.room === mainId);
+            const buttonLabel = shares.length === 1 ? stationNameOf(shares[0].room) : `${shares.length} sharing`;
             return (
-              <Popover>
+              <Popover open={shareMenuOpen} onOpenChange={setShareMenuOpen}>
                 <PopoverTrigger asChild>
                   <button
-                    disabled={sharePending}
-                    title={sharingLabel}
-                    aria-label={sharingLabel}
-                    className="flex h-9 items-center gap-1.5 rounded-xl bg-red-500/20 px-2.5 text-red-400 transition-all duration-150 hover:bg-red-500/30 disabled:pointer-events-none disabled:opacity-40"
+                    disabled={sharePending || (!mainId && shares.length === 0)}
+                    title={shares.length > 0 ? `Sharing on ${shares.map((sh) => stationNameOf(sh.room)).join(", ")}` : mainStationName ? `Share to ${mainStationName}` : "Share"}
+                    aria-label="Sharing"
+                    className={cn(
+                      "flex h-9 items-center gap-1.5 rounded-xl transition-all duration-150 disabled:pointer-events-none disabled:opacity-40",
+                      shares.length > 0
+                        ? "bg-red-500/20 px-2.5 text-red-400 hover:bg-red-500/30"
+                        : "w-9 justify-center bg-white/5 text-white/50 hover:bg-white/10 hover:text-white",
+                    )}
                   >
-                    <ShareIcon className="h-4 w-4 shrink-0" />
-                    <span className="max-w-24 truncate text-xs">
-                      {sharePending ? "Starting…" : sharingStation.name}
-                    </span>
+                    <Monitor className="h-4 w-4 shrink-0" />
+                    {sharePending ? (
+                      <span className="text-xs">Starting…</span>
+                    ) : (
+                      shares.length > 0 && <span className="max-w-24 truncate text-xs">{buttonLabel}</span>
+                    )}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent side="top" align="center" className="w-56 border-white/10 bg-neutral-900 p-1 text-white">
-                  <p className="px-2 py-1.5 text-[0.65rem] uppercase tracking-wide text-white/50">
-                    {sharingLabel}
-                  </p>
-                  {mainStationName && sharingRoomId !== mainId && (
-                    <button
-                      onClick={() => handleStartShare(mainId, shareMode)}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-white hover:bg-white/10"
-                    >
-                      <ShareIcon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">Share to {mainStationName} instead</span>
-                    </button>
+                <PopoverContent side="top" align="center" className="w-80 border-white/10 bg-neutral-900 p-1 text-white">
+                  {shares.length > 0 && (
+                    <div className="mb-1 border-b border-white/10 pb-1">
+                      <p className="px-2 py-1.5 text-[0.65rem] uppercase tracking-wide text-white/50">Sharing now</p>
+                      {shares.map((sh) => {
+                        const Icon = SHARE_ICONS[sh.mode];
+                        return (
+                          <div key={sh.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs">
+                            <Icon className="h-3.5 w-3.5 shrink-0 text-white/70" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-white">{shareWhat(sh)}</p>
+                              <p className="truncate text-[0.65rem] text-white/50">
+                                {sh.started ? "On" : "Starting on"} {stationNameOf(sh.room)}
+                              </p>
+                            </div>
+                            <label
+                              className="flex shrink-0 cursor-pointer items-center gap-1 text-[0.65rem] text-white/60"
+                              title={sh.follow ? "Moves to the station you open" : "Stays on this station while you move around"}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={sh.follow}
+                                onChange={(e) => handleShareFollow(sh.id, e.target.checked)}
+                                className="accent-white"
+                              />
+                              Follow me
+                            </label>
+                            <button
+                              onClick={() => handleStopShare(sh.id)}
+                              title="Stop"
+                              aria-label={`Stop ${shareWhat(sh)} on ${stationNameOf(sh.room)}`}
+                              className="rounded-md p-1 text-red-400 hover:bg-red-500/10"
+                            >
+                              <MonitorOff className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {shares.length > 1 && (
+                        <button
+                          onClick={handleStopAllShares}
+                          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-red-400 hover:bg-red-500/10"
+                        >
+                          <MonitorOff className="h-3.5 w-3.5 shrink-0" />
+                          Stop all
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {mainStationName && (
+                    <p className="px-2 py-1.5 text-[0.65rem] uppercase tracking-wide text-white/50">
+                      {onMain ? `Replace what plays on ${mainStationName}` : `Share to ${mainStationName}`}
+                    </p>
                   )}
                   <button
-                    onClick={handleStopShare}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-red-400 hover:bg-red-500/10"
+                    onClick={() => mainId && void handleStartCapture(mainId, "screen")}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-white hover:bg-white/10"
                   >
-                    <MonitorOff className="h-3.5 w-3.5 shrink-0" />
-                    Stop sharing
+                    <Monitor className="h-3.5 w-3.5 shrink-0" />
+                    {running("screen") ? "Share the same screen here" : "Share screen"}
                   </button>
+                  <button
+                    onClick={() => mainId && void handleStartCapture(mainId, "audio")}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-white hover:bg-white/10"
+                  >
+                    <AudioLines className="h-3.5 w-3.5 shrink-0" />
+                    {running("audio") ? "Share the same audio here" : "Share audio only"}
+                  </button>
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/5">
+                    <input
+                      type="checkbox"
+                      checked={muteShareLocally}
+                      onChange={(e) => toggleMuteShareLocally(e.target.checked)}
+                      className="mt-0.5 accent-white"
+                    />
+                    <span>
+                      Don&apos;t play it on my device
+                      <span className="block text-[0.65rem] text-white/45">Works when you share a browser tab.</span>
+                    </span>
+                  </label>
+                  <form
+                    className="mt-1 space-y-1.5 border-t border-white/10 px-2 pb-1.5 pt-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (mainId) handleShareLink(mainId);
+                    }}
+                  >
+                    <p className="flex items-center gap-2 text-xs text-white">
+                      <Link2 className="h-3.5 w-3.5 shrink-0" />
+                      Play a link on the station
+                    </p>
+                    <input
+                      type="url"
+                      inputMode="url"
+                      value={linkDraft}
+                      onChange={(e) => { setLinkDraft(e.target.value); setLinkError(null); }}
+                      placeholder="YouTube video, playlist or video link"
+                      aria-label="Link to play on the station"
+                      aria-invalid={!!linkError}
+                      className="h-7 w-full rounded-md border border-white/15 bg-white/5 px-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:ring-1 focus:ring-white/40"
+                    />
+                    {linkError && <p className="text-[0.65rem] text-red-400">{linkError}</p>}
+                    <button
+                      type="submit"
+                      disabled={!linkDraft.trim()}
+                      className="h-7 w-full rounded-md bg-white/10 text-xs text-white hover:bg-white/20 disabled:opacity-40"
+                    >
+                      Play{mainStationName ? ` on ${mainStationName}` : ""}
+                    </button>
+                  </form>
                 </PopoverContent>
               </Popover>
             );
-          })() : (
-            <Popover open={shareMenuOpen} onOpenChange={setShareMenuOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  disabled={sharePending || !mainId}
-                  title={mainStationName ? `Share to ${mainStationName}` : "Share"}
-                  aria-label="Share your screen or audio"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 text-white/50 transition-all duration-150 hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-40"
-                >
-                  <Monitor className="h-4 w-4" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent side="top" align="center" className="w-64 border-white/10 bg-neutral-900 p-1 text-white">
-                {mainStationName && (
-                  <p className="px-2 py-1.5 text-[0.65rem] uppercase tracking-wide text-white/50">
-                    Share to {mainStationName}
-                  </p>
-                )}
-                <button
-                  onClick={() => mainId && handleStartShare(mainId, "screen")}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-white hover:bg-white/10"
-                >
-                  <Monitor className="h-3.5 w-3.5 shrink-0" />
-                  Share screen
-                </button>
-                <button
-                  onClick={() => mainId && handleStartShare(mainId, "audio")}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-white hover:bg-white/10"
-                >
-                  <AudioLines className="h-3.5 w-3.5 shrink-0" />
-                  Share audio only
-                </button>
-                <label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/5">
-                  <input
-                    type="checkbox"
-                    checked={muteShareLocally}
-                    onChange={(e) => toggleMuteShareLocally(e.target.checked)}
-                    className="mt-0.5 accent-white"
-                  />
-                  <span>
-                    Don&apos;t play it on my device
-                    <span className="block text-[0.65rem] text-white/45">Works when you share a browser tab.</span>
-                  </span>
-                </label>
-                <form
-                  className="mt-1 space-y-1.5 border-t border-white/10 px-2 pb-1.5 pt-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (mainId) handleShareLink(mainId);
-                  }}
-                >
-                  <p className="flex items-center gap-2 text-xs text-white">
-                    <Link2 className="h-3.5 w-3.5 shrink-0" />
-                    Play a link on the station
-                  </p>
-                  <input
-                    type="url"
-                    inputMode="url"
-                    value={linkDraft}
-                    onChange={(e) => { setLinkDraft(e.target.value); setLinkError(null); }}
-                    placeholder="YouTube video, playlist or video link"
-                    aria-label="Link to play on the station"
-                    aria-invalid={!!linkError}
-                    className="h-7 w-full rounded-md border border-white/15 bg-white/5 px-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:ring-1 focus:ring-white/40"
-                  />
-                  {linkError && <p className="text-[0.65rem] text-red-400">{linkError}</p>}
-                  <button
-                    type="submit"
-                    disabled={!linkDraft.trim()}
-                    className="h-7 w-full rounded-md bg-white/10 text-xs text-white hover:bg-white/20 disabled:opacity-40"
-                  >
-                    Play{mainStationName ? ` on ${mainStationName}` : ""}
-                  </button>
-                </form>
-              </PopoverContent>
-            </Popover>
-          )}
+          })()}
 
           <div className="w-px h-5 bg-white/10 mx-1" />
 
@@ -1935,7 +2034,7 @@ export function ScreenProjectView() {
                 setSessionExited(false);
                 setExitReason("left");
                 setBroadcastToAll(false);
-                handleStopShare(); // otherwise the old share flag pops a picker on reconnect
+                handleStopAllShares();
                 setSelectedStationIds([]);
                 setActiveTokenType(null);
                 setViewMode("station-select");

@@ -10,7 +10,7 @@ import {
   useConnectionState,
   useSpeakingParticipants,
 } from "@livekit/components-react";
-import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, type AudioCaptureOptions, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
+import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, probeKeyOf, type UsageProbeProps } from "./usage/usage-probe";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
 import { StationWitnessProbe } from "./station/station-witness-probe";
@@ -173,8 +173,18 @@ function shownIdentityPrefix(isStationScreen: boolean, observerMode: boolean | u
  */
 export type ShareStopReason = "no-audio" | "link-failed" | "link-no-answer";
 
-/** An audio-only share was picked, but the browser returned no audio track. */
-class NoAudioShareError extends Error {}
+/** What a tile shares into its room (ScreenTileProps.myShare). */
+export interface TileShare {
+  /** Changes when the share changes: the capture, the link, or the share itself. */
+  key: string;
+  mode: ScreenShareMode;
+  /** mode "link". */
+  link: SharedLink | null;
+  /** mode "screen": the captured screen. */
+  video: MediaStreamTrack | null;
+  /** The captured audio (mode "audio", and "screen" when the tab's audio was shared). */
+  audio: MediaStreamTrack | null;
+}
 
 export interface ScreenTileProps {
   /** Station display name */
@@ -198,10 +208,12 @@ export interface ScreenTileProps {
   onToggleAudio: () => void;
   /** Toggle the supervisor's camera for this specific room */
   onToggleMyCam?: () => void;
-  /** Whether the supervisor's screen share should be published into this room */
-  myScreenShareEnabled?: boolean;
-  /** "screen" = video + audio (default), "audio" = only the captured audio, no video published */
-  myScreenShareMode?: ScreenShareMode;
+  /**
+   * What the supervisor shares into this room, or null: a capture's tracks (screen / audio,
+   * captured once by the page and published here as this room's own copies) or a link the
+   * station plays. A new `key` replaces what was shared.
+   */
+  myShare?: TileShare | null;
   /** Fired once the share is actually publishing in this room */
   onScreenShareStarted?: () => void;
   /**
@@ -209,10 +221,6 @@ export interface ScreenTileProps {
    * "no-audio" = an audio-only share was picked but the browser returned no audio.
    */
   onScreenShareStopped?: (reason?: ShareStopReason, detail?: string) => void;
-  /** The link the station plays while myScreenShareMode is "link". */
-  myShareLink?: SharedLink | null;
-  /** Ask the browser not to play a shared tab's audio on this device (Chrome / Edge tab shares). */
-  shareMuteLocally?: boolean;
   /** 0-1 local volume gain */
   volume?: number;
   onVolumeChange?: (v: number) => void;
@@ -368,12 +376,9 @@ interface InnerProps {
   onToggleVideo: () => void;
   onToggleAudio: () => void;
   onToggleMyCam?: () => void;
-  myScreenShareEnabled?: boolean;
-  myScreenShareMode?: ScreenShareMode;
+  myShare?: TileShare | null;
   onScreenShareStarted?: () => void;
   onScreenShareStopped?: (reason?: ShareStopReason, detail?: string) => void;
-  myShareLink?: SharedLink | null;
-  shareMuteLocally?: boolean;
   volume: number;
   onVolumeChange?: (v: number) => void;
   videoQuality: VideoQuality;
@@ -476,12 +481,9 @@ function ScreenTileInner({
   onToggleVideo,
   onToggleAudio,
   onToggleMyCam,
-  myScreenShareEnabled,
-  myScreenShareMode = "screen",
+  myShare = null,
   onScreenShareStarted,
   onScreenShareStopped,
-  myShareLink = null,
-  shareMuteLocally = false,
   volume,
   onVolumeChange,
   videoQuality,
@@ -832,73 +834,33 @@ function ScreenTileInner({
    * NotAllowedError) are reported upward so the UI can follow reality instead
    * of an optimistic guess.
    */
-  /** What is applied: "screen", "audio", or "link:<key>" for a link the station plays. */
+  /** What is applied: "cap:<share key>" for a capture's tracks, or "link:<key>" for a link the station plays. */
   const appliedShareRef = useRef<string | null>(null);
-  const shareMuteLocallyRef = useRef(shareMuteLocally);
-  useEffect(() => { shareMuteLocallyRef.current = shareMuteLocally; });
-  /** The browser's own "don't play the shared tab here" constraint, passed straight to getDisplayMedia. */
-  const shareAudioConstraints = (): boolean | AudioCaptureOptions =>
-    shareMuteLocallyRef.current ? ({ suppressLocalAudioPlayback: true } as unknown as AudioCaptureOptions) : true;
   // The parent passes fresh closures every render; hold them in refs so the
   // effects below don't re-run (and the event listener doesn't re-subscribe)
   // on every parent render.
   const onShareStartedRef = useRef(onScreenShareStarted);
   const onShareStoppedRef = useRef(onScreenShareStopped);
+  const myShareRef = useRef(myShare);
   // Synced after every render, in an effect declared BEFORE the ones that read
   // them (effects run in order), never during render.
   useEffect(() => {
     onShareStartedRef.current = onScreenShareStarted;
     onShareStoppedRef.current = onScreenShareStopped;
+    myShareRef.current = myShare;
   });
 
   /**
-   * Audio-only share. Browsers won't hand out display audio without also
-   * capturing video, so the video track is captured but never published — and
-   * kept alive rather than stopped, since stopping it can end the whole
-   * capture in some browsers. Everything is stopped together on teardown.
+   * This room's own copies of the capture's tracks. Unpublishing stops a copy, never the
+   * capture: the page sends the same capture to other stations, and ends it itself.
    */
-  const audioShareStreamRef = useRef<MediaStream | null>(null);
-
-  const stopAudioShare = useCallback(() => {
-    const stream = audioShareStreamRef.current;
-    if (!stream) return;
-    audioShareStreamRef.current = null;
-    const [audio] = stream.getAudioTracks();
-    if (audio) room.localParticipant.unpublishTrack(audio).catch(() => {});
-    stream.getTracks().forEach((t) => t.stop());
-  }, [room]);
-
-  const startAudioShare = useCallback(async () => {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
-      audio: shareAudioConstraints() as boolean | MediaTrackConstraints,
+  const sharedTracksRef = useRef<MediaStreamTrack[]>([]);
+  const unpublishTracks = useCallback((tracks: MediaStreamTrack[]) => {
+    tracks.forEach((t) => {
+      room.localParticipant.unpublishTrack(t, true).catch(() => {});
+      t.stop();
     });
-    // Stopped or disconnected while the picker was open — discard the capture.
-    if (appliedShareRef.current !== "audio") {
-      stream.getTracks().forEach((t) => t.stop());
-      return;
-    }
-    const [audio] = stream.getAudioTracks();
-    if (!audio) {
-      // Picked a window, didn't tick "Share audio", or the browser can't share audio.
-      stream.getTracks().forEach((t) => t.stop());
-      throw new NoAudioShareError();
-    }
-    audioShareStreamRef.current = stream;
-    // The browser's own "Stop sharing" bar ends the capture without our button.
-    const onEnded = () => {
-      if (audioShareStreamRef.current !== stream) return;
-      stopAudioShare();
-      appliedShareRef.current = null;
-      onShareStoppedRef.current?.();
-    };
-    stream.getTracks().forEach((t) => t.addEventListener("ended", onEnded, { once: true }));
-    await room.localParticipant.publishTrack(audio, { source: Track.Source.ScreenShareAudio });
-    // Torn down while publishing — undo the publish that just landed.
-    if (audioShareStreamRef.current !== stream) {
-      room.localParticipant.unpublishTrack(audio).catch(() => {});
-    }
-  }, [room, stopAudioShare]);
+  }, [room]);
 
   // ── Link share (manager side): the station plays it; we only send the link,
   // re-send it as a heartbeat, and stop it. The station drops it on its own if
@@ -918,25 +880,27 @@ function ScreenTileInner({
     if (linkTimerRef.current) clearTimeout(linkTimerRef.current);
     linkTimerRef.current = null;
   }, []);
-  const wantLinkKey =
-    myScreenShareEnabled && myScreenShareMode === "link" && myShareLink ? sharedLinkKey(myShareLink) : null;
+  const wantLinkKey = myShare?.mode === "link" && myShare.link ? sharedLinkKey(myShare.link) : null;
+  const wantKey = !myShare ? null : myShare.mode === "link" ? (wantLinkKey ? `link:${wantLinkKey}` : null) : `cap:${myShare.key}`;
 
   useEffect(() => {
     if (connectionState !== ConnectionState.Connected) {
+      // The room dropped: what was published went with it. The share is not over: it is
+      // published again when the room is back (a link the station may still play is stopped
+      // then if the share ended meanwhile).
       if (appliedShareRef.current) {
-        if (appliedShareRef.current === "audio") stopAudioShare();
         if (appliedShareRef.current.startsWith("link:")) {
           clearLinkTimer();
           linkSentRef.current = null;
           linkOrphanRef.current = true;
         }
+        sharedTracksRef.current.forEach((t) => t.stop());
+        sharedTracksRef.current = [];
         appliedShareRef.current = null;
-        onShareStoppedRef.current?.();
       }
       return;
     }
-    let want: string | null = myScreenShareEnabled ? myScreenShareMode : null;
-    if (want === "link") want = wantLinkKey ? `link:${wantLinkKey}` : null;
+    const want = wantKey;
     // Back after a dropped connection: stop a link the station may still be playing.
     if (linkOrphanRef.current && !want?.startsWith("link:")) {
       linkOrphanRef.current = false;
@@ -944,29 +908,29 @@ function ScreenTileInner({
     }
     const applied = appliedShareRef.current;
     if (want === applied) return;
-    // Record intent before tearing down, so the unpublish events our own stop
-    // triggers aren't mistaken for the browser's "Stop sharing" bar.
     appliedShareRef.current = want;
-    if (applied === "screen") room.localParticipant.setScreenShareEnabled(false).catch(() => {});
-    if (applied === "audio") stopAudioShare();
+    if (applied?.startsWith("cap:")) {
+      unpublishTracks(sharedTracksRef.current);
+      sharedTracksRef.current = [];
+    }
     if (applied?.startsWith("link:")) {
       clearLinkTimer();
       linkSentRef.current = null;
       // A new link replaces the old one on the station; only send a stop when none follows.
       if (!want?.startsWith("link:")) sendLinkShare(null);
     }
-    if (!want) return;
+    const share = myShareRef.current;
+    if (!want || !share) return;
 
     if (want.startsWith("link:")) {
-      if (!myShareLink) return;
+      if (!share.link) return;
       linkOrphanRef.current = false;
-      linkSentRef.current = myShareLink;
+      linkSentRef.current = share.link;
       linkConfirmedRef.current = false;
-      sendLinkShare(myShareLink);
-      const started = want;
+      sendLinkShare(share.link);
       linkTimerRef.current = setTimeout(() => {
         linkTimerRef.current = null;
-        if (appliedShareRef.current !== started || linkConfirmedRef.current) return;
+        if (appliedShareRef.current !== want || linkConfirmedRef.current) return;
         appliedShareRef.current = null;
         linkSentRef.current = null;
         sendLinkShare(null);
@@ -975,21 +939,38 @@ function ScreenTileInner({
       return;
     }
 
-    const start =
-      want === "screen"
-        ? room.localParticipant.setScreenShareEnabled(true, { audio: shareAudioConstraints() }).then(() => {})
-        : startAudioShare();
-    start
-      .then(() => {
-        if (appliedShareRef.current === want) onShareStartedRef.current?.();
-      })
-      .catch((err) => {
-        if (appliedShareRef.current !== want) return; // superseded by a newer intent
-        appliedShareRef.current = null;
-        onShareStoppedRef.current?.(err instanceof NoAudioShareError ? "no-audio" : undefined);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- myShareLink is followed through wantLinkKey
-  }, [myScreenShareEnabled, myScreenShareMode, wantLinkKey, connectionState, room, startAudioShare, stopAudioShare, sendLinkShare, clearLinkTimer]);
+    // Screen / audio: this room's own copies of the capture's live tracks.
+    const live = [share.video, share.audio].filter((t): t is MediaStreamTrack => t !== null && t.readyState === "live");
+    if (live.length === 0) {
+      appliedShareRef.current = null;
+      onShareStoppedRef.current?.();
+      return;
+    }
+    const copies = live.map((t) => t.clone());
+    sharedTracksRef.current = copies;
+    void publishShare(copies, want);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the share is read through myShareRef; wantKey says when it changed
+  }, [wantKey, connectionState, room, sendLinkShare, clearLinkTimer, unpublishTracks]);
+
+  /** Publishes a share's copies; reports the start, or the failure, if it is still the share wanted. */
+  async function publishShare(copies: MediaStreamTrack[], want: string) {
+    try {
+      await Promise.all(
+        copies.map((t) =>
+          room.localParticipant.publishTrack(t, { source: t.kind === "video" ? Track.Source.ScreenShare : Track.Source.ScreenShareAudio }),
+        ),
+      );
+      if (appliedShareRef.current === want) onShareStartedRef.current?.();
+      // Replaced while publishing: the teardown may have run before these landed.
+      else unpublishTracks(copies);
+    } catch {
+      unpublishTracks(copies);
+      if (appliedShareRef.current !== want) return; // superseded by a newer intent
+      appliedShareRef.current = null;
+      sharedTracksRef.current = [];
+      onShareStoppedRef.current?.();
+    }
+  }
 
   // While a link is shared: heartbeat, re-send when the station (re)joins, and
   // follow the station's report of whether it plays.
@@ -1026,28 +1007,11 @@ function ScreenTileInner({
 
   useEffect(() => () => { clearLinkTimer(); }, [clearLinkTimer]);
 
-  // Unmounting (e.g. navigating away) disconnects the room, but the captured
-  // stream would keep running — and keep the browser's sharing bar up.
+  // Unmounting (e.g. navigating away) disconnects the room; this room's copies are stopped with it.
   useEffect(() => () => {
-    const stream = audioShareStreamRef.current;
-    audioShareStreamRef.current = null;
-    stream?.getTracks().forEach((t) => t.stop());
+    sharedTracksRef.current.forEach((t) => t.stop());
+    sharedTracksRef.current = [];
   }, []);
-
-  // The browser's own "Stop sharing" bar ends a screen share without going
-  // through our button. LiveKit already unpublishes it for us and emits this
-  // event, so we only need to report it up. Our own stops are ignored because
-  // appliedShareRef has already moved off "screen" by the time they land.
-  useEffect(() => {
-    const onUnpublished = (pub: { source: Track.Source }) => {
-      if (pub.source !== Track.Source.ScreenShare) return;
-      if (appliedShareRef.current !== "screen") return;
-      appliedShareRef.current = null;
-      onShareStoppedRef.current?.();
-    };
-    room.on(RoomEvent.LocalTrackUnpublished, onUnpublished);
-    return () => { room.off(RoomEvent.LocalTrackUnpublished, onUnpublished); };
-  }, [room]);
 
   // Request the appropriate simulcast layer from the server
   useEffect(() => {
@@ -2284,12 +2248,9 @@ export function ScreenTile({
   onToggleVideo,
   onToggleAudio,
   onToggleMyCam,
-  myScreenShareEnabled,
-  myScreenShareMode,
+  myShare,
   onScreenShareStarted,
   onScreenShareStopped,
-  myShareLink,
-  shareMuteLocally,
   volume = 1,
   onVolumeChange,
   videoQuality = VideoQuality.HIGH,
@@ -2464,12 +2425,9 @@ export function ScreenTile({
         onToggleVideo={onToggleVideo}
         onToggleAudio={onToggleAudio}
         onToggleMyCam={onToggleMyCam}
-        myScreenShareEnabled={myScreenShareEnabled}
-        myScreenShareMode={myScreenShareMode}
+        myShare={myShare}
         onScreenShareStarted={onScreenShareStarted}
         onScreenShareStopped={onScreenShareStopped}
-        myShareLink={myShareLink}
-        shareMuteLocally={shareMuteLocally}
         volume={volume}
         onVolumeChange={onVolumeChange}
         videoQuality={videoQuality}
