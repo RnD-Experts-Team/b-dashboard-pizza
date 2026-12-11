@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMyScreenUsageToday, type MyUsageNow, type MyUsageToday } from "@/lib/hooks/use-my-screen-usage";
 import { formatDuration, percent, share, USAGE_COLORS } from "@/lib/screen-usage/format";
+import { checkingMinutes } from "@/lib/screen-usage/settled";
 
 /**
  * "Today" on the Screens page's bottom bar: the signed-in person's own
@@ -13,6 +14,11 @@ import { formatDuration, percent, share, USAGE_COLORS } from "@/lib/screen-usage
  * report. The chip says whether they are being counted as present right now
  * (the one thing they can act on) and today's present + talking time; the
  * card under it splits both. Shown to everyone the page records.
+ *
+ * The present / talking / connected numbers are the report's settled totals
+ * (contract 2 §C), "Counted up to HH:MM"; the newest minutes are still being
+ * checked and are never added to them. The split under each number is this
+ * page's live count, labelled as a live estimate.
  */
 
 const SECONDS_PER_MINUTE = 60;
@@ -80,7 +86,7 @@ export function MyUsageTodayChip() {
 
 function TodayChip({ today }: { today: MyUsageToday }) {
   const t = useTranslations("screenMonitoring.mine");
-  const { totals, now } = today;
+  const { counted, now } = today;
   const tone = nowTone(now);
 
   return (
@@ -90,8 +96,8 @@ function TodayChip({ today }: { today: MyUsageToday }) {
           type="button"
           aria-label={t("chipAria", {
             status: t(`now.${nowKey(now)}`),
-            present: formatDuration(totals.present),
-            talking: formatDuration(totals.talking),
+            present: formatDuration(counted.present),
+            talking: formatDuration(counted.talking),
           })}
           className="flex h-9 shrink-0 items-center gap-2 rounded-xl bg-white/5 px-2.5 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white"
         >
@@ -104,12 +110,12 @@ function TodayChip({ today }: { today: MyUsageToday }) {
             <span className={cn("font-medium", TONE_TEXT[tone])}>{t(`nowShort.${now.camera}`)}</span>
           )}
           <span className="hidden text-white/50 sm:inline">{t("chipLabel")}</span>
-          <span className="font-semibold tabular-nums text-white">{formatDuration(totals.present)}</span>
-          <span className="hidden tabular-nums text-white/50 sm:inline">{percent(totals.present, totals.connected)}</span>
+          <span className="font-semibold tabular-nums text-white">{formatDuration(counted.present)}</span>
+          <span className="hidden tabular-nums text-white/50 sm:inline">{percent(counted.present, counted.connected)}</span>
           <span className="hidden h-4 w-px bg-white/10 md:block" aria-hidden="true" />
           <span className="hidden items-center gap-1 tabular-nums md:flex">
             <Mic className="h-3.5 w-3.5 text-white/50" aria-hidden="true" />
-            <span className="font-semibold text-white">{formatDuration(totals.talking)}</span>
+            <span className="font-semibold text-white">{formatDuration(counted.talking)}</span>
           </span>
         </button>
       </PopoverTrigger>
@@ -122,9 +128,11 @@ function TodayChip({ today }: { today: MyUsageToday }) {
 
 function TodayCard({ today }: { today: MyUsageToday }) {
   const t = useTranslations("screenMonitoring.mine");
-  const { totals, now } = today;
+  const { totals, counted, now } = today;
   const tone = nowTone(now);
-  const connected = totals.connected;
+  // The live split's own whole: its parts add up to it.
+  const liveWhole = totals.connected;
+  const checking = counted.until === null ? 0 : checkingMinutes(counted.until, counted.until + counted.checkingMs);
 
   const cameraParts = [
     { key: "present", seconds: totals.present, color: USAGE_COLORS.good },
@@ -169,23 +177,37 @@ function TodayCard({ today }: { today: MyUsageToday }) {
         <Block
           label={t("present")}
           color={USAGE_COLORS.good}
-          value={totals.present}
-          share={percent(totals.present, connected)}
-          caption={t("ofConnected", { connected: formatDuration(connected) })}
+          value={counted.present}
+          share={percent(counted.present, counted.connected)}
+          caption={t("ofConnected", { connected: formatDuration(counted.connected) })}
           parts={cameraParts}
-          whole={connected}
+          whole={liveWhole}
           name={(key) => t(key)}
+          estimateLabel={t("liveEstimate")}
         />
         <Block
           label={t("talking")}
           color={USAGE_COLORS.good}
-          value={totals.talking}
-          share={percent(totals.talking, connected)}
-          caption={t("ofConnected", { connected: formatDuration(connected) })}
+          value={counted.talking}
+          share={percent(counted.talking, counted.connected)}
+          caption={t("ofConnected", { connected: formatDuration(counted.connected) })}
           parts={micParts}
-          whole={connected}
+          whole={liveWhole}
           name={(key) => t(key)}
+          estimateLabel={t("liveEstimate")}
         />
+
+        {/* Where the counted numbers stop: what comes after is still being checked, never added. */}
+        {counted.estimate ? (
+          <p className="text-[11px] text-amber-200/80">{t("estimateOnly")}</p>
+        ) : (
+          counted.until !== null && (
+            <p className="text-[11px] tabular-nums text-white/60">
+              {t("countedUpTo", { time: clock(counted.until) })}
+              {checking > 0 && <span className="text-white/35"> · {t("checking", { minutes: checking })}</span>}
+            </p>
+          )
+        )}
 
         {today.savedFailed && (
           <p className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-amber-200">{t("savedFailed")}</p>
@@ -214,6 +236,7 @@ function Block({
   parts,
   whole,
   name,
+  estimateLabel,
 }: {
   label: string;
   /** The first part's colour (the one the big number counts). */
@@ -224,6 +247,8 @@ function Block({
   parts: { key: string; seconds: number; color: string }[];
   whole: number;
   name: (key: string) => string;
+  /** Says the split under the number is a live estimate, not the counted total. */
+  estimateLabel: string;
 }) {
   return (
     <section className="rounded-lg border border-white/10 p-2.5">
@@ -241,8 +266,9 @@ function Block({
           <div key={p.key} className="h-full transition-[width] duration-700" style={{ width: `${share(p.seconds, whole)}%`, backgroundColor: p.color }} />
         ))}
       </div>
-      {/* The first part is the big number above; the legend lists the rest. */}
-      <dl className="mt-2 grid grid-cols-3 gap-x-3">
+      {/* The first part is the big number above; the legend lists the rest, live. */}
+      <p className="mt-2 text-[10px] uppercase tracking-wide text-white/35">{estimateLabel}</p>
+      <dl className="mt-0.5 grid grid-cols-3 gap-x-3">
         {parts.slice(1).map((p) => (
           <div key={p.key} className="min-w-0">
             <dt className="flex items-center gap-1.5 truncate text-[11px] text-white/60">

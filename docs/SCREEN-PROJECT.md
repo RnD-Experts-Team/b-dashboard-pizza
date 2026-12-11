@@ -1211,18 +1211,19 @@ station fault".
 a `user_id`: every 100 ms the station's `RTCRtpReceiver` of that manager's **microphone** track
 (screen-share audio is another track and never counts) gives its inbound-rtp audio stats; level =
 √(Δ`totalAudioEnergy` / Δ`totalSamplesDuration`) over the sample, fresh while `totalSamplesReceived`
-grows; speaking = a fresh level ≥ 0.02 (an unknown level is never speaking and never 0). LiveKit does
+grows; a sample is voiced at a fresh level ≥ 0.01 (−40 dBFS; an unknown level is never voiced and never 0). LiveKit does
 not forward the ssrc-audio-level extension to subscribers, so `getSynchronizationSources()` has no
-`audioLevel` at the station (found on a real LiveKit 1.13 call). A burst counts from 300 ms (the segment opens
-back-dated to its start), bursts less than 1.5 s apart are joined, and the segment closes at the last
-speaking sample. Every second the receiver of the manager's **camera** track gives inbound-rtp
+`audioLevel` at the station (found on a real LiveKit 1.13 call). Since 2026-12-11 (contract 2 §A, was
+"a 300 ms unbroken run at ≥ 0.02") a stretch opens when 3 of the last 5 samples are voiced, back-dated
+to the first voiced one in that window; unvoiced samples inside it end nothing; it closes 1.5 s after
+the last voiced sample, ending at that sample + 100 ms. Every second the receiver of the manager's **camera** track gives inbound-rtp
 `framesDecoded`; `video` is open while it grew within the last 2 s (opens at the sample that showed
 growth, closes at the last one that did). A manager who leaves, or a track that goes away, closes
 what was open at its last proof.
 
 **Live badges.** Same decisions. An unknown display is sent as `shown`, an unknown speaker as
-`unknown`, so no badge ever shows for missing facts. New: "Screen off" (`display_off`) and, with
-`audioReason`, a detail saying why the speaker is silent.
+`unknown`, so no badge ever shows for missing facts. Since 2026-12-11 the display and speaker badges
+are the "won't count" notices (below).
 
 **Debug.** `?debug=1` shows the kit facts (version and age, screen, every speaker, the mic), the
 page's sound (on/off, level, chosen output and the endpoint it maps to), each decision with its
@@ -1282,9 +1283,9 @@ than in the report.
 
 **Live badge.** The station also publishes `{ type: "station-witness", display, displayReason, audio,
 audioReason, camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile
-(`station-witness-badges.tsx`) accepts it only from a `station:` identity and shows "Screen covered",
-"No monitor", "Speaker muted", "Camera covered / unplugged", "Mic unplugged / dead". No message for
-20 s shows nothing (an old station page).
+(`station-witness-badges.tsx`) accepts it only from a `station:` identity and shows the "won't count"
+notices (below) and "Camera covered / unplugged", "Mic unplugged / dead". No message for
+20 s shows nothing (an old station page). Since 2026-12-11 it may also carry `video` (below).
 
 **Screen share.** While a manager shares their screen, the station keeps its self-view bottom-left
 and shows the manager's camera bottom-right. With the camera off the inset shows "Camera off":
@@ -1462,6 +1463,69 @@ Flow: `StationLinksSection` → `useStationLinks` (`lib/hooks/use-station-links.
 All three go through `station-links/_lib/upstream.ts`: `requireAuthorization`, the bearer token
 forwarded, 15 s timeout, `Cache-Control: no-store`, upstream status and body passed through.
 `stationId` must be digits. Access is decided upstream by the pizzasys auth rules.
+
+### Exact live counter, quicker talk, far faces, "won't count" notices (2026-12-11)
+
+Contract 2. Tests: `decisions.test.ts`, `settled.test.ts`, `face-detector.test.ts`, `wont-count.test.ts`.
+
+**Talk (§A)** (`lib/station-witness/decisions.ts`, `createTalkTracker`). Real speech dips between
+syllables and words, so short replies never made a 300 ms unbroken run. Now, from the same 100 ms
+inbound-rtp samples: voiced = fresh level ≥ `TALK_MIN_LEVEL` (0.01); a stretch opens when
+`TALK_OPEN_VOICED` (3) of the last `TALK_OPEN_WINDOW_SAMPLES` (5) samples are voiced, back-dated to the
+first voiced one in the window; it closes `TALK_JOIN_GAP_MS` (1.5 s) after the last voiced sample,
+ending at that sample + `TALK_SAMPLE_MS` (100 ms). Samples further apart than the window (a throttled
+page) never add up to an opening. A single voiced sample opens nothing; a 1 s reply counts about 1 s.
+
+**Live counter (§C)** (`lib/hooks/use-my-screen-usage.ts`, `my-usage-today.tsx`, `lib/screen-usage/settled.ts`).
+`GET /usage/mine` now returns `settled: { since, until, totals }` (null when not on a shift): the
+report's own numbers for [since, until), where `until` is the earliest of now, the person's latest
+segment push and the latest witness push of every station they are (or were in the last 2 min)
+connected to. The chip and the card show `settled.totals` for present, talking and connected, never
+the time after `until`, with "Counted up to HH:MM" and, from one minute on, a grey "Checking the last
+N min". Re-read every 30 s (was 60 s) and after each push of this page. If the server's number for the
+same shift is ever lower than the one shown before, both are logged to the console
+(`[screen-usage] the settled total went down…`) and the server's number is shown. The split under each
+number (no face, covered, silent, dead mic, …) is still this page's live count (`live-totals.ts`) over
+the server's shift, labelled "Live estimate". An older ScreensPizza without `settled`: the live count is
+shown as the numbers, with "Estimate: counted on this page, the report may differ."
+
+**Far faces (§D)** (`lib/screen-usage/face-detector.ts`). When the whole frame has no face at
+`FACE_MIN_CONFIDENCE`, one crop pass runs the same detector on crops drawn to a canvas at their native
+pixels (the model then sees them larger): the centre 60 %, then the left and the right half of the
+upper 70 % (`FACE_CROPS`). The first crop with a face wins; its box is mapped back to whole-frame
+coordinates (`mapCropBox`, fractions of the frame width as before), so the liveness window and the
+box logic in `usage-probe.tsx` never see crop coordinates. A crop failure keeps the whole frame's
+answer. Extra work only while no face is found, at most one pass per sample (the 0.9 s per-camera
+cache); 1 s sampling, the 60 s hold and fail-closed are unchanged.
+
+**"Won't count" notices (§E)** (`lib/station-witness/wont-count.ts`, `station-witness-badges.tsx`).
+On the manager's own tiles, while it happens, in en and ar, built only from proven causes:
+
+| Notice | From |
+|---|---|
+| Talking isn't counted: the station's speaker is muted | `audio` silent, `audioReason` `page_muted` / `speaker_muted` |
+| … the station's speaker is below 30% | `page_low` / `speaker_low` / `too_quiet` (the tooltip says page or Windows) |
+| … the station has no speaker | `no_speaker` |
+| … no sound is coming out of the station's speaker | `no_output` |
+| You're not counted as present: the station's screen is covered | `display` hidden, `tab_hidden` / `unfocused` (or no reason, an older page) |
+| … the station's screen is off | `display_off` / `no_monitor` |
+| … the station's screen is not full screen | `windowed` |
+| … no face on your camera | this tile's probe state `no_face` (only after the 60 s hold ran out) |
+| … your camera is covered / is off | probe state `covered` / the manager's camera switched off |
+| … your video isn't reaching the station | the station's `video[userId] === false`, while the manager's camera is on |
+
+Silent with no reason, `unverified` and anything unknown show nothing. Station faults (screen,
+speaker) show on every tile; the manager's own camera and video notices only on the main tile, the
+one present is counted for. The main tile shows the sentence (and a tooltip with the exact setting);
+side tiles show the icon with the sentence as its tooltip, in the same top-right stack as before. The
+old "Screen covered / Screen off / No monitor / Speaker muted" badges are gone; the station's own
+camera and mic badges stay, now translated. The tile reads its probe through `usageDebug.probe(key)`
+(`probeKeyOf(surface, room)`).
+
+The station message gains an optional `video: { [userId]: boolean }` (`witness-message.ts`): from
+`manager-media.ts`, whether the station decodes that manager's camera frames (the `video` tracker), for
+every manager the station has watched longer than 2 s. Older station pages don't send it, and then
+nothing is said about video.
 
 ---
 

@@ -23,11 +23,15 @@ export const SILENT_OUTPUT_AFTER_MS = 10_000;
 export const DEAD_MIC_ZERO_SECONDS = 120;
 const MS_PER_SECOND = 1_000;
 
-/** Talk: speaking while the received audioLevel is at least this (0..1). */
-export const TALK_MIN_LEVEL = 0.02;
-/** Talk: a burst must last this long to count. */
-export const TALK_MIN_BURST_MS = 300;
-/** Talk: counted bursts closer than this are one stretch of talking. */
+/** Talk: a 100 ms sample is voiced when the received level is at least this (0..1, about -40 dBFS). */
+export const TALK_MIN_LEVEL = 0.01;
+/** Talk: one level sample covers this long (the station samples every 100 ms). */
+export const TALK_SAMPLE_MS = 100;
+/** Talk: the window a stretch opens in (5 samples of 100 ms). */
+export const TALK_OPEN_WINDOW_SAMPLES = 5;
+/** Talk: voiced samples within the window that open a stretch (3 of the last 5). */
+export const TALK_OPEN_VOICED = 3;
+/** Talk: an open stretch closes this long after its last voiced sample. */
 export const TALK_JOIN_GAP_MS = 1_500;
 /** Video: frames must have been decoded within this window. */
 export const VIDEO_WINDOW_MS = 2_000;
@@ -205,12 +209,12 @@ export function audioLevelBetween(prev: AudioCounters | null, cur: AudioCounters
   return { level, fresh: cur.totalSamplesReceived > prev.totalSamplesReceived };
 }
 
-/** Speaking = fresh audio at TALK_MIN_LEVEL or above; an unknown level is never speaking (and never 0). */
+/** Voiced = fresh audio at TALK_MIN_LEVEL or above; an unknown level is never voiced (and never 0). */
 export function isSpeaking(reading: AudioLevelReading): boolean {
   return reading.fresh && reading.level !== null && reading.level >= TALK_MIN_LEVEL;
 }
 
-/* ── Talk bursts ───────────────────────────────────────────────────────── */
+/* ── Talk stretches ────────────────────────────────────────────────────── */
 
 export interface SegmentEvent {
   type: "open" | "close";
@@ -219,58 +223,59 @@ export interface SegmentEvent {
 }
 
 export interface TalkTracker {
-  /** One audioLevel sample (every 100 ms): `speaking` = level ≥ TALK_MIN_LEVEL on fresh audio. */
-  sample(at: number, speaking: boolean): SegmentEvent[];
+  /** One level sample (every 100 ms): `voiced` = level ≥ TALK_MIN_LEVEL on fresh audio. */
+  sample(at: number, voiced: boolean): SegmentEvent[];
   /** The track went away: an open stretch ends where the speech ended. */
   end(): SegmentEvent[];
   isOpen(): boolean;
 }
 
 /**
- * Turns speaking samples into talk segments: a run of speaking samples counts once it lasts
- * TALK_MIN_BURST_MS (opened back-dated to the run's start); counted runs less than
- * TALK_JOIN_GAP_MS apart are one segment; it closes at the last speaking sample once the gap
- * is over. Short blips neither open nor extend a segment.
+ * Turns voiced samples into talk stretches (contract 2 §A). Speech dips between syllables and
+ * words, so no unbroken run is required:
+ *  - a stretch OPENS when TALK_OPEN_VOICED of the last TALK_OPEN_WINDOW_SAMPLES samples (a
+ *    500 ms window) are voiced, back-dated to the first voiced sample in that window;
+ *  - inside it, unvoiced samples end nothing; it CLOSES once TALK_JOIN_GAP_MS have passed since
+ *    the last voiced sample, ending at that sample (the decoder's fading tail already makes the
+ *    last voiced samples run a little long, so nothing is added: end-to-end test, +0.26 s mean otherwise).
+ * Samples further back than the window's span (a throttled page) are not counted in the window.
  */
 export function createTalkTracker(): TalkTracker {
-  let runStart: number | null = null;
-  let runLast = 0;
-  let seg: { start: number; end: number } | null = null;
+  const windowSpanMs = TALK_OPEN_WINDOW_SAMPLES * TALK_SAMPLE_MS;
+  let recent: { at: number; voiced: boolean }[] = [];
+  let lastVoiced: number | null = null;
+  let open = false;
+
+  const closeAt = (): number => lastVoiced as number;
 
   return {
-    sample(at, speaking) {
+    sample(at, voiced) {
       const events: SegmentEvent[] = [];
-      if (speaking) {
-        runStart ??= at;
-        runLast = at;
-        if (runLast - runStart >= TALK_MIN_BURST_MS) {
-          if (seg && runStart - seg.end < TALK_JOIN_GAP_MS) {
-            seg.end = runLast;
-          } else {
-            if (seg) events.push({ type: "close", at: seg.end });
-            seg = { start: runStart, end: runLast };
-            events.push({ type: "open", at: runStart });
-          }
-        }
-      } else {
-        runStart = null;
+      if (open && at - (lastVoiced as number) >= TALK_JOIN_GAP_MS) {
+        events.push({ type: "close", at: closeAt() });
+        open = false;
+        recent = [];
       }
-      // A run that began inside the gap may still join: wait for it.
-      const joining = runStart !== null && seg !== null && runStart - seg.end < TALK_JOIN_GAP_MS;
-      if (seg && !joining && at - seg.end >= TALK_JOIN_GAP_MS) {
-        events.push({ type: "close", at: seg.end });
-        seg = null;
+      if (voiced) lastVoiced = at;
+      recent = [...recent, { at, voiced }]
+        .slice(-TALK_OPEN_WINDOW_SAMPLES)
+        .filter((s) => at - s.at < windowSpanMs);
+      if (!open) {
+        const voicedInWindow = recent.filter((s) => s.voiced);
+        if (voicedInWindow.length >= TALK_OPEN_VOICED) {
+          open = true;
+          events.push({ type: "open", at: voicedInWindow[0].at });
+        }
       }
       return events;
     },
     end() {
-      runStart = null;
-      if (!seg) return [];
-      const at = seg.end;
-      seg = null;
-      return [{ type: "close", at }];
+      recent = [];
+      if (!open) return [];
+      open = false;
+      return [{ type: "close", at: closeAt() }];
     },
-    isOpen: () => seg !== null,
+    isOpen: () => open,
   };
 }
 

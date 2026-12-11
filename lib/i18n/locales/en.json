@@ -1975,6 +1975,49 @@
     "unmute": "Unmute",
     "noStreams": "No active streams",
     "participant": "Participant",
+    "wontCount": {
+      "talk": {
+        "speaker_muted": "Talking isn't counted: the station's speaker is muted",
+        "speaker_low": "Talking isn't counted: the station's speaker is below 30%",
+        "no_speaker": "Talking isn't counted: the station has no speaker",
+        "no_output": "Talking isn't counted: no sound is coming out of the station's speaker"
+      },
+      "present": {
+        "screen_covered": "You're not counted as present: the station's screen is covered",
+        "screen_off": "You're not counted as present: the station's screen is off",
+        "screen_windowed": "You're not counted as present: the station's screen is not full screen",
+        "no_face": "You're not counted as present: no face on your camera",
+        "camera_covered": "You're not counted as present: your camera is covered",
+        "camera_off": "You're not counted as present: your camera is off",
+        "video_not_reaching": "You're not counted as present: your video isn't reaching the station"
+      },
+      "audioDetail": {
+        "page_muted": "The station page has the sound switched off",
+        "page_low": "The station's voice volume on the page is below 30%",
+        "no_speaker": "The station's speaker is unplugged or missing",
+        "speaker_muted": "The station's speaker is muted in Windows",
+        "speaker_low": "The station's speaker volume in Windows is below 30%",
+        "too_quiet": "The page volume and the Windows volume together are below 30%",
+        "no_output": "Your voice reaches the station but nothing comes out of its speaker"
+      },
+      "displayDetail": {
+        "tab_hidden": "The station page is hidden behind another tab or window",
+        "unfocused": "Another window is in front of the station page",
+        "windowed": "The station page does not fill the station's screen",
+        "no_monitor": "The station PC has no monitor connected",
+        "display_off": "The station's screen is switched off or asleep"
+      }
+    },
+    "stationDevice": {
+      "cameraCovered": "Camera covered",
+      "cameraCoveredDetail": "The station's camera is covered or pointed at something dark",
+      "cameraMissing": "Camera unplugged",
+      "cameraMissingDetail": "The station's camera is unplugged or cannot be opened",
+      "micMissing": "Mic unplugged",
+      "micMissingDetail": "The station's microphone is unplugged or cannot be opened",
+      "micDead": "Mic dead",
+      "micDeadDetail": "The station's microphone gives no signal at all"
+    },
     "stationLinks": {
       "title": "Station links",
       "hint": "Each station opens from its own secret link. The first device that opens the link becomes the station; any other device is refused.",
@@ -2724,7 +2767,11 @@
       "nextSave": "next save in {in}",
       "savedFailed": "This shift's saved time couldn't be loaded, so this shows this visit only.",
       "sameAsReport": "Counted the same way as the monitoring report.",
-      "unverified": "Not verified"
+      "unverified": "Not verified",
+      "countedUpTo": "Counted up to {time}",
+      "checking": "Checking the last {minutes} min",
+      "estimateOnly": "Estimate: counted on this page, the report may differ.",
+      "liveEstimate": "Live estimate"
     },
     "ofPresent": "{share} of present",
     "ofTalking": "{share} of talking",

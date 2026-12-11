@@ -11,7 +11,7 @@ import {
   useSpeakingParticipants,
 } from "@livekit/components-react";
 import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, type AudioCaptureOptions, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
-import { UsageProbe, type UsageProbeProps } from "./usage/usage-probe";
+import { UsageProbe, probeKeyOf, type UsageProbeProps } from "./usage/usage-probe";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
 import { StationWitnessProbe } from "./station/station-witness-probe";
 import { managerUserIdOf } from "./station/manager-media";
@@ -25,7 +25,7 @@ import {
   type LinkShareMsg, type LinkShareStatusMsg, type SharedLink,
   LINK_EXPIRY_MS, LINK_HEARTBEAT_MS, LINK_START_TIMEOUT_MS, parseSharedLink, sharedLinkKey,
 } from "./link-share/shared-link";
-import { StationWitnessBadges, useStationWitness } from "./station/station-witness-badges";
+import { StationWitnessBadges, useOwnCamera, useStationWitness } from "./station/station-witness-badges";
 import { Video, VideoOff, Volume2, VolumeX, Camera, CameraOff, AlertTriangle, RefreshCw, SlidersHorizontal, UserCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -358,6 +358,8 @@ export interface ScreenTileProps {
 interface InnerProps {
   name: string;
   isMain: boolean;
+  /** This tile's usage probe (its measurements in usageDebug); null when this page does not record the tile. */
+  usageProbeKey?: string | null;
   onClick?: () => void;
   isVideoEnabled: boolean;
   isAudioEnabled: boolean;
@@ -465,6 +467,7 @@ function NetworkStatusPublisher() {
 function ScreenTileInner({
   name,
   isMain,
+  usageProbeKey = null,
   onClick,
   isVideoEnabled,
   isAudioEnabled,
@@ -745,6 +748,8 @@ function ScreenTileInner({
   // Manager side: what the station says about itself (page covered, speaker
   // muted, camera covered). Not on the station itself, not for observers.
   const witnessReport = useStationWitness(room, !publishNetworkStatus && !observerMode);
+  // The manager's own camera as the usage probe counts it, for the "won't count" notices.
+  const ownCamera = useOwnCamera(publishNetworkStatus || observerMode ? null : usageProbeKey, myCamEnabled);
 
   // Detect if any remote participant is speaking (audio activity)
   const speakingParticipants = useSpeakingParticipants();
@@ -1636,7 +1641,13 @@ function ScreenTileInner({
         )}
         {/* What the station reports about itself — supervisor side only */}
         {connectionState === ConnectionState.Connected && (
-          <StationWitnessBadges report={witnessReport} iconOnly={!isMain} />
+          <StationWitnessBadges
+            report={witnessReport}
+            iconOnly={!isMain}
+            isMain={isMain}
+            userId={managerUserIdOf(room.localParticipant)}
+            camera={ownCamera}
+          />
         )}
       </div>
 
@@ -2444,6 +2455,7 @@ export function ScreenTile({
       <ScreenTileInner
         name={name}
         isMain={isMain}
+        usageProbeKey={usage ? probeKeyOf(usage.surface, _roomName) : null}
         onClick={onClick}
         isVideoEnabled={isVideoEnabled}
         isAudioEnabled={isAudioEnabled}

@@ -7,10 +7,13 @@
  *           sqrt(Δ totalAudioEnergy / Δ totalSamplesDuration), fresh while
  *           totalSamplesReceived grows (LiveKit does not forward the ssrc-audio-level
  *           extension, so getSynchronizationSources() has no audioLevel at the station).
- *           Bursts and joining in lib/station-witness/decisions.ts. Screen-share audio is a
+ *           A sample is voiced at TALK_MIN_LEVEL; 3 voiced of the last 5 open a stretch,
+ *           1.5 s without a voiced sample closes it (lib/station-witness/decisions.ts). Screen-share audio is a
  *           different track and never counts.
  *  - video  the manager's camera frames are arriving and being decoded: inbound-rtp
- *           `framesDecoded` grew in the last 2 s, sampled every second.
+ *           `framesDecoded` grew in the last 2 s, sampled every second. Also told to the
+ *           managers (the witness message's `video` map, contract 2 §E) once the station
+ *           has watched a manager for longer than that window.
  * Both are journaled through the witness recorder with state = the manager's user id.
  *
  * Read-only: it never touches a track. Every failure is swallowed.
@@ -24,13 +27,14 @@ import {
   createTalkTracker,
   createVideoTracker,
   isSpeaking,
+  TALK_SAMPLE_MS,
+  VIDEO_WINDOW_MS,
   type AudioCounters,
   type SegmentEvent,
   type TalkTracker,
   type VideoTracker,
 } from "@/lib/station-witness/decisions";
 
-const TALK_SAMPLE_MS = 100;
 const VIDEO_SAMPLE_MS = 1_000;
 
 /** A manager's LiveKit identity (the user id is in the token's attributes). */
@@ -64,6 +68,8 @@ interface ManagerLanes {
   lastReceiver: RTCRtpReceiver | null;
   level: number | null;
   frames: number | null;
+  /** The first video sample of this manager: before VIDEO_WINDOW_MS has passed, receiving is not known yet. */
+  videoSince: number | null;
 }
 
 /** What the debug overlay shows per manager. */
@@ -80,6 +86,8 @@ export interface ManagerMedia {
   playing: boolean;
   /** A talk segment is open for at least one manager. */
   talking: boolean;
+  /** Per manager user id: the station receives their video. Only managers watched long enough to tell. */
+  video: Record<string, boolean>;
   /** Live readings for the debug overlay. */
   debug: React.RefObject<ManagerMediaDebug[]>;
 }
@@ -144,6 +152,7 @@ async function framesDecodedOf(receiver: RTCRtpReceiver): Promise<number | null>
 
 export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
   const [state, setState] = useState({ playing: false, talking: false });
+  const [video, setVideo] = useState<Record<string, boolean>>({});
   const debug = useRef<ManagerMediaDebug[]>([]);
 
   useEffect(() => {
@@ -163,6 +172,7 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
         lastReceiver: null,
         level: null,
         frames: null,
+        videoSince: null,
       };
       lanes.set(userId, fresh);
       return fresh;
@@ -242,8 +252,13 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
         readings.forEach(({ userId, frames }) => {
           const m = lanesOf(userId);
           m.frames = frames;
+          // The window starts at the first subscribed camera: a camera turned on after joining never flashes "not arriving".
+          if (frames !== null) m.videoSince ??= now;
           m.video.segmentId = journal("video", userId, m.video.segmentId, m.video.tracker.sample(now, frames));
         });
+        const known = Array.from(lanes.entries()).filter(([, m]) => m.videoSince !== null && now - m.videoSince > VIDEO_WINDOW_MS);
+        const next = Object.fromEntries(known.map(([userId, m]) => [userId, m.video.tracker.isOpen()]));
+        setVideo((prev) => (sameVideo(prev, next) ? prev : next));
         publish();
       } catch {
         /* never break the call */
@@ -263,8 +278,14 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
       lanes.clear();
       debug.current = [];
       setState({ playing: false, talking: false });
+      setVideo({});
     };
   }, [room, enabled]);
 
-  return { ...state, debug };
+  return { ...state, video, debug };
+}
+
+function sameVideo(a: Record<string, boolean>, b: Record<string, boolean>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
 }
