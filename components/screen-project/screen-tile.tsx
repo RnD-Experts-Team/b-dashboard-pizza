@@ -12,6 +12,7 @@ import {
 } from "@livekit/components-react";
 import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, type AudioCaptureOptions, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, probeKeyOf, type UsageProbeProps } from "./usage/usage-probe";
+import { StationLiveRowsReceiver } from "./station/use-station-live-rows";
 import { UsageDebugReceiver, UsageDebugSender } from "./usage/usage-debug-relay";
 import { StationWitnessProbe } from "./station/station-witness-probe";
 import { managerUserIdOf } from "./station/manager-media";
@@ -2451,6 +2452,8 @@ export function ScreenTile({
     >
       {usage && <UsageProbe {...usage} room={_roomName} />}
       {usage && <UsageDebugSender />}
+      {/* The station's witness rows, live, for this person's counter (use-my-screen-usage.ts). */}
+      {usage && <StationLiveRowsReceiver roomName={_roomName} />}
       {observerMode && <UsageDebugReceiver roomName={_roomName} />}
       <ScreenTileInner
         name={name}
