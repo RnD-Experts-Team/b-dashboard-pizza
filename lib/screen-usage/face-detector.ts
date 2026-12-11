@@ -47,6 +47,15 @@ const MIN_REPORTED_CONFIDENCE = 0.2;
 /** HTMLMediaElement.HAVE_CURRENT_DATA: the video has a frame to read. */
 const HAVE_CURRENT_DATA = 2;
 const HALF = 0.5;
+/**
+ * A face found only in a crop (a far face) must be surer than a whole-frame one, and be found
+ * on CROP_CONFIRM_SAMPLES samples in a row: on a faceless test picture the crops alone scored
+ * 0.53-0.59 on about 1 sample in 13 (end-to-end test), which must never count as present.
+ */
+export const CROP_MIN_CONFIDENCE = 0.7;
+export const CROP_CONFIRM_SAMPLES = 2;
+/** Per camera: how many samples in a row a crop found a face. */
+const cropStreak = new Map<string, number>();
 /** The centre crop covers this share of the frame's width and height. */
 const CENTRE_CROP_SHARE = 0.6;
 /** The side crops cover this share of the frame's height, from the top. */
@@ -246,7 +255,7 @@ function cropPass(faceDetector: FaceDetector, video: HTMLVideoElement, frameWidt
     const found = bestOf(faceDetector.detectForVideo(cropCanvas, nextTimestamp()).detections, (b) =>
       mapCropBox(b, px, width, height, frameWidth),
     );
-    if (found.score >= FACE_MIN_CONFIDENCE) return found;
+    if (found.score >= CROP_MIN_CONFIDENCE) return found;
   }
   return null;
 }
@@ -274,11 +283,17 @@ export function detectFace(faceDetector: FaceDetector, video: HTMLVideoElement, 
     let reading = full;
     if (full.score < FACE_MIN_CONFIDENCE) {
       // A failed crop pass keeps the whole frame's answer: it can only add a face, never take one away.
+      let cropped: FaceReading | null = null;
       try {
-        reading = cropPass(faceDetector, video, width, height) ?? full;
+        cropped = cropPass(faceDetector, video, width, height);
       } catch {
-        reading = full;
+        cropped = null;
       }
+      const streak = cropped ? (cropStreak.get(cameraKey) ?? 0) + 1 : 0;
+      cropStreak.set(cameraKey, streak);
+      if (cropped && streak >= CROP_CONFIRM_SAMPLES) reading = cropped;
+    } else {
+      cropStreak.set(cameraKey, 0);
     }
     recent.set(cameraKey, { at: now, reading });
     return reading;
