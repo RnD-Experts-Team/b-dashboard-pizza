@@ -63,6 +63,7 @@ import { useDeadMic, useDeviceCensus, useTrackHealth, type DeviceCensus } from "
 import { readMonitor, type MonitorReading } from "./monitor";
 import { useKitFacts, type KitFactsReading } from "./kit-link";
 import { managerUserIdOf, useManagerMedia, type ManagerMediaDebug } from "./manager-media";
+import { broadcastLiveRows } from "./live-rows";
 import {
   STATION_WITNESS_REPEAT_MS,
   STATION_WITNESS_TOPIC,
@@ -671,6 +672,12 @@ export function StationWitnessProbe({
   const speakerLabel = devices.speakerLabel;
   // Per manager: whether their video arrives here (contract 2 §E). Changes with the map's contents only.
   const videoMap = media.video;
+  // The witness rows themselves, live, so a manager's counter counts what the server has not received yet
+  // with the same rows it will receive (live-rows.ts).
+  useEffect(() => {
+    if (connectionState !== ConnectionState.Connected) return;
+    return broadcastLiveRows(room, (now) => witnessRecorder.liveRows(now));
+  }, [room, connectionState]);
   useEffect(() => {
     if (connectionState !== ConnectionState.Connected) return;
     const send = () => {
