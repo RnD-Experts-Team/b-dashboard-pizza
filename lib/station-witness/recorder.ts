@@ -116,6 +116,14 @@ let changeFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let lastPush: WitnessRecorderSnapshot["lastPush"] = null;
+/**
+ * Closed segments the server has taken, kept for LIVE_DELIVERED_MS after they left the journal:
+ * the live rows (liveRows()) still carry them, so a manager page that has not re-read the
+ * server yet does not lose them in between.
+ */
+const recentlyDelivered = new Map<string, { entry: Entry; at: number }>();
+/** A delivered segment stays in the live rows this long: longer than the manager page's 30 s re-read. */
+const LIVE_DELIVERED_MS = 180_000;
 
 /* ── Ids ───────────────────────────────────────────────────────────────── */
 
@@ -322,6 +330,7 @@ export const witnessRecorder = {
         // Another link on the same page load: the old rows can't be sent under it.
         entries.clear();
         successors.clear();
+        recentlyDelivered.clear();
       }
       credentials = { key, device, link };
       ensureStarted();
@@ -390,6 +399,22 @@ export const witnessRecorder = {
     return { pending: entries.size, open: openEntries().length, pushing: flushing, lastPush };
   },
 
+  /**
+   * The rows as the server has them or will get them, for the manager pages in the room
+   * (station/live-rows.ts): every segment in the journal, open ones ending `now`, and the
+   * ones delivered in the last LIVE_DELIVERED_MS, in the exact form a push sends them.
+   */
+  liveRows(now = Date.now()): WitnessSegment[] {
+    try {
+      recentlyDelivered.forEach(({ at }, id) => {
+        if (now - at > LIVE_DELIVERED_MS || entries.has(id)) recentlyDelivered.delete(id);
+      });
+      return [...[...recentlyDelivered.values()].map(({ entry }) => entry), ...entries.values()].map((e) => report(e, now));
+    } catch {
+      return [];
+    }
+  },
+
   /** Push the journal now (debug). */
   pushNow() {
     flush(false);
@@ -427,7 +452,11 @@ function forget(batch: Entry[], endedAtWhenSent: Map<string, number | null>) {
       const sentEnd = endedAtWhenSent.get(e.id);
       return sentEnd !== null && sentEnd !== undefined && entries.get(e.id)?.endedAt === sentEnd;
     })
-    .forEach((e) => entries.delete(e.id));
+    .forEach((e) => {
+      const kept = entries.get(e.id);
+      if (kept) recentlyDelivered.set(e.id, { entry: kept, at: Date.now() });
+      entries.delete(e.id);
+    });
   persistNow();
 }
 
