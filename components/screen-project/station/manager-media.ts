@@ -252,7 +252,8 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
         readings.forEach(({ userId, frames }) => {
           const m = lanesOf(userId);
           m.frames = frames;
-          m.videoSince ??= now;
+          // The window starts at the first subscribed camera: a camera turned on after joining never flashes "not arriving".
+          if (frames !== null) m.videoSince ??= now;
           m.video.segmentId = journal("video", userId, m.video.segmentId, m.video.tracker.sample(now, frames));
         });
         const known = Array.from(lanes.entries()).filter(([, m]) => m.videoSince !== null && now - m.videoSince > VIDEO_WINDOW_MS);

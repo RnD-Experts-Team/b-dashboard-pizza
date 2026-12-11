@@ -236,7 +236,8 @@ export interface TalkTracker {
  *  - a stretch OPENS when TALK_OPEN_VOICED of the last TALK_OPEN_WINDOW_SAMPLES samples (a
  *    500 ms window) are voiced, back-dated to the first voiced sample in that window;
  *  - inside it, unvoiced samples end nothing; it CLOSES once TALK_JOIN_GAP_MS have passed since
- *    the last voiced sample, ending at that sample + TALK_SAMPLE_MS (the sample's own length).
+ *    the last voiced sample, ending at that sample (the decoder's fading tail already makes the
+ *    last voiced samples run a little long, so nothing is added: end-to-end test, +0.26 s mean otherwise).
  * Samples further back than the window's span (a throttled page) are not counted in the window.
  */
 export function createTalkTracker(): TalkTracker {
@@ -245,7 +246,7 @@ export function createTalkTracker(): TalkTracker {
   let lastVoiced: number | null = null;
   let open = false;
 
-  const closeAt = (): number => (lastVoiced as number) + TALK_SAMPLE_MS;
+  const closeAt = (): number => lastVoiced as number;
 
   return {
     sample(at, voiced) {

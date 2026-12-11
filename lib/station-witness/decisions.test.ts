@@ -189,7 +189,7 @@ describe("talk stretches (3 of the last 5 samples voiced)", () => {
     const events = talk(speech + ".".repeat(25));
     assert.deepEqual(events, [
       { type: "open", at: 0 },
-      { type: "close", at: (speech.length - 1) * 100 + 100 },
+      { type: "close", at: (speech.length - 1) * 100 },
     ]);
   });
 
@@ -207,25 +207,27 @@ describe("talk stretches (3 of the last 5 samples voiced)", () => {
     const pattern = "..#.#.#";
     const events = [...pattern].flatMap((ch, i) => tracker.sample(i * 100, ch === "#"));
     assert.deepEqual(events, [{ type: "open", at: 200 }]);
-    assert.deepEqual(tracker.end(), [{ type: "close", at: 700 }]);
+    assert.deepEqual(tracker.end(), [{ type: "close", at: 600 }]);
   });
 
   it("a 1 s reply is counted at about 1 s", () => {
-    // 10 samples of speech with one dip inside.
+    // 10 samples of speech with one dip inside: first to last voiced sample, 0.9 s. The received
+    // audio's fading tail keeps the last samples voiced a little longer than the speech, so a
+    // real 1 s reply measures about 1 s (end-to-end test).
     const events = talk("....####.#####" + ".".repeat(25));
     assert.deepEqual(events, [
       { type: "open", at: 400 },
-      { type: "close", at: 1_400 },
+      { type: "close", at: 1_300 },
     ]);
-    assert.equal(talkedMs(events), 1_000);
+    assert.equal(talkedMs(events), 900);
   });
 
-  it("closes 1.5 s after the last voiced sample, at that sample + 100 ms", () => {
+  it("closes 1.5 s after the last voiced sample, at that sample", () => {
     const tracker = createTalkTracker();
     [0, 100, 200].forEach((at) => tracker.sample(at, true));
     assert.equal(tracker.isOpen(), true);
     assert.deepEqual(tracker.sample(1_600, false), []);
-    assert.deepEqual(tracker.sample(1_700, false), [{ type: "close", at: 300 }]);
+    assert.deepEqual(tracker.sample(1_700, false), [{ type: "close", at: 200 }]);
     assert.equal(tracker.isOpen(), false);
   });
 
@@ -233,9 +235,9 @@ describe("talk stretches (3 of the last 5 samples voiced)", () => {
     const p = "###" + ".".repeat(15) + "###" + ".".repeat(20);
     assert.deepEqual(talk(p), [
       { type: "open", at: 0 },
-      { type: "close", at: 300 },
+      { type: "close", at: 200 },
       { type: "open", at: 1_800 },
-      { type: "close", at: 2_100 },
+      { type: "close", at: 2_000 },
     ]);
   });
 
@@ -244,7 +246,7 @@ describe("talk stretches (3 of the last 5 samples voiced)", () => {
     const p = "###" + ".".repeat(13) + "#" + ".".repeat(20);
     assert.deepEqual(talk(p), [
       { type: "open", at: 0 },
-      { type: "close", at: 1_700 },
+      { type: "close", at: 1_600 },
     ]);
   });
 
