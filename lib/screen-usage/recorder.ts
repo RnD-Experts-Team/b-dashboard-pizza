@@ -603,6 +603,11 @@ export const usageDebug = {
     };
   },
 
+  /** One tile's latest measurements (cheap, unlike snapshot()); undefined when the tile has no probe. */
+  probe(key: string): ProbeDiagnostics | undefined {
+    return probes.get(key);
+  },
+
   /** Probes call this with what they just measured (merged into the tile's entry). */
   setProbe(key: string, patch: Partial<Omit<ProbeDiagnostics, "camera" | "mic">> & { camera?: Partial<CameraDiagnostics>; mic?: Partial<MicDiagnostics> }) {
     try {

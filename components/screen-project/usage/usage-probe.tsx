@@ -542,6 +542,11 @@ function useTabHidden(): boolean {
   return useSyncExternalStore(subscribeVisibility, isTabHidden, notHiddenOnServer);
 }
 
+/** The key a tile's measurements are kept under in usageDebug (read by the tile's "won't count" notices). */
+export function probeKeyOf(surface: UsageSurface, room: string): string {
+  return `${surface}:${room}`;
+}
+
 export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: UsageProbeProps) {
   const lkRoom = useRoomContext();
   const connectionState = useConnectionState(lkRoom);
@@ -583,7 +588,7 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   useSegment(tabId, connected && tabHidden, storeId, room, "tab", surface, TAB_HIDDEN);
 
   // What this tile measures, for the live debug panel.
-  const debugKey = `${surface}:${room}`;
+  const debugKey = probeKeyOf(surface, room);
   useEffect(() => {
     usageDebug.setProbe(debugKey, { room, surface, isMain, connected, talkAll, tabHidden });
   }, [debugKey, room, surface, isMain, connected, talkAll, tabHidden]);

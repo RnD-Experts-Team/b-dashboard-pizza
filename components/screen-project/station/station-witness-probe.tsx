@@ -669,6 +669,8 @@ export function StationWitnessProbe({
   const cameraValue: WitnessCamera = cameraKnown ? camera.value : "unknown";
   const micValue = micTrouble?.value ?? "ok";
   const speakerLabel = devices.speakerLabel;
+  // Per manager: whether their video arrives here (contract 2 §E). Changes with the map's contents only.
+  const videoMap = media.video;
   useEffect(() => {
     if (connectionState !== ConnectionState.Connected) return;
     const send = () => {
@@ -684,6 +686,7 @@ export function StationWitnessProbe({
           camera: cameraValue,
           mic: micValue,
           speaker: speakerLabel,
+          video: videoMap,
           at: Date.now(),
         };
         // publishData is async in livekit-client v2: a failure rejects, it doesn't throw.
@@ -705,7 +708,7 @@ export function StationWitnessProbe({
       clearInterval(timer);
       room.off(RoomEvent.ParticipantConnected, send);
     };
-  }, [room, connectionState, displayValue, displayReason, audioValue, audioReason, cameraValue, micValue, speakerLabel]);
+  }, [room, connectionState, displayValue, displayReason, audioValue, audioReason, cameraValue, micValue, speakerLabel, videoMap]);
 
   // Live readings for tuning on real hardware: `window.__stationWitness` and the `?debug=1` overlay.
   const micReport = micWanted ? micValue : "off";
