@@ -309,9 +309,36 @@ export interface MyUsageSegment {
   talking_seconds: number;
 }
 
+/** Seconds per measure, computed by ScreenUsageReport itself for this person over [since, until). */
+export interface SettledTotals {
+  connected: number;
+  present: number;
+  talking: number;
+  present_blocked: number;
+  talking_unheard: number;
+  present_controls_off: number;
+}
+
+/**
+ * The part of the current shift that is final (contract 2 §C): what the report will say for
+ * [since, until), and will keep saying. Time after `until` is still being checked.
+ */
+export interface SettledUsage {
+  /** Start of the current shift, ms (the report's shift rules); null when not on a shift. */
+  since: number | null;
+  /** Everything before this (ms, server clock) is final. */
+  until: number;
+  totals: SettledTotals;
+}
+
 export interface MyUsage {
   /** Server clock in ms when the answer was built — lines this browser's unsent segments up with the saved ones. */
   now: number;
+  /**
+   * The settled totals of the current shift; null when the person has no shift. Missing
+   * (undefined) from an older ScreensPizza: the page then shows its own live count, as an estimate.
+   */
+  settled?: SettledUsage | null;
   /** From this moment (ms) only station-confirmed time counts; null: never. Missing from an older ScreensPizza. */
   verify_from?: number | null;
   /** From this moment (ms) the fact-based rules count (shared contract §7); null: never. Missing from an older ScreensPizza. */

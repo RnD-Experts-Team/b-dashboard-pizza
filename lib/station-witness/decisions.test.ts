@@ -170,57 +170,88 @@ describe("decideMic", () => {
   });
 });
 
-/** Feeds 100 ms samples: `pattern` is one char per sample, "#" speaking, "." silent. */
+/** Feeds 100 ms samples: `pattern` is one char per sample, "#" voiced, "." not voiced. */
 function talk(pattern: string): SegmentEvent[] {
   const tracker = createTalkTracker();
   const events = [...pattern].flatMap((ch, i) => tracker.sample(i * 100, ch === "#"));
   return [...events, ...tracker.end()];
 }
 
-describe("talk bursts", () => {
-  it("a burst under 300 ms does not count", () => {
-    assert.deepEqual(talk("###....................."), []);
-  });
+/** The total talk time of a list of open/close events. */
+function talkedMs(events: SegmentEvent[]): number {
+  return events.reduce((sum, e) => sum + (e.type === "close" ? e.at : -e.at), 0);
+}
 
-  it("a 300 ms burst opens back-dated to its start and closes at its last speaking sample", () => {
-    assert.deepEqual(talk("..####...................."), [
-      { type: "open", at: 200 },
-      { type: "close", at: 500 },
+describe("talk stretches (3 of the last 5 samples voiced)", () => {
+  it("speech with a 100–200 ms dip every 300 ms is one segment", () => {
+    // 3 s of speech: 300 ms voiced, then a 100 or 200 ms dip, over and over.
+    const speech = "###.###..".repeat(4) + "###." + "###";
+    const events = talk(speech + ".".repeat(25));
+    assert.deepEqual(events, [
+      { type: "open", at: 0 },
+      { type: "close", at: (speech.length - 1) * 100 + 100 },
     ]);
   });
 
-  it("closes only once the 1.5 s gap is over", () => {
+  it("a single voiced sample opens nothing", () => {
+    assert.deepEqual(talk("...#......................"), []);
+    assert.deepEqual(talk("#.........#.........#....."), []);
+  });
+
+  it("two voiced samples in five open nothing", () => {
+    assert.deepEqual(talk("#..#......................."), []);
+  });
+
+  it("3 voiced samples out of 5 open, back-dated to the first voiced one", () => {
     const tracker = createTalkTracker();
-    [0, 100, 200, 300].forEach((at) => tracker.sample(at, true));
-    assert.deepEqual(tracker.sample(1_700, false), []);
-    assert.deepEqual(tracker.sample(1_800, false), [{ type: "close", at: 300 }]);
+    const pattern = "..#.#.#";
+    const events = [...pattern].flatMap((ch, i) => tracker.sample(i * 100, ch === "#"));
+    assert.deepEqual(events, [{ type: "open", at: 200 }]);
+    assert.deepEqual(tracker.end(), [{ type: "close", at: 700 }]);
   });
 
-  it("joins bursts less than 1.5 s apart", () => {
-    // 0–300 speaking, gap, 1500–1800 speaking (starts 1.2 s after the first ended)
-    const p = "####" + ".".repeat(11) + "####" + ".".repeat(20);
-    assert.deepEqual(talk(p), [
-      { type: "open", at: 0 },
-      { type: "close", at: 1_800 },
+  it("a 1 s reply is counted at about 1 s", () => {
+    // 10 samples of speech with one dip inside.
+    const events = talk("....####.#####" + ".".repeat(25));
+    assert.deepEqual(events, [
+      { type: "open", at: 400 },
+      { type: "close", at: 1_400 },
     ]);
+    assert.equal(talkedMs(events), 1_000);
   });
 
-  it("keeps bursts 1.5 s or more apart separate", () => {
-    const p = "####" + ".".repeat(15) + "####" + ".".repeat(20);
+  it("closes 1.5 s after the last voiced sample, at that sample + 100 ms", () => {
+    const tracker = createTalkTracker();
+    [0, 100, 200].forEach((at) => tracker.sample(at, true));
+    assert.equal(tracker.isOpen(), true);
+    assert.deepEqual(tracker.sample(1_600, false), []);
+    assert.deepEqual(tracker.sample(1_700, false), [{ type: "close", at: 300 }]);
+    assert.equal(tracker.isOpen(), false);
+  });
+
+  it("speech 1.5 s or more after the last voiced sample is a new segment", () => {
+    const p = "###" + ".".repeat(15) + "###" + ".".repeat(20);
     assert.deepEqual(talk(p), [
       { type: "open", at: 0 },
       { type: "close", at: 300 },
-      { type: "open", at: 1_900 },
-      { type: "close", at: 2_200 },
+      { type: "open", at: 1_800 },
+      { type: "close", at: 2_100 },
     ]);
   });
 
-  it("a short blip in the gap neither joins nor extends", () => {
-    const p = "####" + "......" + "##" + ".".repeat(20);
+  it("a gap under 1.5 s does not end the segment", () => {
+    // Last voiced at 200, the next at 1600: 1.4 s apart.
+    const p = "###" + ".".repeat(13) + "#" + ".".repeat(20);
     assert.deepEqual(talk(p), [
       { type: "open", at: 0 },
-      { type: "close", at: 300 },
+      { type: "close", at: 1_700 },
     ]);
+  });
+
+  it("samples far apart (a throttled page) do not add up to an opening", () => {
+    const tracker = createTalkTracker();
+    const events = [0, 1_000, 2_000].flatMap((at) => tracker.sample(at, true));
+    assert.deepEqual(events, []);
   });
 });
 
@@ -267,8 +298,8 @@ describe("received audio level (inbound-rtp)", () => {
     assert.equal(isSpeaking(r), true);
   });
 
-  it("quiet audio is fresh but not speaking", () => {
-    const r = audioLevelBetween(counters(1, 10, 480_000), counters(1.00001, 10.1, 484_800)); // RMS 0.01
+  it("quiet audio is fresh but not voiced", () => {
+    const r = audioLevelBetween(counters(1, 10, 480_000), counters(1.0000025, 10.1, 484_800)); // RMS 0.005
     assert.equal(r.fresh, true);
     assert.equal(isSpeaking(r), false);
   });

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
 import { usageDebug, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
 import { liveTotals, type CountedSegment, type LiveTotals } from "@/lib/screen-usage/live-totals";
-import type { MyUsageSegment } from "@/lib/screen-usage/types";
+import { settledDrops, shownOf, type ShownSettled } from "@/lib/screen-usage/settled";
+import type { MyUsageSegment, SettledUsage } from "@/lib/screen-usage/types";
 
 /**
  * The signed-in person's Screen Project time in their CURRENT SHIFT, live to the second:
@@ -23,9 +24,16 @@ import type { MyUsageSegment } from "@/lib/screen-usage/types";
  * minute, so time after `now − PROVISIONAL_MS` counts on this page's word until
  * the next refresh brings the stations' side.
  *
+ * The NUMBERS the counter shows (present, talking, connected) are not this live count:
+ * they are ScreensPizza's `settled` totals (contract 2 §C), what the report says for
+ * [since, until) and will keep saying, so they never go down later because data
+ * arrived late. They lag a minute or two. The live count above stays for the
+ * breakdown (no face, covered, silent, ...), shown as a live estimate. An older
+ * ScreensPizza without `settled`: the live count is shown, labelled as an estimate.
+ *
  * Read-only: nothing here is sent anywhere or fed back to the recorder, so the
  * view can't change what is recorded. The saved part is re-read after every
- * push of this page and every minute.
+ * push of this page and every 30 s.
  */
 
 const TICK_MS = 1_000;
@@ -34,8 +42,8 @@ const MS_PER_SECOND = 1_000;
 const SKEW_TOLERANCE_MS = 5_000;
 const HALF = 2;
 const FETCH_MARGIN_MS = 60 * 60_000;
-/** The saved part (with the stations' reports) is re-read this often. */
-const REFRESH_MS = 60_000;
+/** The saved part (with the stations' reports and the settled totals) is re-read this often. */
+const REFRESH_MS = 30_000;
 /** Time newer than this is not judged by the stations yet (they report once a minute). */
 const PROVISIONAL_MS = 150_000;
 /** The report's shift rules, until ScreensPizza says otherwise (ScreenUsageReport::SHIFT_GAP / SHIFT_MAX). */
@@ -54,8 +62,24 @@ export interface MyUsageNow {
   mic: MicNow;
 }
 
+/** The counter's numbers, seconds. */
+export interface CountedNumbers {
+  connected: number;
+  present: number;
+  talking: number;
+  /** true: this page's own live count (the server sent no settled totals); false: the report's settled totals. */
+  estimate: boolean;
+  /** Settled up to here, ms on this browser's clock; null when estimated or not on a shift. */
+  until: number | null;
+  /** How much after `until` is still being checked, ms (0 when estimated). */
+  checkingMs: number;
+}
+
 export interface MyUsageToday {
+  /** The live count: the breakdown, a live estimate. */
   totals: LiveTotals;
+  /** The numbers the counter shows: settled when the server sends them. */
+  counted: CountedNumbers;
   now: MyUsageNow;
   /** When these numbers were counted, ms. */
   at: number;
@@ -77,6 +101,8 @@ interface Saved {
   shiftGapMs: number;
   shiftMaxMs: number;
   rooms: Record<string, string>;
+  /** undefined: an older ScreensPizza that does not send it; null: not on a shift. */
+  settled: SettledUsage | null | undefined;
 }
 
 /**
@@ -93,6 +119,21 @@ export function currentShiftStart(sessions: [number, number][], now: number, gap
     return length > maxMs ? { start: next.start + Math.floor((length - 1) / maxMs) * maxMs, end: next.end } : next;
   }, null);
   return last && now - last.end < gapMs ? last.start : null;
+}
+
+/**
+ * The counter's numbers: the server's settled totals (never the time after `until`), or, from an
+ * older ScreensPizza that sends none, the live count as an estimate. `now` is on the server's clock.
+ */
+function countedOf(settled: SettledUsage | null | undefined, live: LiveTotals, now: number, offset: number): CountedNumbers {
+  if (settled === undefined) {
+    return { connected: live.connected, present: live.present, talking: live.talking, estimate: true, until: null, checkingMs: 0 };
+  }
+  if (settled === null || settled.since === null) {
+    return { connected: 0, present: 0, talking: 0, estimate: false, until: null, checkingMs: 0 };
+  }
+  const { connected, present, talking } = settled.totals;
+  return { connected, present, talking, estimate: false, until: settled.until - offset, checkingMs: Math.max(0, now - settled.until) };
 }
 
 const shiftIso = (iso: string, ms: number) => (ms === 0 ? iso : new Date(Date.parse(iso) + ms).toISOString());
@@ -120,6 +161,8 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
   const [savedFailed, setSavedFailed] = useState(false);
   const [view, setView] = useState<MyUsageToday | null>(null);
   const lastPushAt = useRef<number | null>(null);
+  /** The settled numbers last shown in this page view. */
+  const lastShown = useRef<ShownSettled | null>(null);
   const [reload, setReload] = useState(0);
 
   // Re-read the saved part after each successful push of this page.
@@ -135,7 +178,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
     [],
   );
 
-  // And every minute, for the stations' reports.
+  // And every 30 s, for the stations' reports and the settled totals.
   useEffect(() => {
     const timer = setInterval(() => setReload((n) => n + 1), REFRESH_MS);
     return () => clearInterval(timer);
@@ -155,6 +198,15 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
         const answeredAt = Date.now();
         // The server's clock at the middle of the round trip, minus ours.
         const skew = res.now - (askedAt + (answeredAt - askedAt) / HALF);
+        if (res.settled !== undefined) {
+          const shown = shownOf(res.settled);
+          const drops = settledDrops(lastShown.current, shown);
+          if (drops.length > 0) {
+            // Settled time is final: this should not happen. Show the server's number anyway.
+            console.warn("[screen-usage] the settled total went down for the same shift", { shift: shown.since, drops });
+          }
+          lastShown.current = shown;
+        }
         setSaved({
           segments: res.segments,
           offset: Math.abs(skew) > SKEW_TOLERANCE_MS ? Math.round(skew) : 0,
@@ -171,6 +223,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
           shiftGapMs: (res.shift_gap_seconds ?? DEFAULT_SHIFT_GAP_S) * MS_PER_SECOND,
           shiftMaxMs: (res.shift_max_seconds ?? DEFAULT_SHIFT_MAX_S) * MS_PER_SECOND,
           rooms: res.rooms ?? {},
+          settled: res.settled,
         });
         setSavedFailed(false);
       } catch {
@@ -209,16 +262,21 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
       const sessions = segments
         .filter((s) => s.kind === "session" && s.surface !== "station")
         .map((s): [number, number] => [Date.parse(s.started_at), Date.parse(s.ended_at)]);
-      const since =
+      const liveSince =
         currentShiftStart(sessions, now, saved?.shiftGapMs ?? DEFAULT_SHIFT_GAP_S * MS_PER_SECOND, saved?.shiftMaxMs ?? DEFAULT_SHIFT_MAX_S * MS_PER_SECOND) ??
         now;
+      const settled = saved?.settled;
+      // The server's shift when it sends one, so the breakdown covers the same time as the numbers.
+      const since = settled?.since ?? liveSince;
+      const totals = liveTotals(
+        segments,
+        { from: since, to: now + TICK_MS },
+        { from: saved?.verifyFrom ?? null, until: now - PROVISIONAL_MS },
+        { from: saved?.factsFrom ?? null, reporting: saved?.reporting },
+      );
       setView({
-        totals: liveTotals(
-          segments,
-          { from: since, to: now + TICK_MS },
-          { from: saved?.verifyFrom ?? null, until: now - PROVISIONAL_MS },
-          { from: saved?.factsFrom ?? null, reporting: saved?.reporting },
-        ),
+        totals,
+        counted: countedOf(settled, totals, now, offset),
         now: nowState(snap.probes),
         at: snap.now,
         since: since - offset,
