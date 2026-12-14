@@ -275,6 +275,24 @@ describe("video arriving", () => {
     ]);
   });
 
+  it("polls more than 2.5 s apart (a sleep): closes at the last growth before it; the first poll after is a baseline", () => {
+    const tracker = createVideoTracker();
+    tracker.sample(0, 10);
+    assert.deepEqual(tracker.sample(1_000, 40), [{ type: "open", at: 1_000 }]);
+    // Asleep from 1 s to 60 s; the first poll after the wake shows growth (across the gap).
+    assert.deepEqual(tracker.sample(60_000, 900), [{ type: "close", at: 1_000 }]);
+    assert.equal(tracker.isOpen(), false);
+    assert.deepEqual(tracker.sample(61_000, 930), [{ type: "open", at: 61_000 }]);
+  });
+
+  it("one skipped poll (2 s between readings) is not a gap", () => {
+    const tracker = createVideoTracker();
+    tracker.sample(0, 10);
+    tracker.sample(1_000, 40);
+    assert.deepEqual(tracker.sample(3_000, 100), []);
+    assert.equal(tracker.isOpen(), true);
+  });
+
   it("no stats is no proof; end() closes at the last growth", () => {
     const tracker = createVideoTracker();
     tracker.sample(0, 10);

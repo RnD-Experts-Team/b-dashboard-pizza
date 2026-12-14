@@ -42,6 +42,8 @@ export interface LiveStation {
   userId: string | null;
   /** Connected and sending recently: it holds the count back to its latest send. */
   holds: boolean;
+  /** After the station stopped sending for a while: its last send before the stop (station-live.ts). */
+  heldAt?: number | null;
   /** The station's clock correction this page settled on (s); measured from `at` when absent. */
   skewS?: number;
 }
@@ -60,11 +62,14 @@ export interface MirrorInput {
   /** Now, on the server's clock (ms). */
   now: number;
   reporting?: Record<string, [number, number][]>;
+  /** room → days the station sends st_hear (ms). */
+  hear?: Record<string, [number, number][]>;
 }
 
 export interface MirrorOutput {
   segments: CountedSegment[];
   reporting?: Record<string, [number, number][]>;
+  hear?: Record<string, [number, number][]>;
   /** ms, server clock. */
   liveUntil: number;
 }
@@ -92,6 +97,13 @@ export function mirrorRows(input: MirrorInput): MirrorOutput {
   });
 
   const reporting = input.reporting ? { ...input.reporting } : undefined;
+  const hear = input.hear ? { ...input.hear } : undefined;
+  /** Today as one of the station's days in `days`, if it is not there yet. */
+  const addToday = (days: Record<string, [number, number][]>, room: string) => {
+    const [a, b] = workDayOf(nowS).map((sec) => sec * MS_PER_SECOND);
+    const known = days[room] ?? [];
+    if (!known.some(([x, y]) => x <= a && y >= b)) days[room] = [...known, [a, b]];
+  };
   let liveUntil = now;
   input.stations.forEach((station, room) => {
     if (!station.userId) return;
@@ -104,14 +116,11 @@ export function mirrorRows(input: MirrorInput): MirrorOutput {
     fileStationRows(station.rows, station.userId, room, skewS, nowS, earlier).forEach(({ id, ...row }) => {
       byId.set(id, row);
     });
-    if (reporting && station.rows.some((r) => (r.kind === "talk" || r.kind === "video") && r.state !== null)) {
-      const [a, b] = workDayOf(nowS).map((sec) => sec * MS_PER_SECOND);
-      const days = reporting[room] ?? [];
-      if (!days.some(([x, y]) => x <= a && y >= b)) reporting[room] = [...days, [a, b]];
-    }
-    if (station.holds) liveUntil = Math.min(liveUntil, (roundedSeconds(new Date(station.at).toISOString()) + skewS) * MS_PER_SECOND);
+    if (reporting && station.rows.some((r) => (r.kind === "talk" || r.kind === "video") && r.state !== null)) addToday(reporting, room);
+    const upTo = Math.min(station.at, station.heldAt ?? Infinity);
+    if (station.holds) liveUntil = Math.min(liveUntil, (roundedSeconds(new Date(upTo).toISOString()) + skewS) * MS_PER_SECOND);
   });
-  return { segments: [...byId.values()], reporting, liveUntil: liveUntil - LIVE_MARGIN_MS };
+  return { segments: [...byId.values()], reporting, hear, liveUntil: liveUntil - LIVE_MARGIN_MS };
 }
 
 /** A shift, ms: from its first connected moment to its latest one. */
