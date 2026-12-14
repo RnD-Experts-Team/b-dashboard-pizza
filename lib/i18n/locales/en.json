@@ -9465,6 +9465,12 @@
       "moreComments": "+{count} more",
       "voteFirst": "Vote in the poll first"
     },
+    "arrival": {
+      "label": "New announcement",
+      "opensIn": "Opens for you in {time}",
+      "openNow": "Open now",
+      "more": "+{count} more"
+    },
     "popup": {
       "gotIt": "Got it",
       "close": "Close",
@@ -9474,6 +9480,7 @@
       "previewDescription": "A preview of how this announcement looks to people when they open the dashboard.",
       "lock": {
         "vote": "Vote in the poll to continue",
+        "watch": "Watch the video to the end to continue",
         "scroll": "Scroll to the end to continue",
         "wait": "You can continue in {seconds}s",
         "waitSr": "You can continue in a few seconds",

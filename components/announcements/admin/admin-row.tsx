@@ -77,6 +77,7 @@ function Thumb({ announcement }: { announcement: Announcement }) {
         <>
           <video
             src={`${src}#t=0.1`}
+            poster={safeMediaUrl(announcement.media_poster_url) ?? undefined}
             preload="metadata"
             muted
             playsInline

@@ -33,6 +33,9 @@ export interface MediaFieldValue {
   media_width: number | null;
   media_height: number | null;
   media_duration_seconds: number | null;
+  /** Video only: the cover photo captured on this device (path to send, url to preview). */
+  media_poster_path?: string | null;
+  media_poster_url?: string | null;
 }
 
 export interface MediaFieldProps {
@@ -105,6 +108,8 @@ export function MediaField({
       media_width: result.width,
       media_height: result.height,
       media_duration_seconds: result.duration_seconds,
+      media_poster_path: result.poster_path,
+      media_poster_url: result.poster_url,
     });
     upload.reset();
   };
@@ -256,6 +261,7 @@ export function MediaField({
             width={value.media_width}
             height={value.media_height}
             durationSeconds={value.media_duration_seconds}
+            poster={value.media_poster_url}
             variant="field"
           />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">

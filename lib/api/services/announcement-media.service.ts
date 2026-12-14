@@ -39,11 +39,57 @@ function buildHeaders() {
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
-/** The BFF waits up to 120 s for Notifications on an upload; so does the browser. */
-const IMAGE_UPLOAD_TIMEOUT_MS = 120_000;
+/** An image request that makes no progress for this long is aborted (the BFF waits 120 s for Notifications). */
+const IMAGE_STALL_MS = 125_000;
 /** A chunk request that makes no progress for this long is aborted (and retried by the caller). */
 export const CHUNK_STALL_MS = 45_000;
 export const GIF_PAGE_SIZE = 24;
+
+/**
+ * POST a multipart body with no fixed total timeout: a store on a slow line may
+ * need minutes. The request is aborted when it stops moving for `stallMs` (no
+ * upload progress, or no answer after the last byte) and that abort is reported
+ * as an ECONNABORTED error (a timeout, retryable). A `signal` abort stays an
+ * axios cancel (the user's, never retried).
+ */
+async function postWithStall(
+  url: string,
+  form: FormData,
+  options: { signal?: AbortSignal; onProgress?: ByteProgress; stallMs: number },
+): Promise<unknown> {
+  const { signal, onProgress, stallMs } = options;
+  const stall = new AbortController();
+  let stalled = false;
+  let stallTimer: ReturnType<typeof setTimeout> | undefined;
+  const armStallTimer = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      stalled = true;
+      stall.abort();
+    }, stallMs);
+  };
+
+  armStallTimer();
+  try {
+    const { data } = await axios.post<unknown>(url, form, {
+      // Content-Type (with its boundary) is set by the browser for FormData.
+      headers: buildHeaders(),
+      signal: anySignal([stall.signal, signal]),
+      onUploadProgress: (e) => {
+        armStallTimer();
+        onProgress?.(e.loaded, e.total);
+      },
+    });
+    return data;
+  } catch (err) {
+    if (stalled && axios.isCancel(err) && !signal?.aborted) {
+      throw new AxiosError("The upload stalled and was stopped.", AxiosError.ECONNABORTED);
+    }
+    throw err;
+  } finally {
+    clearTimeout(stallTimer);
+  }
+}
 
 /** Called with raw bytes sent so far and the request's total (when known). */
 export type ByteProgress = (loaded: number, total: number | undefined) => void;
@@ -67,12 +113,10 @@ export const announcementMediaService = {
     const form = new FormData();
     form.append("media", file);
 
-    const { data } = await axios.post<unknown>("/api/announcements/media/image", form, {
-      // Content-Type (with its boundary) is set by the browser for FormData.
-      headers: buildHeaders(),
-      timeout: IMAGE_UPLOAD_TIMEOUT_MS,
+    const data = await postWithStall("/api/announcements/media/image", form, {
       signal: options.signal,
-      onUploadProgress: (e) => options.onProgress?.(e.loaded, e.total),
+      onProgress: options.onProgress,
+      stallMs: IMAGE_STALL_MS,
     });
     return normalizeImageUpload(data, file.type === "image/gif" ? "gif" : "image");
   },
@@ -165,43 +209,12 @@ export const announcementMediaService = {
       form.append("duration_seconds", String(Math.round(meta.duration_seconds)));
     }
 
-    const stall = new AbortController();
-    let stalled = false;
-    let stallTimer: ReturnType<typeof setTimeout> | undefined;
-    const armStallTimer = () => {
-      clearTimeout(stallTimer);
-      stallTimer = setTimeout(() => {
-        stalled = true;
-        stall.abort();
-      }, stallMs);
-    };
-
-    armStallTimer();
-    try {
-      const { data } = await axios.post<unknown>(
-        `/api/announcements/media/video/uploads/${encodeURIComponent(uploadUuid)}/chunks/${chunkIndex}`,
-        form,
-        {
-          headers: buildHeaders(),
-          signal: anySignal([stall.signal, signal]),
-          onUploadProgress: (e) => {
-            armStallTimer();
-            onProgress?.(e.loaded, e.total);
-          },
-        },
-      );
-      return normalizeChunkResult(data);
-    } catch (err) {
-      if (stalled && axios.isCancel(err) && !signal?.aborted) {
-        throw new AxiosError(
-          "The upload stalled and was stopped.",
-          AxiosError.ECONNABORTED,
-        );
-      }
-      throw err;
-    } finally {
-      clearTimeout(stallTimer);
-    }
+    const data = await postWithStall(
+      `/api/announcements/media/video/uploads/${encodeURIComponent(uploadUuid)}/chunks/${chunkIndex}`,
+      form,
+      { signal, onProgress, stallMs },
+    );
+    return normalizeChunkResult(data);
   },
 
   /**

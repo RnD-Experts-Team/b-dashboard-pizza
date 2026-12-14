@@ -20,6 +20,7 @@ import type Echo from "laravel-echo";
 import { createEchoInstance } from "@/lib/realtime/echo";
 import { useNotificationStore } from "@/lib/store/notification.store";
 import { useNotificationUiStore } from "@/lib/store/notification-ui.store";
+import { useAnnouncementArrivalStore } from "@/lib/store/announcement-arrival.store";
 import { playSfx } from "@/lib/uisfx/play";
 import type { Notification } from "@/types/notification.types";
 
@@ -93,6 +94,9 @@ export function useRealtimeNotifications({
 
           // Play the notification cue alongside the toast
           playSfx("notification");
+
+          // A new announcement: its popup follows in a few minutes, with a heads-up first.
+          useAnnouncementArrivalStore.getState().noteNotification(event);
         });
     }, 0);
 
