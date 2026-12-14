@@ -220,11 +220,13 @@ function newMediaFields(media: Extract<FormMedia, { source: "new" }>): MediaFiel
     media_path: media.path,
     media_type: media.type,
   };
-  // Dimensions and duration are for video only.
+  // Dimensions and duration are for video only. Always sent for a new video (null
+  // when unknown): on an edit the backend keeps the old values for a missing key,
+  // which would give the new video the replaced one's size and length.
   if (media.type === "video") {
-    if (media.width != null) fields.media_width = media.width;
-    if (media.height != null) fields.media_height = media.height;
-    if (media.durationSeconds != null) fields.media_duration_seconds = media.durationSeconds;
+    fields.media_width = media.width ?? null;
+    fields.media_height = media.height ?? null;
+    fields.media_duration_seconds = media.durationSeconds ?? null;
   }
   return fields;
 }

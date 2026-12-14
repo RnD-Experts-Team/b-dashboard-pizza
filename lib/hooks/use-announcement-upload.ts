@@ -50,8 +50,12 @@ import {
  * upload. On unmount and on `pagehide` the DELETE is sent with `keepalive`.
  */
 
-/** After the last byte of the last chunk the server assembles the file. */
-const LAST_CHUNK_STALL_MS = 120_000;
+/**
+ * After the last byte of the last chunk the server assembles the file (up to 2 GB
+ * joined from ~1000 pieces), so the answer can take minutes. Must stay below the
+ * BFF's CHUNK_TIMEOUT_MS (app/api/announcements/_lib/proxy.ts).
+ */
+const LAST_CHUNK_STALL_MS = 600_000;
 const PROGRESS_EMIT_MS = 100;
 const SPEED_WINDOW_MS = 3_000;
 
@@ -466,6 +470,18 @@ export function useAnnouncementUpload(): UseAnnouncementUploadResult {
           restarted = true;
           run.uuid = null;
           continue;
+        }
+        // Any other failure before the last chunk: the half-sent upload is
+        // useless, free it on the server now (best effort, it expires in an hour).
+        if (
+          !outcome.lastChunk &&
+          run.uuid &&
+          outcome.error.kind !== "cancelled" &&
+          outcome.error.kind !== "uploadExpired"
+        ) {
+          const orphan = run.uuid;
+          run.uuid = null;
+          await announcementMediaService.cancelVideo(orphan).catch(() => {});
         }
         throw outcome.error;
       }

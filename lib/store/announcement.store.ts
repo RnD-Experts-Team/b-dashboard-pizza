@@ -458,7 +458,8 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
     try {
       const items = await announcementService.getUnseenAnnouncements(signal);
       if (request !== unseenRequest) return;
-      const queue = items.filter((a) => !a.seen).sort(byCreatedAtAsc);
+      // One being marked seen right now stays gone (a reload during "Got it" must not bring it back).
+      const queue = items.filter((a) => !a.seen && !seenInflight.has(a.id)).sort(byCreatedAtAsc);
       set((s) => {
         // Sync both ways: the server says these are unseen, so the feed must too.
         const unseenIds = new Set(queue.map((a) => a.id));

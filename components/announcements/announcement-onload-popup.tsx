@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
+import { AnnouncementArrivalNotice } from "./arrival/announcement-arrival-notice";
 
 /**
  * The card (and everything it draws: the media, the body, the comment thread)
@@ -38,5 +39,11 @@ export function AnnouncementOnLoadPopup() {
     return () => controller.abort();
   }, [loadUnseen]);
 
-  return needed ? <AnnouncementPopupCard mode="queue" /> : null;
+  return (
+    <>
+      {/* For people already in the dashboard: a new one opens a few minutes after its notification. */}
+      <AnnouncementArrivalNotice />
+      {needed && <AnnouncementPopupCard mode="queue" />}
+    </>
+  );
 }
