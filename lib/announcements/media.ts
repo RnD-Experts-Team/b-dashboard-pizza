@@ -74,7 +74,9 @@ function extensionOf(name: string): string {
  * (browsers leave `file.type` empty for some .mov files).
  */
 export function classifyFile(file: Pick<File, "name" | "type">): UploadKind | null {
-  const mime = file.type.toLowerCase();
+  // Some systems report a generic type for .mov / .mp4 files: treat it like no type.
+  const rawMime = file.type.toLowerCase();
+  const mime = rawMime === "application/octet-stream" ? "" : rawMime;
   const ext = extensionOf(file.name);
 
   if (mime === "image/gif" || (!mime && ext === "gif")) return "gif";
@@ -118,8 +120,9 @@ export function validateMediaFile(
       maxBytes: IMAGE_MAX_BYTES,
     };
   }
-  // The server's video limit is not documented (open question 4): its 422 on
-  // init says so before a single chunk is sent.
+  // No size limit for video here on purpose: the server owns it (2 GB, and it
+  // may change). Its 422 on init says so, with its own message, before a
+  // single chunk is sent.
   return null;
 }
 
@@ -177,8 +180,9 @@ export function readVideoMetadata(
     video.onloadedmetadata = () => {
       const width = video.videoWidth > 0 ? video.videoWidth : null;
       const height = video.videoHeight > 0 ? video.videoHeight : null;
+      // At least 1: a sub-second clip would otherwise round down to 0.
       const duration = Number.isFinite(video.duration) && video.duration > 0
-        ? Math.round(video.duration)
+        ? Math.max(1, Math.round(video.duration))
         : null;
       finish({ ok: true, width, height, durationSeconds: duration });
     };
@@ -195,10 +199,10 @@ export function readVideoMetadata(
 export function safeMediaUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
-    const parsed = new URL(url, "http://placeholder.invalid");
-    // A relative URL resolves against the placeholder and is rejected: media
-    // urls from the backend are absolute.
-    if (parsed.origin === "http://placeholder.invalid") return null;
+    // No base: a relative or protocol-relative ("//host/x") address throws and
+    // is rejected. Media urls from the backend are absolute, and a video is
+    // played from that address directly, never through this Next server.
+    const parsed = new URL(url);
     return parsed.protocol === "http:" || parsed.protocol === "https:" ? url : null;
   } catch {
     return null;
