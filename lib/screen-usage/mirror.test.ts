@@ -25,6 +25,8 @@ interface Mine {
   reporting_days: Record<string, [number, number][]>;
   verify_from: number | null;
   facts_from: number | null;
+  strict_from: number | null;
+  hear_days: Record<string, [number, number][]>;
 }
 
 interface Scenario {
@@ -51,8 +53,8 @@ const SHIFT_MAX_MS = 16 * 3_600_000;
 const SKEW_MIN_MS = 60_000;
 
 /** The server's reporting days by room, as the hook keeps them. */
-const byRoom = (mine: Mine): Record<string, [number, number][]> =>
-  Object.fromEntries(Object.entries(mine.reporting_days).flatMap(([id, days]) => (mine.rooms[id] ? [[mine.rooms[id], days]] : [])));
+const byRoom = (mine: Mine, byStation = mine.reporting_days): Record<string, [number, number][]> =>
+  Object.fromEntries(Object.entries(byStation).flatMap(([id, days]) => (mine.rooms[id] ? [[mine.rooms[id], days]] : [])));
 
 /** Seconds the server adds to the page's timestamps in this scenario. */
 function rowSkewOf(s: Scenario): number {
@@ -68,7 +70,7 @@ function count(s: Scenario, until: number, input: { mine: Mine | null; own: bool
       .map((st) => [st.room, { rows: input.stationRows(st), at: Date.parse(st.sent_at), receivedAt: now, userId: "42", holds: false }] as const)
       .filter(([, st]) => st.rows.length > 0),
   );
-  const { segments, reporting } = mirrorRows({
+  const { segments, reporting, hear } = mirrorRows({
     saved: input.mine?.segments ?? [],
     rooms: input.mine?.rooms ?? {},
     own: input.own ? s.page : [],
@@ -77,6 +79,7 @@ function count(s: Scenario, until: number, input: { mine: Mine | null; own: bool
     rowSkew: rowSkewOf(s),
     now,
     reporting: input.mine ? byRoom(input.mine) : {},
+    hear: input.mine ? byRoom(input.mine, input.mine.hear_days) : {},
   });
   // The shift as the page finds it from the same rows: the server's, and it ends where the server's ends.
   const shift = currentShift(sessionsOf(segments), now, SHIFT_GAP_MS, SHIFT_MAX_MS);
@@ -84,7 +87,7 @@ function count(s: Scenario, until: number, input: { mine: Mine | null; own: bool
   if (!shift) throw new Error("no shift");
   const facts = s.expected.mine_final.facts_from;
   const verifyFrom = s.expected.mine_final.verify_from;
-  const t = liveTotals(segments, { from: shift.start, to: Math.min(until, shift.end) }, { from: verifyFrom, until: now - PROVISIONAL_MS }, { from: facts, reporting });
+  const t = liveTotals(segments, { from: shift.start, to: Math.min(until, shift.end) }, { from: verifyFrom, until: now - PROVISIONAL_MS }, { from: facts, reporting, strictFrom: s.expected.mine_final.strict_from, hear });
   return {
     connected: t.connected,
     present: t.present,
@@ -162,10 +165,10 @@ function knownAt(s: Scenario, t: number) {
 
 function shownAt(s: Scenario, t: number) {
   const { own, stations } = knownAt(s, t);
-  const { segments, reporting, liveUntil } = mirrorRows({ saved: [], rooms: {}, own, stations, clock: 0, rowSkew: rowSkewOf(s), now: t, reporting: {} });
+  const { segments, reporting, hear, liveUntil } = mirrorRows({ saved: [], rooms: {}, own, stations, clock: 0, rowSkew: rowSkewOf(s), now: t, reporting: {}, hear: {} });
   const shift = currentShift(sessionsOf(segments), t, SHIFT_GAP_MS, SHIFT_MAX_MS);
   if (!shift) return { present: 0, talking: 0 };
-  const totals = liveTotals(segments, { from: shift.start, to: Math.min(liveUntil, shift.end) }, { from: null, until: t }, { from: s.expected.mine_final.facts_from, reporting });
+  const totals = liveTotals(segments, { from: shift.start, to: Math.min(liveUntil, shift.end) }, { from: null, until: t }, { from: s.expected.mine_final.facts_from, reporting, strictFrom: s.expected.mine_final.strict_from, hear });
   return { present: totals.present, talking: totals.talking };
 }
 

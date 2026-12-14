@@ -14,14 +14,20 @@
  *              (brightness check + on-device MediaPipe face detection, see lib/screen-usage/face-detector.ts)
  *  - mic       the manager's mic is on: open | dead (no signal at all); exact talking time
  *  - talk_all  same as mic, but while "Talk to All" is held — recorded by the main tile only
+ *  - speak     the manager is speaking (LiveKit's own speaking detection for the local
+ *              participant) while this tile publishes the mic, unmuted, into its room. One per
+ *              room: Talk to All publishes into every room, so every tile records its own.
+ *              This is TALKING; the station only confirms the audio arrives (`hear`).
  * Anti-cheat flags (docs/SCREEN-PROJECT.md §17) — they never change present or talking time:
  *  - tab       hidden: the browser tab is hidden while the tile is connected
  *  - device    virtual: the camera's name looks like a virtual camera
  *  - liveness  static: a face is detected but has not moved at all for 3 minutes (a photo)
  *
- * PRESENT IS FAIL-CLOSED. Only a face the detector actually found counts. When the
- * detector can't load or run, or the camera gives no picture, an uncovered camera is
- * `unverified`, which is never present.
+ * PRESENT IS FAIL-CLOSED. Only a face the detector actually found in a LIVE, FRESH frame
+ * counts (lib/screen-usage/frame-fresh.ts: an ended or muted track, or a frame that stopped
+ * advancing, is "can't tell"). A camera segment opens `unverified` and becomes `visible`
+ * after 2 face readings in a row. When the detector can't load or run, or the camera gives
+ * no fresh picture, an uncovered camera is `unverified`, which is never present.
  *
  * Every state change is recorded at the moment it actually began: a camera or
  * mic state confirmed after a few samples is back-dated to the first sample
@@ -29,13 +35,23 @@
  * not from sampling (background tabs throttle timers to once a minute).
  *
  * FACE HOLD (lib/screen-usage/face-hold.ts): after the last detected face the camera
- * stays `visible` for up to 60 s; if no face comes back the segment is cut at the last
- * face + 60 s. Covered and camera off end it at once.
+ * stays `visible` for up to 10 s; if no face comes back (or the frames can't be read for
+ * the 10 s grace) the segment is cut at the last face + 10 s. Covered and camera off end
+ * it at once.
+ *
+ * SLEEP / FROZEN PAGE (lib/screen-usage/page-gap.ts): the recorder's watchdog ends every
+ * open segment at the last moment the page was alive and reopens the camera `unverified`;
+ * this probe then forgets every face and speaking state it had seen before the gap. A
+ * disconnect is closed at that same last-alive moment, not at the wake.
+ *
+ * TRACK RESTARTS: LiveKit's restartTrack() swaps the MediaStreamTrack and only emits
+ * TrackEvent.Restarted (useLocalParticipant does not re-render), so the probe re-reads the
+ * track on Restarted / Muted / Unmuted / Ended rather than sampling a dead one.
  */
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { useConnectionState, useLocalParticipant, useRoomContext } from "@livekit/components-react";
-import { ConnectionState, DisconnectReason, ParticipantEvent, RoomEvent } from "livekit-client";
+import { ConnectionState, DisconnectReason, ParticipantEvent, RoomEvent, TrackEvent, type Track } from "livekit-client";
 import { usageDebug, usageRecorder, type LivenessDiagnostics } from "@/lib/screen-usage/recorder";
 import {
   FACE_MIN_CONFIDENCE,
@@ -45,7 +61,9 @@ import {
   type FaceDetectorStatus,
   type FaceReading,
 } from "@/lib/screen-usage/face-detector";
-import { faceHoldStep } from "@/lib/screen-usage/face-hold";
+import { CAMERA_FLIP_SAMPLES, CANT_TELL_GRACE_MS, faceHoldStep } from "@/lib/screen-usage/face-hold";
+import { frameAdvanced, isFrameFresh, type FrameMark } from "@/lib/screen-usage/frame-fresh";
+import { SPEAK_KIND, type RecordedUsageKind } from "@/lib/screen-usage/recorded-kind";
 import type { UsageKind, UsageState, UsageSurface } from "@/lib/screen-usage/types";
 
 export interface UsageProbeProps {
@@ -90,14 +108,8 @@ export function isVirtualCameraLabel(label: string): boolean {
 const CAMERA_SAMPLE_MS = 1_000;
 const COVERED_MEAN_LUMA = 20;
 const COVERED_LUMA_STDDEV = 3;
-/** Consecutive identical readings needed before the camera state changes. */
-const CAMERA_FLIP_SAMPLES = 2;
-/**
- * No verdict possible (no picture from the camera, the detector failing on every frame):
- * the previous state is kept this long, then an uncovered camera is `unverified`. The
- * detector's own loading has the same limit (FACE_DETECTOR_GRACE_MS in face-detector.ts).
- */
-const CANT_TELL_GRACE_MS = 20_000;
+// CAMERA_FLIP_SAMPLES (2 readings in a row) and CANT_TELL_GRACE_MS (10 s without a verdict ->
+// unverified) are the present timings, kept with the face hold in lib/screen-usage/face-hold.ts.
 /** The size of the frame the brightness check reads. */
 const SAMPLE_WIDTH = 32;
 const SAMPLE_HEIGHT = 18;
@@ -153,7 +165,7 @@ function useSegment(
   active: boolean,
   storeId: string,
   room: string | null,
-  kind: UsageKind,
+  kind: RecordedUsageKind,
   surface: UsageSurface,
   state: Timed<UsageState> | null = null,
   speaking: () => boolean = () => false,
@@ -212,6 +224,17 @@ function measureFrame(ctx: CanvasRenderingContext2D, video: HTMLVideoElement): F
   }
   const mean = sum / n;
   return { mean, stddev: Math.sqrt(Math.max(0, sumSq / n - mean * mean)) };
+}
+
+/** The video's frame counters now (frame-fresh.ts): any of them moving proves a new frame arrived. */
+function frameMarkOf(video: HTMLVideoElement, callbacks: number): FrameMark {
+  let frames = 0;
+  try {
+    frames = video.getVideoPlaybackQuality().totalVideoFrames;
+  } catch {
+    /* unsupported: the other two counters decide */
+  }
+  return { time: video.currentTime, frames, callbacks };
 }
 
 /**
@@ -306,8 +329,8 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
   useEffect(() => {
     if (!enabled) return;
     let disposed = false;
-    // A known-broken detector must not grant even the first seconds as present.
-    let current: CameraState = faceDetectorNow().status === "unavailable" ? "unverified" : "visible";
+    // Opens `unverified`: only fresh face readings (2 in a row) make it `visible`, never the camera merely being on.
+    let current: CameraState = "unverified";
     let pending: CameraState = current;
     let pendingSince = 0;
     let streak = 0;
@@ -315,6 +338,10 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
     /** The last sample that found a face: the face hold runs from here. */
     let lastFaceAt: number | null = null;
     let still: StillWindow | null = null;
+    /** The frame counters at the previous sample, and the last sample whose frame had advanced. */
+    let lastMark: FrameMark | null = null;
+    let lastAdvanceAt: number | null = null;
+    let frameCallbacks = 0;
     const label = track?.label ?? "";
     const virtual = isVirtualCameraLabel(label);
     // The same camera in every station room shares one detector answer (face-detector.ts).
@@ -349,6 +376,28 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
       /* no picture: the sampler reports "can't tell", which ends as unverified */
     }
 
+    // Counts presented frames, where the browser calls it (not in a hidden tab, maybe not for a detached video).
+    const countFrame = () => {
+      if (disposed) return;
+      frameCallbacks += 1;
+      video.requestVideoFrameCallback(countFrame);
+    };
+    if (typeof video.requestVideoFrameCallback === "function") video.requestVideoFrameCallback(countFrame);
+
+    // After a sleep / frozen page the recorder has ended everything at the gap and reopened the
+    // camera `unverified`: nothing seen before the gap counts, start over from fresh readings.
+    const offGap = usageRecorder.onPageGap(() => {
+      current = "unverified";
+      pending = current;
+      streak = 0;
+      cantTellSince = null;
+      lastFaceAt = null;
+      still = null;
+      livenessIdRef.current = null;
+      lastMark = null;
+      lastAdvanceAt = null;
+    });
+
     const endLiveness = (at: number) => {
       usageRecorder.close(livenessIdRef.current, { at });
       livenessIdRef.current = null;
@@ -377,8 +426,16 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
 
     const sample = () => {
       if (disposed) return;
+      // First: a sample right after a sleep must not extend anything across it (runs offGap above).
+      usageRecorder.checkPageGap();
       const sampledAt = Date.now();
-      const frame = track && ctx && video.readyState >= HAVE_CURRENT_DATA ? measureFrame(ctx, video) : null;
+      const mark = frameMarkOf(video, frameCallbacks);
+      if (frameAdvanced(lastMark, mark)) lastAdvanceAt = sampledAt;
+      lastMark = mark;
+      // A stale, frozen, muted or ended picture proves nothing (a frozen frame still shows a face).
+      const fresh =
+        !!track && isFrameFresh({ ended: track.readyState === "ended", muted: track.muted, lastAdvanceAt, now: sampledAt });
+      const frame = fresh && ctx && video.readyState >= HAVE_CURRENT_DATA ? measureFrame(ctx, video) : null;
       const fd = faceDetectorNow();
       const covered = frame !== null && (frame.mean < COVERED_MEAN_LUMA || frame.stddev < COVERED_LUMA_STDDEV);
       const face = track && frame && !covered && fd.detector ? detectFace(fd.detector, video, cameraKey) : null;
@@ -418,6 +475,7 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
         camera: {
           on: true,
           state: current,
+          fresh,
           mean: frame?.mean ?? null,
           stddev: frame?.stddev ?? null,
           faceScore: face?.score ?? null,
@@ -443,6 +501,7 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
 
     return () => {
       disposed = true;
+      offGap();
       clearInterval(timer);
       usageRecorder.close(livenessIdRef.current);
       livenessIdRef.current = null;
@@ -457,6 +516,27 @@ function useCameraSampler(track: MediaStreamTrack | undefined, enabled: boolean,
       }
     };
   }, [track, enabled, debugKey, storeId, room, surface, cameraIdRef, livenessIdRef]);
+}
+
+/** What can swap or stop the MediaStreamTrack under a LiveKit track without a re-render. */
+const TRACK_CHANGE_EVENTS = [TrackEvent.Restarted, TrackEvent.Muted, TrackEvent.Unmuted, TrackEvent.Ended] as const;
+
+/**
+ * The MediaStreamTrack a LiveKit track carries NOW. restartTrack() replaces it and only emits
+ * TrackEvent.Restarted, and useLocalParticipant does not re-render for that, so without this
+ * the samplers would keep reading the dead track (and its frozen last frame).
+ */
+function useLiveMediaTrack(track: Track | undefined): MediaStreamTrack | undefined {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!track) return;
+    const onChange = () => bump();
+    TRACK_CHANGE_EVENTS.forEach((event) => track.on(event, onChange));
+    return () => {
+      TRACK_CHANGE_EVENTS.forEach((event) => track.off(event, onChange));
+    };
+  }, [track]);
+  return track?.mediaStreamTrack;
 }
 
 /**
@@ -566,6 +646,7 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   const tabId = useRef<string | null>(null);
   const deviceId = useRef<string | null>(null);
   const livenessId = useRef<string | null>(null);
+  const speakId = useRef<string | null>(null);
 
   useSegment(sessionId, connected, storeId, room, "session", surface);
   useSegment(mainId, connected && (isMain || surface === "pip"), storeId, room, "main", surface);
@@ -573,8 +654,9 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   // Close the session with the real reason (this also pushes the journal right away).
   useEffect(() => {
     const onDisconnected = (reason?: DisconnectReason) => {
-      const at = Date.now();
-      [micId, cameraId, livenessId, deviceId, tabId, mainId].forEach((id) => usageRecorder.close(id.current, { at }));
+      // The last moment the page was alive: a disconnect noticed on waking from a sleep ends before the sleep.
+      const at = usageRecorder.aliveUntil();
+      [speakId, micId, cameraId, livenessId, deviceId, tabId, mainId].forEach((id) => usageRecorder.close(id.current, { at }));
       usageRecorder.close(sessionId.current, { endReason: endReasonOf(reason), at });
     };
     lkRoom.on(RoomEvent.Disconnected, onDisconnected);
@@ -594,7 +676,7 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   }, [debugKey, room, surface, isMain, connected, talkAll, tabHidden]);
 
   const camOn = connected && isCameraEnabled;
-  const camTrack = cameraTrack?.track?.mediaStreamTrack;
+  const camTrack = useLiveMediaTrack(cameraTrack?.track);
   useCameraSampler(camTrack, camOn, debugKey, { storeId, room, surface, cameraIdRef: cameraId, livenessIdRef: livenessId });
 
   // Flag: the camera is on and its name looks like a virtual camera.
@@ -603,7 +685,7 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   // Talk to All publishes the mic into every room: only the main tile records it, once, as talk_all.
   const micKind: UsageKind = talkAll ? "talk_all" : "mic";
   const micOn = connected && isMicrophoneEnabled && (!talkAll || isMain);
-  const mic = useMicState(microphoneTrack?.track?.mediaStreamTrack, micOn, debugKey);
+  const mic = useMicState(useLiveMediaTrack(microphoneTrack?.track), micOn, debugKey);
   useSegment(micId, micOn, storeId, talkAll ? null : room, micKind, surface, micOn ? mic : null, () => localParticipant.isSpeaking);
 
   // Exact talking time: every speaking start/stop, at the moment it happens.
@@ -617,6 +699,33 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
       localParticipant.off(ParticipantEvent.IsSpeakingChanged, onSpeaking);
     };
   }, [localParticipant, debugKey]);
+
+  // Talking (`speak`): LiveKit says the manager is speaking AND this tile publishes the mic, unmuted, into its room.
+  const speakOn = connected && isMicrophoneEnabled;
+  useEffect(() => {
+    if (!speakOn) return;
+    const open = () => {
+      speakId.current ??= usageRecorder.open({ storeId, room, kind: SPEAK_KIND, surface });
+    };
+    // At the speaking-stop event: that is when LiveKit says the speaking ended.
+    const close = () => {
+      usageRecorder.close(speakId.current);
+      speakId.current = null;
+    };
+    const onSpeaking = (speaking: boolean) => (speaking ? open() : close());
+    // The recorder closed `speak` at the gap. A speaking flag from before the sleep proves nothing now:
+    // the next speaking event opens it again.
+    const offGap = usageRecorder.onPageGap(() => {
+      speakId.current = null;
+    });
+    if (localParticipant.isSpeaking) open();
+    localParticipant.on(ParticipantEvent.IsSpeakingChanged, onSpeaking);
+    return () => {
+      localParticipant.off(ParticipantEvent.IsSpeakingChanged, onSpeaking);
+      offGap();
+      close();
+    };
+  }, [speakOn, localParticipant, storeId, room, surface]);
 
   // Declared last so it runs after the camera and mic cleanups, which still write to this tile's entry.
   useEffect(() => () => usageDebug.removeProbe(debugKey), [debugKey]);

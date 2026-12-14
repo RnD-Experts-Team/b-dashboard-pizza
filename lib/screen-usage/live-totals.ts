@@ -119,7 +119,7 @@ export interface LiveTotals {
 
 type ListKey =
   | "session" | "pip" | "visible" | "no_face" | "covered" | "unverified" | "camera" | "mic" | "dead" | "talk_all"
-  | "tab_hidden" | "virtual" | "static";
+  | "tab_hidden" | "virtual" | "static" | "speak";
 
 const CAMERA_STATES: readonly string[] = ["visible", "no_face", "covered", "unverified"];
 const NO_LISTS: ListKey[] = [];
@@ -138,6 +138,8 @@ const LISTS_OF: Record<UsageKind, (s: CountedSegment) => ListKey[]> = {
   // Sharing time and the control log change no live figure.
   share: () => NO_LISTS,
   control: () => NO_LISTS,
+  // The manager's own speaking at one station (strict talking rule).
+  speak: () => ["speak"],
 };
 
 /** A kind this build does not know belongs to no list: it is ignored, never counted. */
@@ -156,6 +158,10 @@ interface StationLists {
   heard: Map<string, Interval[]>;
   talk: Map<string, Interval[]>;
   video: Map<string, Interval[]>;
+  /** st_hear: the manager's audio arriving at the station (strict talking rule). */
+  hear: Map<string, Interval[]>;
+  /** st_display shown or hidden: the station reported on the manager at all (strict present, older pages). */
+  display: Map<string, Interval[]>;
   /** Some station showing the person had its camera or mic switched off from the dashboard. */
   off: Interval[];
   /** Some station showed the person with its camera and mic both on. */
@@ -190,6 +196,13 @@ function stationLists(segments: { s: CountedSegment; iv: Interval }[]): StationL
     heard: mergedEach(byRoom("st_audio", "heard")),
     talk: mergedEach(byRoom("st_talk", null)),
     video: mergedEach(byRoom("st_video", null)),
+    hear: mergedEach(byRoom("st_hear", null)),
+    display: mergedEach(
+      [...new Set([...byRoom("st_display", "shown").keys(), ...byRoom("st_display", "hidden").keys()])].reduce(
+        (map, room) => map.set(room, [...(byRoom("st_display", "shown").get(room) ?? []), ...(byRoom("st_display", "hidden").get(room) ?? [])]),
+        new Map<string, Interval[]>(),
+      ),
+    ),
     off: merge([...offByRoom.values()].flat().map((iv) => [...iv] as Interval)),
     shownOk: merge([...shownByRoom].flatMap(([room, shown]) => subtract(shown, offByRoom.get(room) ?? []))),
   };
@@ -216,6 +229,10 @@ export interface FactRules {
    * person's own st_talk / st_video rows, which misses a day only another manager's rows prove.
    */
   reporting?: Record<string, [number, number][]>;
+  /** ms; the strict rules from here on (ScreensPizza livekit.strict_from); null / missing: never. */
+  strictFrom?: number | null;
+  /** room → [start, end) ms of the days the station sent st_hear (ScreenUsageReport::hearDays). */
+  hear?: Record<string, [number, number][]>;
 }
 
 /** Wall-clock parts of `sec` in the stores' clock, read back as if UTC (seconds). */
@@ -269,6 +286,17 @@ function reportingDays(segments: CountedSegment[], rules: FactRules, factsFromS:
       // A row is at most a day long, so its first and last days cover it (as the report).
       return end <= factsFromS - SECONDS_PER_DAY ? [] : [{ room: s.room as string, days: [workDayOf(start), workDayOf(Math.max(end - 1, 0))] }];
     });
+  return days.reduce((map, { room, days: d }) => map.set(room, merge([...(map.get(room) ?? []), ...d])), new Map<string, Interval[]>());
+}
+
+/** room → merged days the station sent st_hear: from the server, else from this person's own rows. */
+function hearDays(segments: CountedSegment[], rules: FactRules): Map<string, Interval[]> {
+  if (rules.hear) {
+    return new Map(Object.entries(rules.hear).map(([room, days]) => [room, merge(days.map(([a, b]) => [toSec(a), toSec(b)] as Interval))]));
+  }
+  const days = segments
+    .filter((s) => s.surface === STATION_SURFACE && s.kind === "st_hear" && s.room)
+    .map((s) => ({ room: s.room as string, days: [workDayOf(toSec(Date.parse(s.started_at))), workDayOf(Math.max(toSec(Date.parse(s.ended_at)) - 1, 0))] }));
   return days.reduce((map, { room, days: d }) => map.set(room, merge([...(map.get(room) ?? []), ...d])), new Map<string, Interval[]>());
 }
 
@@ -335,6 +363,9 @@ export function liveTotals(
   // The time the fact rules apply to, and the time before it.
   const after: Interval[] = factsFromS === null ? [] : [[factsFromS, Infinity]];
   const before: Interval[] = factsFromS === null ? [[-Infinity, Infinity]] : [[-Infinity, factsFromS]];
+  // The strict rules (ScreenUsageReport::strictFrom()): never before the fact rules.
+  const strictFromS = factsFromS !== null && facts?.strictFrom != null ? Math.max(toSec(facts.strictFrom), factsFromS) : null;
+  const strict: Interval[] = strictFromS === null ? [] : [[strictFromS, Infinity]];
 
   const station = stationLists(
     segments
@@ -385,7 +416,18 @@ export function liveTotals(
   const unconfirmed = factsFromS === null ? unconfirmedOld : intersect(unconfirmedOld, before);
   // Every station showing the person had its camera or mic switched off from the dashboard.
   const controlsOff = subtract(intersect(delivered, station.off), station.shownOk);
-  const present = subtract(subtract(subtract(face, blocked), unconfirmed), controlsOff);
+  // Strict present (derive()): a face counts only while a station confirmed it, by video on a
+  // fact-reporting day, else by its display report; a still face never counts.
+  const confirmed = merge(
+    [...new Set([...station.display.keys(), ...station.video.keys()])].flatMap((room) => {
+      const rep = reporting.get(room) ?? [];
+      return [...intersect(station.video.get(room) ?? [], rep), ...subtract(station.display.get(room) ?? [], rep)].map((iv) => [...iv] as Interval);
+    }),
+  );
+  const strictUnconfirmed = strict.length === 0 ? [] : intersect(subtract(face, confirmed), strict);
+  const unconfirmedAll = merge([...unconfirmed, ...strictUnconfirmed].map((iv) => [...iv] as Interval));
+  const stillFace = strict.length === 0 ? [] : intersect(intersect(face, pick("static")), strict);
+  const present = subtract(subtract(subtract(subtract(face, blocked), unconfirmedAll), controlsOff), stillFace);
   const covered = subtract(pick("covered"), face);
   // Several tiles sample the same camera; where they disagree a second-long edge, the surer verdict wins.
   const unverified = subtract(subtract(pick("unverified"), face), covered);
@@ -418,12 +460,36 @@ export function liveTotals(
       },
       { said: 0, unheard: 0, unconfirmed: 0 },
     );
+  // Strict talking (factTalk()): on the days this person's page sent `speak` rows, their own speaking
+  // at each station while their audio arrived there (st_hear on its hear days, else st_online) and its
+  // speaker was not proven silent. The fact rules below keep the rest of the time.
+  const speakCut = cut.filter(({ kind, room }) => kind === "speak" && room);
+  const speakDays = merge(speakCut.flatMap(({ iv: [a, b] }) => [workDayOf(a), workDayOf(Math.max(b - 1, a))]));
+  const strictTalk = strict.length === 0 ? [] : intersect(strict, speakDays);
+  const hearing = strict.length === 0 || !facts ? new Map<string, Interval[]>() : hearDays(segments, facts);
+  const strictCountedParts: Interval[] = [];
+  const strictLostParts: Interval[] = [];
+  const spokeByRoom = speakCut.reduce(
+    (map, { iv, room }) => map.set(room as string, [...(map.get(room as string) ?? []), [...iv] as Interval]),
+    new Map<string, Interval[]>(),
+  );
+  [...spokeByRoom].forEach(([room, ivs]) => {
+    const spoke = intersect(merge(ivs), strictTalk);
+    const days = hearing.get(room) ?? [];
+    const arrive = merge([...intersect(station.hear.get(room) ?? [], days), ...subtract(station.online.get(room) ?? [], days)].map((iv) => [...iv] as Interval));
+    const silent = station.silent.get(room) ?? [];
+    const reached = intersect(spoke, arrive);
+    strictCountedParts.push(...subtract(reached, silent));
+    strictLostParts.push(...intersect(reached, silent));
+  });
+  const strictCounted = merge(strictCountedParts.map((iv) => [...iv] as Interval));
+  const factSide = subtract(after, strictTalk);
   // Fact rules (factTalk()): the voice each station heard arriving minus its silent speaker; the
   // person's own talking where a station did not report them; the most at each moment.
   const arrivedParts: Interval[] = [];
   const lostParts: Interval[] = [];
   [...station.talk].forEach(([room, ivs]) => {
-    const heardHere = intersect(ivs, after);
+    const heardHere = intersect(ivs, factSide);
     const silent = station.silent.get(room) ?? [];
     arrivedParts.push(...subtract(heardHere, silent));
     lostParts.push(...intersect(heardHere, silent));
@@ -437,11 +503,14 @@ export function liveTotals(
         const share = b > a ? Math.min(1, said / (b - a)) : 0;
         if (share <= 0) return [];
         const unreported = room ? subtract([[a, b]], reported.get(room) ?? []) : [[a, b] as Interval];
-        return unreported.map(([x, y]): Piece => [x, y, share]);
+        return subtract(unreported, strictTalk).map(([x, y]): Piece => [x, y, share]);
       }),
+    ...strictCounted.map(([a, b]): Piece => [a, b, 1]),
   ];
   const talkFacts = shareTotal(most(factPieces));
-  const unheardFacts = total(subtract(merge(lostParts.map((iv) => [...iv] as Interval)), arrived));
+  const unheardFacts =
+    total(subtract(merge(lostParts.map((iv) => [...iv] as Interval)), arrived)) +
+    total(subtract(merge(strictLostParts.map((iv) => [...iv] as Interval)), strictCounted));
   const talkNet = Math.min(micOpen, Math.max(0, talk.said - talk.unheard - talk.unconfirmed));
   // The fact side is not capped at the mic time: a missing mic segment must not take away voice the station heard.
   const talking = Math.round(talkFacts > 0 ? talkNet + talkFacts : talkNet);
@@ -463,12 +532,12 @@ export function liveTotals(
     talkAll: total(pick("talk_all")),
     pip: total(pick("pip")),
     presentBlocked: total(blocked),
-    presentUnconfirmed: total(unconfirmed),
+    presentUnconfirmed: total(unconfirmedAll),
     presentControlsOff: total(controlsOff),
     talkingUnheard: Math.round(talk.unheard + unheardFacts),
     talkingUnconfirmed: Math.round(talk.unconfirmed),
     presentTabHidden: total(intersect(present, pick("tab_hidden"))),
     virtualCam: total(pick("virtual")),
-    staticFace: total(pick("static")),
+    staticFace: total(merge([...intersect(present, pick("static")), ...stillFace].map((iv) => [...iv] as Interval))),
   };
 }

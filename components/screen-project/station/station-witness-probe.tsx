@@ -23,6 +23,9 @@
  *  - mic       missing | dead: only trouble; dead only from the kit's capture meter
  *  - talk      per manager: their voice arrives at speaking level (manager-media.ts)
  *  - video     per manager: their camera frames arrive and are decoded
+ *  - hear      per manager: their microphone audio arrives (subscribed, unmuted, decoded
+ *              samples advancing), whatever its level: the station only confirms the audio
+ *              arrives; talking is the manager's own speaking detection (`speak`)
  * and it tells the managers in the room the same thing every 5 s over the
  * `station-witness` data message.
  *
@@ -479,7 +482,7 @@ function debugLines(d: StationWitnessDebug): string[] {
   const dec = d.decisions;
   const managers = d.managers.each.length
     ? d.managers.each
-        .map((m) => `#${m.userId} level ${fmt(m.level, LEVEL_DECIMALS)} talk ${m.talking ? "YES" : "no"} · video ${m.video ? "yes" : "NO"} (frames ${m.frames ?? "–"})`)
+        .map((m) => `#${m.userId} level ${fmt(m.level, LEVEL_DECIMALS)} talk ${m.talking ? "YES" : "no"} · hear ${m.hearing ? "yes" : "NO"} · video ${m.video ? "yes" : "NO"} (frames ${m.frames ?? "–"})`)
         .join(" | ")
     : "none";
   const acoustic = d.acoustic;

@@ -24,7 +24,7 @@ export const LIVE_ROWS_REPEAT_MS = 2_000;
 /** Rows per data message: ~150 bytes each, well under LiveKit's 15 KB reliable message. */
 export const LIVE_ROWS_PER_PART = 60;
 
-const KINDS: readonly WitnessKind[] = ["online", "manager", "display", "audio", "camera", "mic", "talk", "video"];
+const KINDS: readonly WitnessKind[] = ["online", "manager", "display", "audio", "camera", "mic", "talk", "video", "hear"];
 /**
  * A ULID: 26 Crockford base32 characters (no I, L, O, U).
  * Matches "01JF3Y6Z8K9QWERTY0123456AB". Rejects "01JF3Y6Z8K9QWERTY0123456A" (25) and "01JF3Y6Z8K9QWERTY0123456AU".

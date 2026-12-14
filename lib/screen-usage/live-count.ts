@@ -42,6 +42,10 @@ export interface Saved {
   rowSkew: number;
   verifyFrom: number | null;
   factsFrom: number | null;
+  /** The strict rules from here on (ms); null: never. */
+  strictFrom?: number | null;
+  /** room → days the station sends st_hear (ms), when the server sends them. */
+  hear?: Record<string, [number, number][]>;
   /** room → reporting days (ms), when the server sends them. */
   reporting: Record<string, [number, number][]> | undefined;
   shiftGapMs: number;
@@ -149,7 +153,7 @@ export function liveCount(input: LiveCountInput): LiveCountOutput {
       return [room, { ...st, skewS, holds: st.live || connected.has(room) }];
     }),
   );
-  const { segments, reporting, liveUntil: stationsUntil } = mirrorRows({
+  const { segments, reporting, hear, liveUntil: stationsUntil } = mirrorRows({
     saved: saved?.segments ?? [],
     rooms: saved?.rooms ?? {},
     own: input.own,
@@ -158,6 +162,7 @@ export function liveCount(input: LiveCountInput): LiveCountOutput {
     rowSkew: saved?.rowSkew ?? 0,
     now,
     reporting: saved?.reporting,
+    hear: saved?.hear,
   });
   const shift = currentShift(sessionsOf(segments), now, saved?.shiftGapMs ?? DEFAULT_SHIFT_GAP_MS, saved?.shiftMaxMs ?? DEFAULT_SHIFT_MAX_MS);
   const settled = saved?.settled;
@@ -171,7 +176,7 @@ export function liveCount(input: LiveCountInput): LiveCountOutput {
   // The server's shift when it sends one, so the page counts the same time as the server.
   const since = settled?.since ?? shift?.start ?? now;
   const end = shift?.end ?? now;
-  const rules = { from: saved?.factsFrom ?? null, reporting };
+  const rules = { from: saved?.factsFrom ?? null, reporting, strictFrom: saved?.strictFrom ?? null, hear };
   const verify = { from: saved?.verifyFrom ?? null, until: now - PROVISIONAL_MS };
   const totals = liveTotals(segments, { from: since, to: Math.min(liveUntil, end) }, verify, rules);
   const upToUntil = settled && settled.since !== null ? liveTotals(segments, { from: since, to: Math.min(settled.until, end) }, verify, rules) : null;

@@ -14,7 +14,15 @@
  *           `framesDecoded` grew in the last 2 s, sampled every second. Also told to the
  *           managers (the witness message's `video` map, contract 2 §E) once the station
  *           has watched a manager for longer than that window.
- * Both are journaled through the witness recorder with state = the manager's user id.
+ *  - hear   the manager's microphone audio ARRIVES, whatever its level: the track is
+ *           subscribed and unmuted and inbound-rtp totalSamplesReceived grows between the
+ *           100 ms polls; closes 1 s after it stops, back-dated to the last poll that grew
+ *           (decisions.ts createHearTracker). Talking itself is the manager's own speaking
+ *           detection (`speak`); `talk` is still sent for older servers.
+ * All three are journaled through the witness recorder with state = the manager's user id.
+ * A getStats() that never settles is given up on after STATS_TIMEOUT_MS, so it cannot stall
+ * the polls; when the page goes away, open stretches end at their last evidence, not at the
+ * unload.
  *
  * Read-only: it never touches a track. Every failure is swallowed.
  */
@@ -24,12 +32,16 @@ import { Track, type RemoteParticipant, type Room } from "livekit-client";
 import { witnessRecorder, type WitnessKind } from "@/lib/station-witness/recorder";
 import {
   audioLevelBetween,
+  createHearTracker,
   createTalkTracker,
   createVideoTracker,
   isSpeaking,
+  settleWithin,
+  STATS_TIMEOUT_MS,
   TALK_SAMPLE_MS,
   VIDEO_WINDOW_MS,
   type AudioCounters,
+  type HearTracker,
   type SegmentEvent,
   type TalkTracker,
   type VideoTracker,
@@ -62,6 +74,7 @@ interface Lane<T> {
 interface ManagerLanes {
   talk: Lane<TalkTracker>;
   video: Lane<VideoTracker>;
+  hear: Lane<HearTracker>;
   /** The receiver's last inbound-rtp audio counters (null: none yet, or the track changed). */
   lastAudio: AudioCounters | null;
   /** The receiver they belong to: a new track starts its counters over. */
@@ -77,6 +90,8 @@ export interface ManagerMediaDebug {
   userId: string;
   level: number | null;
   talking: boolean;
+  /** A hear stretch is open: the manager's audio arrives. */
+  hearing: boolean;
   frames: number | null;
   video: boolean;
 }
@@ -116,8 +131,14 @@ function receiverOf(participant: RemoteParticipant, source: Track.Source): RTCRt
 }
 
 /** The receiver's cumulative inbound-rtp audio counters; null when the stats don't carry them. */
+/** The receiver's stats; null when they did not come within STATS_TIMEOUT_MS. */
+function statsOf(receiver: RTCRtpReceiver): Promise<RTCStatsReport | null> {
+  return settleWithin<RTCStatsReport | null>(receiver.getStats(), STATS_TIMEOUT_MS, null);
+}
+
 async function audioCountersOf(receiver: RTCRtpReceiver): Promise<AudioCounters | null> {
-  const stats = await receiver.getStats();
+  const stats = await statsOf(receiver);
+  if (!stats) return null;
   let counters: AudioCounters | null = null;
   stats.forEach(
     (report: { type?: string; kind?: string; totalAudioEnergy?: number; totalSamplesDuration?: number; totalSamplesReceived?: number }) => {
@@ -140,7 +161,8 @@ async function audioCountersOf(receiver: RTCRtpReceiver): Promise<AudioCounters 
 }
 
 async function framesDecodedOf(receiver: RTCRtpReceiver): Promise<number | null> {
-  const stats = await receiver.getStats();
+  const stats = await statsOf(receiver);
+  if (!stats) return null;
   let frames: number | null = null;
   stats.forEach((report: { type?: string; kind?: string; framesDecoded?: number }) => {
     if (report.type === "inbound-rtp" && report.kind === "video" && typeof report.framesDecoded === "number") {
@@ -168,6 +190,7 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
       const fresh: ManagerLanes = {
         talk: { tracker: createTalkTracker(), segmentId: null },
         video: { tracker: createVideoTracker(), segmentId: null },
+        hear: { tracker: createHearTracker(), segmentId: null },
         lastAudio: null,
         lastReceiver: null,
         level: null,
@@ -181,13 +204,17 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
     const endManager = (userId: `${number}`, m: ManagerLanes) => {
       m.talk.segmentId = journal("talk", userId, m.talk.segmentId, m.talk.tracker.end());
       m.video.segmentId = journal("video", userId, m.video.segmentId, m.video.tracker.end());
+      m.hear.segmentId = journal("hear", userId, m.hear.segmentId, m.hear.tracker.end());
     };
+    // The page goes away: each stretch ends at its last evidence before the recorder ends the rest now.
+    const offPageHide = witnessRecorder.onPageHide(() => lanes.forEach((m, userId) => endManager(userId, m)));
 
     const publish = () => {
       debug.current = Array.from(lanes.entries(), ([userId, m]) => ({
         userId,
         level: m.level,
         talking: m.talk.tracker.isOpen(),
+        hearing: m.hear.tracker.isOpen(),
         frames: m.frames,
         video: m.video.tracker.isOpen(),
       }));
@@ -217,6 +244,9 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
           m.lastReceiver = receiver;
           m.level = reading.level;
           m.talk.segmentId = journal("talk", userId, m.talk.segmentId, m.talk.tracker.sample(now, isSpeaking(reading)));
+          // Not received at all (unsubscribed, muted, no stats) vs. received: did the decoded samples advance?
+          const advanced = receiver === null || counters === null ? null : reading.fresh;
+          m.hear.segmentId = journal("hear", userId, m.hear.segmentId, m.hear.tracker.sample(now, advanced));
         });
         // A manager who left: whatever was open ends where it was last proven.
         const here = new Set(present.map((p) => p.userId));
@@ -272,6 +302,7 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
 
     return () => {
       disposed = true;
+      offPageHide();
       clearInterval(talkTimer);
       clearInterval(videoTimer);
       lanes.forEach((m, userId) => endManager(userId, m));
