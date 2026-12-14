@@ -137,6 +137,8 @@ export interface Announcement {
   ends_at: string | null;
   /** READ-ONLY. Safe as an <img>/<video> src. Never send it back. */
   media_url: string | null;
+  /** A video's cover photo, captured on the uploading device. */
+  media_poster_url?: string | null;
   media_type: AnnouncementMediaType | null;
   /** Video only, null otherwise. */
   media_width: number | null;
@@ -329,6 +331,8 @@ export interface CreateAnnouncementPayload {
   media_width?: number | null;
   media_height?: number | null;
   media_duration_seconds?: number | null;
+  /** A new video's cover photo (an uploaded picture's path); null removes it. */
+  media_poster_path?: string | null;
   color_start?: string | null;
   color_end?: string | null;
   /** Partial: keys left out keep their value (or the default on create). */

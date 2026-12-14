@@ -238,3 +238,75 @@ export function formatDuration(seconds: number | null | undefined): string {
   const ss = String(s).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  Video cover photo                                                         */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+const POSTER_TIMEOUT_MS = 8_000;
+/** Half a second in: the very first frame is often black (a fade-in). */
+const POSTER_AT_S = 0.5;
+const POSTER_MAX_WIDTH = 1280;
+const POSTER_QUALITY = 0.82;
+
+/**
+ * A cover photo for a video, taken on this device: the frame half a second in
+ * (or the middle of a shorter clip), as a JPEG at most 1280 px wide. `null`
+ * when the browser can't decode the video (an HEVC .mov in Chrome) or it takes
+ * too long: a video without a cover photo is still fine.
+ */
+export function captureVideoPoster(file: File, timeoutMs: number = POSTER_TIMEOUT_MS): Promise<File | null> {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined" || typeof URL === "undefined") {
+      resolve(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+
+    const finish = (result: File | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      video.onloadeddata = null;
+      video.onseeked = null;
+      video.onerror = null;
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(url);
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.onerror = () => finish(null);
+    video.onloadeddata = () => {
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      video.currentTime = duration > 0 ? Math.min(POSTER_AT_S, duration / 2) : 0;
+    };
+    video.onseeked = () => {
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      if (!width || !height) return finish(null);
+      const scale = Math.min(1, POSTER_MAX_WIDTH / width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const context = canvas.getContext("2d");
+      if (!context) return finish(null);
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => {
+          const base = file.name.replace(/\.[^.]+$/, "") || "video";
+          finish(blob ? new File([blob], `${base}-poster.jpg`, { type: "image/jpeg" }) : null);
+        },
+        "image/jpeg",
+        POSTER_QUALITY,
+      );
+    };
+    video.src = url;
+  });
+}

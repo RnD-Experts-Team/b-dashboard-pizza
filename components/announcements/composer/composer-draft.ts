@@ -156,6 +156,7 @@ export function formMediaToField(
       media_width: original?.media_width ?? null,
       media_height: original?.media_height ?? null,
       media_duration_seconds: original?.media_duration_seconds ?? null,
+      media_poster_url: media.posterUrl ?? null,
     };
   }
   return {
@@ -165,6 +166,8 @@ export function formMediaToField(
     media_width: media.width ?? null,
     media_height: media.height ?? null,
     media_duration_seconds: media.durationSeconds ?? null,
+    media_poster_path: media.posterPath ?? null,
+    media_poster_url: media.posterUrl ?? null,
   };
 }
 
@@ -178,6 +181,8 @@ export function fieldToFormMedia(value: MediaFieldValue): FormMedia {
     width: value.media_width,
     height: value.media_height,
     durationSeconds: value.media_duration_seconds,
+    posterPath: value.media_poster_path ?? null,
+    posterUrl: value.media_poster_url ?? null,
   };
 }
 
@@ -224,6 +229,7 @@ export function buildDraftPost(
     starts_at: localInputToIso(form.startsAt),
     ends_at: localInputToIso(form.endsAt),
     media_url: media?.url ?? null,
+    media_poster_url: media?.posterUrl ?? null,
     media_type: media?.type ?? null,
     media_width: media?.source === "new" ? (media.width ?? null) : (existingVideo?.media_width ?? null),
     media_height: media?.source === "new" ? (media.height ?? null) : (existingVideo?.media_height ?? null),

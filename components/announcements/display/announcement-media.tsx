@@ -65,6 +65,8 @@ export interface AnnouncementMediaProps {
   /** `media_url` (read-only, safe as a src). */
   src: string | null | undefined;
   type: AnnouncementMediaType | null | undefined;
+  /** Video only: its cover photo, shown until it plays. */
+  poster?: string | null;
   /** Video only; images carry no dimensions on the wire. */
   width?: number | null;
   height?: number | null;
@@ -115,6 +117,7 @@ export function AnnouncementMedia({
   width,
   height,
   durationSeconds,
+  poster,
   alt,
   variant = "feed",
   paused = false,
@@ -141,6 +144,7 @@ export function AnnouncementMedia({
       width={width ?? null}
       height={height ?? null}
       durationSeconds={durationSeconds ?? null}
+      poster={safeMediaUrl(poster)}
       alt={alt}
       variant={variant}
       paused={paused}
@@ -162,6 +166,7 @@ interface MediaBodyProps
   width: number | null;
   height: number | null;
   durationSeconds: number | null;
+  poster: string | null;
   alt?: string;
   className?: string;
   onRetry: () => void;
@@ -173,6 +178,7 @@ function MediaBody({
   width,
   height,
   durationSeconds,
+  poster,
   alt,
   variant,
   paused,
@@ -291,7 +297,9 @@ function MediaBody({
         )}
         <video
           ref={videoRef}
-          src={src}
+          // No cover photo: start at 0.1 s so Safari/iOS draw the opening frame instead of black.
+          src={poster ? src : `${src}#t=0.1`}
+          poster={poster ?? undefined}
           controls
           playsInline
           preload="metadata"
