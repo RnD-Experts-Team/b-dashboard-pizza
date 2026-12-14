@@ -192,6 +192,7 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     starts_at: str(r.starts_at),
     ends_at: str(r.ends_at),
     media_url: str(r.media_url),
+    media_poster_url: str(r.media_poster_url),
     media_type: mediaType(r.media_type),
     media_width: num(r.media_width),
     media_height: num(r.media_height),

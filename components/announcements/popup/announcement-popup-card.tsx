@@ -26,6 +26,7 @@ import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
@@ -276,6 +277,10 @@ function QueuePopup() {
   const reduceMotion = useReducedMotion();
 
   const queue = useAnnouncementStore((s) => s.unseen.queue);
+  // Whoever may post announcements reads them on their own terms: Got it works at once.
+  // The whole store on purpose: the answer changes when the auth rules arrive.
+  const { canAccessRoute } = useAuthStore();
+  const exempt = canAccessRoute({ service: "Notifications", method: "POST", path: "/announcements" });
   const acknowledgeCurrent = useAnnouncementStore((s) => s.acknowledgeCurrent);
 
   const current = queue[0];
@@ -339,6 +344,7 @@ function QueuePopup() {
               position={position}
               total={total}
               leaving={leaving}
+              exempt={exempt}
               onGotIt={handleGotIt}
             />
           </motion.div>
@@ -406,6 +412,8 @@ interface PopupFrameProps {
   position: number;
   total: number;
   leaving: boolean;
+  /** Can post announcements: no reading rules (forced popup, but Got it works at once). */
+  exempt?: boolean;
   onGotIt: () => void;
 }
 
@@ -416,6 +424,7 @@ function PopupFrame({
   position,
   total,
   leaving,
+  exempt = false,
   onGotIt,
 }: PopupFrameProps) {
   const t = useTranslations("announcements");
@@ -434,7 +443,8 @@ function PopupFrame({
 
   // Only the forced queue is locked; the admin's preview closes freely.
   const hasVideo = item.media_type === "video";
-  const lock = useGotItLock({ enabled: !preview, poll: item.poll, hasVideo, scrollRef });
+  const rules = !preview && !exempt;
+  const lock = useGotItLock({ enabled: rules, poll: item.poll, hasVideo, scrollRef });
   const [pollNudge, setPollNudge] = useState(false);
   useEffect(() => {
     if (!pollNudge) return;
@@ -548,12 +558,13 @@ function PopupFrame({
       <div
         ref={scrollRef}
         data-slot="popup-scroll"
-        onScroll={preview ? undefined : lock.onScroll}
+        onScroll={rules ? lock.onScroll : undefined}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {item.media_url && item.media_type && (
           <AnnouncementMedia
             src={item.media_url}
+            poster={item.media_poster_url}
             type={item.media_type}
             width={item.media_width}
             height={item.media_height}
@@ -561,8 +572,8 @@ function PopupFrame({
             alt={item.title}
             variant="popup"
             delay={base + 0.1}
-            noSkip={!preview}
-            onWatched={preview ? undefined : lock.onVideoWatched}
+            noSkip={rules}
+            onWatched={rules ? lock.onVideoWatched : undefined}
           />
         )}
 
@@ -661,7 +672,7 @@ function PopupFrame({
         transition={{ duration: 0.3, ease: "easeOut", delay: base + 0.35 }}
         className="shrink-0 border-t bg-card"
       >
-        {!preview && <LockHint reason={lock.reason} secondsLeft={lock.secondsLeft} />}
+        {rules && <LockHint reason={lock.reason} secondsLeft={lock.secondsLeft} />}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:px-4">
           <div className="min-w-0 flex-1" inert={preview || undefined}>
             <ReactionsBar

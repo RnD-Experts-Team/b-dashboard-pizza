@@ -16,6 +16,7 @@ import {
   VIDEO_PARALLEL_CHUNKS,
   classifyFile,
   readVideoMetadata,
+  captureVideoPoster,
   validateMediaFile,
   type MediaValidationCode,
   type VideoMetadataResult,
@@ -94,6 +95,9 @@ export interface UploadResult {
   width: number | null;
   height: number | null;
   duration_seconds: number | null;
+  /** Video only: the cover photo captured on this device and uploaded as a picture; null when it couldn't be made. */
+  poster_path: string | null;
+  poster_url: string | null;
   file_size: number;
   file_name: string;
 }
@@ -285,6 +289,8 @@ export function useAnnouncementUpload(): UseAnnouncementUploadResult {
         duration_seconds: null,
         file_size: file.size,
         file_name: file.name,
+        poster_path: null,
+        poster_url: null,
       };
     },
     [live],
@@ -393,6 +399,18 @@ export function useAnnouncementUpload(): UseAnnouncementUploadResult {
 
   const uploadVideo = useCallback(
     async (file: File, run: Run): Promise<UploadResult> => {
+      // 0. The cover photo, alongside the video. Never fails the upload.
+      const posterJob = (async () => {
+        try {
+          const picture = await captureVideoPoster(file);
+          if (!picture || run.controller.signal.aborted) return null;
+          const uploaded = await announcementMediaService.uploadImage(picture, { signal: run.controller.signal });
+          return uploaded.media_path ? { path: uploaded.media_path, url: uploaded.media_url ?? null } : null;
+        } catch {
+          return null;
+        }
+      })();
+
       // 1. Metadata. Never blocks.
       const metadata = await readVideoMetadata(file);
       if (!metadata.ok) {
@@ -448,6 +466,7 @@ export function useAnnouncementUpload(): UseAnnouncementUploadResult {
         const outcome = await sendChunks(file, init.upload_uuid, totalChunks, meta, run, tracker);
 
         if (outcome.ok) {
+          const poster = await posterJob;
           run.completed = true;
           tracker.finish();
           const done = outcome.result;
@@ -460,6 +479,8 @@ export function useAnnouncementUpload(): UseAnnouncementUploadResult {
             height: done.height ?? (metadata.ok ? metadata.height : null),
             duration_seconds:
               done.duration_seconds ?? (metadata.ok ? metadata.durationSeconds : null),
+            poster_path: poster?.path ?? null,
+            poster_url: poster?.url ?? null,
             file_size: done.file_size || file.size,
             file_name: file.name,
           };

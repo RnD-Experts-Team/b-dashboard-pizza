@@ -36,6 +36,7 @@ export type AnnouncementPostData = Pick<
   | "starts_at"
   | "ends_at"
   | "media_url"
+  | "media_poster_url"
   | "media_type"
   | "media_width"
   | "media_height"
@@ -176,6 +177,7 @@ function AnnouncementPostBase({
         {announcement.media_url && announcement.media_type && (
           <AnnouncementMedia
             src={announcement.media_url}
+            poster={announcement.media_poster_url}
             type={announcement.media_type}
             width={announcement.media_width}
             height={announcement.media_height}
