@@ -58,11 +58,16 @@ export const screenUsageService = {
     /** The browser's clock when the batch was built — the server corrects for a wrong client clock. */
     sentAt: string,
     keepalive = false,
+    /**
+     * Server clock minus the browser's, measured from a round trip (lib/screen-usage/clock-offset.ts).
+     * When given, the server corrects the times by it instead of by (arrival - sent_at). Omitted when unknown.
+     */
+    clockOffsetMs?: number,
   ): Promise<number> {
     const res = await fetch(`/api/screen-project/${encodeURIComponent(storeId)}/usage/segments`, {
       method: "POST",
       headers: { ...buildHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ sent_at: sentAt, segments }),
+      body: JSON.stringify({ sent_at: sentAt, ...(clockOffsetMs === undefined ? {} : { clock_offset_ms: clockOffsetMs }), segments }),
       keepalive,
     });
     if (res.ok || PERMANENT_REJECTIONS.has(res.status)) return res.status;

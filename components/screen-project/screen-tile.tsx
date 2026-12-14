@@ -27,6 +27,13 @@ import {
   LINK_EXPIRY_MS, LINK_HEARTBEAT_MS, LINK_START_TIMEOUT_MS, parseSharedLink, sharedLinkKey,
 } from "./link-share/shared-link";
 import { StationWitnessBadges, useOwnCamera, useStationWitness } from "./station/station-witness-badges";
+import {
+  MEDIA_STALL_MS,
+  createMediaStallTracker,
+  retryDelayMs,
+  selfHealAllowed,
+  type StalledMedia,
+} from "@/lib/screen-project/tile-recovery";
 import { Video, VideoOff, Volume2, VolumeX, Camera, CameraOff, AlertTriangle, RefreshCw, SlidersHorizontal, UserCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -422,7 +429,15 @@ interface InnerProps {
   onActiveDeviceChange?:    (kind: "audioinput" | "videoinput" | "audiooutput", deviceId: string, label?: string) => void;
   stationWitness?: { key: string; device: string; debug?: boolean };
   onRemoteParticipantsChange?: (count: number, managers: number) => void;
+  /**
+   * Manager side: the station has reported this manager's camera video (or microphone audio)
+   * as not arriving for MEDIA_STALL_MS while this room publishes it. The wrapper reconnects.
+   */
+  onMediaStall?: (media: StalledMedia) => void;
 }
+
+/** How often a manager's tile compares what it sends with what the station says arrives. */
+const MEDIA_STALL_CHECK_MS = 1_000;
 
 /* ─────────────────────────────────────────────────────────────────────────── */
 /*  NetworkStatusPublisher — runs inside a LiveKitRoom context               */
@@ -525,6 +540,7 @@ function ScreenTileInner({
   onActiveDeviceChange,
   stationWitness,
   onRemoteParticipantsChange,
+  onMediaStall,
 }: InnerProps) {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
 
@@ -753,6 +769,33 @@ function ScreenTileInner({
   const witnessReport = useStationWitness(room, !publishNetworkStatus && !observerMode);
   // The manager's own camera as the usage probe counts it, for the "won't count" notices.
   const ownCamera = useOwnCamera(publishNetworkStatus || observerMode ? null : usageProbeKey, myCamEnabled);
+
+  // Manager side: the room says Connected and this page sends its camera (or mic), yet the station
+  // says this manager's video (audio) does not arrive. After MEDIA_STALL_MS of that without a break
+  // the wrapper reconnects the room (lib/screen-project/tile-recovery.ts).
+  const witnessReportRef = useRef(witnessReport);
+  useEffect(() => {
+    witnessReportRef.current = witnessReport;
+  }, [witnessReport]);
+  useEffect(() => {
+    if (!onMediaStall || connectionState !== ConnectionState.Connected) return;
+    const tracker = createMediaStallTracker();
+    const timer = setInterval(() => {
+      const me = room.localParticipant;
+      const userId = managerUserIdOf(me);
+      const report = witnessReportRef.current;
+      const stalled = tracker.sample({
+        now: Date.now(),
+        connected: room.state === ConnectionState.Connected,
+        cameraOn: me.isCameraEnabled,
+        micOn: me.isMicrophoneEnabled,
+        videoArrives: userId ? report?.video?.[userId] : undefined,
+        audioArrives: userId ? report?.hear?.[userId] : undefined,
+      });
+      if (stalled) onMediaStall(stalled);
+    }, MEDIA_STALL_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [room, connectionState, onMediaStall]);
 
   // Detect if any remote participant is speaking (audio activity)
   const speakingParticipants = useSpeakingParticipants();
@@ -2354,6 +2397,40 @@ export function ScreenTile({
   // full remount + fresh connection attempt.
   const [connectError, setConnectError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Failed connects in a row (reset once connected), for the retry delay.
+  const connectFailuresRef = useRef(0);
+  // The last self-heal reconnect (null: none yet), for its cooldown.
+  const lastSelfHealRef = useRef<number | null>(null);
+
+  // A failed connect is tried again by itself: 2 s, 5 s, 10 s, then every 30 s (tile-recovery.ts),
+  // with the same token, until it connects or the tile unmounts (the session ends). Unattended
+  // callers (onConnectError) recover by themselves. The manual Retry stays.
+  useEffect(() => {
+    if (!connectError || onConnectError) return;
+    const delay = retryDelayMs(connectFailuresRef.current);
+    const timer = setTimeout(() => {
+      console.info(`[screen-tile] ${name}: connect retry ${connectFailuresRef.current} after ${delay} ms (${connectError})`);
+      setConnectError(null);
+      setAttempt((a) => a + 1);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [connectError, onConnectError, name]);
+
+  // The station says this manager's media does not arrive though the room is connected: reconnect
+  // the room, at most once per SELF_HEAL_COOLDOWN_MS.
+  const handleMediaStall = useCallback(
+    (media: StalledMedia) => {
+      const now = Date.now();
+      if (!selfHealAllowed(lastSelfHealRef.current, now)) return;
+      lastSelfHealRef.current = now;
+      const what = media === "video" ? "camera video" : "microphone audio";
+      console.info(`[screen-tile] ${name}: reconnecting the room: the station reports this manager's ${what} not arriving for ${MEDIA_STALL_MS} ms`);
+      setConnectError(null);
+      setAttempt((a) => a + 1);
+    },
+    [name],
+  );
+  const selfHeals = !publishNetworkStatus && !observerMode && !onConnectError;
 
   const handleRetry = () => {
     setWaitTimedOut(false);
@@ -2405,8 +2482,12 @@ export function ScreenTile({
       video={false}
       options={roomOptions}
       style={{ display: "contents" }}
+      onConnected={() => {
+        connectFailuresRef.current = 0;
+      }}
       onError={(err) => {
         const message = err.message || "Unable to connect to the station stream.";
+        connectFailuresRef.current += 1;
         setConnectError(message);
         onConnectError?.(message);
       }}
@@ -2471,6 +2552,7 @@ export function ScreenTile({
         onActiveDeviceChange={onActiveDeviceChange}
         stationWitness={stationWitness}
         onRemoteParticipantsChange={onRemoteParticipantsChange}
+        onMediaStall={selfHeals ? handleMediaStall : undefined}
       />
     </LiveKitRoom>
   );

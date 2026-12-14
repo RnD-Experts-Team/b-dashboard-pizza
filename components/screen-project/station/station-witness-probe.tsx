@@ -27,7 +27,7 @@
  *              samples advancing), whatever its level: the station only confirms the audio
  *              arrives; talking is the manager's own speaking detection (`speak`)
  * and it tells the managers in the room the same thing every 5 s over the
- * `station-witness` data message.
+ * `station-witness` data message (video and hear as per-manager maps).
  *
  * The acoustic speaker check (speaker-check.ts) and the browser dead-mic RMS run
  * only with `?debug=1`, for comparison; they decide nothing.
@@ -675,6 +675,8 @@ export function StationWitnessProbe({
   const speakerLabel = devices.speakerLabel;
   // Per manager: whether their video arrives here (contract 2 §E). Changes with the map's contents only.
   const videoMap = media.video;
+  // Per manager: whether their microphone audio arrives here (optional `hear` map, same rules).
+  const hearMap = media.hear;
   // The witness rows themselves, live, so a manager's counter counts what the server has not received yet
   // with the same rows it will receive (live-rows.ts).
   useEffect(() => {
@@ -697,6 +699,7 @@ export function StationWitnessProbe({
           mic: micValue,
           speaker: speakerLabel,
           video: videoMap,
+          hear: hearMap,
           at: Date.now(),
         };
         // publishData is async in livekit-client v2: a failure rejects, it doesn't throw.
@@ -718,7 +721,7 @@ export function StationWitnessProbe({
       clearInterval(timer);
       room.off(RoomEvent.ParticipantConnected, send);
     };
-  }, [room, connectionState, displayValue, displayReason, audioValue, audioReason, cameraValue, micValue, speakerLabel, videoMap]);
+  }, [room, connectionState, displayValue, displayReason, audioValue, audioReason, cameraValue, micValue, speakerLabel, videoMap, hearMap]);
 
   // Live readings for tuning on real hardware: `window.__stationWitness` and the `?debug=1` overlay.
   const micReport = micWanted ? micValue : "off";

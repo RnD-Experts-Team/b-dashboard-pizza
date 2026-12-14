@@ -38,6 +38,8 @@ import type { FaceDetectorStatus } from "./face-detector";
 import type { ControlAction, UsageKind, UsageSegmentReport, UsageState, UsageSurface } from "./types";
 import type { RecordedUsageKind } from "./recorded-kind";
 import { PAGE_TICK_MS, aliveUntil, continuationAfterGap, gapStep } from "./page-gap";
+import { latestSuccessor } from "./successors";
+import { freshClockOffset, type ClockOffset } from "./clock-offset";
 
 const FLUSH_INTERVAL_MS = 5 * 60_000;
 /** After a station disconnects, wait for its sibling tiles to close too, then push once. */
@@ -94,6 +96,8 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let intervalStartedAt = 0;
 let disconnectPushAt: number | null = null;
+/** Server clock minus this page's, as last measured (usageRecorder.setClockOffset); null: never. */
+let clockOffset: ClockOffset | null = null;
 
 /* ── Ids (ULID: 10 time chars + 16 random chars, Crockford base32) ────── */
 
@@ -240,14 +244,9 @@ function scheduleDisconnectFlush() {
   }, DISCONNECT_FLUSH_DELAY_MS);
 }
 
+/** The entry an id stands for now: the end of its successor chain, any length (successors.ts compresses it). */
 function resolve(id: string | null): Entry | undefined {
-  let current = id;
-  for (let hops = 0; current && hops < 64; hops++) {
-    const next = successors.get(current);
-    if (!next) break;
-    current = next;
-  }
-  return current ? entries.get(current) : undefined;
+  return id ? entries.get(latestSuccessor(successors, id)) : undefined;
 }
 
 function endSpeaking(e: Entry, at: number) {
@@ -452,6 +451,15 @@ export const usageRecorder = {
       gapListeners.delete(listener);
     };
   },
+
+  /**
+   * The server's clock minus this page's (ms), measured at `measuredAt` (this page's clock, ms),
+   * e.g. from GET /usage/mine `now` against the request's midpoint. Each push sends it as
+   * `clock_offset_ms` while the measurement is younger than 10 minutes. A non-finite value clears it.
+   */
+  setClockOffset(ms: number, measuredAt: number = Date.now()) {
+    clockOffset = Number.isFinite(ms) && Number.isFinite(measuredAt) ? { ms, measuredAt } : null;
+  },
 };
 
 /* ── Push ──────────────────────────────────────────────────────────────── */
@@ -499,12 +507,18 @@ const UNPROCESSABLE = 422;
  * WHOLE batch (422) because of them, and a refused batch is dropped: so on a 422 the batch
  * is sent once more without them, and the ordinary segments are not lost with the flags.
  */
-async function sendBatch(storeId: string, reports: UsageSegmentReport[], sentAt: string, keepalive: boolean): Promise<number> {
-  const status = await screenUsageService.reportSegments(storeId, reports, sentAt, keepalive);
+async function sendBatch(
+  storeId: string,
+  reports: UsageSegmentReport[],
+  sentAt: string,
+  keepalive: boolean,
+  clockOffsetMs: number | undefined,
+): Promise<number> {
+  const status = await screenUsageService.reportSegments(storeId, reports, sentAt, keepalive, clockOffsetMs);
   if (status !== UNPROCESSABLE) return status;
   const ordinary = reports.filter((r) => !isAntiCheatSegment(r));
   if (ordinary.length === 0 || ordinary.length === reports.length) return status;
-  return screenUsageService.reportSegments(storeId, ordinary, sentAt, keepalive);
+  return screenUsageService.reportSegments(storeId, ordinary, sentAt, keepalive, clockOffsetMs);
 }
 
 function flush(keepalive: boolean) {
@@ -531,8 +545,10 @@ function flush(keepalive: boolean) {
     persistNow();
 
     flushing = true;
+    // Sent only while measured in the last 10 minutes (clock-offset.ts); else the server falls back to arrival - sent_at.
+    const clockOffsetMs = freshClockOffset(clockOffset, now);
     const sends = [...byStore].map(([storeId, group]) =>
-      sendBatch(storeId, group.reports, new Date(now).toISOString(), keepalive)
+      sendBatch(storeId, group.reports, new Date(now).toISOString(), keepalive, clockOffsetMs)
         .then((status) => {
           lastPush = { at: Date.now(), ok: status < 300, status, count: group.reports.length, keepalive };
           // Delivered: closed segments are done; open ones stay and are extended next time.
@@ -604,6 +620,17 @@ export interface CameraDiagnostics {
   label: string;
   virtual: boolean;
   liveness: LivenessDiagnostics | null;
+  /**
+   * The start of the CURRENT still window whenever one exists, whatever the camera state: exactly the
+   * moment a `liveness` / `static` row would be back-dated to if this window lasts LIVENESS_WINDOW_MS
+   * (usage-probe.tsx). A one-sample flicker of the camera state does not touch it. null only when the
+   * window is reset: a verdict without a face, "can't tell" in a hidden tab (stale frames, no picture),
+   * the camera off, or a page gap. A move (or a gap between face samples longer than the window allows)
+   * restarts the window at that sample, so the value only ever moves forward while a face is followed;
+   * it can precede the visible segment's start when the window survived a short "can't tell" stretch
+   * in a visible tab. Updated every camera sample (1 s).
+   */
+  stillSince?: number | null;
   /** The reading waiting for confirmation, and how many in a row so far. */
   pending: string | null;
   streak: number;

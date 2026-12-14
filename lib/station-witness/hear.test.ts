@@ -4,7 +4,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { HEAR_STALL_MS, TALK_SAMPLE_MS, createHearTracker, settleWithin } from "./decisions";
+import { HEAR_MAX_POLL_GAP_MS, HEAR_STALL_MS, TALK_SAMPLE_MS, audioArriving, createHearTracker, settleWithin } from "./decisions";
 
 const T = 1_000_000;
 const SECOND_POLL = T + TALK_SAMPLE_MS;
@@ -45,6 +45,62 @@ describe("hear tracker", () => {
     hear.sample(T, true);
     assert.deepEqual(hear.end(), [{ type: "close", at: T }]);
     assert.deepEqual(hear.end(), []);
+  });
+});
+
+describe("hear tracker across a gap between polls", () => {
+  it("a station that slept: the stretch closes at the last advancing poll before the gap, the wake poll is a baseline", () => {
+    const hear = createHearTracker();
+    hear.sample(T, true);
+    hear.sample(SECOND_POLL, true);
+    // The PC slept; the first poll after waking shows growth, but that growth spans the gap.
+    assert.deepEqual(hear.sample(SECOND_POLL + HEAR_MAX_POLL_GAP_MS + 1, true), [{ type: "close", at: SECOND_POLL }]);
+    assert.equal(hear.isOpen(), false);
+    const nextPoll = SECOND_POLL + HEAR_MAX_POLL_GAP_MS + 1 + TALK_SAMPLE_MS;
+    assert.deepEqual(hear.sample(nextPoll, true), [{ type: "open", at: nextPoll }]);
+  });
+
+  it("polls up to the limit apart are one look", () => {
+    const hear = createHearTracker();
+    hear.sample(T, true);
+    assert.deepEqual(hear.sample(T + HEAR_MAX_POLL_GAP_MS, true), []);
+    assert.equal(hear.isOpen(), true);
+  });
+
+  it("closed before the gap, nothing opens on the wake poll", () => {
+    const hear = createHearTracker();
+    hear.sample(T, false);
+    assert.deepEqual(hear.sample(T + HEAR_MAX_POLL_GAP_MS + 1, true), []);
+    assert.equal(hear.isOpen(), false);
+  });
+});
+
+describe("audio arriving (hear)", () => {
+  const counters = (packets: number | undefined, samples: number, concealed: number | undefined) => ({
+    totalAudioEnergy: 1,
+    totalSamplesDuration: 10,
+    totalSamplesReceived: samples,
+    ...(packets === undefined ? {} : { packetsReceived: packets }),
+    ...(concealed === undefined ? {} : { concealedSamples: concealed }),
+  });
+
+  it("packets and real (not concealed) samples both grew: arriving", () => {
+    assert.equal(audioArriving(counters(100, 48_000, 0), counters(105, 52_800, 0)), true);
+  });
+
+  it("packets stopped, the decoder conceals: totalSamplesReceived grows but nothing arrives", () => {
+    assert.equal(audioArriving(counters(100, 48_000, 0), counters(100, 52_800, 4_800)), false);
+  });
+
+  it("packets grew but every new sample was concealed: not arriving", () => {
+    assert.equal(audioArriving(counters(100, 48_000, 0), counters(101, 52_800, 4_800)), false);
+  });
+
+  it("a missing counter, or no previous poll, is not arriving", () => {
+    assert.equal(audioArriving(counters(undefined, 48_000, 0), counters(undefined, 52_800, 0)), false);
+    assert.equal(audioArriving(counters(100, 48_000, undefined), counters(105, 52_800, undefined)), false);
+    assert.equal(audioArriving(null, counters(105, 52_800, 0)), false);
+    assert.equal(audioArriving(counters(100, 48_000, 0), null), false);
   });
 });
 

@@ -42,6 +42,8 @@ export interface LiveStation {
   userId: string | null;
   /** Connected and sending recently: it holds the count back to its latest send. */
   holds: boolean;
+  /** After the station stopped sending for a while: its last send before the stop (station-live.ts). */
+  heldAt?: number | null;
   /** The station's clock correction this page settled on (s); measured from `at` when absent. */
   skewS?: number;
 }
@@ -115,9 +117,8 @@ export function mirrorRows(input: MirrorInput): MirrorOutput {
       byId.set(id, row);
     });
     if (reporting && station.rows.some((r) => (r.kind === "talk" || r.kind === "video") && r.state !== null)) addToday(reporting, room);
-    // A station sending st_hear today makes today one of its hear days (ScreenUsageReport::hearDays).
-    if (hear && station.rows.some((r) => r.kind === "hear" && r.state !== null)) addToday(hear, room);
-    if (station.holds) liveUntil = Math.min(liveUntil, (roundedSeconds(new Date(station.at).toISOString()) + skewS) * MS_PER_SECOND);
+    const upTo = Math.min(station.at, station.heldAt ?? Infinity);
+    if (station.holds) liveUntil = Math.min(liveUntil, (roundedSeconds(new Date(upTo).toISOString()) + skewS) * MS_PER_SECOND);
   });
   return { segments: [...byId.values()], reporting, hear, liveUntil: liveUntil - LIVE_MARGIN_MS };
 }

@@ -27,6 +27,7 @@ interface Mine {
   facts_from: number | null;
   strict_from: number | null;
   hear_days: Record<string, [number, number][]>;
+  speak_days: [number, number][];
 }
 
 interface Scenario {
@@ -87,7 +88,7 @@ function count(s: Scenario, until: number, input: { mine: Mine | null; own: bool
   if (!shift) throw new Error("no shift");
   const facts = s.expected.mine_final.facts_from;
   const verifyFrom = s.expected.mine_final.verify_from;
-  const t = liveTotals(segments, { from: shift.start, to: Math.min(until, shift.end) }, { from: verifyFrom, until: now - PROVISIONAL_MS }, { from: facts, reporting, strictFrom: s.expected.mine_final.strict_from, hear });
+  const t = liveTotals(segments, { from: shift.start, to: Math.min(until, shift.end) }, { from: verifyFrom, until: now - PROVISIONAL_MS }, { from: facts, reporting, strictFrom: s.expected.mine_final.strict_from, hear, speak: input.mine?.speak_days });
   return {
     connected: t.connected,
     present: t.present,
