@@ -123,7 +123,8 @@
     "maintenanceTechnicians": "الفنيون والموردون",
     "maintenanceTrips": "الرحلات",
     "maintenancePayments": "المدفوعات",
-    "reportBuilder": "منشئ التقارير"
+    "reportBuilder": "منشئ التقارير",
+    "courses": "الدورات"
   },
   "breadcrumbs": {
     "dashboard": "لوحة التحكم",
@@ -184,7 +185,12 @@
     "maintenance-payments": "المدفوعات",
     "report-builder": "منشئ التقارير",
     "runs": "عمليات التشغيل",
-    "new": "جديد"
+    "new": "جديد",
+    "courses": "الدورات",
+    "manage": "الإدارة",
+    "reports": "التقارير",
+    "people": "الأشخاص",
+    "lessons": "الدروس"
   },
   "employees": {
     "title": "الموظفون",
@@ -2620,6 +2626,7 @@
     },
     "tabs": {
       "due": "المستحق اليوم",
+      "assign": "التوزيع",
       "tasks": "المهام",
       "evaluation": "التقييم",
       "reports": "التقارير",
@@ -2653,7 +2660,8 @@
       "pending": "معلّق",
       "done": "منجز",
       "overdue": "متأخر",
-      "done_late": "منجز متأخرًا"
+      "done_late": "منجز متأخرًا",
+      "not_done": "لا يمكن إنجازه"
     },
     "itemValue": {
       "pass": "ناجح",
@@ -2674,6 +2682,7 @@
       "statusPending": "معلّق",
       "statusDone": "منجز",
       "statusOverdue": "متأخر",
+      "statusNotDone": "لا يمكن إنجازه",
       "table": {
         "task": "المهمة",
         "status": "الحالة",
@@ -2691,6 +2700,15 @@
       "attachmentsOpen": "عرض الصور والفيديوهات في السجل",
       "undo": "تراجع",
       "complete": "إنجاز",
+      "cantDo": "لا يمكن إنجازه",
+      "cantDoHint": "أعلن أن هذه المهمة لن تُنجز، مع السبب",
+      "unassigned": "غير موزّعة",
+      "assignedTo": "الموزّع عليه: {names}",
+      "undoDeclaredDialog": {
+        "title": "إزالة “لا يمكن إنجازه”؟",
+        "description": "ستعود “{label}” مفتوحة بتاريخ {date}. سيتم حذف السبب الذي ذكرته.",
+        "confirm": "إزالة"
+      },
       "evaluateHint": "تحديد نتيجة جدول التنظيف لهذه المهمة للتاريخ المحدد",
       "evaluatePass": "ناجح",
       "evaluateFail": "فاشل",
@@ -2706,6 +2724,7 @@
       },
       "toasts": {
         "reverted": "تم إعادة “{label}” إلى معلّق.",
+        "declaredReverted": "“{label}” مفتوحة من جديد.",
         "undoFailed": "تعذّر التراجع.",
         "evaluated": "تم تقييم “{label}”.",
         "evaluateCleared": "تم مسح تقييم “{label}”.",
@@ -2879,6 +2898,7 @@
       "retry": "إعادة المحاولة",
       "note": "ملاحظة (اختياري)",
       "notePlaceholder": "مثال: تم التنظيف أثناء الافتتاح",
+      "preselectedHint": "تم اختياره مسبقًا من التوزيع — غيّره إذا نفّذها شخص آخر.",
       "photo": "صورة أو فيديو",
       "photoHint": "(يمكن أيضًا اللصق بـ Ctrl+V)",
       "choosePhoto": "اختر صورة",
@@ -2909,6 +2929,8 @@
       "photoEvidence": "الإثبات",
       "notCompleted": "لم تُنجز هذه الفترة في الوقت المحدد.",
       "notCompletedYet": "لم تُنجز بعد — هذه الفترة لا تزال مفتوحة.",
+      "declaredAt": "أُعلن في {date}",
+      "declaredNoReason": "أعلن المدير أن هذه المهمة لن تُنجز.",
       "retry": "حاول مرة أخرى",
       "loadFailed": "فشل تحميل السجل."
     },
@@ -3356,7 +3378,10 @@
       "notAvailable": "غير متاح بعد",
       "noPermission": "لا يوجد صلاحية",
       "somethingWrong": "حدث خطأ ما",
-      "retry": "أعد المحاولة"
+      "retry": "أعد المحاولة",
+      "signInTitle": "انتهت جلستك",
+      "signInDescription": "يرجى تسجيل الدخول مرة أخرى للمتابعة.",
+      "signIn": "تسجيل الدخول"
     },
     "media": {
       "localCantPreview": "لا يستطيع هذا المتصفح عرض معاينة لهذا الملف. سيُرسل كما هو تمامًا.",
@@ -3383,6 +3408,103 @@
       "close": "إغلاق",
       "previous": "السابق",
       "next": "التالي"
+    },
+    "notDone": {
+      "title": "لا يمكن إنجازها: {label}",
+      "description": "أخبر المراجع لماذا لن تُنجز هذه المهمة. يمكنك التراجع لاحقًا.",
+      "reasonLabel": "السبب",
+      "reasonPlaceholder": "اختر سببًا",
+      "reasons": {
+        "store_closed": "الفرع مغلق",
+        "equipment_down": "المعدات معطّلة",
+        "not_applicable": "لا تنطبق",
+        "other": "أخرى"
+      },
+      "noteLabel": "ملاحظة",
+      "noteOptional": "(اختياري)",
+      "noteRequired": "(مطلوبة عند اختيار “أخرى”)",
+      "notePlaceholder": "مثال: تم حجز موعد الصيانة يوم الأحد.",
+      "hint": "المهمة التي لا يمكن إنجازها لا تُحتسب ضمن المفقودة. يرى المراجع السبب ويقرر هل يقبله.",
+      "submit": "حفظ",
+      "cancel": "إلغاء",
+      "reasonLine": "{reason}: “{note}”",
+      "errors": {
+        "reasonRequired": "اختر سببًا.",
+        "noteRequired": "اكتب ملاحظة قصيرة عند اختيار “أخرى”.",
+        "noteTooLong": "الملاحظة طويلة جدًا (بحد أقصى {max} حرف).",
+        "alreadyComplete": "هذه المهمة مُنجزة بالفعل لهذه الفترة. اضغط تراجع أولًا ثم حاول مرة أخرى."
+      },
+      "toasts": {
+        "saved": "تم تسجيل “{label}” كمهمة لا يمكن إنجازها.",
+        "failed": "تعذّر الحفظ. حاول مرة أخرى.",
+        "forbidden": "ليس لديك صلاحية الوصول إلى هذا المتجر."
+      },
+      "auditor": {
+        "badge": "لا يمكن إنجازها",
+        "title": "يقول الفرع إنه لا يستطيع إنجاز هذه المهمة: {reason}",
+        "titleWithNote": "يقول الفرع إنه لا يستطيع إنجاز هذه المهمة: {reason} — “{note}”",
+        "hint": "اختيار لا ينطبق يقبل السبب ويُخرج المهمة من الدرجة. أما الفشل فلا يقبله."
+      }
+    },
+    "assign": {
+      "previousDay": "اليوم السابق",
+      "nextDay": "اليوم التالي",
+      "tomorrow": "غدًا",
+      "today": "اليوم",
+      "refresh": "تحديث",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "clearAll": "مسح الكل",
+      "exportCsv": "تصدير CSV",
+      "exportImage": "تصدير صورة",
+      "noStoreAccess": "ليس لديك صلاحية الوصول إلى هذا المتجر.",
+      "readOnly": "يمكنك رؤية هذه الخطة لكن لا يُسمح لك بتعديلها.",
+      "imageTitle": "توزيع مهام التنظيف — {date}",
+      "imageTotalRow": "عدد المهام لكل شخص",
+      "unsaved": "تغييرات غير محفوظة",
+      "suggested": "مقترح",
+      "unassigned": "غير موزّعة",
+      "unassignedCount": "{count} غير موزّعة",
+      "taskCount": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}}",
+      "banner": "{count, plural, one {تم نقل مهمة واحدة} two {تم نقل مهمتين} few {تم نقل # مهام} many {تم نقل # مهمة} other {تم نقل # مهمة}} من {from} كاقتراح — عدّل ما تغيّر ثم احفظ.",
+      "filters": {
+        "all": "الكل",
+        "daily": "يومي",
+        "hourly": "بالساعة",
+        "weekly": "أسبوعي",
+        "monthly": "شهري"
+      },
+      "columns": {
+        "task": "المهمة",
+        "assigned": "عدد الموزّع عليهم",
+        "tasksFor": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}} لـ {employee}"
+      },
+      "groupCount": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}}",
+      "cellOn": "{employee} موزّع على {task}. اضغط للإزالة.",
+      "cellOff": "وزّع {employee} على {task}",
+      "empty": "لا توجد مهام مستحقة لهذا الفرع بتاريخ {date}.",
+      "emptyFiltered": "لا توجد مهام في هذه التصفية.",
+      "noEmployees": "لا يوجد موظفون نشطون في هذا الفرع للتوزيع عليهم.",
+      "advisory": "هذه خطة فقط. لا تمنع أحدًا من إنجاز أي مهمة.",
+      "clearDialog": {
+        "title": "مسح هذه التوزيعات؟",
+        "description": "{count, plural, one {سيتم تفريغ مهمة واحدة} two {سيتم تفريغ مهمتين} few {سيتم تفريغ # مهام} many {سيتم تفريغ # مهمة} other {سيتم تفريغ # مهمة}}. لا يُحفظ شيء حتى تضغط حفظ.",
+        "confirm": "مسح"
+      },
+      "discardDialog": {
+        "title": "تجاهل تغييراتك؟",
+        "description": "لديك تغييرات غير محفوظة لتاريخ {date}. المغادرة ستحذفها.",
+        "keep": "متابعة التعديل",
+        "discard": "تجاهل"
+      },
+      "toasts": {
+        "saved": "تم حفظ التوزيع.",
+        "saveFailed": "تعذّر حفظ التوزيع.",
+        "loadFailed": "تعذّر تحميل التوزيع.",
+        "exported": "تم تنزيل ملف CSV.",
+        "exportedImage": "تم تنزيل الصورة.",
+        "exportImageFailed": "تعذّر إنشاء الصورة."
+      }
     },
     "deadline": {
       "finishBy": "الموعد النهائي {time}",
@@ -9536,5 +9658,1056 @@
     "emptyUnread": "اطلعت على كل شيء!",
     "emptyGroup": "لا توجد إشعارات في {group}",
     "retry": "إعادة المحاولة"
+  },
+  "courses": {
+    "title": "الدورات التدريبية",
+    "description": "الدورات التدريبية: أكمل الدورات المخصصة لك. وتقوم الإدارة العليا بإنشائها وتعيينها ومتابعتها.",
+    "tabs": {
+      "learn": "دوراتي",
+      "manage": "الإدارة",
+      "reports": "التقارير",
+      "people": "الأشخاص"
+    },
+    "errors": {
+      "COURSE_NOT_PUBLISHED": "هذه الدورة لم تُنشر بعد. انشرها أولاً.",
+      "COURSE_NOT_READY": "الدورة ليست جاهزة للنشر بعد. عالج العناصر المذكورة.",
+      "COURSE_ARCHIVED": "هذه الدورة مؤرشفة. استعدها لإجراء تغييرات.",
+      "COURSE_STATUS_TRANSITION": "لا يمكن تغيير الحالة بهذه الطريقة لهذه الدورة الآن.",
+      "LESSON_ORDER_MISMATCH": "تغيّرت الدروس أثناء إعادة الترتيب. تم تحديث القائمة، حاول مرة أخرى.",
+      "LESSON_LOCKED": "أكمل الدرس السابق أولاً.",
+      "LESSON_HAS_PROGRESS": "بدأ أحدهم مشاهدة هذا الفيديو بالفعل، لذا لا يمكن استبداله.",
+      "QUIZ_LOCKED": "أجرى أحدهم هذا الاختبار بالفعل، لذا لا يمكن تغيير أسئلته.",
+      "QUIZ_INVALID": "الاختبار يحتوي على مشكلة. راجع كل سؤال وإجاباته الصحيحة.",
+      "QUIZ_NO_ATTEMPTS_LEFT": "لا توجد محاولات متبقية. يسمح هذا الاختبار بـ {allowed, plural, one {محاولة واحدة} two {محاولتين} few {# محاولات} many {# محاولة} other {# محاولة}}.",
+      "QUIZ_ALREADY_PASSED": "لقد اجتزت هذا الاختبار بالفعل.",
+      "VIDEO_UPLOAD_NOT_FOUND": "لم يعد هذا الرفع متاحاً. اختر الفيديو مرة أخرى.",
+      "VIDEO_UPLOAD_INCOMPLETE": "لم يكتمل الرفع. حاول رفع الفيديو مرة أخرى.",
+      "VIDEO_UPLOAD_INVALID": "هذا الملف ليس فيديو MP4 صالحاً. اختر ملفاً آخر.",
+      "VIDEO_UPLOAD_BUSY": "تتم إضافة هذا الفيديو بالفعل. انتظر قليلاً.",
+      "ENROLLMENT_NOT_ACTIVE": "تم إلغاء هذا التعيين. عيّن الدورة مرة أخرى لإعادة تشغيلها.",
+      "NOT_AUTHENTICATED": "تم تسجيل خروجك. سجّل الدخول مرة أخرى للمتابعة.",
+      "FORBIDDEN": "ليس لديك صلاحية الوصول إلى هذا.",
+      "USER_TOKEN_ONLY": "الدورات مخصصة لحسابات المستخدمين. لا يمكن لهذا النوع من الحسابات فتحها.",
+      "AUTH_UNAVAILABLE": "تعذّر التحقق من صلاحياتك الآن. ما زلت مسجّل الدخول. حاول مجددًا بعد بضع ثوانٍ.",
+      "NOT_FOUND": "هذا غير متاح، أو ليس لديك صلاحية الوصول إليه.",
+      "VALIDATION": "بعض المعلومات غير صالحة.",
+      "PAYLOAD_TOO_LARGE": "كان هذا الجزء من الملف أكبر مما يقبله الخادم.",
+      "RATE_LIMITED": "طلبات كثيرة جداً. انتظر قليلاً.",
+      "RATE_LIMITED_WAIT": "طلبات كثيرة جداً. حاول مجدداً بعد {seconds, plural, one {ثانية واحدة} two {ثانيتين} few {# ثوانٍ} many {# ثانية} other {# ثانية}}.",
+      "TIMEOUT": "استغرق الخادم وقتاً طويلاً للرد. حاول مرة أخرى.",
+      "NETWORK": "تعذر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.",
+      "SERVER": "حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.",
+      "CONFIG_MISSING": "لم يتم إعداد الدورات على هذا الخادم بعد.",
+      "CANCELLED": "تم الإلغاء.",
+      "UNKNOWN": "حدث خطأ ما."
+    },
+    "status": {
+      "draft": "مسودة",
+      "published": "منشورة",
+      "archived": "مؤرشفة"
+    },
+    "states": {
+      "loading": "جارٍ التحميل…",
+      "retry": "حاول مرة أخرى",
+      "back": "العودة إلى الدورات",
+      "forbidden": {
+        "title": "لا تملك صلاحية",
+        "body": "ليست لديك صلاحية فتح هذا الجزء من الدورات."
+      },
+      "notFound": {
+        "title": "غير موجود",
+        "body": "هذه الدورة غير موجودة، أو ليست لديك صلاحية الوصول إليها."
+      },
+      "auth": {
+        "title": "تم تسجيل خروجك",
+        "body": "انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة."
+      },
+      "network": {
+        "title": "تعذر الوصول إلى الخادم",
+        "body": "تحقق من اتصالك وحاول مرة أخرى."
+      },
+      "timeout": {
+        "title": "الخادم بطيء في الرد",
+        "body": "حاول مرة أخرى بعد قليل."
+      },
+      "server": {
+        "title": "حدث خطأ ما",
+        "body": "واجه الخادم مشكلة. حاول مرة أخرى بعد قليل."
+      },
+      "generic": {
+        "title": "تعذر تحميل هذا"
+      }
+    },
+    "cover": {
+      "alt": "معاينة غلاف الدورة",
+      "replace": "استبدال",
+      "remove": "إزالة",
+      "keep": "الإبقاء على الغلاف الحالي",
+      "drop": "اسحب صورة إلى هنا، أو انقر للتصفح",
+      "limits": "{types} · حتى {size}",
+      "errorType": "اختر صورة بصيغة {types}.",
+      "errorSize": "هذه الصورة أكبر من {size}."
+    },
+    "manage": {
+      "refresh": "تحديث",
+      "newCourse": "دورة جديدة",
+      "filters": {
+        "search": "ابحث في الدورات…",
+        "searchLabel": "البحث في الدورات",
+        "clearSearch": "مسح البحث",
+        "statusLabel": "الحالة",
+        "storeLabel": "المتجر",
+        "allStatuses": "كل الحالات",
+        "allStores": "كل المتاجر",
+        "searchIn": "بحث…",
+        "noMatches": "لا نتائج",
+        "active": "{count, plural, one {عامل تصفية واحد} two {عاملا تصفية} few {# عوامل تصفية} many {# عامل تصفية} other {# عامل تصفية}}",
+        "reset": "مسح الكل",
+        "progressLabel": "التقدّم",
+        "allProgress": "كل مستويات التقدّم",
+        "progressPartial": "يُفحص التقدّم في أول {count} دورة فقط. ضيّق البحث للتأكد من الباقي."
+      },
+      "empty": {
+        "title": "لا توجد دورات بعد",
+        "body": "أنشئ أول دورة، وأضف دروس فيديو واختبارات، ثم انشرها وعيّنها.",
+        "filteredTitle": "لا توجد دورات مطابقة",
+        "filteredBody": "جرّب بحثاً مختلفاً أو امسح عوامل التصفية."
+      },
+      "list": {
+        "course": "الدورة",
+        "status": "الحالة",
+        "lessons": "الدروس",
+        "updated": "آخر تحديث",
+        "by": "بواسطة {name}",
+        "lessonsCount": "{count, plural, one {درس واحد} two {درسان} few {# دروس} many {# درساً} other {# درس}}",
+        "counts": {
+          "assigned": "المعيّنون",
+          "not_started": "لم يبدؤوا",
+          "in_progress": "قيد التنفيذ",
+          "completed": "أكملوا",
+          "overdue": "متأخرون"
+        },
+        "progress": "التقدّم",
+        "actions": "الإجراءات",
+        "progressSummary": "أكمل {done} من {total}",
+        "notAssigned": "لم تُعيَّن بعد",
+        "overdueCount": "{count, plural, one {متأخر واحد} two {متأخران} few {# متأخرون} many {# متأخراً} other {# متأخر}}",
+        "actionDetails": "التفاصيل",
+        "actionEdit": "تعديل",
+        "actionArchive": "أرشفة"
+      }
+    },
+    "create": {
+      "title": "دورة جديدة",
+      "description": "تبدأ الدورة كمسودة. أضف الدروس بعد ذلك، ثم انشرها.",
+      "fieldTitle": "العنوان",
+      "titlePlaceholder": "مثال: أساسيات العجين",
+      "titleRequired": "أعطِ الدورة عنواناً.",
+      "titleTooLong": "اجعل العنوان أقل من {max} حرف.",
+      "fieldDescription": "الوصف",
+      "descriptionHint": "اختياري. حتى {max} حرف.",
+      "descriptionTooLong": "اجعل الوصف أقل من {max} حرف.",
+      "fieldCover": "صورة الغلاف",
+      "cancel": "إلغاء",
+      "submit": "إنشاء الدورة",
+      "created": "تم إنشاء الدورة."
+    },
+    "builder": {
+      "back": "العودة إلى الدورات",
+      "refresh": "تحديث",
+      "createdBy": "أنشأها {name}",
+      "lessonsCount": "{count, plural, one {درس واحد} two {درسان} few {# دروس} many {# درساً} other {# درس}}",
+      "updated": "آخر تحديث",
+      "archivedNote": "هذه الدورة مؤرشفة، لذا لا يمكن تعديلها. استعدها لإجراء تغييرات.",
+      "actions": {
+        "publish": "نشر",
+        "archive": "أرشفة",
+        "restore": "استعادة"
+      },
+      "transitioned": {
+        "publish": "تم نشر الدورة.",
+        "archive": "تمت أرشفة الدورة.",
+        "restore": "تمت استعادة الدورة."
+      },
+      "archiveConfirm": {
+        "title": "أرشفة هذه الدورة؟",
+        "description": "ستُخفى «{title}» عن المتعلمين. يبقى تقدمهم محفوظاً ويمكنك استعادتها في أي وقت."
+      },
+      "tabs": {
+        "lessons": "الدروس",
+        "assignments": "التعيينات"
+      },
+      "problems": {
+        "title": "لا يمكن نشر هذه الدورة بعد",
+        "showLessons": "عرض الدروس",
+        "dismiss": "إغلاق",
+        "no_lessons": "لا توجد دروس في الدورة بعد.",
+        "no_required_lessons": "يجب أن يكون درس واحد على الأقل إلزامياً.",
+        "video_missing": "الفيديو مفقود.",
+        "quiz_without_questions": "الاختبار لا يحتوي على أسئلة."
+      },
+      "details": {
+        "fieldTitle": "العنوان",
+        "fieldDescription": "الوصف",
+        "fieldCover": "صورة الغلاف",
+        "noDescription": "لا يوجد وصف.",
+        "titleRequired": "أعطِ الدورة عنواناً.",
+        "titleTooLong": "اجعل العنوان أقل من {max} حرف.",
+        "descriptionHint": "اختياري. حتى {max} حرف.",
+        "descriptionTooLong": "اجعل الوصف أقل من {max} حرف.",
+        "saved": "تم حفظ التغييرات.",
+        "unsaved": "لديك تغييرات غير محفوظة.",
+        "discard": "تجاهل",
+        "save": "حفظ التغييرات",
+        "dialogTitle": "تعديل تفاصيل الدورة",
+        "dialogDescription": "غيّر العنوان أو الوصف أو الغلاف. تُعدَّل الدروس من تبويب الدروس.",
+        "edit": "تعديل التفاصيل",
+        "addDescription": "أضف وصفًا",
+        "cancel": "إلغاء"
+      },
+      "lessons": {
+        "emptyTitle": "لا توجد دروس بعد",
+        "emptyBody": "ستُعرض الدروس التي تضيفها هنا بالترتيب الذي يتبعه المتعلمون. تحتاج الدورة إلى درس إلزامي واحد على الأقل قبل نشرها.",
+        "typeVideo": "فيديو",
+        "typeQuiz": "اختبار",
+        "required": "إلزامي",
+        "optional": "اختياري",
+        "questionsCount": "{count, plural, one {سؤال واحد} two {سؤالان} few {# أسئلة} many {# سؤالاً} other {# سؤال}}",
+        "passMark": "النجاح عند {percent}%",
+        "attempts": "{count, plural, one {محاولة واحدة} two {محاولتان} few {# محاولات} many {# محاولة} other {# محاولة}}",
+        "points": "{count, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}",
+        "noContent": "لا يوجد محتوى",
+        "hasProgress": "بدأ أحدهم مشاهدة هذا الفيديو، لذا لا يمكن استبداله.",
+        "hasAttempts": "أجرى أحدهم هذا الاختبار، لذا لا يمكن تغيير أسئلته.",
+        "emptyBodyReadOnly": "لا توجد دروس في هذه الدورة.",
+        "addVideo": "إضافة فيديو",
+        "addQuiz": "إضافة اختبار",
+        "drag": "اسحب لنقل «{title}»",
+        "dragHint": "اسحب لإعادة الترتيب، أو استخدم أزرار الأسهم.",
+        "preview": "معاينة",
+        "edit": "تعديل",
+        "moveUp": "نقل «{title}» للأعلى",
+        "moveDown": "نقل «{title}» للأسفل",
+        "more": "المزيد من الإجراءات لـ «{title}»",
+        "replace": "استبدال الفيديو",
+        "replaceLocked": "استبدال الفيديو (بدأ أحدهم مشاهدته)",
+        "delete": "حذف الدرس",
+        "deleteConfirm": {
+          "title": "حذف هذا الدرس؟",
+          "description": "سيتم حذف «{title}» وترتقي الدروس التي بعده. يبقى تقدّم الأشخاص ظاهرًا في التقارير.",
+          "confirm": "حذف الدرس"
+        },
+        "deleted": "تم حذف الدرس.",
+        "details": {
+          "duration": "المدة",
+          "size": "الحجم",
+          "resolution": "الدقة",
+          "file": "الملف",
+          "questions": "الأسئلة",
+          "passMark": "درجة النجاح",
+          "attempts": "المحاولات المسموحة",
+          "points": "مجموع النقاط"
+        }
+      },
+      "assignments": {
+        "emptyTitle": "لم تُعيَّن بعد",
+        "emptyBodyPublished": "لم يتم تعيين هذه الدورة لأحد بعد.",
+        "emptyBodyDraft": "يمكن تعيين الدورة المنشورة فقط. انشرها أولاً.",
+        "audience": {
+          "stores": "متاجر كاملة",
+          "store_roles": "أدوار في المتاجر",
+          "people": "أشخاص محددون"
+        },
+        "due": "الاستحقاق {date}",
+        "by": "بواسطة {name}",
+        "peopleCount": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصاً} other {# شخص}}",
+        "created": "جدد",
+        "skipped": "لديهم الدورة مسبقاً",
+        "reactivated": "أُعيدوا",
+        "assign": "تعيين هذه الدورة",
+        "summary": "{count, plural, one {تعيين واحد، الأحدث أولاً} two {تعيينان، الأحدث أولاً} few {# تعيينات، الأحدث أولاً} many {# تعييناً، الأحدث أولاً} other {# تعيين، الأحدث أولاً}}",
+        "byUnknown": "تم التعيين",
+        "who": "من حصل عليها",
+        "nobody": "لا أحد مذكور.",
+        "namesUnavailable": "الأسماء غير متاحة لحسابك",
+        "unknownPerson": "شخص رقم {id}",
+        "showAll": "عرض الكل ({count})",
+        "showFewer": "عرض أقل",
+        "rolesLabel": "{count, plural, one {الدور} other {الأدوار}}",
+        "atStores": "في {count, plural, one {هذا المتجر} two {هذين المتجرين} few {هذه # متاجر} many {هذه # متجراً} other {هذه # متجر}}",
+        "storesLabel": "{count, plural, one {المتجر} two {المتجران} few {# متاجر} many {# متجراً} other {# متجر}}",
+        "dueToday": "مستحقة اليوم",
+        "dueIn": "{days, plural, one {بعد يوم} two {بعد يومين} few {بعد # أيام} many {بعد # يوماً} other {بعد # يوم}}",
+        "duePassed": "{days, plural, one {قبل يوم} two {قبل يومين} few {قبل # أيام} many {قبل # يوماً} other {قبل # يوم}}",
+        "createdHint": "من حصلوا على الدورة الآن",
+        "skippedHint": "كانت لديهم، فيبقى موعدهم السابق",
+        "reactivatedHint": "أُلغي تعيينهم سابقاً وعادوا",
+        "whatItDid": "ما الذي حدث",
+        "toggle": "إظهار التفاصيل أو إخفاؤها",
+        "searchPeople": "ابحث في الأشخاص",
+        "searchStores": "ابحث في المتاجر",
+        "clearSearch": "مسح البحث",
+        "noMatches": "لا نتائج لـ «{query}».",
+        "shown": "عرض {shown} من {total}",
+        "showMore": "عرض {count} آخرين",
+        "showMoreAssignments": "عرض {count} أقدم",
+        "countStores": "{count, plural, one {متجر واحد} two {متجران} few {# متاجر} many {# متجراً} other {# متجر}}",
+        "rolesAtStores": "{roles, plural, one {دور واحد} two {دوران} few {# أدوار} many {# دوراً} other {# دور}} في {stores, plural, one {متجر واحد} two {متجرين} few {# متاجر} many {# متجراً} other {# متجر}}",
+        "chipNew": "جديد",
+        "chipHad": "لديهم",
+        "chipBack": "عادوا"
+      },
+      "video": {
+        "addTitle": "إضافة درس فيديو",
+        "addDescription": "ارفع فيديو بصيغة MP4. يشاهده المتعلمون بالترتيب.",
+        "replaceTitle": "استبدال الفيديو",
+        "replaceDescription": "يحلّ الفيديو الجديد محل الحالي. يحتفظ الدرس بعنوانه وموضعه.",
+        "current": "الفيديو الحالي: {name} · {size}",
+        "fieldTitle": "عنوان الدرس",
+        "titlePlaceholder": "مثال: غسل اليدين",
+        "titleRequired": "أعطِ الدرس عنوانًا.",
+        "titleTooLong": "اجعل العنوان أقل من {max} حرفًا.",
+        "requiredLabel": "إلزامي",
+        "requiredHint": "يجب أن ينهي المتعلمون هذا الدرس قبل أن يُفتح الدرس التالي.",
+        "fieldVideo": "الفيديو",
+        "drop": "أفلت ملف MP4 هنا، أو انقر للاستعراض",
+        "dropAnother": "اختر ملف MP4 آخر",
+        "limits": "MP4 فقط. لا يوجد حد للحجم.",
+        "reading": "جارٍ قراءة الفيديو…",
+        "percent": "{percent}%",
+        "sentOf": "{loaded} من {total}",
+        "speed": "{speed}/ث",
+        "joining": "جارٍ الإنهاء على الخادم…",
+        "cancelling": "جارٍ الإلغاء…",
+        "cancelUpload": "إلغاء الرفع",
+        "progressLabel": "تقدّم الرفع",
+        "smaller": "الاتصال ضعيف، يتم الإرسال بأجزاء أصغر ({size}).",
+        "uploaded": "تم الرفع",
+        "chooseAnother": "اختيار ملف آخر",
+        "cancel": "إلغاء",
+        "submitAdd": "إضافة الدرس",
+        "submitReplace": "استبدال الفيديو",
+        "added": "تمت إضافة درس الفيديو.",
+        "replaced": "تم استبدال الفيديو.",
+        "issues": {
+          "empty": "هذا الملف فارغ.",
+          "notMp4": "يمكن رفع فيديوهات MP4 فقط.",
+          "unreadable": "لا يمكن تشغيل هذا الملف. اختر ملف MP4 آخر.",
+          "tooLong": "هذا الفيديو أطول من 6 ساعات.",
+          "timeout": "استغرقت قراءة الفيديو وقتًا طويلًا. جرّب ملفًا آخر.",
+          "tooBig": "لا يستطيع الاتصال حمل هذا الملف. جرّب مرة أخرى باتصال أفضل.",
+          "invalidType": "يقول الخادم إن هذا ليس ملف MP4 صالحًا. اختر ملفًا آخر.",
+          "invalidSize": "تضرر الملف أثناء النقل. اخترْه مرة أخرى."
+        },
+        "uploading": "جارٍ رفع الفيديو…",
+        "etaSeconds": "متبقي {count} ث",
+        "etaMinutes": "متبقي نحو {count} د",
+        "stepsLabel": "خطوات الرفع",
+        "keepOpen": "أبقِ هذه النافذة مفتوحة حتى ينتهي الرفع.",
+        "steps": {
+          "reading": "القراءة",
+          "uploading": "الرفع",
+          "joining": "الإنهاء"
+        }
+      },
+      "settings": {
+        "title": "إعدادات الدرس",
+        "description": "غيّر العنوان، أو ما إذا كان على المتعلمين إنهاؤه.",
+        "fieldTitle": "عنوان الدرس",
+        "titleRequired": "أعطِ الدرس عنوانًا.",
+        "titleTooLong": "اجعل العنوان أقل من {max} حرفًا.",
+        "requiredLabel": "إلزامي",
+        "requiredHint": "يجب أن ينهي المتعلمون هذا الدرس قبل أن يُفتح الدرس التالي.",
+        "cancel": "إلغاء",
+        "save": "حفظ",
+        "saved": "تم تحديث الدرس."
+      },
+      "preview": {
+        "failed": "تعذّر تحميل الفيديو.",
+        "tryAgain": "حاول مرة أخرى",
+        "note": "معاينة للمحررين: يمكنك التنقل بحرية. أما المتعلمون فلا يمكنهم ذلك."
+      },
+      "quiz": {
+        "addTitle": "إضافة اختبار",
+        "editTitle": "تعديل الاختبار",
+        "description": "يجيب المتعلمون عن الأسئلة ويحتاجون إلى درجة النجاح للمتابعة.",
+        "added": "تمت إضافة الاختبار.",
+        "saved": "تم حفظ الاختبار.",
+        "add": "إضافة الاختبار",
+        "save": "حفظ الاختبار",
+        "cancel": "إلغاء",
+        "summary": "{count, plural, one {سؤال واحد} two {سؤالان} few {# أسئلة} many {# سؤالًا} other {# سؤال}} · {points, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}",
+        "fixCount": "{count, plural, one {أمر واحد يحتاج إلى إصلاح} two {أمران يحتاجان إلى إصلاح} few {# أمور تحتاج إلى إصلاح} many {# أمرًا يحتاج إلى إصلاح} other {# أمر يحتاج إلى إصلاح}}",
+        "goToFirst": "الانتقال إلى الأول",
+        "lessonSection": "إعدادات الاختبار",
+        "fieldTitle": "عنوان الاختبار",
+        "titlePlaceholder": "مثال: اختبار سلامة الغذاء",
+        "passMark": "درجة النجاح (%)",
+        "passMarkHint": "الدرجة التي يحتاجها المتعلم لينجح.",
+        "maxAttempts": "عدد المحاولات المسموحة",
+        "maxAttemptsHint": "كم مرة يمكن للمتعلم المحاولة.",
+        "requiredLabel": "إلزامي",
+        "requiredHint": "يجب أن ينجح المتعلمون في هذا الاختبار قبل أن يُفتح الدرس التالي.",
+        "questionsSection": "الأسئلة",
+        "questionsHeading": "الأسئلة",
+        "scoring": "إجابة واحدة: النقاط كاملة إن كانت صحيحة، وإلا لا شيء. عدة إجابات: كل اختيار صحيح يكسب نصيبه، وكل اختيار خاطئ يخصم واحدًا، دون النزول عن الصفر.",
+        "locked": "أجرى أحدهم هذا الاختبار، لذا لا يمكن تغيير الأسئلة. ما زال بإمكانك تغيير درجة النجاح وعدد المحاولات.",
+        "addSingle": "إضافة سؤال بإجابة واحدة",
+        "addMultiple": "إضافة سؤال بعدة إجابات",
+        "discard": {
+          "title": "تجاهل تغييراتك؟",
+          "description": "ما غيّرته في هذا الاختبار لم يُحفظ.",
+          "confirm": "تجاهل"
+        },
+        "pointsCount": "{count, plural, one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}",
+        "correctAnswer": "الإجابة الصحيحة",
+        "questionN": "السؤال {n}",
+        "questionType": "نوع السؤال",
+        "typeSingle": "إجابة واحدة",
+        "typeMultiple": "عدة إجابات",
+        "moveUp": "نقل السؤال للأعلى",
+        "moveDown": "نقل السؤال للأسفل",
+        "duplicate": "تكرار السؤال",
+        "removeQuestion": "حذف السؤال",
+        "questionText": "السؤال",
+        "questionPlaceholder": "اكتب السؤال",
+        "points": "النقاط",
+        "options": "الإجابات",
+        "hintSingle": "حدّد الإجابة الصحيحة الوحيدة.",
+        "hintMultiple": "حدّد كل الإجابات الصحيحة.",
+        "markCorrect": "تحديد الإجابة {n} كصحيحة",
+        "optionText": "الإجابة {n}",
+        "optionPlaceholder": "الإجابة {n}",
+        "removeOption": "حذف الإجابة {n}",
+        "addOption": "إضافة إجابة",
+        "errors": {
+          "titleRequired": "أعطِ الاختبار عنوانًا.",
+          "titleTooLong": "اجعل العنوان أقل من {max} حرفًا.",
+          "passInvalid": "أدخل عددًا صحيحًا من {min} إلى {max}.",
+          "attemptsInvalid": "أدخل عددًا صحيحًا من {min} إلى {max}.",
+          "noQuestions": "أضف سؤالًا واحدًا على الأقل.",
+          "tooManyQuestions": "يمكن أن يحتوي الاختبار على {max} سؤال كحد أقصى.",
+          "questionRequired": "اكتب السؤال.",
+          "questionTooLong": "اجعل السؤال أقل من {max} حرفًا.",
+          "pointsInvalid": "يجب أن تكون النقاط عددًا صحيحًا من {min} إلى {max}.",
+          "optionRequired": "اكتب الإجابة.",
+          "optionTooLong": "اجعل الإجابة أقل من {max} حرفًا.",
+          "tooFewOptions": "أعطِ {min} إجابتين على الأقل.",
+          "tooManyOptions": "{max} إجابات كحد أقصى.",
+          "noCorrect": "حدّد إجابة واحدة على الأقل كصحيحة.",
+          "manyCorrect": "يمكن أن تكون إجابة واحدة فقط صحيحة. انتقل إلى «عدة إجابات» إن كان هناك أكثر من واحدة."
+        }
+      },
+      "assignAction": "تعيين",
+      "next": {
+        "label": "الخطوة التالية:",
+        "addLesson": "أضف درس فيديو أو اختبار. تحتاج الدورة إلى درس واحد على الأقل لنشرها.",
+        "publish": "انشر الدورة حتى يمكن تعيينها.",
+        "assign": "عيّنها لمتاجر أو أدوار أو أشخاص."
+      },
+      "facts": {
+        "lessons": "الدروس",
+        "noLessons": "لا شيء بعد",
+        "breakdown": "{videos, plural, one {فيديو واحد} two {فيديوهان} few {# فيديوهات} many {# فيديو} other {# فيديو}} · {quizzes, plural, one {اختبار واحد} two {اختباران} few {# اختبارات} many {# اختباراً} other {# اختبار}}",
+        "videoTime": "وقت الفيديو",
+        "videoTimeHint": "كل الفيديوهات معاً",
+        "assignments": "التعيينات",
+        "nextDue": "الاستحقاق القادم {date}",
+        "notAssigned": "لم تُعيَّن بعد",
+        "createdBy": "أنشأها",
+        "latest": "الأحدث",
+        "nextDueLabel": "الاستحقاق القادم",
+        "noDue": "لا موعد بعد"
+      }
+    },
+    "assign": {
+      "title": "تعيين الدورة",
+      "backToCourses": "العودة إلى الدورات",
+      "backToCourse": "العودة إلى الدورة",
+      "draftTitle": "انشر هذه الدورة أولًا",
+      "draftBody": "لا يمكن إعطاء الأشخاص إلا دورة منشورة. انشرها من صفحة الدورة ثم عد إلى هنا.",
+      "archivedTitle": "هذه الدورة مؤرشفة",
+      "archivedBody": "لا يمكن تعيين دورة مؤرشفة. استعدها من صفحة الدورة أولًا.",
+      "retry": "حاول مرة أخرى",
+      "recheck": "التحقق من الدورة",
+      "assigned": "تم تعيين الدورة.",
+      "previewFirst": "عاين أولًا: سترى من تصل إليه الدورة قبل إرسال أي شيء.",
+      "nobodyNew": "لا أحد جديد لإعطائه الدورة. كل من تصل إليه لديه الدورة بالفعل.",
+      "list": {
+        "people": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
+        "clearSearch": "مسح البحث",
+        "selected": "تم اختيار {count} من {total}",
+        "selectAll": "تحديد الكل",
+        "selectShown": "تحديد المعروض",
+        "deselectShown": "إلغاء تحديد المعروض",
+        "clear": "مسح",
+        "noMatch": "لا شيء يطابق بحثك."
+      },
+      "who": {
+        "title": "من يحصل عليها",
+        "stores": {
+          "label": "متاجر كاملة",
+          "help": "كل من يعمل في المتاجر التي تختارها.",
+          "search": "ابحث عن المتاجر…"
+        },
+        "store_roles": {
+          "label": "أدوار في المتاجر",
+          "help": "فقط الأشخاص الذين لديهم الأدوار التي تختارها، في كل المتاجر أو بعضها.",
+          "search": "ابحث عن الأدوار…"
+        },
+        "people": {
+          "label": "أشخاص بأسمائهم",
+          "help": "اختر أشخاصًا من فريق متجر أو من المتخصصين، أو ابحث عنهم بالاسم."
+        },
+        "exactNote": "تتم مطابقة المتاجر بدقة. من لديه صلاحية «كل المتاجر» لا تصل إليه باختيار متجر، لذا اخترْه بالاسم.",
+        "pickByName": "اختر الأشخاص بالاسم",
+        "where": {
+          "title": "أين",
+          "all": "كل المتاجر",
+          "some": "هذه المتاجر فقط",
+          "allHint": "يحصل على الدورة الأشخاص الذين لديهم هذه الأدوار في أي متجر."
+        }
+      },
+      "people": {
+        "chosen": "الأشخاص المختارون",
+        "remove": "إزالة {name}",
+        "removeAll": "إزالة الكل",
+        "searchPlaceholder": "ابحث عن أشخاص بالاسم أو البريد…",
+        "retry": "حاول مرة أخرى",
+        "hint": "اكتب {min} أحرف على الأقل للبحث.",
+        "searching": "جارٍ البحث…",
+        "noMatch": "لا أحد يطابق بحثك.",
+        "emptyTitle": "لم يتم اختيار أحد بعد",
+        "emptyBody": "اختر فريق متجر أو متخصصين، أو ابحث بالاسم.",
+        "choose": "اختيار الأشخاص",
+        "edit": "تعديل",
+        "count": "{count, plural, one {تم اختيار شخص #} two {تم اختيار شخصين} few {تم اختيار # أشخاص} many {تم اختيار # شخصًا} other {تم اختيار # شخص}}"
+      },
+      "when": {
+        "title": "تاريخ الاستحقاق",
+        "placeholder": "YYYY-MM-DD",
+        "hint": "تُحتسب تواريخ الاستحقاق بالتوقيت العالمي (UTC). اليوم هو {today}. اختر اليوم أو بعده."
+      },
+      "errors": {
+        "noStores": "اختر متجرًا واحدًا على الأقل.",
+        "noRoles": "اختر دورًا واحدًا على الأقل.",
+        "noRoleStores": "اختر متجرًا واحدًا على الأقل، أو اختر «كل المتاجر».",
+        "noPeople": "اختر شخصًا واحدًا على الأقل.",
+        "due": {
+          "required": "اختر تاريخ استحقاق.",
+          "invalid": "هذا ليس تاريخًا صالحًا.",
+          "past": "لا يمكن أن يكون تاريخ الاستحقاق في الماضي."
+        }
+      },
+      "actions": {
+        "preview": "معاينة",
+        "previewAgain": "معاينة مرة أخرى",
+        "assign": "تعيين",
+        "assignTo": "{count, plural, one {تعيين لشخص واحد} two {تعيين لشخصين} few {تعيين لـ # أشخاص} many {تعيين لـ # شخصًا} other {تعيين لـ # شخص}}"
+      },
+      "preview": {
+        "title": "ما الذي سيحدث",
+        "empty": "اختر من ومتى، ثم اضغط معاينة.",
+        "reaches": "{count, plural, one {شخص وصلت إليه} two {شخصان وصلت إليهما} few {أشخاص وصلت إليهم} many {شخصًا وصلت إليهم} other {شخص وصلت إليهم}}",
+        "new": "جدد",
+        "newHint": "يحصلون على الدورة الآن مع إشعار.",
+        "already": "لديهم الدورة بالفعل",
+        "alreadyHint": "تُترك كما هي تمامًا، بما في ذلك تاريخ استحقاقهم.",
+        "reactivate": "يعودون",
+        "reactivateHint": "أُلغي تعيينهم سابقًا. يعودون بتقدمهم القديم.",
+        "stale": "قديمة: غيّرت النموذج. عاين مرة أخرى قبل التعيين.",
+        "updating": "جارٍ التحقق…"
+      },
+      "done": {
+        "title": "تم تعيين الدورة",
+        "body": "{count, plural, one {شخص واحد لديه الآن} two {شخصان لديهما الآن} few {# أشخاص لديهم الآن} many {# شخصًا لديهم الآن} other {# شخص لديهم الآن}} هذه الدورة، وموعدها {date}.",
+        "new": "جدد",
+        "reactivated": "أُعيدوا",
+        "already": "لديهم الدورة بالفعل",
+        "notified": "تم إشعار الجدد والعائدين.",
+        "viewAssignments": "عرض التعيينات",
+        "assignMore": "تعيين لشخص آخر"
+      },
+      "pick": {
+        "title": "اختيار الأشخاص",
+        "description": "اختر من فريق متجر، أو من المتخصصين، أو ابحث عن شخص بالاسم.",
+        "tabs": {
+          "store": "حسب المتجر",
+          "specialists": "المتخصصون",
+          "search": "بالاسم"
+        },
+        "forbidden": "لا يمكن لهذا الحساب تصفح الدليل، لذلك يمكنك البحث عن الأشخاص بالاسم فقط.",
+        "loading": "جارٍ تحميل الأشخاص",
+        "retry": "حاول مرة أخرى",
+        "chosen": "{count, plural, one {تم اختيار شخص #} two {تم اختيار شخصين} few {تم اختيار # أشخاص} many {تم اختيار # شخصًا} other {تم اختيار # شخص}}",
+        "chosenList": "الأشخاص المختارون",
+        "remove": "إزالة {name}",
+        "clear": "مسح",
+        "cancel": "إلغاء",
+        "done": "تم",
+        "pickedHere": "تم اختيار {count} من {total}",
+        "stores": {
+          "label": "المتاجر",
+          "choose": "اختر متجرًا",
+          "search": "ابحث في المتاجر…"
+        },
+        "team": {
+          "title": "فريق {store}",
+          "empty": "لا يوجد أحد في هذا الفريق.",
+          "selectAll": "تحديد الكل",
+          "deselectAll": "إلغاء تحديد الكل"
+        },
+        "specialists": {
+          "title": "المتخصصون",
+          "role": "الدور",
+          "allRoles": "كل أدوار المتخصصين",
+          "search": "ابحث في المتخصصين…",
+          "empty": "لا يوجد متخصصون مطابقون."
+        }
+      }
+    },
+    "enrollment": {
+      "not_started": "لم تبدأ",
+      "in_progress": "قيد التنفيذ",
+      "completed": "مكتملة",
+      "cancelled": "ملغاة",
+      "overdue": "متأخر"
+    },
+    "learn": {
+      "refresh": "تحديث",
+      "sections": {
+        "todo": "المطلوب",
+        "completed": "المكتملة"
+      },
+      "empty": {
+        "title": "لا توجد دورات مُسندة إليك بعد",
+        "body": "ستظهر هنا الدورات المُسندة إليك، والأقرب موعدًا أولًا."
+      },
+      "caughtUp": {
+        "title": "أنهيت كل شيء",
+        "body": "لا يوجد شيء مطلوب حاليًا."
+      },
+      "card": {
+        "progress": "{done} من {total} دروس إلزامية",
+        "progressLabel": "التقدم في {title}",
+        "quiz": "الاختبار",
+        "lessonsDone": "{total, plural, one {درس مطلوب واحد} two {درسان مطلوبان} few {# دروس مطلوبة} many {# درساً مطلوباً} other {# درس مطلوب}}"
+      },
+      "due": {
+        "overdue": "متأخرة · كان موعدها {date}",
+        "today": "موعدها اليوم",
+        "inDays": "{days, plural, one {موعدها بعد يوم واحد} two {موعدها بعد يومين} few {موعدها بعد # أيام} many {موعدها بعد # يومًا} other {موعدها بعد # يوم}}",
+        "on": "الموعد {date}",
+        "completed": "مكتملة",
+        "completedOn": "اكتملت في {date}"
+      },
+      "featured": {
+        "next": "التالي",
+        "continue": "أكمل من حيث توقفت",
+        "overdue": "متأخرة - ابدأ بها أولاً"
+      },
+      "action": {
+        "start": "ابدأ",
+        "continue": "تابع",
+        "review": "مراجعة"
+      },
+      "overdueCount": "{count} متأخرة"
+    },
+    "course": {
+      "back": "العودة إلى دوراتي",
+      "notAvailable": {
+        "title": "هذه الدورة غير متاحة",
+        "body": "قد يكون إسنادها قد أُلغي أو أُرشفت، أو أنها غير مُسندة إليك.",
+        "action": "الذهاب إلى دوراتي"
+      },
+      "progress": "أنجزت {done} من {total} دروس إلزامية",
+      "progressLabel": "تقدم الدورة",
+      "actions": {
+        "start": "ابدأ الدورة",
+        "continue": "متابعة",
+        "review": "مراجعة الدورة"
+      },
+      "freeMode": {
+        "title": "أكملت هذه الدورة",
+        "body": "يمكنك فتح أي درس من جديد والتنقل بحرية وتغيير السرعة."
+      },
+      "lessons": {
+        "title": "الدروس",
+        "video": "فيديو",
+        "quiz": "اختبار",
+        "required": "إلزامي",
+        "optional": "اختياري",
+        "done": "مكتمل",
+        "open": "مفتوح",
+        "locked": "مقفل",
+        "finishFirst": "أكمل «{title}» أولًا",
+        "watched": "تمت مشاهدة {percent}%",
+        "questions": "{count, plural, one {سؤال واحد} two {سؤالان} few {# أسئلة} many {# سؤالًا} other {# سؤال}}",
+        "bestScore": "الأفضل {score}%",
+        "doneCount": "{done} من {total} مكتمل",
+        "upNext": "التالي"
+      },
+      "facts": {
+        "lessons": "{count, plural, one {درس واحد} two {درسان} few {# دروس} many {# درساً} other {# درس}}",
+        "video": "{duration} فيديو"
+      }
+    },
+    "lesson": {
+      "backToCourse": "العودة إلى الدورة",
+      "position": "الدرس {n} من {total}",
+      "optional": "اختياري",
+      "required": "درس إلزامي",
+      "watched": "تمت مشاهدة {percent}%",
+      "watchedLabel": "نسبة ما شاهدته من هذا الفيديو",
+      "nav": "في هذه الدورة",
+      "next": "الدرس التالي",
+      "complete": {
+        "title": "اكتمل الدرس",
+        "body": "أحسنت. الدرس التالي جاهز.",
+        "last": "كان هذا آخر درس."
+      },
+      "courseComplete": {
+        "title": "اكتملت الدورة",
+        "body": "أنهيت كل الدروس الإلزامية. يمكنك الآن فتح أي درس من جديد والتنقل بحرية.",
+        "action": "العودة إلى الدورة"
+      },
+      "ignored": "لم يُحتسب جزء مما شاهدته. لا يُسمح بالتقديم أو بزيادة السرعة قبل اكتمال الدورة.",
+      "saveError": {
+        "retry": "تعذّر حفظ تقدمك الآن. سنحاول مرة أخرى أثناء المشاهدة.",
+        "signedOut": "تم تسجيل خروجك، لذا لا يُحفظ تقدمك. سجّل الدخول مرة أخرى للمتابعة."
+      },
+      "locked": {
+        "title": "هذا الدرس مقفل",
+        "body": "أكمل «{title}» أولًا.",
+        "generic": "أكمل الدرس السابق أولًا.",
+        "go": "الذهاب إلى ذلك الدرس"
+      },
+      "unavailable": {
+        "title": "هذا الدرس غير متاح",
+        "body": "قد يكون حُذف، أو أنه ليس ضمن دورة مُسندة إليك.",
+        "action": "رجوع"
+      },
+      "previous": "الدرس السابق",
+      "nextLocked": "يُفتح الدرس التالي عند إنهاء هذا الدرس",
+      "navDone": "{done} من {total} مكتمل",
+      "type": {
+        "video": "فيديو",
+        "quiz": "اختبار"
+      },
+      "previousShort": "السابق",
+      "nextShort": "التالي",
+      "doneAt": "يُحتسب الدرس عند مشاهدة {percent}%"
+    },
+    "player": {
+      "label": "مشغّل الفيديو: {title}",
+      "play": "تشغيل",
+      "pause": "إيقاف مؤقت",
+      "mute": "كتم الصوت",
+      "unmute": "إلغاء الكتم",
+      "fullscreen": "ملء الشاشة",
+      "exitFullscreen": "إنهاء ملء الشاشة",
+      "seek": "التنقل في الفيديو",
+      "seekValue": "{current} من {total}",
+      "speed": "سرعة التشغيل",
+      "loading": "جارٍ تحميل الفيديو",
+      "failed": {
+        "title": "تعذّر تحميل الفيديو",
+        "body": "سنجلب رابطًا جديدًا. إن استمر الفشل فتحقّق من اتصالك.",
+        "retry": "إعادة تحميل الفيديو"
+      }
+    },
+    "quiz": {
+      "questionN": "السؤال {n}",
+      "pickOne": "اختر إجابة واحدة",
+      "pickAll": "اختر كل الإجابات الصحيحة",
+      "points": "{count, plural, one {نقطة #} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}",
+      "verdict": {
+        "right": "صحيح · {earned}/{max}",
+        "partial": "صحيح جزئيًا · {earned}/{max}",
+        "wrong": "غير صحيح · {earned}/{max}"
+      },
+      "rightAnswer": "الإجابة الصحيحة",
+      "yourPick": "اختيارك",
+      "passMark": "درجة النجاح {percent}%",
+      "attemptOf": "المحاولة {n} من {total}",
+      "attemptsUsed": "استُخدمت {used} من {total} محاولات",
+      "attemptsLeft": "{count, plural, one {تبقّت محاولة واحدة} two {تبقّت محاولتان} few {تبقّت # محاولات} many {تبقّت # محاولة} other {تبقّت # محاولة}}",
+      "bestScore": "أفضل نتيجة {score}%",
+      "answered": "تمت الإجابة عن {done} من {total}",
+      "skipHint": "السؤال المتروك فارغًا يُحتسب خاطئًا",
+      "submit": "إرسال الإجابات",
+      "sending": "جارٍ الإرسال…",
+      "tryAgain": "حاول مرة أخرى",
+      "refresh": "تحديث",
+      "backToCourse": "العودة إلى الدورة",
+      "errors": {
+        "alreadyPassed": "لقد اجتزت هذا الاختبار بالفعل. سنحدّث الصفحة لترى نتيجتك."
+      },
+      "result": {
+        "passed": "لقد نجحت",
+        "notPassed": "لم تنجح بعد",
+        "outOfAttempts": "لا توجد محاولات متبقية",
+        "passedBody": "حصلت على {score}% ودرجة النجاح {pass}%.",
+        "notPassedBody": "حصلت على {score}% ودرجة النجاح {pass}%. {count, plural, one {تبقّت لديك محاولة واحدة} two {تبقّت لديك محاولتان} few {تبقّت لديك # محاولات} many {تبقّت لديك # محاولة} other {تبقّت لديك # محاولة}}.",
+        "outOfAttemptsBody": "حصلت على {score}% ودرجة النجاح {pass}%. استخدمت كل المحاولات ({total}). اطلب من مديرك محاولة أخرى إن احتجت.",
+        "resent": "هذه نتيجتك السابقة. لم تُستخدم محاولة إضافية.",
+        "scoreLabel": "نتيجتك"
+      }
+    },
+    "reports": {
+      "back": "العودة إلى التقارير",
+      "backToReport": "العودة إلى التقرير",
+      "subtitle": "من بدأ ومن أنهى ومن تأخر.",
+      "refresh": "تحديث",
+      "editCourse": "تعديل الدورة",
+      "export": {
+        "button": "تصدير إلى Excel",
+        "working": "جارٍ التحضير…",
+        "done": "تم حفظ {name}"
+      },
+      "notAvailable": {
+        "title": "هذا التقرير غير متاح",
+        "body": "قد لا تكون الدورة موجودة، أو ليست لديك صلاحية الوصول إليها.",
+        "action": "العودة إلى التقارير"
+      },
+      "empty": {
+        "title": "لا أحد لديه هذه الدورة بعد",
+        "body": "أسندها إلى متاجر أو أدوار أو أشخاص وسيظهرون هنا.",
+        "assign": "إسناد الدورة",
+        "filteredTitle": "لا أحد يطابق هذه المرشحات",
+        "filteredBody": "جرّب بحثًا آخر أو امسح المرشحات."
+      },
+      "filters": {
+        "reset": "مسح الكل",
+        "search": "ابحث بالاسم أو البريد",
+        "searchLabel": "البحث عن أشخاص في هذا التقرير",
+        "clearSearch": "مسح البحث",
+        "allStatuses": "كل الحالات",
+        "allStores": "كل المتاجر",
+        "searchIn": "ابحث…",
+        "noMatches": "لا نتائج",
+        "statusLabel": "التصفية حسب الحالة",
+        "storeLabel": "التصفية حسب المتجر",
+        "active": "{count, plural, one {مرشّح #} two {مرشّحان} few {# مرشّحات} many {# مرشّحًا} other {# مرشّح}}"
+      },
+      "summary": {
+        "title": "الملخص",
+        "assigned": "المُسندة",
+        "not_started": "لم تبدأ",
+        "in_progress": "قيد التنفيذ",
+        "completed": "المكتملة",
+        "overdue": "المتأخرة",
+        "overdueHint": "مفتوحة وتجاوزت موعدها",
+        "completion": "نسبة الإنجاز",
+        "onTime": "في الموعد",
+        "onTimeHint": "أنهى {count} من {total}",
+        "quizScore": "متوسط الاختبار",
+        "quizScoreHint": "لمن أجراه",
+        "note": "تشمل هذه الأرقام كل من أُسندت إليه الدورة. وحده مرشّح المتجر يغيّرها؛ أما الحالة والبحث فيضيّقان الجدول فقط.",
+        "noteStore": "تشمل هذه الأرقام المتجر المختار فقط. الحالة والبحث يضيّقان الجدول لا الأرقام."
+      },
+      "table": {
+        "progressLabel": "تقدّم {name}",
+        "columns": {
+          "person": "الشخص",
+          "store": "المتجر",
+          "status": "الحالة",
+          "due": "الموعد",
+          "progress": "التقدم",
+          "quiz": "الاختبار",
+          "completed": "الإنجاز",
+          "lastActivity": "آخر نشاط",
+          "skips": "محاولات التخطي"
+        }
+      },
+      "onTime": {
+        "yes": "في الموعد",
+        "late": "متأخر"
+      },
+      "skips": {
+        "title": "حاول التقديم أو زيادة السرعة {attempts} مرة؛ ولم تُحتسب {seconds} ثانية."
+      },
+      "overview": {
+        "refresh": "تحديث",
+        "reset": "مسح الكل",
+        "completion": "الإنجاز",
+        "completionLabel": "إنجاز {title}",
+        "open": "فتح التقرير",
+        "openReport": "فتح تقرير {title}",
+        "empty": {
+          "title": "لا توجد دورات بعد",
+          "body": "ستظهر الدورات هنا بمجرد إنشائها.",
+          "filteredTitle": "لا توجد دورة تطابق هذه المرشحات",
+          "filteredBody": "جرّب بحثًا آخر أو امسح المرشحات."
+        }
+      },
+      "dueDate": {
+        "title": "تغيير موعد التسليم",
+        "description": "اختر موعدًا جديدًا لـ {name}. ستبدأ تذكيراته من جديد انطلاقًا منه.",
+        "current": "الموعد الحالي {date}",
+        "placeholder": "اختر تاريخًا",
+        "hint": "اليوم أو بعده. اليوم هو {today} (UTC).",
+        "errors": {
+          "required": "اختر تاريخًا.",
+          "invalid": "هذا ليس تاريخًا صالحًا.",
+          "past": "اختر اليوم أو بعده."
+        },
+        "cancel": "إلغاء",
+        "save": "حفظ التاريخ"
+      },
+      "person": {
+        "backTo": "العودة إلى {title}",
+        "store": "المتجر {code}",
+        "refresh": "تحديث",
+        "status": "الحالة",
+        "due": "الموعد",
+        "quizScore": "نتيجة الاختبار",
+        "started": "بدأ",
+        "lastActivity": "آخر نشاط",
+        "completed": "أنهى",
+        "unassignedOn": "أُلغي إسناده",
+        "requiredDone": "تم إنجاز {done} من {total} دروس إلزامية",
+        "progress": "تقدّم الدورة",
+        "lessons": "الدروس",
+        "video": "فيديو",
+        "quiz": "اختبار",
+        "required": "إلزامي",
+        "optional": "اختياري",
+        "removed": "درس محذوف",
+        "noWork": "لم يُسجَّل شيء لهذا الدرس بعد.",
+        "notDone": "غير منجز",
+        "doneOn": "أُنجز",
+        "videoStats": {
+          "progress": "نسبة ما شوهد من الفيديو",
+          "watched": "المُشاهَد",
+          "furthest": "أبعد نقطة",
+          "lastWatched": "آخر مشاهدة",
+          "skips": "محاولات التخطي"
+        },
+        "quizStats": {
+          "passMark": "درجة النجاح",
+          "attempts": "المحاولات",
+          "attemptsValue": "{used} من {allowed}",
+          "extra": "{count, plural, one {منها # إضافية} two {منها # إضافيتان} few {منها # إضافية} many {منها # إضافية} other {منها # إضافية}}",
+          "best": "أفضل نتيجة",
+          "result": "النتيجة",
+          "passed": "ناجح",
+          "notTaken": "لم يُجرَ",
+          "outOfAttempts": "استنفد المحاولات",
+          "notPassed": "لم ينجح بعد",
+          "grant": "منح محاولة إضافية",
+          "grantPassed": "اجتاز الاختبار بالفعل.",
+          "showAttempts": "{count, plural, one {عرض المحاولة} two {عرض المحاولتين} few {عرض المحاولات الـ #} many {عرض المحاولات الـ #} other {عرض المحاولات الـ #}}",
+          "attemptN": "المحاولة {n}",
+          "questionId": "السؤال {id}",
+          "skipped": "تُرك",
+          "pointsOf": "{earned} / {max} نقطة",
+          "points": "{earned} نقطة",
+          "chart": "النتيجة في كل محاولة",
+          "passLine": "النجاح {percent}%"
+        },
+        "actions": {
+          "moveDue": "تغيير الموعد",
+          "unassign": "إلغاء الإسناد",
+          "attemptHint": "لمنح محاولة إضافية استخدم الزر الموجود على ذلك الاختبار أدناه.",
+          "cancelledNote": "أُلغي إسناد هذا الشخص فلا يمكن تغيير شيء. أسند الدورة من جديد لإعادتها إليه.",
+          "assignAgain": "إسناد من جديد",
+          "dueSaved": "تم تغيير الموعد.",
+          "attemptGiven": "مُنحت محاولة إضافية واحدة في «{title}».",
+          "attemptTitle": "منح محاولة إضافية؟",
+          "attemptDescription": "سيحصل {name} على محاولة إضافية واحدة في «{title}». يُضاف بذلك محاولة واحدة فقط.",
+          "attemptConfirm": "منح المحاولة",
+          "unassignTitle": "إلغاء إسناد هذا الشخص؟",
+          "unassignDescription": "لن يرى {name} هذه الدورة بعد الآن. إن لم يكن قد بدأها تُحذف، وإن كان بدأها أو أنهاها يبقى تقدّمه في التقرير كسجلّ.",
+          "unassignConfirm": "إلغاء الإسناد",
+          "unassignedDeleted": "تمت الإزالة. لم يكن قد بدأ الدورة.",
+          "unassignedCancelled": "أُلغي الإسناد. يبقى تقدّمه في التقرير كسجلّ."
+        },
+        "notAvailable": {
+          "title": "تقرير هذا الشخص غير متاح",
+          "body": "قد لا تكون الدورة مُسندة إليه، أو ليست لديك صلاحية الوصول.",
+          "action": "رجوع"
+        },
+        "glance": "الدروس بنظرة سريعة",
+        "requiredDoneLabel": "من الدروس المطلوبة مكتملة",
+        "lessonsDone": "اكتمل {done} من {total}",
+        "state": {
+          "done": "مكتمل",
+          "partial": "بدأ",
+          "none": "لم يبدأ"
+        },
+        "allCourses": "كل دوراته"
+      },
+      "charts": {
+        "clickHint": "اضغط على أي شريط أو جزء لرؤية الأشخاص.",
+        "seeWho": "اضغط لرؤية من هم",
+        "noStore": "بدون متجر",
+        "noData": "لا شيء لعرضه بعد.",
+        "people": "الأشخاص",
+        "peopleCount": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصاً} other {# شخص}}",
+        "status": {
+          "title": "أين يقف الجميع",
+          "hint": "مكتمل، قيد التقدم، لم يبدأ"
+        },
+        "spread": {
+          "title": "مدى تقدم الأشخاص",
+          "hint": "الأشخاص حسب ما أنهوه من الدورة"
+        },
+        "stores": {
+          "title": "التقدم حسب المتجر",
+          "hint": "شريط لكل متجر، مقسّم حسب حالة أشخاصه"
+        },
+        "dialog": {
+          "count": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصاً} other {# شخص}}",
+          "search": "ابحث بالاسم أو البريد",
+          "empty": "لا أحد يطابق.",
+          "showMore": "عرض {count} آخرين",
+          "progress": "التقدم",
+          "due": "الاستحقاق",
+          "back": "رجوع"
+        }
+      },
+      "people": {
+        "placeholder": "ابحث عن شخص بالاسم أو البريد",
+        "label": "البحث عن أشخاص",
+        "clear": "مسح البحث",
+        "start": {
+          "title": "ابحث عن شخص",
+          "body": "اكتب {count, plural, two {حرفين} few {# أحرف} other {# حرفًا}} على الأقل لترى كل الدورات التي أُسندت إليه."
+        },
+        "searching": "جارٍ البحث…",
+        "none": {
+          "title": "لم يُعثر على أحد",
+          "body": "تحقّق من الإملاء أو جرّب جزءًا من بريده."
+        },
+        "results": "الأشخاص الذين وُجدوا"
+      },
+      "history": {
+        "refresh": "تحديث",
+        "back": "العودة إلى الأشخاص",
+        "empty": {
+          "title": "لا توجد دورات بعد",
+          "body": "لم تُسند إلى هذا الشخص أي دورة."
+        },
+        "columns": {
+          "course": "الدورة",
+          "status": "الحالة",
+          "store": "المتجر",
+          "due": "الموعد",
+          "progress": "التقدم",
+          "quiz": "الاختبار",
+          "completed": "الإنجاز"
+        },
+        "progressLabel": "التقدّم في {title}",
+        "unassignedOn": "أُلغي إسناده",
+        "notAvailable": {
+          "title": "هذا الشخص غير متاح",
+          "body": "قد لا يكون موجودًا، أو ليست لديك صلاحية الوصول.",
+          "action": "العودة إلى الأشخاص"
+        },
+        "backToCourses": "كل الدورات",
+        "count": "{count, plural, one {دورة واحدة} two {دورتان} few {# دورات} many {# دورة} other {# دورة}}"
+      }
+    }
   }
 }

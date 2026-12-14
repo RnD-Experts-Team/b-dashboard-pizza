@@ -79,7 +79,13 @@ export function CompleteTaskForm({
   const [empLoading, setEmpLoading] = useState(false);
   const [empError, setEmpError] = useState(false);
   const [empRetryKey, setEmpRetryKey] = useState(0);
-  const [selected, setSelected] = useState<number[]>([]);
+  // True once THIS lookup's answer is in (set together with `employees`).
+  const [empLoaded, setEmpLoaded] = useState(false);
+  // Seeded from the plan (`assigned_to`) — advisory: still fully editable, and the
+  // form is keyed per task by its hosts, so it is read once, never overwritten.
+  const [selected, setSelected] = useState<number[]>(() => item.assignedTo.map((p) => p.id));
+  // Until the person touches the field the hint says where the names came from.
+  const [touched, setTouched] = useState(false);
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -113,6 +119,7 @@ export function CompleteTaskForm({
     const controller = new AbortController();
     setEmpLoading(true);
     setEmpError(false);
+    setEmpLoaded(false);
     employeeService
       .getEmployeesAll(
         [storeCode],
@@ -131,6 +138,7 @@ export function CompleteTaskForm({
             hint: emp.employment_type ?? undefined,
           }))
         );
+        setEmpLoaded(true);
       })
       .catch((err) => {
         if (cancelled || axios.isCancel(err)) return;
@@ -146,6 +154,17 @@ export function CompleteTaskForm({
       controller.abort();
     };
   }, [storeCode, empRetryKey]);
+
+  // A planned person who is no longer an active employee here can't be sent:
+  // once the list is in, keep only ids it contains (a failed load keeps the seed).
+  // `empLoaded` is needed because on the first render the list is empty and
+  // `empLoading` is still false — without it the seed would be wiped before the
+  // request even starts.
+  useEffect(() => {
+    if (!empLoaded) return;
+    const known = new Set(employees.map((e) => e.value));
+    setSelected((prev) => (prev.every((id) => known.has(id)) ? prev : prev.filter((id) => known.has(id))));
+  }, [employees, empLoaded]);
 
   /* ── Ctrl+V paste an image while the form is open ── */
   const handlePaste = useCallback(
@@ -215,13 +234,19 @@ export function CompleteTaskForm({
         <MultiSelect<number>
           options={employees}
           selected={selected}
-          onChange={setSelected}
+          onChange={(ids) => {
+            setTouched(true);
+            setSelected(ids);
+          }}
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           placeholder={empLoading ? t("loadingEmployees") : t("selectEmployees")}
           searchPlaceholder={t("searchEmployees")}
           emptyText={empLoading ? t("loadingShort") : t("noEmployees")}
           disabled={empLoading}
         />
+        {!touched && !empLoading && item.assignedTo.length > 0 && selected.length > 0 && (
+          <p className="text-xs text-muted-foreground">{t("preselectedHint")}</p>
+        )}
         {empError && !empLoading && (
           <p className="flex items-center gap-1.5 text-xs text-destructive">
             {t("employeesLoadFailed")}

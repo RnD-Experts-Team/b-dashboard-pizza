@@ -18,7 +18,7 @@ import type { HistoryEntry } from "@/types/cleaning.types";
 import { isDoneStatus } from "@/lib/cleaning/status";
 import { processingIds } from "@/lib/cleaning/media";
 import { useMediaPolling } from "@/lib/hooks/use-cleaning-media-polling";
-import { StatusPill } from "./cleaning-ui";
+import { DeclaredReason, StatusPill } from "./cleaning-ui";
 import { DeadlineLabel } from "./deadline-label";
 import { MediaThumbs } from "./media-thumbs";
 
@@ -131,6 +131,7 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
                       e.status === "done" && "bg-green-500",
                       e.status === "done_late" && "bg-amber-500",
                       e.status === "overdue" && "bg-red-500",
+                      e.status === "not_done" && "bg-orange-600 dark:bg-orange-500",
                       e.status === "pending" && "bg-muted-foreground/50"
                     )}
                   />
@@ -146,7 +147,30 @@ export function HistoryDrawer({ open, onOpenChange, storeId, taskId, taskLabel }
 
                     <DeadlineLabel item={e} className="mt-1.5" />
 
-                    {isDoneStatus(e.status) ? (
+                    {e.status === "not_done" ? (
+                      // Declared "Can't do": nothing was carried out, so no "completed
+                      // by" / proof — just what the manager said, and when.
+                      <div className="mt-2 space-y-1 text-sm">
+                        {e.reasonCode || e.reasonNote ? (
+                          <DeclaredReason
+                            code={e.reasonCode}
+                            note={e.reasonNote}
+                            className="text-sm text-foreground"
+                          />
+                        ) : (
+                          <p className="text-muted-foreground">{t("declaredNoReason")}</p>
+                        )}
+                        {e.declaredAt && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("declaredAt", {
+                              date: formatWireDateTime(e.declaredAt, {
+                                dateTimePattern: "MMM d, yyyy h:mm a",
+                              }),
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    ) : isDoneStatus(e.status) ? (
                       <div className="mt-3 space-y-2.5 text-sm">
                         {e.doneBy.length > 0 && (
                           <p className="flex items-center gap-1.5 text-muted-foreground">

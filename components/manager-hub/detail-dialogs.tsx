@@ -24,7 +24,8 @@ import { DueKeyHistoryDialog } from "@/components/due-keys/due-key-history-dialo
 import { cn } from "@/lib/utils";
 import { formatDateOnly, formatDateOnlyWithWeekday } from "@/lib/utils/date-display";
 import type { DatedEmployeeDebrief } from "@/lib/manager-hub/employee-debriefs";
-import { isDoneStatus } from "@/lib/cleaning/status";
+import { isDoneStatus, isNotDoneStatus } from "@/lib/cleaning/status";
+import { DeclaredReason } from "@/components/cleaning/cleaning-ui";
 import type { DueItem } from "@/types/cleaning.types";
 import type { DueKeyItem } from "@/types/due-key.types";
 import type { DebriefAttachment } from "@/types/employee-debrief.types";
@@ -234,6 +235,7 @@ function DebriefBody({ item, date, missed }: { item: DueKeyItem; date: string; m
 function TaskBody({ item, date, missed }: { item: DueItem; date: string; missed: boolean }) {
   const t = useTranslations("managerHub.detail");
   const tFreq = useTranslations("cleaningChart.frequency");
+  const tNotDone = useTranslations("cleaningChart.notDone");
   return (
     <div className="space-y-1">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -243,6 +245,14 @@ function TaskBody({ item, date, missed }: { item: DueItem; date: string; missed:
           {formatDateOnlyWithWeekday(date)}
         </span>
       </div>
+
+      {/* Declared "Can't do": what the store answered, in its own words. */}
+      {isNotDoneStatus(item.status) && (item.reasonCode || item.reasonNote) && (
+        <>
+          <BlockTitle>{tNotDone("reasonLabel")}</BlockTitle>
+          <DeclaredReason code={item.reasonCode} note={item.reasonNote} className="text-sm text-foreground" />
+        </>
+      )}
 
       {item.description && (
         <>
@@ -421,10 +431,14 @@ export function HubDetailDialog({
           <ExternalLink className="h-3.5 w-3.5" />
           {t("openInCleaningChart")}
         </Button>
-        <Button size="sm" className="gap-1.5" onClick={() => handOff(() => actions.doTask(item, date))}>
-          {done ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-          {done ? t("undoInPanel") : t("completeInPanel")}
-        </Button>
+        {/* A declared "Can't do" is answered, so there is nothing to complete here —
+            it is taken back from the Cleaning Chart (the button beside this one). */}
+        {!isNotDoneStatus(item.status) && (
+          <Button size="sm" className="gap-1.5" onClick={() => handOff(() => actions.doTask(item, date))}>
+            {done ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+            {done ? t("undoInPanel") : t("completeInPanel")}
+          </Button>
+        )}
       </div>
     );
   } else {

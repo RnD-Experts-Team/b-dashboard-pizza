@@ -44,13 +44,15 @@ async function proxyFetch(
       upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
     const body = isNullBody ? null : await upstream.text();
 
-    return new NextResponse(body, {
-      status: upstream.status,
-      headers: {
-        "Content-Type": upstream.headers.get("Content-Type") || "application/json",
-        "Cache-Control": "no-store",
-      },
-    });
+    const headers: Record<string, string> = {
+      "Content-Type": upstream.headers.get("Content-Type") || "application/json",
+      "Cache-Control": "no-store",
+    };
+    // A 503 "Auth server unavailable" (and a 429) say how long to wait: pass it on.
+    const retryAfter = upstream.headers.get("Retry-After");
+    if (retryAfter) headers["Retry-After"] = retryAfter;
+
+    return new NextResponse(body, { status: upstream.status, headers });
   } catch (err) {
     clearTimeout(timer);
     if (err instanceof DOMException && err.name === "AbortError") {

@@ -1,13 +1,33 @@
 import type { CanAccessParams } from "./can-access";
-import { STORE_MANAGER_ROLE } from "./roles";
+import { CLEANING_SPECIALIST_ROLE, STORE_MANAGER_ROLE } from "./roles";
 
 /**
- * Access rules for the Cleaning Chart page's tabs, defined one tab at a time
- * as the corresponding backend Auth Rules are set up. A tab with no entry
- * here is fail-open (visible to everyone) — matches the sidebar's default
- * behavior for pages that don't have rules configured yet.
+ * Access rules for the Cleaning Chart page's tabs and actions.
+ *
+ * ONE permission sits behind every cleaning endpoint — `cleaning specialist`
+ * (backend guide 2026-12-14, `docs/CLEANING-ACCESS.md` for the full matrix):
+ *
+ *  - Store Manager       holds it PER STORE  → the store-scoped screens (Due, Assign,
+ *                        Feedback, My Store) and every action on them.
+ *  - Cleaning Specialist holds it GLOBALLY   → everything above for every store, plus
+ *                        the company-wide screens (Tasks, Evaluation, Reports, Settings,
+ *                        storage usage).
+ *  - Super admin         bypasses every rule (`canAccessRoute`).
+ *  - Employees           are refused by the server on all of it; no screen for them.
+ *
+ * The store-scoped tabs are also offered BY ROLE NAME (Store Manager / Cleaning
+ * Specialist) so that, if a rule has not been seeded yet, the tab can say "no
+ * access yet" instead of vanishing — the server stays the authority and a 403 is
+ * shown as such. A tab with no entry here is fail-open (visible to everyone).
  */
-export type CleaningTabId = "due" | "tasks" | "evaluation" | "reports" | "my-store" | "feedback";
+export type CleaningTabId =
+  | "due"
+  | "assign"
+  | "tasks"
+  | "evaluation"
+  | "reports"
+  | "my-store"
+  | "feedback";
 
 interface CleaningTabRule {
   /** Any ONE of these route checks (via canAccessRoute) grants access. */
@@ -27,6 +47,18 @@ export const CLEANING_TAB_RULES: Partial<Record<CleaningTabId, CleaningTabRule>>
       { service: "QA", method: "POST", path: "/cleaning/stores/*/tasks/*/complete", storeId },
       { service: "QA", method: "POST", path: "/cleaning/stores/*/tasks/*/uncomplete", storeId },
       { service: "QA", method: "GET", path: "/cleaning/stores/*/tasks/*/history", storeId },
+    ],
+  },
+
+  // Assign (13 Dec 2026) — the store manager plans who does which task. Seen by
+  // role like Due (so the tab can say "no access yet" if the backend rule is
+  // missing instead of vanishing); anyone the rules let read or write a store's
+  // assignments sees it too. Advisory only: the plan never gates a button.
+  assign: {
+    rolesAny: [STORE_MANAGER_ROLE, CLEANING_SPECIALIST_ROLE],
+    requirements: (storeId) => [
+      { service: "QA", method: "GET", path: "/cleaning/stores/*/assignments", storeId },
+      { service: "QA", method: "POST", path: "/cleaning/stores/*/assignments", storeId },
     ],
   },
 
@@ -82,7 +114,7 @@ export const CLEANING_TAB_RULES: Partial<Record<CleaningTabId, CleaningTabRule>>
   // vanishing if the backend rule isn't set up for them — and anyone the rules
   // let read OR write a store's feedback (the cleaning specialist) sees it too.
   feedback: {
-    rolesAny: [STORE_MANAGER_ROLE],
+    rolesAny: [STORE_MANAGER_ROLE, CLEANING_SPECIALIST_ROLE],
     requirements: (storeId) => [
       { service: "QA", method: "GET", path: "/cleaning/stores/*/feedback", storeId },
       { service: "QA", method: "POST", path: "/cleaning/stores/*/feedback", storeId },
@@ -91,14 +123,14 @@ export const CLEANING_TAB_RULES: Partial<Record<CleaningTabId, CleaningTabRule>>
 };
 
 /**
- * INTERIM (2026-12-03): the Dec 2026 feedback routes have no pizzasys auth rule
- * on the backend yet, so `canAccessRoute` answers "no" to everyone but a super
- * admin and the cleaning specialist (the auditor who WRITES feedback) would never
- * see the Feedback tab. Until a rule for `POST /cleaning/stores/{store}/feedback`
- * exists, a cleaning specialist is offered the tab and the compose box anyway and
- * the SERVER decides — a refusal shows as an error toast on Send. The moment a
- * rule exists this stops applying and the rules alone decide, so it can stay in
- * place (or be deleted) without a coordinated release.
+ * INTERIM (2026-12-03), now normally dormant: the feedback routes had no pizzasys
+ * auth rule, so `canAccessRoute` answered "no" to everyone but a super admin and
+ * the cleaning specialist (the auditor who WRITES feedback) would never see the
+ * Feedback tab. The backend added the rules on 2026-12-14 (`QaAuthRulesSeeder`), so
+ * once they are seeded this stops applying by itself (`hasAuthRule` is true) and the
+ * rules alone decide. It only matters on an environment where that seeder has not
+ * been run yet: there a cleaning specialist is still offered the tab and the compose
+ * box, and the SERVER decides — a refusal shows as an error toast on Send.
  *
  * Deliberately NOT extended to reading the inbox or the unread badge: that would
  * fire a 403 on every page open for a request nobody asked for.
@@ -257,4 +289,45 @@ export function canViewCleaningMediaUsage(auth: {
     method: "GET",
     path: "/cleaning/media/usage",
   });
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  Store-scoped ACTIONS (13 Dec 2026 endpoints)                              */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface CleaningActionAuth {
+  canAccessRoute: (params: CanAccessParams) => boolean;
+  hasAnyRole: (roles: string[]) => boolean;
+}
+
+/** The roles that always see (and are offered) the store-scoped actions. */
+const STORE_ACTION_ROLES = [STORE_MANAGER_ROLE, CLEANING_SPECIALIST_ROLE];
+
+/**
+ * Whether the user may do `method path` for `storeId`. The store goes in the
+ * probe because Store Manager holds the permission only at that store. A role
+ * that always works these screens (Store Manager / Cleaning Specialist) is
+ * offered the action even before its rule is seeded; the server answers 403 if
+ * it disagrees, and every caller shows that as "no access to this store".
+ */
+function canActInStore(
+  auth: CleaningActionAuth,
+  method: string,
+  path: string,
+  storeId?: string
+): boolean {
+  return (
+    auth.canAccessRoute({ service: "QA", method, path, storeId }) ||
+    auth.hasAnyRole(STORE_ACTION_ROLES)
+  );
+}
+
+/** "Can't do" — `POST /cleaning/stores/{store}/tasks/{task}/not-done`. */
+export function canDeclareCleaningNotDone(auth: CleaningActionAuth, storeId?: string): boolean {
+  return canActInStore(auth, "POST", "/cleaning/stores/*/tasks/*/not-done", storeId);
+}
+
+/** Assign tab — Save / Clear all: `POST /cleaning/stores/{store}/assignments`. */
+export function canWriteCleaningAssignments(auth: CleaningActionAuth, storeId?: string): boolean {
+  return canActInStore(auth, "POST", "/cleaning/stores/*/assignments", storeId);
 }

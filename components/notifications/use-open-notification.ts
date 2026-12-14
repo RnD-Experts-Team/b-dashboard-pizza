@@ -10,6 +10,7 @@ import { useCleaningActionStore } from "@/lib/store/cleaning-action.store";
 import {
   getAnnouncementNotificationHref,
   getCalendarNotificationHref,
+  getCourseNotificationHref,
   getReportNotificationHref,
 } from "@/lib/notifications/notification-routing";
 import {
@@ -51,6 +52,9 @@ export function useOpenNotification() {
           break;
         case "calendar":
           router.push(getCalendarNotificationHref(locale, notification));
+          break;
+        case "course":
+          router.push(getCourseNotificationHref(locale, notification));
           break;
         case "debrief": {
           const parsed = parseDebriefActionUrl(notification.action_url ?? "");

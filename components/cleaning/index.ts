@@ -1,6 +1,9 @@
 export { DueList } from "./due-list";
 export { CompleteTaskDialog, CompleteTaskForm } from "./complete-task-dialog";
 export { HistoryDrawer } from "./history-drawer";
+export { NotDoneDialog, NotDoneForm } from "./not-done-dialog";
+export { AssignTab } from "./assign-tab";
+export { AssignGrid } from "./assign-grid";
 export { CreateTaskDialog } from "./create-task-dialog";
 export { EditTaskDialog } from "./edit-task-dialog";
 export { TasksList } from "./tasks-list";

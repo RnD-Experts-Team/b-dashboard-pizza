@@ -123,7 +123,8 @@
     "maintenanceTechnicians": "Technicians & Suppliers",
     "maintenanceTrips": "Trips",
     "maintenancePayments": "Payments",
-    "reportBuilder": "Report Builder"
+    "reportBuilder": "Report Builder",
+    "courses": "Courses"
   },
   "breadcrumbs": {
     "dashboard": "Dashboard",
@@ -184,7 +185,12 @@
     "maintenance-payments": "Payments",
     "report-builder": "Report Builder",
     "runs": "Runs",
-    "new": "New"
+    "new": "New",
+    "courses": "Courses",
+    "manage": "Manage",
+    "reports": "Reports",
+    "people": "People",
+    "lessons": "Lessons"
   },
   "auth": {
     "login": {
@@ -2621,6 +2627,7 @@
     },
     "tabs": {
       "due": "Due Today",
+      "assign": "Assign",
       "tasks": "Tasks",
       "evaluation": "Evaluation",
       "reports": "Reports",
@@ -2654,7 +2661,8 @@
       "pending": "Pending",
       "done": "Done",
       "overdue": "Overdue",
-      "done_late": "Done late"
+      "done_late": "Done late",
+      "not_done": "Can't do"
     },
     "itemValue": {
       "pass": "Pass",
@@ -2675,6 +2683,7 @@
       "statusPending": "Pending",
       "statusDone": "Done",
       "statusOverdue": "Overdue",
+      "statusNotDone": "Can't do",
       "table": {
         "task": "Task",
         "status": "Status",
@@ -2692,6 +2701,15 @@
       "attachmentsOpen": "See the photos and videos in the history",
       "undo": "Undo",
       "complete": "Complete",
+      "cantDo": "Can't do",
+      "cantDoHint": "Say this task will not be done, and why",
+      "unassigned": "Unassigned",
+      "assignedTo": "Assigned: {names}",
+      "undoDeclaredDialog": {
+        "title": "Remove “Can't do”?",
+        "description": "“{label}” goes back to open for {date}. The reason you gave will be removed.",
+        "confirm": "Remove"
+      },
       "evaluateHint": "Set this task's cleaning-chart verdict for the selected date",
       "evaluatePass": "Pass",
       "evaluateFail": "Fail",
@@ -2707,6 +2725,7 @@
       },
       "toasts": {
         "reverted": "“{label}” reverted to pending.",
+        "declaredReverted": "“{label}” is open again.",
         "undoFailed": "Could not undo.",
         "evaluated": "“{label}” evaluated.",
         "evaluateCleared": "“{label}” evaluation cleared.",
@@ -2880,6 +2899,7 @@
       "retry": "Retry",
       "note": "Note (optional)",
       "notePlaceholder": "e.g. done during opening",
+      "preselectedHint": "Pre-selected from the assignment — change it if someone else did it.",
       "photo": "Photo or video",
       "photoHint": "(paste with Ctrl+V too)",
       "choosePhoto": "Choose photo",
@@ -2910,6 +2930,8 @@
       "photoEvidence": "Proof",
       "notCompleted": "This period was not completed in time.",
       "notCompletedYet": "Not completed yet — this period is still open.",
+      "declaredAt": "Declared {date}",
+      "declaredNoReason": "The manager said this would not be done.",
       "retry": "Try again",
       "loadFailed": "Failed to load history."
     },
@@ -3357,7 +3379,10 @@
       "notAvailable": "Not available yet",
       "noPermission": "No permission",
       "somethingWrong": "Something went wrong",
-      "retry": "Try again"
+      "retry": "Try again",
+      "signInTitle": "Your session has ended",
+      "signInDescription": "Please sign in again to continue.",
+      "signIn": "Sign in"
     },
     "media": {
       "localCantPreview": "This browser can't show a preview of this file. It will still be sent exactly as it is.",
@@ -3384,6 +3409,103 @@
       "close": "Close",
       "previous": "Previous",
       "next": "Next"
+    },
+    "notDone": {
+      "title": "Can't do: {label}",
+      "description": "Tell the auditor why this task will not be done. You can undo it later.",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "reasons": {
+        "store_closed": "Store closed",
+        "equipment_down": "Equipment down",
+        "not_applicable": "Not applicable",
+        "other": "Other"
+      },
+      "noteLabel": "Note",
+      "noteOptional": "(optional)",
+      "noteRequired": "(required for “Other”)",
+      "notePlaceholder": "e.g. Service booked for Sunday.",
+      "hint": "A task you can't do is not counted as missing. The auditor sees your reason and decides whether to accept it.",
+      "submit": "Save",
+      "cancel": "Cancel",
+      "reasonLine": "{reason}: “{note}”",
+      "errors": {
+        "reasonRequired": "Pick a reason.",
+        "noteRequired": "Write a short note for “Other”.",
+        "noteTooLong": "The note is too long (at most {max} characters).",
+        "alreadyComplete": "This task is already complete for this period. Press Undo first, then try again."
+      },
+      "toasts": {
+        "saved": "“{label}” marked as can't do.",
+        "failed": "Could not save. Please try again.",
+        "forbidden": "You do not have access to this store."
+      },
+      "auditor": {
+        "badge": "Can't do",
+        "title": "The store says it can't do this: {reason}",
+        "titleWithNote": "The store says it can't do this: {reason} — “{note}”",
+        "hint": "N/A accepts the reason and takes the task out of the score. Fail does not accept it."
+      }
+    },
+    "assign": {
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "tomorrow": "Tomorrow",
+      "today": "Today",
+      "refresh": "Refresh",
+      "save": "Save",
+      "saving": "Saving…",
+      "clearAll": "Clear all",
+      "exportCsv": "Export CSV",
+      "exportImage": "Export image",
+      "noStoreAccess": "You do not have access to this store.",
+      "readOnly": "You can see this plan but you are not allowed to change it.",
+      "imageTitle": "Cleaning Assignments — {date}",
+      "imageTotalRow": "Tasks per person",
+      "unsaved": "Unsaved changes",
+      "suggested": "Suggested",
+      "unassigned": "Unassigned",
+      "unassignedCount": "{count} unassigned",
+      "taskCount": "{count, plural, one {# task} other {# tasks}}",
+      "banner": "{count, plural, one {# task was} other {# tasks were}} carried over from {from} as a suggestion — edit what changed, then Save.",
+      "filters": {
+        "all": "All",
+        "daily": "Daily",
+        "hourly": "Hourly",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "columns": {
+        "task": "Task",
+        "assigned": "People assigned",
+        "tasksFor": "{count, plural, one {# task} other {# tasks}} for {employee}"
+      },
+      "groupCount": "{count, plural, one {# task} other {# tasks}}",
+      "cellOn": "{employee} is assigned to {task}. Click to remove.",
+      "cellOff": "Assign {employee} to {task}",
+      "empty": "Nothing is due for this store on {date}.",
+      "emptyFiltered": "No tasks in this filter.",
+      "noEmployees": "This store has no active employees to assign.",
+      "advisory": "This is a plan. It never stops anyone from completing a task.",
+      "clearDialog": {
+        "title": "Clear these assignments?",
+        "description": "{count, plural, one {# task} other {# tasks}} will be emptied. Nothing is stored until you press Save.",
+        "confirm": "Clear"
+      },
+      "discardDialog": {
+        "title": "Discard your changes?",
+        "description": "You have unsaved changes for {date}. Leaving drops them.",
+        "keep": "Keep editing",
+        "discard": "Discard"
+      },
+      "toasts": {
+        "saved": "Assignments saved.",
+        "saveFailed": "Could not save the assignments.",
+        "loadFailed": "Could not load the assignments.",
+        "exported": "CSV downloaded.",
+        "exportedImage": "Image downloaded.",
+        "exportImageFailed": "Could not create the image."
+      }
     },
     "deadline": {
       "finishBy": "Finish by {time}",
@@ -9537,5 +9659,1056 @@
     "emptyUnread": "All caught up!",
     "emptyGroup": "No {group} notifications",
     "retry": "Retry"
+  },
+  "courses": {
+    "title": "Courses",
+    "description": "Training courses: finish the ones assigned to you. HQ builds, assigns and follows them.",
+    "tabs": {
+      "learn": "My courses",
+      "manage": "Manage",
+      "reports": "Reports",
+      "people": "People"
+    },
+    "errors": {
+      "COURSE_NOT_PUBLISHED": "This course is not published yet. Publish it first.",
+      "COURSE_NOT_READY": "The course isn't ready to publish yet. Fix the items listed.",
+      "COURSE_ARCHIVED": "This course is archived. Restore it to make changes.",
+      "COURSE_STATUS_TRANSITION": "That status change isn't allowed for this course right now.",
+      "LESSON_ORDER_MISMATCH": "The lessons changed while you were reordering. The list was reloaded, try again.",
+      "LESSON_LOCKED": "Finish the previous lesson first.",
+      "LESSON_HAS_PROGRESS": "Someone has already started watching this video, so it can't be replaced.",
+      "QUIZ_LOCKED": "Someone has already taken this quiz, so its questions can't be changed.",
+      "QUIZ_INVALID": "The quiz has a problem. Check each question and its right answers.",
+      "QUIZ_NO_ATTEMPTS_LEFT": "No attempts left. This quiz allows {allowed, plural, one {# attempt} other {# attempts}}.",
+      "QUIZ_ALREADY_PASSED": "You already passed this quiz.",
+      "VIDEO_UPLOAD_NOT_FOUND": "This upload is no longer available. Choose the video again.",
+      "VIDEO_UPLOAD_INCOMPLETE": "The upload didn't finish. Try uploading the video again.",
+      "VIDEO_UPLOAD_INVALID": "This file isn't a valid MP4 video. Choose a different file.",
+      "VIDEO_UPLOAD_BUSY": "This video is already being added. Please wait a moment.",
+      "ENROLLMENT_NOT_ACTIVE": "This assignment was cancelled. Assign the course again to restart it.",
+      "NOT_AUTHENTICATED": "You've been signed out. Sign in again to continue.",
+      "FORBIDDEN": "You don't have access to this.",
+      "USER_TOKEN_ONLY": "Courses are for user accounts. This account type can't open them.",
+      "AUTH_UNAVAILABLE": "We couldn't check your access just now. You're still signed in. Try again in a few seconds.",
+      "NOT_FOUND": "This isn't available, or you don't have access to it.",
+      "VALIDATION": "Some of the information isn't valid.",
+      "PAYLOAD_TOO_LARGE": "That part of the file was too large for the server.",
+      "RATE_LIMITED": "Too many requests. Please wait a moment.",
+      "RATE_LIMITED_WAIT": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+      "TIMEOUT": "The server took too long to answer. Try again.",
+      "NETWORK": "Couldn't reach the server. Check your connection and try again.",
+      "SERVER": "Something went wrong on the server. Try again in a moment.",
+      "CONFIG_MISSING": "Courses isn't set up on this server yet.",
+      "CANCELLED": "Cancelled.",
+      "UNKNOWN": "Something went wrong."
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "states": {
+      "loading": "Loading…",
+      "retry": "Try again",
+      "back": "Back to courses",
+      "forbidden": {
+        "title": "No access",
+        "body": "You don't have permission to open this part of Courses."
+      },
+      "notFound": {
+        "title": "Not found",
+        "body": "This course doesn't exist, or you don't have access to it."
+      },
+      "auth": {
+        "title": "You're signed out",
+        "body": "Your session ended. Sign in again to continue."
+      },
+      "network": {
+        "title": "Can't reach the server",
+        "body": "Check your connection and try again."
+      },
+      "timeout": {
+        "title": "The server is slow to answer",
+        "body": "Try again in a moment."
+      },
+      "server": {
+        "title": "Something went wrong",
+        "body": "The server ran into a problem. Try again in a moment."
+      },
+      "generic": {
+        "title": "Couldn't load this"
+      }
+    },
+    "cover": {
+      "alt": "Course cover preview",
+      "replace": "Replace",
+      "remove": "Remove",
+      "keep": "Keep the current cover",
+      "drop": "Drop an image here, or click to browse",
+      "limits": "{types} · up to {size}",
+      "errorType": "Choose a {types} image.",
+      "errorSize": "That image is larger than {size}."
+    },
+    "manage": {
+      "refresh": "Refresh",
+      "newCourse": "New course",
+      "filters": {
+        "search": "Search courses…",
+        "searchLabel": "Search courses",
+        "clearSearch": "Clear search",
+        "statusLabel": "Status",
+        "storeLabel": "Store",
+        "allStatuses": "All statuses",
+        "allStores": "All stores",
+        "searchIn": "Search…",
+        "noMatches": "No matches",
+        "active": "{count, plural, one {# filter} other {# filters}}",
+        "reset": "Clear all",
+        "progressLabel": "Progress",
+        "allProgress": "All progress",
+        "progressPartial": "Progress is checked on the first {count} courses only. Narrow the search to be sure of the rest."
+      },
+      "empty": {
+        "title": "No courses yet",
+        "body": "Create your first course, add video and quiz lessons, then publish and assign it.",
+        "filteredTitle": "No courses match",
+        "filteredBody": "Try a different search or clear the filters."
+      },
+      "list": {
+        "course": "Course",
+        "status": "Status",
+        "lessons": "Lessons",
+        "updated": "Updated",
+        "by": "by {name}",
+        "lessonsCount": "{count, plural, one {# lesson} other {# lessons}}",
+        "counts": {
+          "assigned": "Assigned",
+          "not_started": "Not started",
+          "in_progress": "In progress",
+          "completed": "Completed",
+          "overdue": "Overdue"
+        },
+        "progress": "Progress",
+        "actions": "Actions",
+        "progressSummary": "{done} of {total} completed",
+        "notAssigned": "Not assigned yet",
+        "overdueCount": "{count} overdue",
+        "actionDetails": "Details",
+        "actionEdit": "Edit",
+        "actionArchive": "Archive"
+      }
+    },
+    "create": {
+      "title": "New course",
+      "description": "A course starts as a draft. Add lessons next, then publish it.",
+      "fieldTitle": "Title",
+      "titlePlaceholder": "e.g. Dough 101",
+      "titleRequired": "Give the course a title.",
+      "titleTooLong": "Keep the title under {max} characters.",
+      "fieldDescription": "Description",
+      "descriptionHint": "Optional. Up to {max} characters.",
+      "descriptionTooLong": "Keep the description under {max} characters.",
+      "fieldCover": "Cover image",
+      "cancel": "Cancel",
+      "submit": "Create course",
+      "created": "Course created."
+    },
+    "builder": {
+      "back": "Back to courses",
+      "refresh": "Refresh",
+      "createdBy": "Created by {name}",
+      "lessonsCount": "{count, plural, one {# lesson} other {# lessons}}",
+      "updated": "Updated",
+      "archivedNote": "This course is archived, so it can't be edited. Restore it to make changes.",
+      "actions": {
+        "publish": "Publish",
+        "archive": "Archive",
+        "restore": "Restore"
+      },
+      "transitioned": {
+        "publish": "Course published.",
+        "archive": "Course archived.",
+        "restore": "Course restored."
+      },
+      "archiveConfirm": {
+        "title": "Archive this course?",
+        "description": "“{title}” will be hidden from learners. Their progress is kept, and you can restore it at any time."
+      },
+      "tabs": {
+        "lessons": "Lessons",
+        "assignments": "Assignments"
+      },
+      "problems": {
+        "title": "This course can't be published yet",
+        "showLessons": "Show the lessons",
+        "dismiss": "Dismiss",
+        "no_lessons": "The course has no lessons yet.",
+        "no_required_lessons": "At least one lesson must be required.",
+        "video_missing": "The video is missing.",
+        "quiz_without_questions": "The quiz has no questions."
+      },
+      "details": {
+        "fieldTitle": "Title",
+        "fieldDescription": "Description",
+        "fieldCover": "Cover image",
+        "noDescription": "No description.",
+        "titleRequired": "Give the course a title.",
+        "titleTooLong": "Keep the title under {max} characters.",
+        "descriptionHint": "Optional. Up to {max} characters.",
+        "descriptionTooLong": "Keep the description under {max} characters.",
+        "saved": "Changes saved.",
+        "unsaved": "You have unsaved changes.",
+        "discard": "Discard",
+        "save": "Save changes",
+        "dialogTitle": "Edit course details",
+        "dialogDescription": "Change the title, description or cover. Lessons are edited on the Lessons tab.",
+        "edit": "Edit details",
+        "addDescription": "Add a description",
+        "cancel": "Cancel"
+      },
+      "lessons": {
+        "emptyTitle": "No lessons yet",
+        "emptyBody": "Lessons you add will be listed here in the order learners follow them. A course needs at least one required lesson before it can be published.",
+        "typeVideo": "Video",
+        "typeQuiz": "Quiz",
+        "required": "Required",
+        "optional": "Optional",
+        "questionsCount": "{count, plural, one {# question} other {# questions}}",
+        "passMark": "pass at {percent}%",
+        "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+        "points": "{count, plural, one {# point} other {# points}}",
+        "noContent": "No content",
+        "hasProgress": "Someone has started watching this video, so it can't be replaced.",
+        "hasAttempts": "Someone has taken this quiz, so its questions can't be changed.",
+        "emptyBodyReadOnly": "This course has no lessons.",
+        "addVideo": "Add video",
+        "addQuiz": "Add quiz",
+        "drag": "Drag to move “{title}”",
+        "dragHint": "Drag to reorder, or use the arrow buttons.",
+        "preview": "Preview",
+        "edit": "Edit",
+        "moveUp": "Move “{title}” up",
+        "moveDown": "Move “{title}” down",
+        "more": "More actions for “{title}”",
+        "replace": "Replace video",
+        "replaceLocked": "Replace video (someone has started it)",
+        "delete": "Delete lesson",
+        "deleteConfirm": {
+          "title": "Delete this lesson?",
+          "description": "“{title}” will be removed and the lessons after it move up. People's progress stays in the reports.",
+          "confirm": "Delete lesson"
+        },
+        "deleted": "Lesson deleted.",
+        "details": {
+          "duration": "Duration",
+          "size": "Size",
+          "resolution": "Resolution",
+          "file": "File",
+          "questions": "Questions",
+          "passMark": "Pass mark",
+          "attempts": "Attempts allowed",
+          "points": "Total points"
+        }
+      },
+      "assignments": {
+        "emptyTitle": "Not assigned yet",
+        "emptyBodyPublished": "Nobody has been given this course yet.",
+        "emptyBodyDraft": "Only a published course can be assigned. Publish it first.",
+        "audience": {
+          "stores": "Whole stores",
+          "store_roles": "Roles at stores",
+          "people": "Named people"
+        },
+        "due": "Due {date}",
+        "by": "by {name}",
+        "peopleCount": "{count, plural, one {# person} other {# people}}",
+        "created": "new",
+        "skipped": "already had it",
+        "reactivated": "brought back",
+        "assign": "Assign this course",
+        "summary": "{count, plural, one {# assignment, newest first} other {# assignments, newest first}}",
+        "byUnknown": "Assigned",
+        "who": "Who got it",
+        "nobody": "No one is listed.",
+        "namesUnavailable": "names are not available for your account",
+        "unknownPerson": "Person #{id}",
+        "showAll": "Show all {count}",
+        "showFewer": "Show fewer",
+        "rolesLabel": "{count, plural, one {Role} other {Roles}}",
+        "atStores": "At {count, plural, one {this store} other {these # stores}}",
+        "storesLabel": "{count, plural, one {Store} other {# stores}}",
+        "dueToday": "Due today",
+        "dueIn": "{days, plural, one {In # day} other {In # days}}",
+        "duePassed": "{days, plural, one {# day ago} other {# days ago}}",
+        "createdHint": "People who got the course now",
+        "skippedHint": "Already had it, so their earlier due date stays",
+        "reactivatedHint": "Were unassigned before and are back",
+        "whatItDid": "What it did",
+        "toggle": "Show or hide the details",
+        "searchPeople": "Search people",
+        "searchStores": "Search stores",
+        "clearSearch": "Clear search",
+        "noMatches": "Nothing matches “{query}”.",
+        "shown": "Showing {shown} of {total}",
+        "showMore": "Show {count} more",
+        "showMoreAssignments": "Show {count} older",
+        "countStores": "{count, plural, one {# store} other {# stores}}",
+        "rolesAtStores": "{roles, plural, one {# role} other {# roles}} at {stores, plural, one {# store} other {# stores}}",
+        "chipNew": "new",
+        "chipHad": "had it",
+        "chipBack": "back"
+      },
+      "video": {
+        "addTitle": "Add a video lesson",
+        "addDescription": "Upload an MP4 video. Learners watch it in order.",
+        "replaceTitle": "Replace the video",
+        "replaceDescription": "The new video takes the place of the current one. The lesson keeps its title and position.",
+        "current": "Current video: {name} · {size}",
+        "fieldTitle": "Lesson title",
+        "titlePlaceholder": "e.g. Washing your hands",
+        "titleRequired": "Give the lesson a title.",
+        "titleTooLong": "Keep the title under {max} characters.",
+        "requiredLabel": "Required",
+        "requiredHint": "Learners must finish this lesson before the next one opens.",
+        "fieldVideo": "Video",
+        "drop": "Drop an MP4 here, or click to browse",
+        "dropAnother": "Choose a different MP4",
+        "limits": "MP4 only. There is no size limit.",
+        "reading": "Reading the video…",
+        "percent": "{percent}%",
+        "sentOf": "{loaded} of {total}",
+        "speed": "{speed}/s",
+        "joining": "Finishing up on the server…",
+        "cancelling": "Cancelling…",
+        "cancelUpload": "Cancel upload",
+        "progressLabel": "Upload progress",
+        "smaller": "Connection is struggling, sending in smaller pieces ({size}).",
+        "uploaded": "Uploaded",
+        "chooseAnother": "Choose another",
+        "cancel": "Cancel",
+        "submitAdd": "Add lesson",
+        "submitReplace": "Replace video",
+        "added": "Video lesson added.",
+        "replaced": "Video replaced.",
+        "issues": {
+          "empty": "That file is empty.",
+          "notMp4": "Only MP4 videos can be uploaded.",
+          "unreadable": "This file can't be played. Choose another MP4.",
+          "tooLong": "That video is longer than 6 hours.",
+          "timeout": "Reading the video took too long. Try another file.",
+          "tooBig": "The connection can't carry this file. Try again on a better connection.",
+          "invalidType": "The server says this isn't a valid MP4. Choose another file.",
+          "invalidSize": "The file was damaged on the way. Choose it again."
+        },
+        "uploading": "Uploading your video…",
+        "etaSeconds": "{count}s left",
+        "etaMinutes": "about {count} min left",
+        "stepsLabel": "Upload steps",
+        "keepOpen": "Keep this window open until it finishes.",
+        "steps": {
+          "reading": "Reading",
+          "uploading": "Uploading",
+          "joining": "Finishing"
+        }
+      },
+      "settings": {
+        "title": "Lesson settings",
+        "description": "Change the title, or whether learners must finish it.",
+        "fieldTitle": "Lesson title",
+        "titleRequired": "Give the lesson a title.",
+        "titleTooLong": "Keep the title under {max} characters.",
+        "requiredLabel": "Required",
+        "requiredHint": "Learners must finish this lesson before the next one opens.",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Lesson updated."
+      },
+      "preview": {
+        "failed": "The video didn't load.",
+        "tryAgain": "Try again",
+        "note": "Preview for editors: you can skip around freely. Learners can't."
+      },
+      "quiz": {
+        "addTitle": "Add a quiz",
+        "editTitle": "Edit quiz",
+        "description": "Learners answer the questions and need the pass mark to continue.",
+        "added": "Quiz added.",
+        "saved": "Quiz saved.",
+        "add": "Add quiz",
+        "save": "Save quiz",
+        "cancel": "Cancel",
+        "summary": "{count, plural, one {# question} other {# questions}} · {points, plural, one {# point} other {# points}}",
+        "fixCount": "{count, plural, one {# thing to fix} other {# things to fix}}",
+        "goToFirst": "Go to the first",
+        "lessonSection": "Quiz settings",
+        "fieldTitle": "Quiz title",
+        "titlePlaceholder": "e.g. Food safety check",
+        "passMark": "Pass mark (%)",
+        "passMarkHint": "The score a learner needs to pass.",
+        "maxAttempts": "Attempts allowed",
+        "maxAttemptsHint": "How many times a learner may try.",
+        "requiredLabel": "Required",
+        "requiredHint": "Learners must pass this quiz before the next lesson opens.",
+        "questionsSection": "Questions",
+        "questionsHeading": "Questions",
+        "scoring": "One answer: full points if right, otherwise none. Several answers: each right pick earns its share, each wrong pick takes one away, never below zero.",
+        "locked": "Someone has taken this quiz, so the questions can't be changed. You can still change the pass mark and the attempts.",
+        "addSingle": "Add a one-answer question",
+        "addMultiple": "Add a several-answers question",
+        "discard": {
+          "title": "Discard your changes?",
+          "description": "What you changed in this quiz hasn't been saved.",
+          "confirm": "Discard"
+        },
+        "pointsCount": "{count, plural, one {# point} other {# points}}",
+        "correctAnswer": "Correct answer",
+        "questionN": "Question {n}",
+        "questionType": "Question type",
+        "typeSingle": "One answer",
+        "typeMultiple": "Several answers",
+        "moveUp": "Move question up",
+        "moveDown": "Move question down",
+        "duplicate": "Duplicate question",
+        "removeQuestion": "Remove question",
+        "questionText": "Question",
+        "questionPlaceholder": "Type the question",
+        "points": "Points",
+        "options": "Answers",
+        "hintSingle": "Mark the one right answer.",
+        "hintMultiple": "Mark every right answer.",
+        "markCorrect": "Mark answer {n} as correct",
+        "optionText": "Answer {n}",
+        "optionPlaceholder": "Answer {n}",
+        "removeOption": "Remove answer {n}",
+        "addOption": "Add an answer",
+        "errors": {
+          "titleRequired": "Give the quiz a title.",
+          "titleTooLong": "Keep the title under {max} characters.",
+          "passInvalid": "Enter a whole number from {min} to {max}.",
+          "attemptsInvalid": "Enter a whole number from {min} to {max}.",
+          "noQuestions": "Add at least one question.",
+          "tooManyQuestions": "A quiz can have at most {max} questions.",
+          "questionRequired": "Type the question.",
+          "questionTooLong": "Keep the question under {max} characters.",
+          "pointsInvalid": "Points must be a whole number from {min} to {max}.",
+          "optionRequired": "Type the answer.",
+          "optionTooLong": "Keep the answer under {max} characters.",
+          "tooFewOptions": "Give at least {min} answers.",
+          "tooManyOptions": "At most {max} answers.",
+          "noCorrect": "Mark at least one answer as correct.",
+          "manyCorrect": "Only one answer can be correct. Switch to “Several answers” if more than one is."
+        }
+      },
+      "assignAction": "Assign",
+      "next": {
+        "label": "Next:",
+        "addLesson": "add a video or quiz lesson. A course needs at least one to be published.",
+        "publish": "publish the course so it can be assigned.",
+        "assign": "assign it to stores, roles or people."
+      },
+      "facts": {
+        "lessons": "Lessons",
+        "noLessons": "None yet",
+        "breakdown": "{videos, plural, one {# video} other {# videos}} · {quizzes, plural, one {# quiz} other {# quizzes}}",
+        "videoTime": "Video time",
+        "videoTimeHint": "All videos together",
+        "assignments": "Assignments",
+        "nextDue": "Next due {date}",
+        "notAssigned": "Not assigned yet",
+        "createdBy": "Created by",
+        "latest": "Latest",
+        "nextDueLabel": "Next due",
+        "noDue": "No due date yet"
+      }
+    },
+    "assign": {
+      "title": "Assign course",
+      "backToCourses": "Back to courses",
+      "backToCourse": "Back to the course",
+      "draftTitle": "Publish this course first",
+      "draftBody": "Only a published course can be given to people. Publish it from the course page, then come back.",
+      "archivedTitle": "This course is archived",
+      "archivedBody": "An archived course can't be assigned. Restore it from the course page first.",
+      "retry": "Try again",
+      "recheck": "Check the course",
+      "assigned": "Course assigned.",
+      "previewFirst": "Preview first: you'll see who this reaches before anything is sent.",
+      "nobodyNew": "Nobody new to give it to. Everyone this reaches already has the course.",
+      "list": {
+        "people": "{count, plural, one {# person} other {# people}}",
+        "clearSearch": "Clear search",
+        "selected": "{count} of {total} selected",
+        "selectAll": "Select all",
+        "selectShown": "Select shown",
+        "deselectShown": "Deselect shown",
+        "clear": "Clear",
+        "noMatch": "Nothing matches your search."
+      },
+      "who": {
+        "title": "Who gets it",
+        "stores": {
+          "label": "Whole stores",
+          "help": "Everyone who works at the stores you pick.",
+          "search": "Search stores…"
+        },
+        "store_roles": {
+          "label": "Roles at stores",
+          "help": "Only people with the roles you pick, at every store or just some.",
+          "search": "Search roles…"
+        },
+        "people": {
+          "label": "Named people",
+          "help": "Choose people from a store team or the specialists, or find them by name."
+        },
+        "exactNote": "Stores match exactly. Someone with an “all stores” grant isn't reached by picking a store, so pick them by name.",
+        "pickByName": "Pick people by name",
+        "where": {
+          "title": "Where",
+          "all": "Every store",
+          "some": "Only these stores",
+          "allHint": "People with these roles at any store get the course."
+        }
+      },
+      "people": {
+        "chosen": "Chosen people",
+        "remove": "Remove {name}",
+        "removeAll": "Remove all",
+        "searchPlaceholder": "Search people by name or email…",
+        "retry": "Try again",
+        "hint": "Type at least {min} characters to search.",
+        "searching": "Searching…",
+        "noMatch": "No one matches your search.",
+        "emptyTitle": "No one chosen yet",
+        "emptyBody": "Pick a store's team, specialists, or search by name.",
+        "choose": "Choose people",
+        "edit": "Edit",
+        "count": "{count, plural, one {# person chosen} other {# people chosen}}"
+      },
+      "when": {
+        "title": "Due date",
+        "placeholder": "YYYY-MM-DD",
+        "hint": "Due dates count in UTC. Today is {today}. Pick today or later."
+      },
+      "errors": {
+        "noStores": "Pick at least one store.",
+        "noRoles": "Pick at least one role.",
+        "noRoleStores": "Pick at least one store, or choose “Every store”.",
+        "noPeople": "Pick at least one person.",
+        "due": {
+          "required": "Choose a due date.",
+          "invalid": "That isn't a valid date.",
+          "past": "The due date can't be in the past."
+        }
+      },
+      "actions": {
+        "preview": "Preview",
+        "previewAgain": "Preview again",
+        "assign": "Assign",
+        "assignTo": "{count, plural, one {Assign to # person} other {Assign to # people}}"
+      },
+      "preview": {
+        "title": "What this will do",
+        "empty": "Choose who and when, then press Preview.",
+        "reaches": "{count, plural, one {person reached} other {people reached}}",
+        "new": "New",
+        "newHint": "Get the course now, with a notification.",
+        "already": "Already have it",
+        "alreadyHint": "Left exactly as they are, including their due date.",
+        "reactivate": "Coming back",
+        "reactivateHint": "Were unassigned before. They return with their old progress.",
+        "stale": "Out of date: you changed the form. Preview again before assigning.",
+        "updating": "Checking…"
+      },
+      "done": {
+        "title": "Course assigned",
+        "body": "{count, plural, one {# person now has} other {# people now have}} this course, due {date}.",
+        "new": "new",
+        "reactivated": "brought back",
+        "already": "already had it",
+        "notified": "New and returning people were notified.",
+        "viewAssignments": "View assignments",
+        "assignMore": "Assign to someone else"
+      },
+      "pick": {
+        "title": "Choose people",
+        "description": "Pick from a store's team, from the specialists, or find someone by name.",
+        "tabs": {
+          "store": "By store",
+          "specialists": "Specialists",
+          "search": "By name"
+        },
+        "forbidden": "This account can't browse the directory, so you can only search people by name.",
+        "loading": "Loading people",
+        "retry": "Try again",
+        "chosen": "{count, plural, one {# person chosen} other {# people chosen}}",
+        "chosenList": "People chosen",
+        "remove": "Remove {name}",
+        "clear": "Clear",
+        "cancel": "Cancel",
+        "done": "Done",
+        "pickedHere": "{count} of {total} chosen",
+        "stores": {
+          "label": "Stores",
+          "choose": "Choose a store",
+          "search": "Search stores…"
+        },
+        "team": {
+          "title": "{store} team",
+          "empty": "No one is listed on this team.",
+          "selectAll": "Select all",
+          "deselectAll": "Deselect all"
+        },
+        "specialists": {
+          "title": "Specialists",
+          "role": "Role",
+          "allRoles": "All specialist roles",
+          "search": "Search specialists…",
+          "empty": "No specialists match."
+        }
+      }
+    },
+    "enrollment": {
+      "not_started": "Not started",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "overdue": "Overdue"
+    },
+    "learn": {
+      "refresh": "Refresh",
+      "sections": {
+        "todo": "To do",
+        "completed": "Completed"
+      },
+      "empty": {
+        "title": "Nothing assigned to you yet",
+        "body": "Courses assigned to you will show here, with what is due first."
+      },
+      "caughtUp": {
+        "title": "You're all caught up",
+        "body": "There is nothing left to do right now."
+      },
+      "card": {
+        "progress": "{done} of {total} required lessons",
+        "progressLabel": "Progress in {title}",
+        "quiz": "Quiz",
+        "lessonsDone": "{total, plural, one {# required lesson} other {# required lessons}}"
+      },
+      "due": {
+        "overdue": "Overdue · was due {date}",
+        "today": "Due today",
+        "inDays": "{days, plural, one {Due in # day} other {Due in # days}}",
+        "on": "Due {date}",
+        "completed": "Completed",
+        "completedOn": "Completed {date}"
+      },
+      "featured": {
+        "next": "Up next",
+        "continue": "Pick up where you left off",
+        "overdue": "Overdue - do this first"
+      },
+      "action": {
+        "start": "Start",
+        "continue": "Continue",
+        "review": "Review"
+      },
+      "overdueCount": "{count} overdue"
+    },
+    "course": {
+      "back": "Back to my courses",
+      "notAvailable": {
+        "title": "This course is not available",
+        "body": "It may have been unassigned or archived, or it isn't assigned to you.",
+        "action": "Go to my courses"
+      },
+      "progress": "{done} of {total} required lessons done",
+      "progressLabel": "Course progress",
+      "actions": {
+        "start": "Start course",
+        "continue": "Continue",
+        "review": "Review course"
+      },
+      "freeMode": {
+        "title": "You've completed this course",
+        "body": "You can open any lesson again, jump around and change the speed."
+      },
+      "lessons": {
+        "title": "Lessons",
+        "video": "Video",
+        "quiz": "Quiz",
+        "required": "Required",
+        "optional": "Optional",
+        "done": "Done",
+        "open": "Open",
+        "locked": "Locked",
+        "finishFirst": "Finish “{title}” first",
+        "watched": "{percent}% watched",
+        "questions": "{count, plural, one {# question} other {# questions}}",
+        "bestScore": "best {score}%",
+        "doneCount": "{done} of {total} done",
+        "upNext": "Up next"
+      },
+      "facts": {
+        "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+        "video": "{duration} of video"
+      }
+    },
+    "lesson": {
+      "backToCourse": "Back to the course",
+      "position": "Lesson {n} of {total}",
+      "optional": "Optional",
+      "required": "Required lesson",
+      "watched": "{percent}% watched",
+      "watchedLabel": "How much of this video you have watched",
+      "nav": "In this course",
+      "next": "Next lesson",
+      "complete": {
+        "title": "Lesson complete",
+        "body": "Nice. The next lesson is ready.",
+        "last": "That was the last lesson."
+      },
+      "courseComplete": {
+        "title": "Course complete",
+        "body": "You finished every required lesson. You can now open any lesson again and skip around.",
+        "action": "Back to the course"
+      },
+      "ignored": "Some of what you watched wasn't counted. Skipping ahead or speeding up isn't allowed until the course is complete.",
+      "saveError": {
+        "retry": "We couldn't save your progress just now. We'll try again while you watch.",
+        "signedOut": "You're signed out, so your progress isn't being saved. Sign in again to continue."
+      },
+      "locked": {
+        "title": "This lesson is locked",
+        "body": "Finish “{title}” first.",
+        "generic": "Finish the previous lesson first.",
+        "go": "Go to that lesson"
+      },
+      "unavailable": {
+        "title": "This lesson is not available",
+        "body": "It may have been removed, or it isn't part of a course assigned to you.",
+        "action": "Back"
+      },
+      "previous": "Previous lesson",
+      "nextLocked": "Next lesson unlocks when this one is done",
+      "navDone": "{done} of {total} done",
+      "type": {
+        "video": "Video",
+        "quiz": "Quiz"
+      },
+      "previousShort": "Previous",
+      "nextShort": "Next",
+      "doneAt": "Done at {percent}% watched"
+    },
+    "player": {
+      "label": "Video player: {title}",
+      "play": "Play",
+      "pause": "Pause",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen",
+      "seek": "Seek",
+      "seekValue": "{current} of {total}",
+      "speed": "Playback speed",
+      "loading": "Loading the video",
+      "failed": {
+        "title": "The video couldn't be loaded",
+        "body": "We'll fetch a fresh link. If it keeps failing, check your connection.",
+        "retry": "Reload video"
+      }
+    },
+    "quiz": {
+      "questionN": "Question {n}",
+      "pickOne": "Pick one answer",
+      "pickAll": "Pick every answer that applies",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "verdict": {
+        "right": "Correct · {earned}/{max}",
+        "partial": "Partly right · {earned}/{max}",
+        "wrong": "Not correct · {earned}/{max}"
+      },
+      "rightAnswer": "Right answer",
+      "yourPick": "Your pick",
+      "passMark": "Pass mark {percent}%",
+      "attemptOf": "Attempt {n} of {total}",
+      "attemptsUsed": "{used} of {total} attempts used",
+      "attemptsLeft": "{count, plural, one {# attempt left} other {# attempts left}}",
+      "bestScore": "Best score {score}%",
+      "answered": "{done} of {total} answered",
+      "skipHint": "a question left empty counts as wrong",
+      "submit": "Submit answers",
+      "sending": "Sending…",
+      "tryAgain": "Try again",
+      "refresh": "Refresh",
+      "backToCourse": "Back to the course",
+      "errors": {
+        "alreadyPassed": "You already passed this quiz. We'll refresh the page so you can see your result."
+      },
+      "result": {
+        "passed": "You passed",
+        "notPassed": "Not passed yet",
+        "outOfAttempts": "No attempts left",
+        "passedBody": "You scored {score}% and the pass mark is {pass}%.",
+        "notPassedBody": "You scored {score}% and the pass mark is {pass}%. You have {count, plural, one {# attempt} other {# attempts}} left.",
+        "outOfAttemptsBody": "You scored {score}% and the pass mark is {pass}%. You used all {total} attempts. Ask your manager if you need another one.",
+        "resent": "This is your earlier result. No extra attempt was used.",
+        "scoreLabel": "Your score"
+      }
+    },
+    "reports": {
+      "back": "Back to reports",
+      "backToReport": "Back to the report",
+      "subtitle": "Who has started, finished or is overdue.",
+      "refresh": "Refresh",
+      "editCourse": "Edit course",
+      "export": {
+        "button": "Export to Excel",
+        "working": "Preparing…",
+        "done": "Saved {name}"
+      },
+      "notAvailable": {
+        "title": "This report is not available",
+        "body": "The course may not exist, or you may not have access to it.",
+        "action": "Back to reports"
+      },
+      "empty": {
+        "title": "Nobody has this course yet",
+        "body": "Assign it to stores, roles or people and they will show up here.",
+        "assign": "Assign the course",
+        "filteredTitle": "No one matches these filters",
+        "filteredBody": "Try a different search or clear the filters."
+      },
+      "filters": {
+        "reset": "Clear all",
+        "search": "Search name or email",
+        "searchLabel": "Search people in this report",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allStores": "All stores",
+        "searchIn": "Search…",
+        "noMatches": "No matches",
+        "statusLabel": "Filter by status",
+        "storeLabel": "Filter by store",
+        "active": "{count, plural, one {# filter} other {# filters}}"
+      },
+      "summary": {
+        "title": "Summary",
+        "assigned": "Assigned",
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "overdue": "Overdue",
+        "overdueHint": "open and past due",
+        "completion": "Completion",
+        "onTime": "On time",
+        "onTimeHint": "{count} of {total} finished",
+        "quizScore": "Average quiz",
+        "quizScoreHint": "of people who took it",
+        "note": "These numbers cover everyone assigned. Only the store filter changes them; status and search narrow the table.",
+        "noteStore": "These numbers cover the chosen store only. Status and search narrow the table, not the numbers."
+      },
+      "table": {
+        "progressLabel": "Progress of {name}",
+        "columns": {
+          "person": "Person",
+          "store": "Store",
+          "status": "Status",
+          "due": "Due",
+          "progress": "Progress",
+          "quiz": "Quiz",
+          "completed": "Completed",
+          "lastActivity": "Last activity",
+          "skips": "Skips"
+        }
+      },
+      "onTime": {
+        "yes": "On time",
+        "late": "Late"
+      },
+      "skips": {
+        "title": "Tried to skip ahead or speed up {attempts} times; {seconds} s were not counted."
+      },
+      "overview": {
+        "refresh": "Refresh",
+        "reset": "Clear all",
+        "completion": "Completion",
+        "completionLabel": "Completion of {title}",
+        "open": "Open report",
+        "openReport": "Open the report of {title}",
+        "empty": {
+          "title": "No courses yet",
+          "body": "Courses will be listed here once they exist.",
+          "filteredTitle": "No course matches these filters",
+          "filteredBody": "Try a different search or clear the filters."
+        }
+      },
+      "dueDate": {
+        "title": "Move the due date",
+        "description": "Choose a new due date for {name}. Their reminders start again from it.",
+        "current": "Now due {date}",
+        "placeholder": "Pick a date",
+        "hint": "Today or later. Today is {today} (UTC).",
+        "errors": {
+          "required": "Pick a date.",
+          "invalid": "That isn't a valid date.",
+          "past": "Pick today or later."
+        },
+        "cancel": "Cancel",
+        "save": "Save date"
+      },
+      "person": {
+        "backTo": "Back to {title}",
+        "store": "Store {code}",
+        "refresh": "Refresh",
+        "status": "Status",
+        "due": "Due",
+        "quizScore": "Quiz score",
+        "started": "Started",
+        "lastActivity": "Last activity",
+        "completed": "Completed",
+        "unassignedOn": "Unassigned",
+        "requiredDone": "{done} of {total} required lessons done",
+        "progress": "Course progress",
+        "lessons": "Lessons",
+        "video": "Video",
+        "quiz": "Quiz",
+        "required": "Required",
+        "optional": "Optional",
+        "removed": "Removed lesson",
+        "noWork": "Nothing recorded for this lesson yet.",
+        "notDone": "Not done",
+        "doneOn": "Done",
+        "videoStats": {
+          "progress": "How much of the video was watched",
+          "watched": "Watched",
+          "furthest": "Furthest point",
+          "lastWatched": "Last watched",
+          "skips": "Skip attempts"
+        },
+        "quizStats": {
+          "passMark": "Pass mark",
+          "attempts": "Attempts",
+          "attemptsValue": "{used} of {allowed}",
+          "extra": "{count, plural, one {incl. # extra} other {incl. # extra}}",
+          "best": "Best score",
+          "result": "Result",
+          "passed": "Passed",
+          "notTaken": "Not taken",
+          "outOfAttempts": "Out of attempts",
+          "notPassed": "Not passed yet",
+          "grant": "Give one more attempt",
+          "grantPassed": "Already passed.",
+          "showAttempts": "{count, plural, one {Show the attempt} other {Show all # attempts}}",
+          "attemptN": "Attempt {n}",
+          "questionId": "Question {id}",
+          "skipped": "skipped",
+          "pointsOf": "{earned} / {max} pts",
+          "points": "{earned} pts",
+          "chart": "Score by attempt",
+          "passLine": "Pass {percent}%"
+        },
+        "actions": {
+          "moveDue": "Move due date",
+          "unassign": "Unassign",
+          "attemptHint": "To give one more quiz attempt, use the button on that quiz below.",
+          "cancelledNote": "This person was unassigned, so nothing can be changed. Assign the course again to give it back.",
+          "assignAgain": "Assign again",
+          "dueSaved": "Due date moved.",
+          "attemptGiven": "One more attempt given for “{title}”.",
+          "attemptTitle": "Give one more attempt?",
+          "attemptDescription": "{name} will get one extra attempt at “{title}”. This adds exactly one.",
+          "attemptConfirm": "Give attempt",
+          "unassignTitle": "Unassign this person?",
+          "unassignDescription": "{name} will no longer see this course. If they never started it, it is removed. If they started or finished it, their progress is kept in the report as history.",
+          "unassignConfirm": "Unassign",
+          "unassignedDeleted": "Removed. They had not started the course.",
+          "unassignedCancelled": "Unassigned. Their progress stays in the report as history."
+        },
+        "notAvailable": {
+          "title": "This person's report is not available",
+          "body": "They may not be assigned this course, or you may not have access.",
+          "action": "Back"
+        },
+        "glance": "Lessons at a glance",
+        "requiredDoneLabel": "required lessons done",
+        "lessonsDone": "{done} of {total} done",
+        "state": {
+          "done": "Done",
+          "partial": "Started",
+          "none": "Not started"
+        },
+        "allCourses": "All their courses"
+      },
+      "charts": {
+        "clickHint": "Click any bar or slice to see the people.",
+        "seeWho": "Click to see who",
+        "noStore": "No store",
+        "noData": "Nothing to show yet.",
+        "people": "People",
+        "peopleCount": "{count, plural, one {# person} other {# people}}",
+        "status": {
+          "title": "Where everyone is",
+          "hint": "Completed, in progress and not started"
+        },
+        "spread": {
+          "title": "How far people are",
+          "hint": "People by how much of the course they finished"
+        },
+        "stores": {
+          "title": "Progress by store",
+          "hint": "One bar per store, split by where its people are"
+        },
+        "dialog": {
+          "count": "{count, plural, one {# person} other {# people}}",
+          "search": "Search name or email",
+          "empty": "No one matches.",
+          "showMore": "Show {count} more",
+          "progress": "Progress",
+          "due": "Due",
+          "back": "Back"
+        }
+      },
+      "people": {
+        "placeholder": "Search a person by name or email",
+        "label": "Search people",
+        "clear": "Clear search",
+        "start": {
+          "title": "Find a person",
+          "body": "Type at least {count} characters to see every course they were given."
+        },
+        "searching": "Searching…",
+        "none": {
+          "title": "No one found",
+          "body": "Check the spelling, or try part of their email."
+        },
+        "results": "People found"
+      },
+      "history": {
+        "refresh": "Refresh",
+        "back": "Back to people",
+        "empty": {
+          "title": "No courses yet",
+          "body": "This person has not been given any course."
+        },
+        "columns": {
+          "course": "Course",
+          "status": "Status",
+          "store": "Store",
+          "due": "Due",
+          "progress": "Progress",
+          "quiz": "Quiz",
+          "completed": "Completed"
+        },
+        "progressLabel": "Progress in {title}",
+        "unassignedOn": "Unassigned",
+        "notAvailable": {
+          "title": "This person is not available",
+          "body": "They may not exist, or you may not have access.",
+          "action": "Back to people"
+        },
+        "backToCourses": "All courses",
+        "count": "{count, plural, one {# course} other {# courses}}"
+      }
+    }
   }
 }

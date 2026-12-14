@@ -56,6 +56,7 @@ import {
   Activity,
   Route,
   FileSpreadsheet,
+  GraduationCap,
 } from "lucide-react";
 import {
   Dialog,
@@ -832,10 +833,20 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
       { service: "Toolbox", method: "GET", path: "/v1/tickets" },
     ],
   };
+  // Courses: ONE entry, ALWAYS shown. Every signed-in user has "My courses" (the
+  // learner side needs no permission or role), and the tabs inside the page decide
+  // what else each person sees (`manage courses` / `view course reports`, both
+  // global — see lib/courses/access.ts). No `requirements`: a rule here would hide
+  // the item from everyone who only learns, e.g. store managers.
+  const coursesItem: NavItem = {
+    title: t("courses"),
+    href: `/${locale}/dashboard/courses`,
+    icon: GraduationCap,
+  };
   const toolboxGroup: NavGroup = {
     label: t("toolbox"),
     icon: Boxes,
-    items: [workbooksItem, breaksItem, calendarItem, ticketsItem],
+    items: [workbooksItem, breaksItem, calendarItem, ticketsItem, coursesItem],
   };
   // Dev tools navigation (controlled by feature flags)
   const devToolsItems: NavItem[] = [];

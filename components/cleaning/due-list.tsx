@@ -35,18 +35,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
-import { isDoneStatus } from "@/lib/cleaning/status";
+import { canUndoStatus, isNotDoneStatus, isOpenStatus } from "@/lib/cleaning/status";
 import type {
   ChartLockReason,
   ChartVerdict,
   CompleteTaskPayload,
+  DeclareNotDonePayload,
   DueItem,
 } from "@/types/cleaning.types";
-import { StatusPill } from "./cleaning-ui";
+import { DeclaredReason, StatusPill } from "./cleaning-ui";
 import { CompleteTaskDialog } from "./complete-task-dialog";
 import { DeadlineLabel } from "./deadline-label";
 import { FeedbackComposeDialog } from "./feedback-compose";
 import { HistoryDrawer } from "./history-drawer";
+import { NotDoneDialog } from "./not-done-dialog";
 
 interface Props {
   storeId: number;
@@ -54,7 +56,15 @@ interface Props {
   date: string;
   items: DueItem[];
   onComplete: (storeId: number, taskId: number, payload: CompleteTaskPayload) => Promise<void>;
+  /** Removes a completion OR a Can't Do declaration — the same endpoint does both. */
   onUncomplete: (storeId: number, taskId: number, date: string) => Promise<void>;
+  /** "Can't do" — the manager says an open task will not be done, and why.
+   *  Omitted = the button isn't drawn. */
+  onDeclareNotDone?: (
+    storeId: number,
+    taskId: number,
+    payload: DeclareNotDonePayload
+  ) => Promise<void>;
   /** Cleaning-specialist only — shows the quick Pass/Fail evaluate shortcut. */
   canEvaluate?: boolean;
   /** Sets this task's cleaning-chart verdict for the current evaluation
@@ -105,6 +115,7 @@ export function DueList({
   items,
   onComplete,
   onUncomplete,
+  onDeclareNotDone,
   canEvaluate,
   onEvaluate,
   evaluatedVerdicts,
@@ -131,6 +142,7 @@ export function DueList({
     return () => clearTimeout(timer);
   }, [hasHighlightRow, highlightTaskId]);
   const [completeItem, setCompleteItem] = useState<DueItem | null>(null);
+  const [notDoneItem, setNotDoneItem] = useState<DueItem | null>(null);
   const [historyItem, setHistoryItem] = useState<DueItem | null>(null);
   const [feedbackItem, setFeedbackItem] = useState<DueItem | null>(null);
   const [undoTarget, setUndoTarget] = useState<DueItem | null>(null);
@@ -251,7 +263,11 @@ export function DueList({
       await onUncomplete(storeId, item.taskId, date);
       // onUncomplete refetches the due list, so hasHistory reflects the
       // server's view again (unset once no completion remains at all).
-      toast.success(t("due.toasts.reverted", { label: item.label }));
+      toast.success(
+        t(isNotDoneStatus(item.status) ? "due.toasts.declaredReverted" : "due.toasts.reverted", {
+          label: item.label,
+        })
+      );
       setUndoTarget(null);
     } catch (err) {
       toast.error(err instanceof CleaningError ? err.message : t("due.toasts.undoFailed"));
@@ -312,7 +328,12 @@ export function DueList({
                       <span className="truncate">{item.label}</span>
                     </div>
                     {item.description && (
-                      <p className="truncate text-xs text-muted-foreground">
+                      // Wraps to two lines (the full text on hover) — one truncated
+                      // line cut most descriptions to nothing readable.
+                      <p
+                        title={item.description}
+                        className="mt-0.5 line-clamp-2 whitespace-normal break-words text-xs text-muted-foreground"
+                      >
                         {item.description}
                       </p>
                     )}
@@ -343,6 +364,19 @@ export function DueList({
                         to: item.period[1],
                       })}
                     </p>
+                    {/* The plan, shown while the task is still to do — once it is
+                        done, "Done by" says who actually did it. Advisory: it
+                        never changes what the buttons allow. */}
+                    {isOpenStatus(item.status) && (
+                      <p
+                        className="mt-0.5 truncate text-xs text-muted-foreground"
+                        title={item.assignedTo.map((p) => p.name).join(", ") || undefined}
+                      >
+                        {item.assignedTo.length > 0
+                          ? t("due.assignedTo", { names: item.assignedTo.map((p) => p.name).join(", ") })
+                          : t("due.unassigned")}
+                      </p>
+                    )}
                     {item.doneBy.length > 0 && (
                       <p className="mt-0.5 truncate text-xs text-muted-foreground @[930px]:hidden">
                         {t("due.table.doneBy")}: {item.doneBy.join(", ")}
@@ -351,6 +385,15 @@ export function DueList({
                   </TableCell>
                   <TableCell className="@max-[639px]:justify-self-end">
                     <StatusPill status={item.status} />
+                    {/* Can't do: say WHY right under the pill, so nobody has to
+                        open anything to learn what the store answered. */}
+                    {isNotDoneStatus(item.status) && (
+                      <DeclaredReason
+                        code={item.reasonCode}
+                        note={item.reasonNote}
+                        className="mt-1 max-w-[14rem] whitespace-normal break-words @max-[639px]:max-w-[9.5rem] @max-[639px]:text-end"
+                      />
+                    )}
                   </TableCell>
                   <TableCell className={COL_FREQUENCY}>
                     <Badge variant="secondary" className="font-normal">
@@ -378,6 +421,9 @@ export function DueList({
                         by luck left the main button off-screen on narrow rows. */}
                     <div className="flex flex-col items-end gap-1.5">
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Fixed slots so the icons sit in the SAME place on every
+                            row: a row without history, or with Undo instead of
+                            Can't do + Complete, used to shift them sideways. */}
                         {canSendFeedback && (
                           <Button
                             variant="ghost"
@@ -390,7 +436,7 @@ export function DueList({
                             <MessageSquarePlus className="h-4 w-4" />
                           </Button>
                         )}
-                        {showHistory(item) && (
+                        {showHistory(item) ? (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -400,8 +446,17 @@ export function DueList({
                           >
                             <History className="h-4 w-4" />
                           </Button>
+                        ) : (
+                          <span className="h-8 w-8 shrink-0" aria-hidden="true" />
                         )}
-                        {isDoneStatus(item.status) ? (
+                        {/* The main buttons share one fixed-width, right-aligned
+                            slot (room for "Can't do" + "Complete"), so the icons
+                            to its left never move. */}
+                        <div className="flex min-w-[11.5rem] items-center justify-end gap-1.5">
+                        {canUndoStatus(item.status) ? (
+                          // Done, done late, or declared "Can't do" — all are taken
+                          // back the same way. Can't Do is never offered here: a
+                          // completed task must be undone first (the server says so too).
                           <Button
                             variant="outline"
                             size="sm"
@@ -412,10 +467,23 @@ export function DueList({
                             {t("due.undo")}
                           </Button>
                         ) : (
-                          <Button size="sm" onClick={() => setCompleteItem(item)}>
-                            {t("due.complete")}
-                          </Button>
+                          <>
+                            {onDeclareNotDone && isOpenStatus(item.status) && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setNotDoneItem(item)}
+                                title={t("due.cantDoHint")}
+                              >
+                                {t("due.cantDo")}
+                              </Button>
+                            )}
+                            <Button size="sm" onClick={() => setCompleteItem(item)}>
+                              {t("due.complete")}
+                            </Button>
+                          </>
                         )}
+                        </div>
                       </div>
 
                       {/* Evaluate — cleaning-specialist only, always last so the
@@ -532,6 +600,16 @@ export function DueList({
         />
       )}
 
+      {notDoneItem && onDeclareNotDone && (
+        <NotDoneDialog
+          open={!!notDoneItem}
+          onOpenChange={(o) => !o && setNotDoneItem(null)}
+          date={date}
+          item={notDoneItem}
+          onDeclare={(payload) => onDeclareNotDone(storeId, notDoneItem.taskId, payload)}
+        />
+      )}
+
       {historyItem && (
         <HistoryDrawer
           open={!!historyItem}
@@ -556,9 +634,15 @@ export function DueList({
       <AlertDialog open={undoTarget != null} onOpenChange={(o) => !o && setUndoTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("due.undoDialog.title")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {undoTarget && isNotDoneStatus(undoTarget.status)
+                ? t("due.undoDeclaredDialog.title")
+                : t("due.undoDialog.title")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("due.undoDialog.description", { label: undoTarget?.label ?? "", date })}
+              {undoTarget && isNotDoneStatus(undoTarget.status)
+                ? t("due.undoDeclaredDialog.description", { label: undoTarget.label, date })
+                : t("due.undoDialog.description", { label: undoTarget?.label ?? "", date })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -572,7 +656,9 @@ export function DueList({
               }}
             >
               {undoing != null && <Loader2 className="me-1.5 h-4 w-4 animate-spin" />}
-              {t("due.undo")}
+              {undoTarget && isNotDoneStatus(undoTarget.status)
+                ? t("due.undoDeclaredDialog.confirm")
+                : t("due.undo")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

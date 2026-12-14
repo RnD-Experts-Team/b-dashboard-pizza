@@ -39,6 +39,7 @@ import {
   HardHat,
   Route,
   FileSpreadsheet,
+  GraduationCap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
@@ -497,6 +498,15 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     requirements: () => [
       { service: "Toolbox", method: "GET", path: "/v1/tickets" },
     ],
+    groupKey: "toolbox",
+  },
+  {
+    // Mirrors the sidebar's Courses item: always shown, because every signed-in
+    // user has "My courses"; the tabs inside the page decide the rest.
+    id: "courses",
+    href: (locale) => `/${locale}/dashboard/courses`,
+    icon: GraduationCap,
+    titleKey: "courses",
     groupKey: "toolbox",
   },
 
