@@ -46,8 +46,10 @@ export function readCredentials(body: Record<string, unknown>): { key: string; d
 
 /**
  * POSTs `payload` to `{SCREEN_PROJECT_BASE_URL}/station-link/{path}` and passes
- * the answer through (status and body). Public: the key + device secret in the
- * body are the only credentials, there is no user token.
+ * the answer through (status, body and the upstream's `Date` header, or this
+ * server's time when it sent none: the station page measures its clock offset
+ * from it, lib/screen-usage/clock-offset.ts). Public: the key + device secret in
+ * the body are the only credentials, there is no user token.
  */
 export async function forwardStationLink(path: "join" | "witness", payload: unknown): Promise<NextResponse> {
   const controller = new AbortController();
@@ -64,8 +66,9 @@ export async function forwardStationLink(path: "join" | "witness", payload: unkn
       signal: controller.signal,
     });
 
+    const date = upstream.headers.get("Date") || new Date().toUTCString();
     if (upstream.status === HTTP_NO_CONTENT) {
-      return new NextResponse(null, { status: HTTP_NO_CONTENT });
+      return new NextResponse(null, { status: HTTP_NO_CONTENT, headers: { Date: date } });
     }
 
     const responseBody = await upstream.text();
@@ -74,6 +77,7 @@ export async function forwardStationLink(path: "join" | "witness", payload: unkn
       headers: {
         "Content-Type": upstream.headers.get("Content-Type") || "application/json",
         "Cache-Control": "no-store",
+        Date: date,
       },
     });
   } catch (err) {

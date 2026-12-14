@@ -35,7 +35,7 @@ const STATION_STATES: Record<string, readonly string[]> = {
   st_mic: ["missing", "dead", "off"],
 };
 /** The state a per-manager measurement is stored with. */
-const MEASURED_STATE: Record<string, string> = { st_talk: "speaking", st_video: "receiving" };
+const MEASURED_STATE: Record<string, string> = { st_talk: "speaking", st_video: "receiving", st_hear: "receiving" };
 
 /**
  * A user id as the station writes it: digits only (PHP ctype_digit).
@@ -113,7 +113,7 @@ export function fileStationRows(
     const kind = `st_${segment.kind}`;
     if (segment.kind === "manager") {
       if (state !== null && DIGITS.test(state)) managers.set(id, [state, a, b]);
-    } else if (segment.kind === "talk" || segment.kind === "video") {
+    } else if (segment.kind === "talk" || segment.kind === "video" || segment.kind === "hear") {
       if (state !== null && DIGITS.test(state) && state === userId) measured.push(row(id, kind, MEASURED_STATE[kind], a, b));
     } else if (kind !== "st_online" && state !== null && (STATION_STATES[kind] ?? []).includes(state)) {
       states.push([id, kind, state, a, b]);

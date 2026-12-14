@@ -15,7 +15,8 @@
  *   liveness  a face is detected but has not moved at all, like a photo (state `static`)
  */
 /** share: sharing to the station (state screen | audio | link). control: a remote change to the station, a moment. */
-export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness" | "share" | "control";
+/** speak: the manager's own LiveKit speaking detection at one station (the strict talking rule). */
+export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness" | "share" | "control" | "speak";
 
 /**
  * camera: visible (face) | no_face | covered | unverified (on and uncovered, but the face
@@ -58,7 +59,7 @@ export type UsageSurface = "page" | "pip";
  * under that manager: connected to them, page shown / hidden, speaker heard / silent.
  */
 /** st_talk (state `speaking`) / st_video (state `receiving`): what reached the station from the manager (contract §5). */
-export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic" | "st_talk" | "st_video";
+export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic" | "st_talk" | "st_video" | "st_hear";
 
 /** What the browser sends. `room` is the station's LiveKit room (null for talk_all). */
 export interface UsageSegmentReport {
@@ -349,6 +350,12 @@ export interface MyUsage {
    * from this person's own st_talk / st_video rows.
    */
   reporting_days?: Record<string, [number, number][]>;
+  /** From this moment (ms) the strict rules count (ScreenUsageReport::strictFrom()); null: never. */
+  strict_from?: number | null;
+  /** station_id → [start, end) ms of the days that station sent st_hear (ScreenUsageReport::hearDays). */
+  hear_days?: Record<string, [number, number][]>;
+  /** [first `speak` of the work day, day end) ms for this person (ScreenUsageReport::speakDays). */
+  speak_days?: [number, number][];
   /** The report's shift rules: a new shift after this long without being connected, none longer than max. */
   shift_gap_seconds?: number;
   shift_max_seconds?: number;

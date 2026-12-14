@@ -13,6 +13,10 @@
  * manager's camera video (inbound frames decoded in the last 2 s). A manager is listed only once
  * the station has watched their video long enough to tell. Older station pages don't send it:
  * then nothing is shown about it.
+ *
+ * `hear` (optional): per manager user id, whether the station receives that manager's microphone
+ * audio (decoded samples arriving, whatever the level), listed once the station has received the
+ * manager's unmuted mic for 2 s. Parsed like `video`; absent from older station pages.
  */
 
 export const STATION_WITNESS_TYPE = "station-witness";
@@ -52,6 +56,8 @@ export interface StationWitnessMsg {
   speaker: string | null;
   /** Per manager user id: the station receives that manager's video. Absent from an older station page. */
   video?: Record<string, boolean>;
+  /** Per manager user id: the station receives that manager's microphone audio. Absent from an older station page. */
+  hear?: Record<string, boolean>;
   /** The station's clock when it was sent (ms). */
   at: number;
 }
@@ -63,7 +69,7 @@ const MICS: readonly string[] = ["ok", "missing", "dead"];
 const REASONS: readonly string[] = ["tab_hidden", "unfocused", "windowed", "no_monitor", "display_off"];
 const AUDIO_REASONS: readonly string[] = ["page_muted", "page_low", "no_speaker", "speaker_muted", "speaker_low", "too_quiet", "no_output"];
 
-/** The `video` map: only user-id keys with boolean values; undefined when absent or malformed. */
+/** The `video` / `hear` map: only user-id keys with boolean values; undefined when absent or malformed. */
 function videoMapOf(value: unknown): Record<string, boolean> | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const entries = Object.entries(value as Record<string, unknown>).filter(
@@ -96,6 +102,7 @@ export function parseStationWitnessMsg(payload: Uint8Array): StationWitnessMsg |
       mic: typeof msg.mic === "string" && MICS.includes(msg.mic) ? (msg.mic as WitnessMic) : "ok",
       speaker: typeof msg.speaker === "string" ? msg.speaker : null,
       video: videoMapOf(msg.video),
+      hear: videoMapOf(msg.hear),
       at: typeof msg.at === "number" ? msg.at : Date.now(),
     };
   } catch {

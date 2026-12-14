@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
-import { usageDebug, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
+import { usageDebug, usageRecorder, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
 import type { LiveTotals } from "@/lib/screen-usage/live-totals";
 import { liveCount, type CountedNumbers, type Saved } from "@/lib/screen-usage/live-count";
 import { settledDrops, shownOf, type ShownSettled } from "@/lib/screen-usage/settled";
@@ -108,6 +108,16 @@ export function nowState(probes: ProbeDiagnostics[]): MyUsageNow {
   return { connected: live.length > 0, camera, mic };
 }
 
+/** station id → days, re-keyed by the station's room. */
+function byRoom(byStation: Record<string, [number, number][]>, rooms: Record<string, string> | undefined): Record<string, [number, number][]> {
+  return Object.fromEntries(
+    Object.entries(byStation).flatMap(([stationId, days]) => {
+      const room = rooms?.[stationId];
+      return room ? [[room, days] as const] : [];
+    }),
+  );
+}
+
 export function useMyScreenUsageToday(): MyUsageToday | null {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [savedFailed, setSavedFailed] = useState(false);
@@ -150,6 +160,8 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
         const answeredAt = Date.now();
         // The server's clock at the middle of the round trip, minus ours.
         const skew = res.now - (askedAt + (answeredAt - askedAt) / HALF);
+        // The pushes send it, so a push held up in a busy server is not taken for a wrong clock.
+        usageRecorder.setClockOffset(Math.round(skew), answeredAt);
         if (res.settled !== undefined) {
           const shown = shownOf(res.settled);
           const drops = settledDrops(lastShown.current, shown);
@@ -165,6 +177,9 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
           rowSkew: Math.abs(skew) > SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0,
           verifyFrom: res.verify_from ?? null,
           factsFrom: res.facts_from ?? null,
+          strictFrom: res.strict_from ?? null,
+          hear: res.hear_days ? byRoom(res.hear_days, res.rooms) : undefined,
+          speak: res.speak_days,
           reporting: res.reporting_days
             ? Object.fromEntries(
                 Object.entries(res.reporting_days).flatMap(([stationId, days]) => {
@@ -193,6 +208,9 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
   const stationSkews = useRef(new Map<string, number>());
   useEffect(() => {
     const update = () => {
+      // Until the server's part has been read (or could not be), this page knows only its own
+      // journal: numbers from it alone would be lower than the ones shown before a reload.
+      if (!saved && !savedFailed) return;
       const snap = usageDebug.snapshot();
       const { totals, counted, since, clock, parity } = liveCount({
         saved,

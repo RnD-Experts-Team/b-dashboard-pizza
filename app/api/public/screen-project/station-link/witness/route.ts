@@ -30,7 +30,7 @@ function readSegment(raw: unknown): WitnessSegment | null {
  * Public proxy — the station page reports what it witnessed (online / display /
  * audio / camera segments). Authenticated by the link key and the device
  * secret in the body, not by a user token.
- * Forwards `{ key, device, sent_at, segments }` to
+ * Forwards `{ key, device, sent_at, clock_offset_ms?, segments }` to
  * POST {SCREEN_PROJECT_BASE_URL}/station-link/witness (204; 403 on a bad key/device).
  */
 export async function POST(request: NextRequest) {
@@ -48,6 +48,10 @@ export async function POST(request: NextRequest) {
   const rows = segments.map(readSegment);
   if (rows.some((row) => row === null)) return badRequest("segments are malformed");
 
+  // The station's measured clock offset (server minus page, ms), unchanged; dropped when not a finite number.
+  const clockOffset = body.clock_offset_ms;
+  const offsetField = typeof clockOffset === "number" && Number.isFinite(clockOffset) ? { clock_offset_ms: clockOffset } : {};
+
   // Only forward the expected fields
-  return forwardStationLink("witness", { ...credentials, sent_at: sentAt, segments: rows });
+  return forwardStationLink("witness", { ...credentials, sent_at: sentAt, ...offsetField, segments: rows });
 }

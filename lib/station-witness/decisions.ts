@@ -35,6 +35,24 @@ export const TALK_OPEN_VOICED = 3;
 export const TALK_JOIN_GAP_MS = 1_500;
 /** Video: frames must have been decoded within this window. */
 export const VIDEO_WINDOW_MS = 2_000;
+/**
+ * Hear: an open stretch closes once the manager's decoded audio samples have not advanced for
+ * this long (10 polls of TALK_SAMPLE_MS; one poll can read stats the browser has not refreshed yet).
+ */
+export const HEAR_STALL_MS = 1_000;
+/**
+ * Hear: polls further apart than this (the station PC slept, the page froze or was throttled) are
+ * not one continuous look. The polls run every TALK_SAMPLE_MS (100 ms; 200-300 ms when a getStats
+ * is still pending, since a busy poll is skipped), so 2 s is 20 missed polls.
+ */
+export const HEAR_MAX_POLL_GAP_MS = 2_000;
+/**
+ * Video: the same for the 1 s video polls. 2.5 s, not 2 s: one poll skipped while a getStats is
+ * pending already puts 2 s (plus jitter) between two readings.
+ */
+export const VIDEO_MAX_POLL_GAP_MS = 2_500;
+/** A getStats() that has not settled by then is given up on, so a hung promise never blocks the next polls. */
+export const STATS_TIMEOUT_MS = 2_000;
 
 /* ── Display ───────────────────────────────────────────────────────────── */
 
@@ -190,7 +208,12 @@ export function decideMic(facts: KitFacts | null, browserMissingSince: number | 
 export interface AudioCounters {
   totalAudioEnergy: number;
   totalSamplesDuration: number;
+  /** Includes the samples the decoder made up (concealment) when packets stop. */
   totalSamplesReceived: number;
+  /** inbound-rtp packetsReceived; absent when the stats do not carry it. */
+  packetsReceived?: number;
+  /** inbound-rtp concealedSamples (part of totalSamplesReceived); absent when not carried. */
+  concealedSamples?: number;
 }
 
 export interface AudioLevelReading {
@@ -207,6 +230,25 @@ export function audioLevelBetween(prev: AudioCounters | null, cur: AudioCounters
   const energy = cur.totalAudioEnergy - prev.totalAudioEnergy;
   const level = duration > 0 && energy >= 0 ? Math.min(1, Math.sqrt(energy / duration)) : null;
   return { level, fresh: cur.totalSamplesReceived > prev.totalSamplesReceived };
+}
+
+/** Real decoded samples: received minus concealed; null when either counter is missing. */
+function realSamplesOf(c: AudioCounters): number | null {
+  return typeof c.concealedSamples === "number" ? c.totalSamplesReceived - c.concealedSamples : null;
+}
+
+const grew = (prev: number | null | undefined, cur: number | null | undefined): boolean =>
+  typeof prev === "number" && typeof cur === "number" && cur > prev;
+
+/**
+ * The manager's audio really ARRIVES (hear): RTP packets came in (packetsReceived grew) AND real,
+ * not concealed, samples were decoded (totalSamplesReceived - concealedSamples grew). The decoder
+ * keeps adding concealment samples to totalSamplesReceived after packets stop, so that counter on
+ * its own stays "fresh" with nothing arriving. A missing counter (either side) = not arriving.
+ */
+export function audioArriving(prev: AudioCounters | null, cur: AudioCounters | null): boolean {
+  if (!prev || !cur) return false;
+  return grew(prev.packetsReceived, cur.packetsReceived) && grew(realSamplesOf(prev), realSamplesOf(cur));
 }
 
 /** Voiced = fresh audio at TALK_MIN_LEVEL or above; an unknown level is never voiced (and never 0). */
@@ -291,15 +333,28 @@ export interface VideoTracker {
 /**
  * Receiving = framesDecoded grew within the last VIDEO_WINDOW_MS. Opens at the sample that
  * showed the growth; closes at the last sample that did (the last proof frames arrived).
+ * Polls more than VIDEO_MAX_POLL_GAP_MS apart (a sleep, a frozen page) close an open stretch at
+ * its last proof before the gap; the first poll after it is only a baseline.
  */
 export function createVideoTracker(): VideoTracker {
   let prev: number | null = null;
   let lastGrowthAt: number | null = null;
+  let lastPollAt: number | null = null;
   let open = false;
 
   return {
     sample(at, frames) {
       const events: SegmentEvent[] = [];
+      const gap = lastPollAt !== null && at - lastPollAt > VIDEO_MAX_POLL_GAP_MS;
+      lastPollAt = at;
+      if (gap) {
+        // Nothing was watched in between: an open stretch ends at its last proof, and growth that
+        // spans the gap proves nothing about now. This poll is only the new baseline.
+        prev = frames;
+        if (!open) return events;
+        open = false;
+        return [{ type: "close", at: lastGrowthAt as number }];
+      }
       if (frames !== null && prev !== null && frames > prev) lastGrowthAt = at;
       prev = frames;
       const receiving = lastGrowthAt !== null && at - lastGrowthAt <= VIDEO_WINDOW_MS;
@@ -314,10 +369,84 @@ export function createVideoTracker(): VideoTracker {
     },
     end() {
       prev = null;
+      lastPollAt = null;
       if (!open) return [];
       open = false;
       return [{ type: "close", at: lastGrowthAt as number }];
     },
     isOpen: () => open,
   };
+}
+
+/* ── Audio arriving (hear) ─────────────────────────────────────────────── */
+
+export interface HearTracker {
+  /**
+   * One poll (every TALK_SAMPLE_MS): `advanced` = audioArriving() between the previous poll of the
+   * same receiver and this one (packets and real decoded samples grew); null = the track is not
+   * subscribed, muted, or has no stats (it is not arriving at all).
+   */
+  sample(at: number, advanced: boolean | null): SegmentEvent[];
+  /** The manager left / the page goes away: an open stretch ends at the last advancing poll. */
+  end(): SegmentEvent[];
+  isOpen(): boolean;
+}
+
+/**
+ * The manager's audio ARRIVES, whatever its level: opens at a poll whose samples advanced;
+ * closes, back-dated to the last advancing poll, once they stop for HEAR_STALL_MS or at once
+ * when the track is no longer received.
+ * Polls more than HEAR_MAX_POLL_GAP_MS apart (the station PC slept or the page froze) are not one
+ * look: an open stretch closes at its last advancing poll before the gap (the previous poll, or
+ * earlier if that one had already stalled), and the first poll after the gap is only a baseline,
+ * since its growth may have happened at any moment in the gap. The next poll that grows opens.
+ */
+export function createHearTracker(): HearTracker {
+  let lastAdvanceAt: number | null = null;
+  let lastPollAt: number | null = null;
+  let open = false;
+
+  const close = (): SegmentEvent[] => {
+    open = false;
+    return [{ type: "close", at: lastAdvanceAt as number }];
+  };
+
+  return {
+    sample(at, advanced) {
+      const gap = lastPollAt !== null && at - lastPollAt > HEAR_MAX_POLL_GAP_MS;
+      lastPollAt = at;
+      if (gap) return open ? close() : [];
+      if (advanced) {
+        lastAdvanceAt = at;
+        if (open) return [];
+        open = true;
+        return [{ type: "open", at }];
+      }
+      if (!open) return [];
+      if (advanced === null || at - (lastAdvanceAt as number) > HEAR_STALL_MS) return close();
+      return [];
+    },
+    end() {
+      lastPollAt = null;
+      return open ? close() : [];
+    },
+    isOpen: () => open,
+  };
+}
+
+/* ── Stats that never answer ───────────────────────────────────────────── */
+
+/** `promise`, or `fallback` once `ms` have passed without it settling (a rejection is `fallback` too). */
+export async function settleWithin<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
 }
