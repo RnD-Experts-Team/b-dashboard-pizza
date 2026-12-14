@@ -73,6 +73,7 @@ export function withPrivateNotes(timeline: readonly TimelineEntry[], notes: read
       actor: n.creator?.name ?? null,
       isPrivate: true,
       attachments: n.attachments,
+      note: n,
     }));
   if (!extra.length) return [...timeline];
   const time = (e: TimelineEntry) => {

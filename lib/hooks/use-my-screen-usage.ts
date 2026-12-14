@@ -2,29 +2,65 @@
 
 import { useEffect, useRef, useState } from "react";
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
-import { usageDebug, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
-import { liveTotals, type CountedSegment, type LiveTotals } from "@/lib/screen-usage/live-totals";
-import type { MyUsageSegment } from "@/lib/screen-usage/types";
+import { usageDebug, usageRecorder, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
+import type { LiveTotals } from "@/lib/screen-usage/live-totals";
+import { liveCount, type CountedNumbers, type Saved } from "@/lib/screen-usage/live-count";
+import { settledDrops, shownOf, type ShownSettled } from "@/lib/screen-usage/settled";
+import { stationLive } from "@/lib/screen-usage/station-live";
+import type { MyUsageSegment, SettledUsage } from "@/lib/screen-usage/types";
 
 /**
- * The signed-in person's Screen Project time TODAY, live to the second:
- *   saved  = their segments ScreensPizza already holds (every tab, every device),
+ * The signed-in person's Screen Project time in their CURRENT SHIFT, live to the second:
+ *   saved  = their segments ScreensPizza already holds (every tab, every device), and
+ *            what the stations reported while they were connected to them,
  *   +      = what this page recorded and has not sent yet (the recorder's journal),
- * merged by segment id (this page's copy is the newer one) and counted with the
- * report's own rules (live-totals.ts). So the numbers are the ones the report
- * shows for today, a few seconds early.
+ *   +      = what the stations recorded and have not sent yet (live, see below),
+ * merged by segment id (the newer copy wins) and counted with the report's own rules
+ * (mirror.ts, live-totals.ts; their parity with the report is tested on whole shifts,
+ * mirror.test.ts).
+ *
+ * The shift is the report's (ScreenUsageReport::SHIFT_GAP / SHIFT_MAX): connected
+ * time chained across breaks shorter than the gap, no longer than the maximum, and
+ * nothing after its latest connected moment counts. It is what Boots on the Ground
+ * counts on one work day, so the two show the same. A shift crosses midnight; a
+ * calendar day would not match the report.
+ *
+ * The stations' side of the newest time comes live from the stations themselves (their
+ * witness rows over LiveKit, lib/screen-usage/station-live.ts), filed under this person as
+ * ScreensPizza files them (lib/station-witness/file-rows.ts), and every row, the page's
+ * own included, is taken to whole seconds and corrected for clock skew exactly as the
+ * server stores it. So this page counts the same rows with the same rules as the report,
+ * up to `liveUntil`: the latest moment every connected station has sent its rows for
+ * (about 7 s ago: their 2 s sends and the server's own 5 s margin). Nothing after it is
+ * counted, so nothing counted is taken back when the stations' rows reach the server. A
+ * station that goes quiet pauses the count at its latest send (never a step back); one that
+ * reports facts but sends no live rows (an older page) holds it at the server's settled moment.
+ *
+ * ScreensPizza stays the source of truth: the NUMBERS are its `settled` totals for
+ * [since, until) (contract 2 §C) plus this page's count of [until, liveUntil). Where the
+ * page counts [since, until) differently from the server, the difference is logged
+ * (`[screen-usage] live count differs from the server`), and the server's number is the
+ * one shown. An older ScreensPizza without `settled`: the live count alone, labelled as
+ * an estimate.
  *
  * Read-only: nothing here is sent anywhere or fed back to the recorder, so the
  * view can't change what is recorded. The saved part is re-read after every
- * push of this page and when the day changes.
+ * push of this page and every 30 s.
  */
 
 const TICK_MS = 1_000;
 const MS_PER_SECOND = 1_000;
-/** The server only corrects a client clock that is off by more than this (ScreenUsageController::store). */
-const SKEW_TOLERANCE_MS = 5_000;
+/** The server only corrects a client clock that is off by more than this (ScreenUsageController::SKEW_MIN_SECONDS). */
+const SKEW_MIN_MS = 60_000;
 const HALF = 2;
 const FETCH_MARGIN_MS = 60 * 60_000;
+/** The saved part (with the stations' reports and the settled totals) is re-read this often. */
+const REFRESH_MS = 30_000;
+/** The report's shift rules, until ScreensPizza says otherwise (ScreenUsageReport::SHIFT_GAP / SHIFT_MAX). */
+const DEFAULT_SHIFT_GAP_S = 4 * 3600;
+const DEFAULT_SHIFT_MAX_S = 16 * 3600;
+/** How far back the saved part is read: a whole shift plus the break before it. */
+const LOOKBACK_MS = (DEFAULT_SHIFT_MAX_S + DEFAULT_SHIFT_GAP_S) * MS_PER_SECOND;
 
 /** `unverified`: the camera is on and uncovered but the face check can't run — not counted as present. */
 export type CameraNow = "visible" | "no_face" | "covered" | "unverified" | "off";
@@ -36,28 +72,23 @@ export interface MyUsageNow {
   mic: MicNow;
 }
 
+export type { CountedNumbers };
+
 export interface MyUsageToday {
+  /** The live count: the breakdown, a live estimate. */
   totals: LiveTotals;
+  /** The numbers the counter shows: settled when the server sends them. */
+  counted: CountedNumbers;
   now: MyUsageNow;
   /** When these numbers were counted, ms. */
   at: number;
-  /** Start of today (local midnight), ms. */
+  /** Start of the current shift, ms (now when not on a shift). */
   since: number;
   /** The saved part could not be read: totals cover this page's visit only. */
   savedFailed: boolean;
   lastPush: RecorderSnapshot["lastPush"];
   nextPushAt: number | null;
 }
-
-function todayWindow(at: number): { from: number; to: number } {
-  const start = new Date(at);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  return { from: start.getTime(), to: end.getTime() };
-}
-
-const shiftIso = (iso: string, ms: number) => (ms === 0 ? iso : new Date(Date.parse(iso) + ms).toISOString());
 
 const CAMERA_RANK: Exclude<CameraNow, "off">[] = ["visible", "no_face", "covered", "unverified"];
 
@@ -77,13 +108,24 @@ export function nowState(probes: ProbeDiagnostics[]): MyUsageNow {
   return { connected: live.length > 0, camera, mic };
 }
 
+/** station id → days, re-keyed by the station's room. */
+function byRoom(byStation: Record<string, [number, number][]>, rooms: Record<string, string> | undefined): Record<string, [number, number][]> {
+  return Object.fromEntries(
+    Object.entries(byStation).flatMap(([stationId, days]) => {
+      const room = rooms?.[stationId];
+      return room ? [[room, days] as const] : [];
+    }),
+  );
+}
+
 export function useMyScreenUsageToday(): MyUsageToday | null {
-  const [saved, setSaved] = useState<{ day: number; segments: MyUsageSegment[]; offset: number } | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
   const [savedFailed, setSavedFailed] = useState(false);
   const [view, setView] = useState<MyUsageToday | null>(null);
   const lastPushAt = useRef<number | null>(null);
+  /** The settled numbers last shown in this page view. */
+  const lastShown = useRef<ShownSettled | null>(null);
   const [reload, setReload] = useState(0);
-  const [day, setDay] = useState(() => todayWindow(Date.now()).from);
 
   // Re-read the saved part after each successful push of this page.
   useEffect(
@@ -98,25 +140,58 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
     [],
   );
 
-  // The saved part: today's segments ScreensPizza holds for this person.
+  // And every 30 s, for the stations' reports and the settled totals.
+  useEffect(() => {
+    const timer = setInterval(() => setReload((n) => n + 1), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  // The saved part: this person's segments of the last shift-and-a-break, and the stations' reports on them.
   useEffect(() => {
     const controller = new AbortController();
-    const window = todayWindow(day);
     const askedAt = Date.now();
     const load = async () => {
       try {
         const res = await screenUsageService.getMine(
-          // A margin either side, so a corrected clock never leaves an edge segment out; it is cut to the day below.
-          { from: new Date(window.from - FETCH_MARGIN_MS).toISOString(), to: new Date(window.to + FETCH_MARGIN_MS).toISOString() },
+          // A margin either side, so a corrected clock never leaves an edge segment out.
+          { from: new Date(askedAt - LOOKBACK_MS - FETCH_MARGIN_MS).toISOString(), to: new Date(askedAt + FETCH_MARGIN_MS).toISOString() },
           controller.signal,
         );
         const answeredAt = Date.now();
         // The server's clock at the middle of the round trip, minus ours.
         const skew = res.now - (askedAt + (answeredAt - askedAt) / HALF);
+        // The pushes send it, so a push held up in a busy server is not taken for a wrong clock.
+        usageRecorder.setClockOffset(Math.round(skew), answeredAt);
+        if (res.settled !== undefined) {
+          const shown = shownOf(res.settled);
+          const drops = settledDrops(lastShown.current, shown);
+          if (drops.length > 0) {
+            // Settled time is final: this should not happen. Show the server's number anyway.
+            console.warn("[screen-usage] the settled total went down for the same shift", { shift: shown.since, drops });
+          }
+          lastShown.current = shown;
+        }
         setSaved({
-          day,
           segments: res.segments,
-          offset: Math.abs(skew) > SKEW_TOLERANCE_MS ? Math.round(skew) : 0,
+          clock: Math.round(skew),
+          rowSkew: Math.abs(skew) > SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0,
+          verifyFrom: res.verify_from ?? null,
+          factsFrom: res.facts_from ?? null,
+          strictFrom: res.strict_from ?? null,
+          hear: res.hear_days ? byRoom(res.hear_days, res.rooms) : undefined,
+          speak: res.speak_days,
+          reporting: res.reporting_days
+            ? Object.fromEntries(
+                Object.entries(res.reporting_days).flatMap(([stationId, days]) => {
+                  const room = res.rooms?.[stationId];
+                  return room ? [[room, days] as const] : [];
+                }),
+              )
+            : undefined,
+          shiftGapMs: (res.shift_gap_seconds ?? DEFAULT_SHIFT_GAP_S) * MS_PER_SECOND,
+          shiftMaxMs: (res.shift_max_seconds ?? DEFAULT_SHIFT_MAX_S) * MS_PER_SECOND,
+          rooms: res.rooms ?? {},
+          settled: res.settled,
         });
         setSavedFailed(false);
       } catch {
@@ -125,35 +200,37 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
     };
     void load();
     return () => controller.abort();
-  }, [day, reload]);
+  }, [reload]);
 
-  // Every second: saved + this page's unsent segments, counted for today.
+  // Every second: saved + this page's unsent segments + the stations' live rows, counted for the
+  // current shift as the server will count them.
+  const lastParity = useRef<number | null>(null);
+  const stationSkews = useRef(new Map<string, number>());
   useEffect(() => {
     const update = () => {
+      // Until the server's part has been read (or could not be), this page knows only its own
+      // journal: numbers from it alone would be lower than the ones shown before a reload.
+      if (!saved && !savedFailed) return;
       const snap = usageDebug.snapshot();
-      const window = todayWindow(snap.now);
-      if (window.from !== day) {
-        setDay(window.from);
-        return;
-      }
-      const base = saved && saved.day === day ? saved : null;
-      const offset = base?.offset ?? 0;
-      const byId = new Map<string, CountedSegment>(base?.segments.map((s) => [s.id.toLowerCase(), s]) ?? []);
-      [...snap.delivered, ...snap.pending].forEach((s) => {
-        // As the server will save it: talking capped at the segment's whole seconds (ScreenUsageController::store).
-        const seconds = Math.trunc((Date.parse(s.ended_at) - Date.parse(s.started_at)) / MS_PER_SECOND);
-        byId.set(s.id.toLowerCase(), {
-          ...s,
-          started_at: shiftIso(s.started_at, offset),
-          ended_at: shiftIso(s.ended_at, offset),
-          talking_seconds: Math.min(s.talking_seconds, seconds),
-        });
+      const { totals, counted, since, clock, parity } = liveCount({
+        saved,
+        own: [...snap.delivered, ...snap.pending],
+        probes: snap.probes,
+        stations: stationLive.snapshot(),
+        pageNow: snap.now,
+        stationSkews: stationSkews.current,
+        lastParityUntil: lastParity.current,
       });
+      if (parity) {
+        lastParity.current = parity.until;
+        if (parity.diff) console.warn("[screen-usage] live count differs from the server", { since, until: parity.until, server_vs_page: parity.diff });
+      }
       setView({
-        totals: liveTotals([...byId.values()], { from: window.from + offset, to: window.to + offset }),
+        totals,
+        counted,
         now: nowState(snap.probes),
         at: snap.now,
-        since: window.from,
+        since: since - clock,
         savedFailed,
         lastPush: snap.lastPush,
         nextPushAt: snap.nextPushAt,
@@ -162,7 +239,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
     update();
     const timer = setInterval(update, TICK_MS);
     return () => clearInterval(timer);
-  }, [saved, savedFailed, day]);
+  }, [saved, savedFailed]);
 
   return view;
 }

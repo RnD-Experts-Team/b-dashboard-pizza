@@ -101,6 +101,7 @@
     "screenProject": "Screen Project",
     "screens": "Screens",
     "screenMonitoring": "Screen Monitoring",
+    "screenMediaLibrary": "Media Library",
     "businessReports": "Business Reports",
     "collapse": "Collapse",
     "selectStore": "Select Store",
@@ -1980,6 +1981,49 @@
     "unmute": "Unmute",
     "noStreams": "No active streams",
     "participant": "Participant",
+    "wontCount": {
+      "talk": {
+        "speaker_muted": "Talking isn't counted: the station's speaker is muted",
+        "speaker_low": "Talking isn't counted: the station's speaker is below 30%",
+        "no_speaker": "Talking isn't counted: the station has no speaker",
+        "no_output": "Talking isn't counted: no sound is coming out of the station's speaker"
+      },
+      "present": {
+        "screen_covered": "You're not counted as present: the station's screen is covered",
+        "screen_off": "You're not counted as present: the station's screen is off",
+        "screen_windowed": "You're not counted as present: the station's screen is not full screen",
+        "no_face": "You're not counted as present: no face on your camera",
+        "camera_covered": "You're not counted as present: your camera is covered",
+        "camera_off": "You're not counted as present: your camera is off",
+        "video_not_reaching": "You're not counted as present: your video isn't reaching the station"
+      },
+      "audioDetail": {
+        "page_muted": "The station page has the sound switched off",
+        "page_low": "The station's voice volume on the page is below 30%",
+        "no_speaker": "The station's speaker is unplugged or missing",
+        "speaker_muted": "The station's speaker is muted in Windows",
+        "speaker_low": "The station's speaker volume in Windows is below 30%",
+        "too_quiet": "The page volume and the Windows volume together are below 30%",
+        "no_output": "Your voice reaches the station but nothing comes out of its speaker"
+      },
+      "displayDetail": {
+        "tab_hidden": "The station page is hidden behind another tab or window",
+        "unfocused": "Another window is in front of the station page",
+        "windowed": "The station page does not fill the station's screen",
+        "no_monitor": "The station PC has no monitor connected",
+        "display_off": "The station's screen is switched off or asleep"
+      }
+    },
+    "stationDevice": {
+      "cameraCovered": "Camera covered",
+      "cameraCoveredDetail": "The station's camera is covered or pointed at something dark",
+      "cameraMissing": "Camera unplugged",
+      "cameraMissingDetail": "The station's camera is unplugged or cannot be opened",
+      "micMissing": "Mic unplugged",
+      "micMissingDetail": "The station's microphone is unplugged or cannot be opened",
+      "micDead": "Mic dead",
+      "micDeadDetail": "The station's microphone gives no signal at all"
+    },
     "stationLinks": {
       "title": "Station links",
       "hint": "Each station opens from its own secret link. The first device that opens the link becomes the station; any other device is refused.",
@@ -2026,7 +2070,142 @@
       }
     }
   },
+  "screenVisit": {
+    "timedBadge": "Timed visit",
+    "timeLeft": "{time} left",
+    "extend": "Extend +{minutes} min",
+    "extending": "Extending…",
+    "extendHint": "Your time is almost up. Extend to stay connected.",
+    "extendNotYet": "You can extend in the last {seconds} seconds.",
+    "extendFailed": "Couldn't extend. Try again.",
+    "endedTitle": "Your time is up",
+    "endedBody": "Your visit to the stations has ended and every connection was closed.",
+    "joinAgain": "Join again",
+    "timedNote": "Your access to the stations is timed. Near the end you can extend it.",
+    "visitRequired": "Your access to the stations is timed. Reload the page to join them as a visit."
+  },
+  "screenMediaLibrary": {
+    "screensTitle": "Screens",
+    "loadingScreens": "Loading the screens…",
+    "noScreens": "These stores have no screens.",
+    "screensLoadError": "The screens could not be loaded.",
+    "sameScreenEverywhere": "Pick by screen name",
+    "selectAllScreens": "All",
+    "clearScreens": "None",
+    "screensChosen": "{chosen} of {total} screens",
+    "pickScreensFirst": "Pick at least one screen",
+    "sendingToScreens": "Will be sent to {screens, plural, one {# screen} other {# screens}} in {stores, plural, one {# store} other {# stores}}",
+    "title": "Media Library · All Stores",
+    "description": "Send one image or video to many stores at once, and manage every station's media",
+    "refresh": "Refresh",
+    "noAccess": "You can't send media to any store. Ask for the Screens Media role at the stores you manage.",
+    "sendTitle": "Send to stores",
+    "sendHint": "Upload a file once. The server makes a copy for each chosen store and adds it to every station there.",
+    "targetStores": "Stores",
+    "pickTargetsFirst": "Pick the stores first",
+    "makePrimary": "Make it the primary media on those screens",
+    "includeDriveThru": "Include the Drive Thru",
+    "sendingTo": "Will be sent to {count, plural, one {# store} other {# stores}}",
+    "sentToast": "{file} was uploaded. Copying it to {count, plural, one {# store} other {# stores}}…",
+    "recentTitle": "Recent uploads",
+    "recentEmpty": "Nothing has been sent to these stores yet.",
+    "by": "by {name}",
+    "statusCopying": "Copying to stores · {done} of {total}",
+    "statusDone": "On {count, plural, one {# store} other {# stores}}",
+    "statusFailed": "Failed",
+    "copiesLeft": "{count, plural, =0 {No copies left} one {# screen} other {# screens}}",
+    "primaryBadge": "Primary",
+    "makePrimaryEverywhere": "Make primary everywhere",
+    "deleteEverywhere": "Delete everywhere",
+    "deleteEverywhereTitle": "Delete this upload everywhere?",
+    "deleteEverywhereBody": "{file} will be removed from {count, plural, one {# screen} other {# screens}}. This cannot be undone.",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "storesTitle": "Screens by store",
+    "viewStores": "Stores shown",
+    "searchStores": "Search stores",
+    "pickStores": "Pick the stores to show.",
+    "loadError": "The media library could not be loaded.",
+    "forbidden": "One of the chosen stores was refused. Pick fewer stores.",
+    "retry": "Try again",
+    "noStations": "This store has no stations.",
+    "noMatch": "No store matches your search.",
+    "stationsCount": "{count, plural, one {# station} other {# stations}}",
+    "mediaCount": "{count, plural, one {# file} other {# files}}",
+    "driveThru": "Drive Thru",
+    "primaryIs": "Primary: {name}",
+    "noPrimary": "No primary",
+    "primaryDone": "Primary media updated",
+    "deleteDone": "Media deleted",
+    "actionFailed": "That didn't work. Try again.",
+    "openLink": "All stores"
+  },
   "screenMonitoring": {
+    "kit": {
+      "title": "Stations kit",
+      "hint": "{problems} of {total} stations need attention · current kit {version}. Screen, speaker and microphone are what Windows reported last.",
+      "hintNoVersion": "{problems} of {total} stations need attention. Screen, speaker and microphone are what Windows reported last.",
+      "loadError": "Couldn't load the station kits.",
+      "empty": "No stations in these stores.",
+      "never": "Never",
+      "columns": {
+        "status": "Status",
+        "store": "Store",
+        "station": "Station",
+        "linked": "Link",
+        "kit": "Kit version",
+        "lastSeen": "Last seen",
+        "screen": "Screen",
+        "speaker": "Speaker",
+        "mic": "Microphone",
+        "updater": "Updater"
+      },
+      "problem": {
+        "not_linked": "Not linked",
+        "old_kit": "Old kit",
+        "not_reporting": "Not reporting",
+        "outdated": "Outdated",
+        "fine": "Fine"
+      },
+      "linked": {
+        "yes": "Opened on a device",
+        "no": "No device"
+      },
+      "screen": {
+        "front": "In front",
+        "notFront": "Behind another window",
+        "fullscreen": "Full screen",
+        "notFullscreen": "Not full screen",
+        "monitors": "{count, plural, =0 {No monitor} one {# monitor} other {# monitors}}",
+        "displayOff": "Display off"
+      },
+      "speaker": {
+        "none": "No speaker",
+        "level": "{level}%",
+        "muted": "Muted"
+      },
+      "mic": {
+        "missing": "No microphone",
+        "muted": "Muted",
+        "dead": "No signal for {minutes} min",
+        "ok": "Working"
+      },
+      "updater": {
+        "ok": "OK",
+        "applying": "Updating",
+        "rolled_back": "Rolled back",
+        "verify_failed": "Signature check failed",
+        "error": "Error"
+      }
+    },
+    "ofConnectedShort": "{share} of connected time",
+    "more": {
+      "show": "More details",
+      "hide": "Fewer details",
+      "hint": "Camera, mic, station checks, blocked time, flags and the control log",
+      "allColumns": "All columns",
+      "fewerColumns": "Fewer columns"
+    },
     "title": "Screen Monitoring",
     "description": "How managers use Screen Project: presence, camera, mic and favorite screens",
     "openLink": "Monitoring",
@@ -2140,7 +2319,8 @@
       "reached": "Reached the store",
       "flags": "Flags",
       "witness": "Stations: shown and heard",
-      "witnessHint": "What each station reported about itself. {reporting} of {total} reported in this range; {bound} of {total} have a device set."
+      "witnessHint": "What each station reported about itself. {reporting} of {total} reported in this range; {bound} of {total} have a device set.",
+      "controlLog": "Control log"
     },
     "units": {
       "managers": "managers",
@@ -2204,7 +2384,11 @@
       "stationSilent": "Speaker silent",
       "stationCovered": "Station cam covered",
       "cameraMissing": "Camera unplugged",
-      "micMissing": "Microphone unplugged or dead"
+      "micMissing": "Microphone unplugged or dead",
+      "controlsOff": "Controls off",
+      "sharing": "Sharing",
+      "stationCamSwitchedOff": "Cam switched off",
+      "stationMicSwitchedOff": "Mic switched off"
     },
     "screenView": {
       "label": "Screens",
@@ -2286,7 +2470,7 @@
       },
       "present": {
         "term": "Present",
-        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every 3 seconds (a face counts at 50% confidence or more); no image leaves the device. If the face check cannot run, the time is \"not verified\", never present. Time the station being watched reported its page was not on its screen (Blocked) is taken off: the manager was there, but the store could not see them. Time no station reported on still counts."
+        "how": "The camera is on, not covered, and a face is detected in front of it. Face detection runs on the manager's own computer every second (a face counts at 50% confidence or more); no image leaves the device. After the last detected face the camera still counts for up to 60 seconds (looking away, leaning out of frame); a covered or switched-off camera ends it at once. If the face check cannot run, the time is \"not verified\", never present. Time the station being watched reported its page was not on its screen (Blocked) is taken off: the manager was there, but the store could not see them. Time no station reported on still counts."
       },
       "noFace": {
         "term": "No face",
@@ -2354,7 +2538,7 @@
       },
       "delivered": {
         "term": "Delivered",
-        "how": "Present time during which the station being watched reported that its page was really on its screen: the tab visible, the window in front, and covering at least 90% of the screen."
+        "how": "Present time during which the station being watched reported that its page was really on its screen: Windows on the station PC reported the station window in front and filling its monitor, with the monitor connected and switched on. A station without the reporting kit only reports a hidden browser tab."
       },
       "blocked": {
         "term": "Blocked",
@@ -2362,11 +2546,11 @@
       },
       "heard": {
         "term": "Heard",
-        "how": "Talking time during which the station's own sound check found its speaker audible."
+        "how": "Talking time during which the station proved its speaker could be heard: its sound on at 30% or more, and Windows on the station PC reported the speaker connected, not muted, at 30% or more, with both volumes together at 30% or more, and sound actually coming out."
       },
       "unheard": {
         "term": "Unheard",
-        "how": "Talking time, not counted as Talking, during which the station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+        "how": "Talking time, not counted as Talking, during which the station proved its speaker could not be heard: sound switched off or below 30% on the station page, the speaker missing or muted in Windows, the Windows volume below 30%, both volumes together below 30%, or no sound coming out for 10 seconds while the manager's voice was arriving."
       },
       "notVerified": {
         "term": "Not verified",
@@ -2390,7 +2574,7 @@
       },
       "stationShown": {
         "term": "Shown",
-        "how": "The station page was really on the station's screen: the tab visible, the window in front, and covering at least 90% of the screen."
+        "how": "The station page was really on the station's screen: Windows on the station PC reported the station window in front and filling its monitor, with the monitor connected and switched on. A station without the reporting kit only reports a hidden browser tab."
       },
       "stationHidden": {
         "term": "Hidden",
@@ -2398,11 +2582,11 @@
       },
       "stationHeard": {
         "term": "Speaker heard",
-        "how": "The station's sound check found its speaker audible. Time when it could not check is in neither Heard nor Silent."
+        "how": "The station proved its speaker could be heard while it played a manager's voice: its sound on at 30% or more, and Windows on the station PC reported the speaker connected, not muted, loud enough, and sound actually coming out. Time when it could not tell (no reporting kit) is in neither Heard nor Silent."
       },
       "stationSilent": {
         "term": "Speaker silent",
-        "how": "The station's sound check found its speaker silent: muted in Windows, muted or turned down on the speaker itself, or the speaker unplugged or switched off."
+        "how": "The station proved its speaker could not be heard: sound switched off or below 30% on the station page, the speaker missing or muted in Windows, the Windows volume below 30%, both volumes together below 30%, or no sound coming out for 10 seconds while the manager's voice was arriving."
       },
       "stationCovered": {
         "term": "Station camera covered",
@@ -2422,11 +2606,11 @@
       },
       "stationMicMissing": {
         "term": "Microphone unplugged or dead",
-        "how": "The station was online but had no working microphone: unplugged, removed, or giving no signal at all."
+        "how": "The station was online but had no working microphone: unplugged or removed, or, as Windows on the station PC reported, giving no signal at all for 2 minutes."
       },
       "stationUnchecked": {
         "term": "Not checked",
-        "how": "The station was online but its page check or its speaker check gave no answer. That time is in neither Shown nor Hidden, neither Heard nor Silent."
+        "how": "The station was online but its page check or its speaker check gave no answer, for example a station PC without the reporting kit. That time is in neither Shown nor Hidden, neither Heard nor Silent."
       }
     },
     "debug": {
@@ -2549,9 +2733,9 @@
       "staticAfter": "flagged at {seconds}s"
     },
     "mine": {
-      "chipLabel": "Today",
-      "chipAria": "Your Screen Project time today. {status}. Present {present}, talking {talking}. Open details",
-      "title": "Your time today",
+      "chipLabel": "This shift",
+      "chipAria": "Your Screen Project time this shift. {status}. Present {present}, talking {talking}. Open details",
+      "title": "Your time this shift",
       "since": "since {time}",
       "live": "Live",
       "now": {
@@ -2587,9 +2771,13 @@
       "savedAt": "Saved {time}",
       "savedNotYet": "Not saved yet",
       "nextSave": "next save in {in}",
-      "savedFailed": "Today's saved time couldn't be loaded, so this shows this visit only.",
+      "savedFailed": "This shift's saved time couldn't be loaded, so this shows this visit only.",
       "sameAsReport": "Counted the same way as the monitoring report.",
-      "unverified": "Not verified"
+      "unverified": "Not verified",
+      "countedUpTo": "Counted up to {time}",
+      "checking": "Checking the last {minutes} min",
+      "estimateOnly": "Estimate: counted on this page, the report may differ.",
+      "liveEstimate": "Live estimate"
     },
     "ofPresent": "{share} of present",
     "ofTalking": "{share} of talking",
@@ -2608,6 +2796,24 @@
       "rejected": "{count, plural, one {# try} other {# tries}}",
       "rejectedTitle": "Another device tried this station's link and was refused.",
       "unchecked": "{duration} not checked"
+    },
+    "controlsOffNote": "Every station showing them had its camera or mic switched off from the dashboard: not counted as present",
+    "controls": {
+      "none": "No changes to any station on this day.",
+      "pickDay": "Pick a day in the range to see its changes.",
+      "actions": {
+        "station_mic": "Station mic",
+        "station_camera": "Station camera",
+        "camera_device": "Camera changed",
+        "mic_device": "Microphone changed",
+        "speaker_device": "Speaker changed",
+        "voice_volume": "Voice volume",
+        "media_volume": "Media volume",
+        "fullscreen": "Full screen",
+        "monitor": "Monitor",
+        "share_start": "Started sharing",
+        "share_stop": "Stopped sharing"
+      }
     }
   },
   "cleaningChart": {
@@ -7283,6 +7489,39 @@
         "empty": "Nothing here yet",
         "creating": "Adding…",
         "create": "Add \"{name}\""
+      },
+      "edit": {
+        "button": "Edit",
+        "help": "Saving keeps the old version in the history, marked as edited, with your name. The issue stays on the same step.",
+        "save": "Save changes",
+        "saved": "Saved. The old version is kept in the history.",
+        "edited": "Edited",
+        "editedBy": "Edited by {name}",
+        "replaced": "Edited",
+        "titles": {
+          "infoRequest": "Edit the question",
+          "inspection": "Edit the inspection",
+          "approval": "Edit the decision",
+          "schedule": "Edit the booking",
+          "delay": "Edit why it was moved",
+          "warranty": "Edit the warranty",
+          "purchase": "Edit the purchase"
+        },
+        "inspectionNotDone": "Only the fee can change until the result is recorded. The old version is kept in the history.",
+        "scheduleHelp": "Fix who goes and when. The job moves to that technician's trip for the day; the old booking stays in the history, marked as edited. To move a booking that was right, use Move instead.",
+        "answeredBy": "Who answered",
+        "technician": "Technician",
+        "day": "Day",
+        "movedTo": "Moved to {date}:",
+        "questions": "Questions to the store",
+        "notAnswered": "Not answered yet",
+        "purchaseHelp": "The old version stays in the history, marked as edited, and its receipts move to the new one. Once paid back, edit the payment instead.",
+        "description": "What was bought",
+        "totalCost": "Total cost",
+        "quantity": "Quantity",
+        "supplier": "Where it was bought",
+        "serial": "Serial number",
+        "descriptionRequired": "Say what was bought."
       }
     },
     "troubleshooting": {
@@ -7339,7 +7578,17 @@
       "noneMatch": "None of these describe my problem",
       "ticketNote": "“This fixed it” is logged and no ticket is opened for this issue. The other two take you back to the ticket.",
       "browseLogPrompt": "Did a guide fix it at {store}? Log it, so we know the steps work{hasGuide, select, yes { (“{guide}”)} other {}}.",
-      "browseSelectStore": "Select a store at the top of the page to log a problem these steps fixed."
+      "browseSelectStore": "Select a store at the top of the page to log a problem these steps fixed.",
+      "issuesLabel": "Issues this guide is for",
+      "issuesHint": "Link it to other issues the same problem belongs to -- it stays one guide, edited once.",
+      "sharedNote": "Shared by {count} issues: saving changes it on all of them.",
+      "linkIssue": "Link to another issue",
+      "unlinkIssue": "Take this guide off {issue}",
+      "searchIssues": "Search issues…",
+      "noIssuesToLink": "No other issues match.",
+      "alsoFor": "Also used for {issues}",
+      "unlinkedToast": "The guide is no longer shown for {issue}.",
+      "removeSharedConfirm": "Remove the \"{title}\" guide from all {count} issues it is used for? Tickets already opened keep the steps they tried. To take it off one issue only, edit it and remove that issue instead."
     },
     "workflow": {
       "steps": {
@@ -7685,7 +7934,8 @@
             "mistaken": "Stop removed",
             "closed": "Stop closed",
             "reopened": "Stop reopened",
-            "link_issued": "New link made"
+            "link_issued": "New link made",
+            "edited": "Stop edited"
           },
           "event": {
             "created": "Entry added",
@@ -7738,6 +7988,15 @@
         "change": "Pick another store",
         "save": "Add stop",
         "added": "Stop added"
+      },
+      "editStop": {
+        "title": "Edit stop",
+        "help": "Change the place or the jobs. The old stop stays in the history, marked as edited, and what already happened there (arrival, jobs done) carries over. Work or inspection applies to jobs you add.",
+        "save": "Save changes",
+        "saved": "Stop saved",
+        "editedBy": "Edited by {name}",
+        "edited": "Edited",
+        "replaced": "Edited"
       }
     },
     "tripPortal": {
@@ -8117,6 +8376,7 @@
     "analytics": {
       "tabs": {
         "overview": "Overview",
+        "issues": "Issues",
         "finances": "Finances",
         "coverage": "Coverage"
       },
@@ -8216,7 +8476,74 @@
       "legendMore": "Four or more",
       "legendThree": "Three",
       "allTechnicians": "All technicians",
-      "techniciansPicked": "{count, plural, one {Showing # technician.} other {Showing # technicians together.}}"
+      "techniciansPicked": "{count, plural, one {Showing # technician.} other {Showing # technicians together.}}",
+      "issueTypes": "Issue types",
+      "allIssueTypes": "All issue types",
+      "issues": {
+        "mostReported": "Most reported issues",
+        "mostCostly": "Most costly issues",
+        "storesByCount": "Stores with the most issues",
+        "reported": "Reported",
+        "cost": "Cost",
+        "days": "{days} days",
+        "reportedNote": "{tickets} tickets · {stores} stores · {types} issue types",
+        "stillOpen": "Still open",
+        "statusNote": "{closed} closed · {cancelled} cancelled",
+        "timeToClose": "Days to close",
+        "medianNote": "Median {median}",
+        "totalCost": "What they cost",
+        "perIssueNote": "{amount} per issue",
+        "parts": "Parts",
+        "partsNote": "{quantity} pieces bought or used",
+        "repeats": "Repeat issues",
+        "repeatsNote": "Same issue at the same store twice or more",
+        "trendTitle": "Reported and closed",
+        "trendHelp": "Issues reported in each period, and how many of them were closed in it.",
+        "byMonth": "By month",
+        "byWeek": "By week",
+        "nothing": "No issues were reported in this range.",
+        "closed": "Closed",
+        "period": "Period",
+        "typesTitle": "Every issue type",
+        "typesHelp": "Each kind of problem reported in the range: how many, how fast they were fixed and everything they cost so far (paid later included).",
+        "issueType": "Issue",
+        "open": "Open",
+        "cancelled": "Cancelled",
+        "stores": "Stores",
+        "labor": "Labor",
+        "inspection": "Inspection",
+        "partsCost": "Parts",
+        "otherCosts": "Gas & other",
+        "perReport": "Per report",
+        "partsQty": "Pieces",
+        "repeatsAt": "Repeats at",
+        "lastReported": "Last reported",
+        "storesTitle": "Every store",
+        "storesHelp": "What each store reported, how fast it was fixed, what it cost and its most common issue.",
+        "store": "Store",
+        "topIssue": "Most common",
+        "topIssueValue": "{title} ×{count}",
+        "costByType": "Where the money went",
+        "costByTypeHelp": "Every cost of these issues by kind. Parts include those used from storage.",
+        "partsBought": "Parts bought",
+        "partsFromStorage": "Parts from storage",
+        "gas": "Gas",
+        "fixed": "Fixed price",
+        "other": "Other",
+        "gridTitle": "Store × issue",
+        "gridHelp": "Each issue at each store; repeats in bold.",
+        "byStatus": "By status now",
+        "byPriority": "By priority",
+        "byImpact": "By impact on the store",
+        "byResolution": "How they were closed",
+        "byResolutionHelp": "Closed issues by resolution.",
+        "partsTitle": "Parts that went into these issues",
+        "partsHelp": "Bought for them on a payment or used from storage, biggest value first.",
+        "noParts": "No parts went into these issues.",
+        "part": "Part",
+        "onIssues": "Issues",
+        "mostUsedOn": "Most used on"
+      }
     },
     "storage": {
       "page": {
@@ -8361,7 +8688,15 @@
         "mistakeBody": "The stock goes back to how it was before this, and the entry stays in the history, struck through.",
         "markedMistake": "Marked as a mistake. The stock was put back.",
         "empty": "Nothing has been recorded yet.",
-        "emptyFiltered": "Nothing in the stock history matches these filters."
+        "emptyFiltered": "Nothing in the stock history matches these filters.",
+        "edit": "Edit",
+        "editTitle": "Edit: {action}",
+        "editHelp": "Saving replaces this entry: the old one is marked as a mistake (its stock put back) and kept in the history, and the corrected one is recorded in its place with your name.",
+        "saveEdit": "Save changes",
+        "edited": "Saved. The old entry stays in the history, marked as edited.",
+        "editedBy": "Edited by {name} · replaces #{id}",
+        "editedOf": "Edit of #{id}",
+        "replacedBy": "Edited · now #{id}"
       },
       "counts": {
         "count": "Count",
@@ -8508,6 +8843,23 @@
       "totalPaidNote": "Total paid is every payment to the supplier so far; mistakes are left out.",
       "showDeleted": "Show deleted",
       "deletedBadge": "Deleted"
+    },
+    "revisions": {
+      "edit": "Edit",
+      "editNote": "Edit note",
+      "editNoteHelp": "The old wording stays in the history (under \"Earlier versions\") and is no longer counted. Your name is saved with the edit.",
+      "save": "Save changes",
+      "noteSaved": "Note saved. The earlier version is kept in its history.",
+      "failed": "Could not save. Try again.",
+      "editedBy": "Edited by {name} · {when}",
+      "edited": "Edited",
+      "earlier": "Earlier versions ({count})",
+      "hideEarlier": "Hide earlier versions",
+      "versionMeta": "{name} · replaced {when}",
+      "replaceFile": "Replace {name}",
+      "fileReplaced": "File replaced. The old file is kept in its history.",
+      "replacedBy": "Replaced by {name} · earlier files",
+      "replaced": "Replaced · earlier files"
     }
   },
   "reportBuilder": {
@@ -10709,6 +11061,20 @@
         "backToCourses": "All courses",
         "count": "{count, plural, one {# course} other {# courses}}"
       }
+    }
+  },
+  "scheduling": {
+    "absence": {
+      "title": "Mark no attendance",
+      "description": "Say why {name} did not attend on {day}. A reason is required.",
+      "reason": "Reason",
+      "pickReason": "Choose a reason",
+      "loadingReasons": "Loading reasons...",
+      "reasonsFailed": "Could not load the absence reasons.",
+      "noReasons": "No absence reasons are available. Ask an administrator to add one.",
+      "back": "Back",
+      "confirm": "Mark absent",
+      "retry": "Try again"
     }
   }
 }

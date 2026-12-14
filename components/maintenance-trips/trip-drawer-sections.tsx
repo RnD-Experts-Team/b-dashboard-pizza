@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AttachmentGallery } from "@/components/maintenance-tickets/attachment-gallery";
 import { NotesList } from "@/components/maintenance-tickets/notes-list";
+import { PurchaseEditButton } from "@/components/maintenance-tickets/purchase-edit-dialog";
+import { useRevisionScope } from "@/components/maintenance-tickets/revisions";
 import { PriorityChip } from "@/components/maintenance-tickets/ticket-chips";
 import { cn } from "@/lib/utils";
 import { formatDateOnly, formatTimestamp, isDateOnly } from "@/lib/utils/date-display";
@@ -65,11 +67,21 @@ function Empty({ text }: { text: string }) {
   return <p className="rounded-md border border-dashed px-3 py-3 text-center text-xs text-muted-foreground">{text}</p>;
 }
 
-function MistakeTag() {
+function MistakeTag({ label }: { label?: string }) {
   const t = useTranslations("maintenanceSystem");
   return (
     <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
-      {t("common.mistaken")}
+      {label ?? t("common.mistaken")}
+    </span>
+  );
+}
+
+/** "Edited by Dana" on a stop that replaced another one. */
+function EditedTag({ name }: { name: string | null }) {
+  const t = useTranslations("maintenanceSystem");
+  return (
+    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+      {name ? t("trips.editStop.editedBy", { name }) : t("trips.editStop.edited")}
     </span>
   );
 }
@@ -80,11 +92,14 @@ export function StopsSection({
   trip,
   readOnly,
   onMarkStopMistaken,
+  onEditStop,
   onAddStop,
 }: {
   trip: Trip;
   readOnly: boolean;
   onMarkStopMistaken: (stop: TripStop) => void;
+  /** Absent when editing stops is not allowed. */
+  onEditStop?: (stop: TripStop) => void;
   onAddStop: () => void;
 }) {
   const t = useTranslations("maintenanceSystem");
@@ -115,18 +130,25 @@ export function StopsSection({
                     {place.storeNumber ? t("trips.storeN", { number: place.storeNumber }) : place.other ?? t("common.otherStore")}
                   </span>
                   <StopStatusBadge status={stop.status} />
-                  {stop.mistaken && <MistakeTag />}
+                  {stop.mistaken && <MistakeTag label={stop.replacedById ? t("trips.editStop.replaced") : undefined} />}
+                  {!stop.mistaken && stop.revisionOfId != null && <EditedTag name={stop.editedBy?.name ?? null} />}
                   {!readOnly && !stop.mistaken && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="ms-auto"
-                      aria-label={t("trips.drawer.removeStop")}
-                      onClick={() => onMarkStopMistaken(stop)}
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
+                    <span className="ms-auto flex items-center gap-0.5">
+                      {onEditStop && (
+                        <Button type="button" variant="ghost" size="icon-xs" aria-label={t("trips.editStop.title")} onClick={() => onEditStop(stop)}>
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={t("trips.drawer.removeStop")}
+                        onClick={() => onMarkStopMistaken(stop)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </span>
                   )}
                 </div>
                 {(stop.arrivedAt || stop.leftAt) && (
@@ -366,6 +388,8 @@ export function SessionsSection({
 export function PurchasesSection({ trip }: { trip: Trip }) {
   const t = useTranslations("maintenanceSystem");
   const locale = useLocale();
+  // The drawer's edit scope (MOS): its reload also serves a purchase edit.
+  const scope = useRevisionScope();
   if (!trip.purchases.length) return null;
   return (
     <Section title={t("trips.drawer.purchases")} count={trip.purchases.filter((p) => !p.mistaken).length}>
@@ -397,7 +421,7 @@ export function PurchasesSection({ trip }: { trip: Trip }) {
             )}
             <div className="flex flex-wrap items-center gap-2">
               {p.mistaken ? (
-                <MistakeTag />
+                <MistakeTag label={p.replacedById ? t("tickets.edit.replaced") : undefined} />
               ) : (
                 <span
                   className={cn(
@@ -410,6 +434,12 @@ export function PurchasesSection({ trip }: { trip: Trip }) {
                   {p.paid ? t("trips.drawer.paidBack") : t("trips.drawer.notPaidBack")}
                 </span>
               )}
+              {!p.mistaken && p.revisionOfId != null ? (
+                <span className="text-[10px] text-muted-foreground">
+                  {p.editedBy ? t("tickets.edit.editedBy", { name: p.editedBy.name }) : t("tickets.edit.edited")}
+                </span>
+              ) : null}
+              {scope ? <PurchaseEditButton purchase={p} onSaved={scope.onChanged} className="ms-auto" /> : null}
             </div>
             <AttachmentGallery attachments={p.receipts} />
           </li>
@@ -437,7 +467,7 @@ export function FilesSection({ trip }: { trip: Trip }) {
 
 /** What an audit is about, in plain words (unknown ones fall back to "Change"). */
 const AUDIT_SUBJECTS = ["trip", "session", "stop", "event"] as const;
-const AUDIT_ACTIONS = ["created", "updated", "mistaken", "closed", "reopened", "link_issued"] as const;
+const AUDIT_ACTIONS = ["created", "updated", "edited", "mistaken", "closed", "reopened", "link_issued"] as const;
 /** Fields people care about, with a label; anything else is left out of the list. */
 const AUDIT_FIELDS = ["clockIn", "clockOut", "at", "usingCar", "odometerIn", "odometerOut", "plannedDate", "instructions", "otherStore"] as const;
 

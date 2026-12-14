@@ -711,3 +711,19 @@ export interface SchedulingInsights {
   weekdays: InsightDay[];
   anomalies: InsightAnomaly[];
 }
+
+/** One row of the shared absence reasons list (`GET /v1/absence-reasons`). */
+export interface AbsenceReason {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+/** Body of `POST .../shift-assignments/{id}/call-off`. */
+export interface CallOffBody {
+  absence_reason_id: number;
+  note?: string;
+  /** When they told us, ISO. Now when left out. */
+  called_off_at?: string;
+}

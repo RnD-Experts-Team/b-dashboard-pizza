@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, CircleHelp, ExternalLink, Loader2, Pencil, Plus, RotateCcw, Wrench, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleHelp, ExternalLink, Link2, Loader2, Pencil, Plus, RotateCcw, Wrench, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -24,12 +24,15 @@ export interface TroubleshootingResult {
 /** One guide: the problem, its steps (each with its own files), then the guide's link and files. */
 function GuideCard({
   guide,
+  issueId,
   index,
   selected,
   onSelect,
   onEdit,
 }: {
   guide: TroubleshootingGuide;
+  /** The issue this page is for: the guide's other issues are named. */
+  issueId: number;
   index: number;
   selected: boolean;
   /** Absent when nothing can be chosen (browsing without a store). */
@@ -38,6 +41,7 @@ function GuideCard({
 }) {
   const t = useTranslations("maintenanceSystem.troubleshooting");
   const tc = useTranslations("maintenanceSystem.common");
+  const others = guide.issues.filter((i) => i.id !== issueId && i.title);
   return (
     <section
       aria-labelledby={`guide-${guide.id}-title`}
@@ -50,6 +54,12 @@ function GuideCard({
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("problemNumber", { number: index + 1 })}</p>
           <h3 id={`guide-${guide.id}-title`} className="font-heading text-base font-semibold leading-tight">{guide.title}</h3>
+          {others.length > 0 && (
+            <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+              <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {t("alsoFor", { issues: others.map((i) => i.title).join(", ") })}
+            </p>
+          )}
           {(guide.fixedCount > 0 || guide.notFixedCount > 0) && (
             <p className="mt-1 text-xs text-muted-foreground">
               {[
@@ -288,6 +298,7 @@ export function IssueTroubleshooting({
           <GuideCard
             key={guide.id}
             guide={guide}
+            issueId={data.issueId}
             index={i}
             selected={guide.id === selectedId}
             onSelect={canPick ? () => setSelectedId((cur) => (cur === guide.id ? null : guide.id)) : undefined}

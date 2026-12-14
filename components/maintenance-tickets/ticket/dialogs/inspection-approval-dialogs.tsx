@@ -10,7 +10,7 @@ import { useAuthStore } from "@/lib/auth/auth.store";
 import { useMaintenanceSettings } from "@/lib/hooks/use-maintenance-settings";
 import { formatMoney, parseDecimal } from "@/lib/maintenance/money";
 import { APPROVAL_DECISIONS, vocabOptions, vocabText } from "@/lib/maintenance/vocabulary";
-import { approvalLevelOf } from "@/lib/maintenance-workflow";
+import { approvalLevelOf, newestFirst } from "@/lib/maintenance-workflow";
 import type { ApprovalDecision, Inspection, TicketIssueDetail } from "@/types/maintenance-system";
 import { Segmented } from "../../form-bits";
 import { PasteFileZone } from "../../paste-file-zone";
@@ -28,7 +28,7 @@ export function quotedInspection(issue: TicketIssueDetail): Inspection | null {
   return (
     issue.inspections
       .filter((i) => !i.mistaken && i.status === "done" && i.estimatedCost != null)
-      .sort((a, b) => b.id - a.id)[0] ?? null
+      .sort(newestFirst((i) => i.createdAt))[0] ?? null
   );
 }
 

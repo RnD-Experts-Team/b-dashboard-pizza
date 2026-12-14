@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { WorkflowActionId } from "@/types/maintenance-system";
 import { BookInspectionDialog, MoveBookingDialog, ScheduleWorkDialog } from "./booking-dialogs";
+import { EditRecordDialog, type EditTarget } from "./edit-record-dialog";
 import { CancelDialog, CloseDialog, JumpDialog, WorkDoneDialog } from "./finish-dialogs";
 import { ApprovalRequestDialog, InspectionResultDialog, RecordApprovalDialog } from "./inspection-approval-dialogs";
 import { AnswerDialog, AskStoreDialog, ConfirmationDialog, ReviewDialog } from "./review-store-dialogs";
@@ -12,7 +13,9 @@ import type { StepDialogProps } from "./types";
 export type OpenAction =
   | { id: WorkflowActionId; scheduleId?: number; inspectionId?: number }
   | { id: "second_opinion" }
-  | { id: "cancel_ticket" };
+  | { id: "cancel_ticket" }
+  /** Edit one of the issue's records (MAINTENANCE §7). */
+  | { id: "edit"; target: EditTarget };
 
 export interface ActionHostProps extends Omit<StepDialogProps, "open"> {
   action: OpenAction | null;
@@ -43,6 +46,7 @@ const DIALOGS: Record<string, HostDialog> = {
   jump: (p) => <JumpDialog {...p} />,
   cancel: (p) => <CancelDialog {...p} scope="issue" />,
   cancel_ticket: (p) => <CancelDialog {...p} scope="ticket" />,
+  edit: (p) => (p.action && "target" in p.action ? <EditRecordDialog {...p} target={p.action.target} /> : null),
 };
 
 /** Mounts only the open dialog, so each starts with fresh fields. */

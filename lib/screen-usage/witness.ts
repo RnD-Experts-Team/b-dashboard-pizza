@@ -69,6 +69,9 @@ export interface StationWitness {
   /** The station's camera / microphone was unplugged (the mic: unplugged or dead). */
   cameraMissing: number;
   micMissing: number;
+  /** Switched off from the dashboard by a manager (who: the control log in the manager sheet). */
+  cameraSwitchedOff: number;
+  micSwitchedOff: number;
   /** Online, but the page check / speaker check gave no verdict. */
   uncheckedDisplay: number;
   uncheckedAudio: number;
@@ -95,6 +98,8 @@ export function stationWitnessOf(row: UsageScreenRow): StationWitness {
     covered: orZero(row.covered),
     cameraMissing: orZero(row.camera_missing),
     micMissing: orZero(row.mic_missing),
+    cameraSwitchedOff: orZero(row.camera_switched_off),
+    micSwitchedOff: orZero(row.mic_switched_off),
     uncheckedDisplay: orZero(row.unchecked_display),
     uncheckedAudio: orZero(row.unchecked_audio),
     shownShare: share(shown, online),

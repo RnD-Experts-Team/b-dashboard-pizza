@@ -26,6 +26,7 @@ import { ManagerSheet } from "./manager-sheet";
 import { MetricDefinitions, MetricNote } from "./metric-definitions";
 import { StationWitnessTable } from "./station-witness-table";
 import { useSortable } from "./use-sortable";
+import { ColumnsToggle, MoreDetails } from "./more-details";
 
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 /** Below this, a manager's share of time is noise, not a finding. */
@@ -448,13 +449,9 @@ export function MonitoringReport({
 
   return (
     <div className="@container space-y-6">
-      <div className="grid grid-cols-2 gap-4 @2xl:grid-cols-4">
+      <div className="grid gap-4 @2xl:grid-cols-2">
         {splitKpis.map((kpi) => <SplitKpiTile key={kpi.label} kpi={kpi} />)}
-        {witnessKpis.map((kpi) => <SplitKpiTile key={kpi.label} kpi={kpi} />)}
-        {kpis.map((kpi) => <KpiTile key={kpi.label} kpi={kpi} />)}
       </div>
-
-      <MetricDefinitions />
 
       {hasOpenHours && (
         <div className="flex flex-wrap items-center gap-3">
@@ -471,69 +468,16 @@ export function MonitoringReport({
         </div>
       )}
 
-      <div className="grid gap-6 @4xl:grid-cols-2">
-        <AnalyticsCard id="presence" icon={CalendarClock} title={t("sections.daily")} description={t("sections.dailyHint")}>
-          {report.days.length > 0 || byOpen ? (
-            <DailyPresenceChart days={chartDays} openByDay={byOpen ? openByDay : null} />
-          ) : (
-            <CardEmpty icon={CalendarClock}>{t("empty")}</CardEmpty>
-          )}
-          <div className="mt-4 space-y-1.5 border-t pt-4">
-            <MetricNote metric="present" />
-            <MetricNote metric="away" />
-          </div>
-        </AnalyticsCard>
-        <AnalyticsCard id="hours" icon={Clock} title={t("sections.hours")} description={t("sections.hoursHint")}>
-          <HoursHeatmap present={report.hours.present} away={report.hours.away} />
-          <div className="mt-4 space-y-1.5 border-t pt-4">
-            <MetricNote metric="timeZone" />
-          </div>
-        </AnalyticsCard>
-        <AnalyticsCard id="camera" icon={Camera} title={t("sections.camera")} description={t("sections.cameraHint")} center>
-          {onScreen > 0 || byOpen ? <BreakdownChart slices={cameraSlices} totalLabel={totalLabel} /> : <CardEmpty icon={Camera}>{t("empty")}</CardEmpty>}
-          <div className="mt-4 space-y-1.5 border-t pt-4">
-            <MetricNote metric="present" />
-            <MetricNote metric="noFace" />
-            <MetricNote metric="covered" />
-            <MetricNote metric="unverified" />
-            <MetricNote metric="cameraOff" />
-          </div>
-        </AnalyticsCard>
-        <AnalyticsCard id="mic" icon={Mic} title={t("sections.mic")} description={t("sections.micHint")} center>
-          {onScreen > 0 || byOpen ? <BreakdownChart slices={micSlices} totalLabel={totalLabel} /> : <CardEmpty icon={Mic}>{t("empty")}</CardEmpty>}
-          <div className="mt-4 space-y-1.5 border-t pt-4">
-            <MetricNote metric="talking" />
-            <MetricNote metric="silent" />
-            <MetricNote metric="deadMic" />
-          </div>
-        </AnalyticsCard>
-      </div>
-
-      {findings.length > 0 && (
-        <AnalyticsCard icon={Lightbulb} title={t("sections.glance")} flush>
-          <ul className="divide-y">
-            {findings.map((f) => (
-              <li key={f.text}>
-                <button
-                  type="button"
-                  disabled={!f.target}
-                  onClick={() => f.target && scrollToSection(f.target)}
-                  className="flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-start text-sm hover:bg-muted/30 disabled:cursor-default"
-                >
-                  <span
-                    className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      f.tone === "good" ? "bg-teal-600" : f.tone === "warn" ? "bg-amber-600" : "bg-blue-600",
-                    )}
-                    aria-hidden="true"
-                  />
-                  {f.text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </AnalyticsCard>
-      )}
+      <AnalyticsCard id="presence" icon={CalendarClock} title={t("sections.daily")} description={t("sections.dailyHint")}>
+        {report.days.length > 0 || byOpen ? (
+          <DailyPresenceChart days={chartDays} openByDay={byOpen ? openByDay : null} />
+        ) : (
+          <CardEmpty icon={CalendarClock}>{t("empty")}</CardEmpty>
+        )}
+        <div className="mt-4 space-y-1.5 border-t pt-4">
+          <MetricNote metric="present" />
+        </div>
+      </AnalyticsCard>
 
       <ManagersTable users={report.users} targetSeconds={managerTarget} onOpen={setOpenUser} />
 
@@ -569,51 +513,113 @@ export function MonitoringReport({
         <ScreensTable report={report} rows={storeScreenRows} openSoFar={openSoFar} />
       )}
 
-      <StationWitnessTable screens={report.screens} />
+      <MoreDetails>
+        <div className="grid grid-cols-2 gap-4 @2xl:grid-cols-4">
+          {witnessKpis.map((kpi) => <SplitKpiTile key={kpi.label} kpi={kpi} />)}
+          {kpis.map((kpi) => <KpiTile key={kpi.label} kpi={kpi} />)}
+        </div>
 
-      <div className="grid gap-6 @4xl:grid-cols-2">
-        <AnalyticsCard
-          icon={MonitorPlay}
-          title={t("sections.topScreens")}
-          description={t(allStores ? "sections.topScreensHintAll" : "sections.topScreensHint")}
-          center
-        >
-          {topScreenRows.length > 0 ? (
-            <AnalyticsBarChart
-              title={t("sections.topScreens")}
-              rows={topScreenRows}
-              valueLabel={t("units.hours")}
-              format={(v) => `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })}h`}
-            />
-          ) : (
-            <CardEmpty icon={MonitorOff}>{t("noScreenTime")}</CardEmpty>
-          )}
-        </AnalyticsCard>
-  
-        <AnalyticsCard
-          id="screen-shares"
-          icon={UserCheck}
-          title={t("sections.screenShares")}
-          description={t(SHARES_HINT[allStores ? "all" : "store"][chartBasis])}
-          center
-        >
-          {sharesPaged.total > 0 ? (
-            <>
-              <ScreenSharesChart rows={sharesPaged.rows} />
-              <Pager
-                page={sharesPaged.page}
-                pages={sharesPaged.pages}
-                from={sharesPaged.from}
-                to={sharesPaged.to}
-                total={sharesPaged.total}
-                onPage={sharesPaged.setPage}
+        <MetricDefinitions />
+
+        <div className="grid gap-6 @4xl:grid-cols-2">
+          <AnalyticsCard id="hours" icon={Clock} title={t("sections.hours")} description={t("sections.hoursHint")}>
+            <HoursHeatmap present={report.hours.present} away={report.hours.away} />
+            <div className="mt-4 space-y-1.5 border-t pt-4">
+              <MetricNote metric="timeZone" />
+            </div>
+          </AnalyticsCard>
+          <AnalyticsCard id="camera" icon={Camera} title={t("sections.camera")} description={t("sections.cameraHint")} center>
+            {onScreen > 0 || byOpen ? <BreakdownChart slices={cameraSlices} totalLabel={totalLabel} /> : <CardEmpty icon={Camera}>{t("empty")}</CardEmpty>}
+            <div className="mt-4 space-y-1.5 border-t pt-4">
+              <MetricNote metric="present" />
+              <MetricNote metric="noFace" />
+              <MetricNote metric="covered" />
+              <MetricNote metric="unverified" />
+              <MetricNote metric="cameraOff" />
+            </div>
+          </AnalyticsCard>
+          <AnalyticsCard id="mic" icon={Mic} title={t("sections.mic")} description={t("sections.micHint")} center>
+            {onScreen > 0 || byOpen ? <BreakdownChart slices={micSlices} totalLabel={totalLabel} /> : <CardEmpty icon={Mic}>{t("empty")}</CardEmpty>}
+            <div className="mt-4 space-y-1.5 border-t pt-4">
+              <MetricNote metric="talking" />
+              <MetricNote metric="silent" />
+              <MetricNote metric="deadMic" />
+            </div>
+          </AnalyticsCard>
+        </div>
+
+        {findings.length > 0 && (
+          <AnalyticsCard icon={Lightbulb} title={t("sections.glance")} flush>
+            <ul className="divide-y">
+              {findings.map((f) => (
+                <li key={f.text}>
+                  <button
+                    type="button"
+                    disabled={!f.target}
+                    onClick={() => f.target && scrollToSection(f.target)}
+                    className="flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-start text-sm hover:bg-muted/30 disabled:cursor-default"
+                  >
+                    <span
+                      className={cn(
+                        "h-2 w-2 shrink-0 rounded-full",
+                        f.tone === "good" ? "bg-teal-600" : f.tone === "warn" ? "bg-amber-600" : "bg-blue-600",
+                      )}
+                      aria-hidden="true"
+                    />
+                    {f.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </AnalyticsCard>
+        )}
+
+        <StationWitnessTable screens={report.screens} />
+
+        <div className="grid gap-6 @4xl:grid-cols-2">
+          <AnalyticsCard
+            icon={MonitorPlay}
+            title={t("sections.topScreens")}
+            description={t(allStores ? "sections.topScreensHintAll" : "sections.topScreensHint")}
+            center
+          >
+            {topScreenRows.length > 0 ? (
+              <AnalyticsBarChart
+                title={t("sections.topScreens")}
+                rows={topScreenRows}
+                valueLabel={t("units.hours")}
+                format={(v) => `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })}h`}
               />
-            </>
-          ) : (
-            <CardEmpty icon={MonitorOff}>{t("noScreenTime")}</CardEmpty>
-          )}
-        </AnalyticsCard>
-      </div>
+            ) : (
+              <CardEmpty icon={MonitorOff}>{t("noScreenTime")}</CardEmpty>
+            )}
+          </AnalyticsCard>
+
+          <AnalyticsCard
+            id="screen-shares"
+            icon={UserCheck}
+            title={t("sections.screenShares")}
+            description={t(SHARES_HINT[allStores ? "all" : "store"][chartBasis])}
+            center
+          >
+            {sharesPaged.total > 0 ? (
+              <>
+                <ScreenSharesChart rows={sharesPaged.rows} />
+                <Pager
+                  page={sharesPaged.page}
+                  pages={sharesPaged.pages}
+                  from={sharesPaged.from}
+                  to={sharesPaged.to}
+                  total={sharesPaged.total}
+                  onPage={sharesPaged.setPage}
+                />
+              </>
+            ) : (
+              <CardEmpty icon={MonitorOff}>{t("noScreenTime")}</CardEmpty>
+            )}
+          </AnalyticsCard>
+        </div>
+      </MoreDetails>
 
       <ManagerSheet
         key={openUser?.user_id ?? "none"}
@@ -670,6 +676,7 @@ function ScreenGroupsTable({
   onOpen: (group: ScreenGroup) => void;
 }) {
   const t = useTranslations("screenMonitoring");
+  const [all, setAll] = useState(false);
   const { rows, head } = useSortable(groups, "present_open_share", GROUP_TEXT_KEYS);
   const paged = usePaged(rows, rows.length, SCREENS_PAGE_SIZE);
   const maxMain = Math.max(1, ...groups.map((g) => g.main));
@@ -679,28 +686,34 @@ function ScreenGroupsTable({
       title={t("sections.screens")}
       count={groups.length}
       unit={t("units.screens")}
-      description={t("sections.screensAllHint", {
-        watched: groups.filter((g) => g.main > 0).length,
-        total: groups.length,
-      })}
+      description={
+        <span className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t("sections.screensAllHint", { watched: groups.filter((g) => g.main > 0).length, total: groups.length })}</span>
+          <ColumnsToggle all={all} onChange={setAll} />
+        </span>
+      }
     >
       <table className="w-full text-sm [&_td]:whitespace-nowrap">
         <thead className="border-b bg-muted/40">
           <tr>
             {head("name", t("columns.screen"))}
-            {head("watched_stores", t("columns.storesWatched"), "text-end")}
             {head("present_open_share", t("columns.presentOpenShare"), "text-end")}
             {head("talking_open_share", t("columns.talkingOpenShare"), "text-end")}
+            {head("present", t("columns.present"), "text-end")}
+            {head("talking", t("columns.talking"), "text-end")}
+            {all && (
+              <>
+            {head("watched_stores", t("columns.storesWatched"), "text-end")}
             <th className={cn(TH, "text-end")}>{t("columns.storeRange")}</th>
             {head("present_connected_share", t("columns.presentConnectedShare"), "text-end")}
             {head("talking_connected_share", t("columns.talkingConnectedShare"), "text-end")}
-            {head("present", t("columns.present"), "text-end")}
-            {head("talking", t("columns.talking"), "text-end")}
             {head("connected", t("columns.connectedInMain"), "text-end")}
             {head("open_hours", t(openSoFar ? "columns.openHoursSoFar" : "columns.openHours"), "text-end")}
             {head("main", t("columns.mainTile"), "min-w-48")}
             {head("mic", t("columns.micOpen"), "text-end")}
             {head("camera", t("columns.camera"), "text-end")}
+              </>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -721,18 +734,20 @@ function ScreenGroupsTable({
                   </span>
                 )}
               </td>
+              <td className={cn(TD, "text-end font-semibold tabular-nums")}>{formatShare(g.present_open_share)}</td>
+              <td className={cn(TD, "text-end font-semibold tabular-nums")}>{formatShare(g.talking_open_share)}</td>
+              <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.present)}</td>
+              <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.talking)}</td>
+              {all && (
+                <>
               <td className={cn(TD, "text-end tabular-nums", g.watched_stores < g.stores && "text-amber-700 dark:text-amber-400")}>
                 {t("columns.ofStores", { watched: g.watched_stores, total: g.stores })}
               </td>
-              <td className={cn(TD, "text-end font-semibold tabular-nums")}>{formatShare(g.present_open_share)}</td>
-              <td className={cn(TD, "text-end font-semibold tabular-nums")}>{formatShare(g.talking_open_share)}</td>
               <td className={cn(TD, "text-end text-xs tabular-nums text-muted-foreground")}>
                 <StoreRange group={g} />
               </td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatShare(g.present_connected_share)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatShare(g.talking_connected_share)}</td>
-              <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.present)}</td>
-              <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.talking)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.connected)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{g.open_hours === null ? "—" : formatDuration(g.open_hours)}</td>
               <td className={TD}>
@@ -745,6 +760,8 @@ function ScreenGroupsTable({
               </td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.mic)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(g.camera)}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
@@ -781,11 +798,19 @@ function StoresCard({
       }),
     [report.stores, openByStore],
   );
+  const [all, setAll] = useState(false);
   const { rows, head } = useSortable(withOpen, "present_open_share", STORE_TEXT_KEYS);
   const paged = usePaged(rows, rows.length, STORES_PAGE_SIZE);
 
   return (
-    <AnalyticsCard id="stores" icon={Store} title={t("sections.stores")} count={rows.length} flush>
+    <AnalyticsCard
+      id="stores"
+      icon={Store}
+      title={t("sections.stores")}
+      count={rows.length}
+      action={<ColumnsToggle all={all} onChange={setAll} />}
+      flush
+    >
       <div className="overflow-x-auto">
         <table className="w-full text-sm [&_td]:whitespace-nowrap [&_td]:px-3 [&_th]:px-3">
           <thead className="border-b bg-muted/40">
@@ -793,13 +818,17 @@ function StoresCard({
               {head("store", t("columns.store"))}
               {head("present_open_share", t("columns.presentOpenShare"), "text-end")}
               {head("talking_open_share", t("columns.talkingOpenShare"), "text-end")}
-              {head("open_share", t("columns.openShare"), "text-end")}
               {head("present", t("columns.present"), "text-end")}
               {head("talking", t("columns.talking"), "text-end")}
+              {all && (
+                <>
+              {head("open_share", t("columns.openShare"), "text-end")}
               {head("on_screen", t("columns.onScreen"), "text-end")}
               {head("open_hours", t(openSoFar ? "columns.openHoursSoFar" : "columns.openHours"), "text-end")}
               {head("managers", t("columns.managers"), "text-end")}
               {head("kicks", t("columns.kicks"), "text-end")}
+                </>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -808,13 +837,17 @@ function StoresCard({
                 <td className={cn(TD, "font-medium")}>{s.store}</td>
                 <td className={cn(TD, "text-end font-semibold tabular-nums")}>{s.open_hours === null ? "—" : percent(s.present, s.open_hours)}</td>
                 <td className={cn(TD, "text-end font-semibold tabular-nums")}>{s.open_hours === null ? "—" : percent(s.talking, s.open_hours)}</td>
-                <td className={cn(TD, "text-end tabular-nums")}>{s.open_hours === null ? "—" : percent(s.on_screen, s.open_hours)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.present)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.talking)}</td>
+                {all && (
+                  <>
+                <td className={cn(TD, "text-end tabular-nums")}>{s.open_hours === null ? "—" : percent(s.on_screen, s.open_hours)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.on_screen)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{s.open_hours === null ? "—" : formatDuration(s.open_hours)}</td>
                 <td className={cn(TD, "text-end tabular-nums")}>{s.managers}</td>
                 <td className={cn(TD, "text-end tabular-nums", s.kicks > 0 && "text-red-600 dark:text-red-400")}>{s.kicks || "—"}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -836,6 +869,7 @@ function ScreensTable({
   openSoFar: boolean;
 }) {
   const t = useTranslations("screenMonitoring");
+  const [all, setAll] = useState(false);
   const { rows, head } = useSortable(screenRows, "present_open_share", SCREEN_TEXT_KEYS);
   const paged = usePaged(rows, rows.length, SCREENS_PAGE_SIZE);
   const maxMain = Math.max(1, ...report.screens.map((s) => s.main));
@@ -846,7 +880,12 @@ function ScreensTable({
       title={t("sections.screens")}
       count={screenRows.length}
       unit={t("units.screens")}
-      description={t("sections.screensHint", { watched: screenRows.filter((s) => s.main > 0).length, total: screenRows.length })}
+      description={
+        <span className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t("sections.screensHint", { watched: screenRows.filter((s) => s.main > 0).length, total: screenRows.length })}</span>
+          <ColumnsToggle all={all} onChange={setAll} />
+        </span>
+      }
     >
       <table className="w-full text-sm [&_td]:whitespace-nowrap">
         <thead className="border-b bg-muted/40">
@@ -855,16 +894,20 @@ function ScreensTable({
             {head("store", t("columns.store"))}
             {head("present_open_share", t("columns.presentOpenShare"), "text-end")}
             {head("talking_open_share", t("columns.talkingOpenShare"), "text-end")}
-            {head("present_connected_share", t("columns.presentConnectedShare"), "text-end")}
-            {head("talking_connected_share", t("columns.talkingConnectedShare"), "text-end")}
             {head("present", t("columns.present"), "text-end")}
             {head("talking", t("columns.talking"), "text-end")}
+            {all && (
+              <>
+            {head("present_connected_share", t("columns.presentConnectedShare"), "text-end")}
+            {head("talking_connected_share", t("columns.talkingConnectedShare"), "text-end")}
             {head("connected", t("columns.connectedInMain"), "text-end")}
             {head("open_hours", t(openSoFar ? "columns.openHoursSoFar" : "columns.openHours"), "text-end")}
             {head("main", t("columns.mainTile"), "min-w-48")}
             {head("mic", t("columns.micOpen"), "text-end")}
             {head("camera", t("columns.camera"), "text-end")}
             {head("managers", t("columns.managers"), "text-end")}
+              </>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -881,10 +924,12 @@ function ScreensTable({
               <td className={cn(TD, "text-muted-foreground")}>{s.store}</td>
               <td className={cn(TD, "text-end font-semibold tabular-nums")}>{ofOpen(s.present, s.open_hours)}</td>
               <td className={cn(TD, "text-end font-semibold tabular-nums")}>{ofOpen(s.talking, s.open_hours)}</td>
-              <td className={cn(TD, "text-end tabular-nums")}>{percent(s.present, s.connected)}</td>
-              <td className={cn(TD, "text-end tabular-nums")}>{percent(s.talking, s.connected)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.present)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.talking)}</td>
+              {all && (
+                <>
+              <td className={cn(TD, "text-end tabular-nums")}>{percent(s.present, s.connected)}</td>
+              <td className={cn(TD, "text-end tabular-nums")}>{percent(s.talking, s.connected)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.connected)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{s.open_hours === null ? "—" : formatDuration(s.open_hours)}</td>
               <td className={TD}>
@@ -898,6 +943,8 @@ function ScreensTable({
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.mic)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{formatDuration(s.camera)}</td>
               <td className={cn(TD, "text-end tabular-nums")}>{s.managers}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>

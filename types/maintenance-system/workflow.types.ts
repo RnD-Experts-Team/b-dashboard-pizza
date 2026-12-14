@@ -103,7 +103,18 @@ export interface AssignedTechnician {
   category: IdName | string | null;
 }
 
-export interface InfoRequest {
+/**
+ * Edits (MAINTENANCE §7): an edited record is kept, marked mistaken, with
+ * `replacedById`; the version that took its place has `revisionOfId` and
+ * `editedBy`. Lists already leave mistaken rows out.
+ */
+export interface RevisionInfo {
+  revisionOfId?: number | null;
+  replacedById?: number | null;
+  editedBy?: { id: number; name: string } | null;
+}
+
+export interface InfoRequest extends RevisionInfo {
   id: number;
   question: string;
   askedBy: { name: string } | null;
@@ -117,7 +128,7 @@ export interface InfoRequest {
   attachments?: TicketAttachment[];
 }
 
-export interface Inspection {
+export interface Inspection extends RevisionInfo {
   id: number;
   technician: IdName | null;
   status: InspectionStatus;
@@ -135,9 +146,11 @@ export interface Inspection {
   attachments: TicketAttachment[];
   notes: TicketNote[];
   mistaken: boolean;
+  /** When it was booked (an edit keeps it). */
+  createdAt?: IsoDateTime;
 }
 
-export interface Approval {
+export interface Approval extends RevisionInfo {
   id: number;
   amount: Money;
   level: ApprovalLevelKey;
@@ -152,7 +165,7 @@ export interface Approval {
 }
 
 /** One "move" of a booking. The contract says `delays [...]`; shape as today. */
-export interface ScheduleDelay {
+export interface ScheduleDelay extends RevisionInfo {
   id: number;
   newDate: IsoDate;
   newHour: ClockTime | null;
@@ -162,7 +175,7 @@ export interface ScheduleDelay {
 }
 
 /** A booking: a technician going out for an inspection or the work. */
-export interface IssueSchedule {
+export interface IssueSchedule extends RevisionInfo {
   id: number;
   kind: SchedulePurpose;
   technician: IdName | null;
@@ -243,7 +256,7 @@ export interface IssueStockUse {
   serials: string[];
 }
 
-export interface IssueWarranty {
+export interface IssueWarranty extends RevisionInfo {
   id: number;
   body: string | null;
   expiryDate: IsoDate | null;
@@ -307,6 +320,8 @@ export interface TimelineEntry {
   isPrivate?: boolean;
   /** The files that came with this step (a note's, a question's, an answer's, a batch of photos). */
   attachments?: TicketAttachment[];
+  /** Kind "note": the note itself, so it can be edited and its earlier versions shown. */
+  note?: TicketNote;
 }
 
 /* ── The issue ───────────────────────────────────────────────────────────── */

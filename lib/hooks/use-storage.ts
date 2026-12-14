@@ -112,9 +112,12 @@ export function useStorageWrites() {
     maintenanceCatalogService.updatePart(partId, input),
   );
   const recordMovement = useMaintenanceMutation((payload: CreateStockMovementPayload) => storageService.createStockMovement(payload));
+  const editMovement = useMaintenanceMutation((movementId: number, payload: CreateStockMovementPayload) =>
+    storageService.editStockMovement(movementId, payload),
+  );
   const setPlace = useMaintenanceMutation((balanceId: number, valueIds: number[]) =>
     storageService.setStockBalancePlace(balanceId, valueIds),
   );
   const startCount = useMaintenanceMutation((payload: StartStockCountPayload) => storageService.startStockCount(payload));
-  return { markMistaken, createPart, updatePart, recordMovement, setPlace, startCount };
+  return { markMistaken, createPart, updatePart, recordMovement, editMovement, setPlace, startCount };
 }

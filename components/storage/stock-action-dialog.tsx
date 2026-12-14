@@ -30,12 +30,14 @@ import {
   STOCK_FORM_FIELD_ORDER,
   buildStockMovementPayload,
   emptyStockForm,
+  givenBackByEdit,
   isStockFormDirty,
   landingLocationOf,
   partHint,
   placeLabel,
   shapeOf,
   spotToSave,
+  stockFormFromMovement,
   validateStockForm,
   type StockForm,
   type StockFormField,
@@ -78,6 +80,12 @@ export interface StockActionDialogProps {
   canDeclareSpots?: boolean;
   /** Opens the Locations tab on a location, to lay out its spots. */
   onSetUpSpots?: (locationId: number) => void;
+  /**
+   * Edit this movement instead of recording a new one: the form starts filled
+   * with it, and saving replaces it (the server marks it mistaken and records
+   * the new version). `type` must be its type.
+   */
+  editing?: StockMovement | null;
   onRecorded: (movement: StockMovement) => void;
 }
 
@@ -117,16 +125,20 @@ export function StockActionDialog({
   prefill,
   canDeclareSpots,
   onSetUpSpots,
+  editing,
   onRecorded,
 }: StockActionDialogProps) {
   const t = useTranslations("maintenanceSystem");
   const action = stockActionById(type);
   const shape = shapeOf(type);
-  const { recordMovement } = useStorageWrites();
+  const { recordMovement, editMovement } = useStorageWrites();
+  const startForm = () =>
+    editing ? stockFormFromMovement(editing) : emptyStockForm({ partId: prefill?.partId, locationId: prefill?.locationId });
+  const startIssue = (): TicketIssueHit | null => (editing?.ticketIssue ? { ...editing.ticketIssue, status: null } : null);
 
-  const [initial, setInitial] = useState<StockForm>(() => emptyStockForm({ partId: prefill?.partId, locationId: prefill?.locationId }));
+  const [initial, setInitial] = useState<StockForm>(startForm);
   const [form, setForm] = useState<StockForm>(initial);
-  const [issue, setIssue] = useState<TicketIssueHit | null>(null);
+  const [issue, setIssue] = useState<TicketIssueHit | null>(startIssue);
   const [problems, setProblems] = useState<StockFormProblems>({});
   const [serverErrors, setServerErrors] = useState<Partial<Record<StockFormField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -137,10 +149,10 @@ export function StockActionDialog({
   const prefillLocation = prefill?.locationId;
 
   useResetOnOpen(open, () => {
-    const next = emptyStockForm({ partId: prefillPart, locationId: prefillLocation });
+    const next = editing ? stockFormFromMovement(editing) : emptyStockForm({ partId: prefillPart, locationId: prefillLocation });
     setInitial(next);
     setForm(next);
-    setIssue(null);
+    setIssue(startIssue());
     setProblems({});
     setServerErrors({});
     setFormError(null);
@@ -151,7 +163,9 @@ export function StockActionDialog({
   const trackSerials = part?.trackSerials ?? false;
   const unitLabel = vocabText(t, vocabEntry(PART_UNITS, part?.unit ?? "each"));
   const { locations: stockAt, isLoading: stockLoading } = usePartStockAt(form.partId);
-  const onHandAt = (locationId: number | null) => stockAt.find((l) => l.storageLocationId === locationId)?.onHand ?? 0;
+  // Editing: what the old version took from there is put back before the new one is checked.
+  const onHandAt = (locationId: number | null) =>
+    (stockAt.find((l) => l.storageLocationId === locationId)?.onHand ?? 0) + givenBackByEdit(editing, form.partId, locationId);
   const placeAt = (locationId: number | null) => stockAt.find((l) => l.storageLocationId === locationId)?.place ?? [];
   const available = shape.flow === "in" || form.locationId == null ? null : onHandAt(form.locationId);
 
@@ -219,12 +233,13 @@ export function StockActionDialog({
     }
     setSaving(true);
     try {
-      const movement = await recordMovement.run(buildStockMovementPayload(type, form, trackSerials));
+      const payload = buildStockMovementPayload(type, form, trackSerials);
+      const movement = editing ? await editMovement.run(editing.id, payload) : await recordMovement.run(payload);
       // The movement is in: from here on a failure must not leave the dialog
       // open, or a second Save would record it twice.
       const spot = spotToSave(type, form, placeAt(landingLocationOf(type, form)).map((l) => l.valueId));
       if (spot && form.partId != null) await saveSpotAfter(form.partId, spot.locationId, spot.valueIds);
-      toast.success(t("storage.record.saved", { action: t(`stock.actions.${type}.label`) }));
+      toast.success(editing ? t("storage.movements.edited") : t("storage.record.saved", { action: t(`stock.actions.${type}.label`) }));
       onRecorded(movement);
       onOpenChange(false);
     } catch (err) {
@@ -247,6 +262,7 @@ export function StockActionDialog({
   }
 
   const locationLabel = t(`storage.record.location.${shape.flow}`);
+  const submitLabel = editing ? t("storage.movements.saveEdit") : t("storage.record.submit");
   const spotLocationId = landingLocationOf(type, form);
   const spotLocationName = locations.find((l) => l.id === spotLocationId)?.name;
   const currentSpotIds = placeAt(spotLocationId).map((l) => l.valueId);
@@ -263,9 +279,9 @@ export function StockActionDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-heading font-semibold">
               <StockIcon name={action.icon} className="h-4 w-4 text-muted-foreground" />
-              {t(`stock.actions.${type}.label`)}
+              {editing ? t("storage.movements.editTitle", { action: t(`stock.actions.${type}.label`) }) : t(`stock.actions.${type}.label`)}
             </DialogTitle>
-            <DialogDescription>{t(`stock.actions.${type}.help`)}</DialogDescription>
+            <DialogDescription>{editing ? t("storage.movements.editHelp") : t(`stock.actions.${type}.help`)}</DialogDescription>
           </DialogHeader>
 
           <form
@@ -488,7 +504,7 @@ export function StockActionDialog({
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving && <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                {saving ? t("common.saving") : t("storage.record.submit")}
+                {saving ? t("common.saving") : submitLabel}
               </Button>
             </DialogFooter>
           </form>

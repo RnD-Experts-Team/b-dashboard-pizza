@@ -31,6 +31,12 @@ const ISSUE_STEPS = [
   "approvals",
   "schedule",
   "schedules/{id}/move",
+  // Edits (the old version is kept, marked mistaken).
+  "info-requests/{id}/edit",
+  "inspections/{id}/edit",
+  "approvals/{id}/edit",
+  "schedules/{id}/edit",
+  "schedules/{id}/delays/{id}/edit",
   "work-done",
   "confirmation",
   "close",
@@ -50,6 +56,10 @@ const ALLOWED: Record<string, string[]> = {
     "assignments/{id}/attachments",
     "warranties/{id}/notes",
     "warranties/{id}/attachments",
+    "warranties/{id}/edit",
+    // Edit a note / replace a file (the old version is kept as history).
+    "notes/{id}/edit",
+    "attachments/{id}/edit",
   ],
   PATCH: ["issues/{id}", "notes/{id}/privacy"],
 };

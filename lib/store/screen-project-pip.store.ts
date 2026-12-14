@@ -15,6 +15,10 @@ export interface PiPStation {
   token: string;
   serverUrl: string;
   storeId: string;
+  /** Set when this connection is part of a timed visit: the mini-player closes when it runs out. */
+  visitId?: number;
+  /** false: don't record usage (a visitor the usage rule doesn't cover). Default true. */
+  recordUsage?: boolean;
 }
 
 interface PiPPosition {

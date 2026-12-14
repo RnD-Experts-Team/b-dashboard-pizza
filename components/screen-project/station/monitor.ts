@@ -55,6 +55,16 @@ export interface MonitorReading {
 }
 
 let api: MonitorApi = "pending";
+/**
+ * Set once a manager chose the station's monitor(s): the kiosk then moves the
+ * window between monitors on purpose, so a new monitor label is followed
+ * instead of read as "the monitor is gone". The resolution rules still apply.
+ */
+let followCurrent = false;
+
+export function followCurrentMonitor(on: boolean): void {
+  followCurrent = on;
+}
 let details: ScreenDetailsLike | null = null;
 let ready: Promise<void> | null = null;
 const listeners = new Set<() => void>();
@@ -104,6 +114,13 @@ function rememberedFor(current: MonitorSignature): MonitorSignature | null {
   if (saved.label === null && current.label !== null && saved.width === current.width && saved.height === current.height) {
     remember(current);
     return current;
+  }
+  if (followCurrent && current.label !== saved.label) {
+    const isFallback = current.width <= FALLBACK_MAX_WIDTH && current.height <= FALLBACK_MAX_HEIGHT;
+    // A fallback-sized screen keeps the remembered size, so it still reads as "no monitor".
+    const next = isFallback ? { ...saved, label: current.label } : current;
+    remember(next);
+    return next;
   }
   return saved;
 }

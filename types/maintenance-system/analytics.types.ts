@@ -120,3 +120,98 @@ export interface MaintenanceCoverage {
   /** Count of gap cells. */
   gaps: number;
 }
+
+/* ── Issues (MAINTENANCE §6: GET maintenance-analytics/issues) ──────────── */
+
+/**
+ * The issues REPORTED in the range and everything they have cost so far
+ * (payment lines shared between their issues, uncovered inspection fees,
+ * parts used from storage; mistaken out, refunds netting).
+ */
+export interface IssuesParams {
+  from: IsoDate;
+  to: IsoDate;
+  /** Store numbers; none = every store. */
+  stores?: string[];
+  /** Catalog issues; none = all. */
+  issueIds?: number[];
+}
+
+export type IssueCostKey = "labor" | "inspection" | "parts" | "gas" | "fixed" | "other" | "stockUsed";
+export type IssueAnalyticsCosts = Record<IssueCostKey | "total", Money>;
+
+export interface IssueStatusCounts {
+  open: number;
+  closed: number;
+  cancelled: number;
+}
+
+export interface IssueAnalyticsTotals extends IssueStatusCounts {
+  reported: number;
+  tickets: number;
+  stores: number;
+  issueTypes: number;
+  avgDaysToClose: number | null;
+  medianDaysToClose: number | null;
+  costTotal: Money;
+  costPerIssue: Money | null;
+  partsValue: Money;
+  partsQuantity: string;
+  /** Store × issue pairs reported twice or more in the range. */
+  repeatPairs: number;
+}
+
+export interface IssueTypeRow extends IssueStatusCounts {
+  /** null = issues typed in, not from the catalog. */
+  issueId: number | null;
+  title: string;
+  reported: number;
+  tickets: number;
+  stores: number;
+  avgDaysToClose: number | null;
+  cost: IssueAnalyticsCosts;
+  costPerReport: Money;
+  partsQuantity: string;
+  lastReportedAt: string;
+  repeatStores: { store: string; count: number }[];
+}
+
+export interface IssueStoreRow extends IssueStatusCounts {
+  storeId: number | null;
+  /** Store number, storage location or the place typed in. */
+  store: string;
+  reported: number;
+  avgDaysToClose: number | null;
+  costTotal: Money;
+  partsValue: Money;
+  topIssue: { issueId: number | null; title: string; count: number };
+}
+
+export interface IssueCountRow {
+  value: string | null;
+  label: string;
+  count: number;
+}
+
+export interface MaintenanceIssueAnalytics {
+  range: { from: IsoDate; to: IsoDate; trendBy: FinanceTrendGroup };
+  totals: IssueAnalyticsTotals;
+  costByType: IssueAnalyticsCosts;
+  byIssue: IssueTypeRow[];
+  byStore: IssueStoreRow[];
+  matrix: { store: string; issueId: number | null; title: string; count: number; cost: Money }[];
+  trend: { period: string; reported: number; closed: number }[];
+  byStatus: IssueCountRow[];
+  byPriority: IssueCountRow[];
+  byImpact: IssueCountRow[];
+  byResolution: IssueCountRow[];
+  parts: {
+    partId: number;
+    name: string;
+    quantity: string;
+    value: Money;
+    ticketIssues: number;
+    issueTypes: number;
+    topIssue: { issueId: number | null; title: string | null };
+  }[];
+}

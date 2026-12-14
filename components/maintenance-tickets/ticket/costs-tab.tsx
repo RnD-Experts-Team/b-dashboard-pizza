@@ -8,10 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { decimalOr0, formatMoney } from "@/lib/maintenance/money";
 import { APPROVAL_DECISIONS, PAYMENT_LINE_TYPES, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
+import { newestFirst } from "@/lib/maintenance-workflow";
 import type { TicketIssueDetail } from "@/types/maintenance-system";
 import { AttachmentGallery } from "../attachment-gallery";
 import { LocalTimestamp } from "../local-timestamp";
 import { formatDay } from "./format";
+import { PurchaseEditButton } from "../purchase-edit-dialog";
+import { EditedByNote, EditRecordButton, useRecordEditScope } from "./record-edit";
 
 function BigNumber({ label, value, hint, strong }: { label: string; value: string; hint?: string; strong?: boolean }) {
   return (
@@ -59,10 +62,11 @@ export function CostsTab({
   const locale = useLocale();
   const c = issue.costs;
   const paymentHref = (id: number) => `/${locale}/dashboard/maintenance-payments?payment=${id}`;
-  const approvals = issue.approvals.filter((a) => !a.mistaken).sort((a, b) => b.id - a.id);
+  const approvals = issue.approvals.filter((a) => !a.mistaken).sort(newestFirst((a) => a.decidedAt));
   const latest = approvals[0] ?? null;
   const pendingLevel = issue.status.value === "waiting_approval" ? issue.workflow?.approvalLevelFor ?? null : null;
   const unpaid = issue.purchases.filter((p) => !p.mistaken && !p.paid);
+  const scope = useRecordEditScope();
   const invoices = issue.payments.filter((p) => p.hasInvoice || p.invoiceNumber || p.invoices?.length);
   // A payment can name the issue on several lines: each file once, then payments with only a number (or no files sent).
   const seenFiles = new Set<number>();
@@ -124,6 +128,8 @@ export function CostsTab({
               </span>
               <span className="font-semibold tabular-nums">{formatMoney(latest.amount)}</span>
               <span className="text-muted-foreground">{t("tickets.costs.level", { label: latest.levelLabel })}</span>
+              <EditedByNote record={latest} />
+              <EditRecordButton target={{ kind: "approval", record: latest }} className="ms-auto" />
             </div>
             <p className="text-muted-foreground">
               {t("tickets.costs.approvedBy", { name: latest.approverName })} · <LocalTimestamp iso={latest.decidedAt} showZone={false} />
@@ -201,7 +207,9 @@ export function CostsTab({
                 <span className="font-medium">{p.description}</span>
                 <span className="text-xs text-muted-foreground">{t("tickets.costs.boughtBy", { name: p.technician.name })}</span>
                 {p.supplier ? <span className="text-xs text-muted-foreground">{t("tickets.costs.at", { name: p.supplier.name })}</span> : null}
+                <EditedByNote record={p} />
                 <span className="ms-auto font-semibold tabular-nums">{formatMoney(p.totalCost)}</span>
+                {scope ? <PurchaseEditButton purchase={p} onSaved={scope.refresh} /> : null}
               </li>
             ))}
           </ul>

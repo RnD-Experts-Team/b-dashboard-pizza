@@ -16,6 +16,7 @@ import {
 import type { TicketNote, TicketAttachment } from "@/types/maintenance-tickets.types";
 import { NotesList, type NotePrivacy } from "./notes-list";
 import { AttachmentGallery } from "./attachment-gallery";
+import { RevisionScopeProvider, useGlobalRevisionScope, useRevisionScope } from "./revisions";
 
 interface EntityNotesAttachmentsProps {
   /** Relative entity path from `entityPaths.*` (no /notes or /attachments suffix). */
@@ -72,6 +73,11 @@ export function EntityNotesAttachments({
   const containerRef = useRef<HTMLDivElement>(null);
   const total = notes.length + attachments.length;
   const isOpen = alwaysOpen || open;
+  // Editing notes / replacing files: the screen's scope (a ticket page), else
+  // the global MOS routes where adding is allowed (suppliers, technicians, catalog).
+  const outerScope = useRevisionScope();
+  const globalScope = useGlobalRevisionScope(onSuccess);
+  const revisionScope = outerScope ?? (canAdd ? globalScope : { ...globalScope, canEditAny: false, canReplaceAny: false });
 
   function handlePaste(e: React.ClipboardEvent) {
     if (!canAdd) return;
@@ -162,13 +168,15 @@ export function EntityNotesAttachments({
 
       {isOpen && (
         <div className="px-2 pb-2 space-y-2">
-          <NotesList notes={notes} privacy={privacy} />
-          {attachments.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("files")}</p>
-              <AttachmentGallery attachments={attachments} className="mt-0" />
-            </div>
-          )}
+          <RevisionScopeProvider value={revisionScope}>
+            <NotesList notes={notes} privacy={privacy} />
+            {attachments.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("files")}</p>
+                <AttachmentGallery attachments={attachments} className="mt-0" />
+              </div>
+            )}
+          </RevisionScopeProvider>
 
           {mode === null && canAdd && (
             <div className="flex gap-1.5">

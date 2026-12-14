@@ -1,11 +1,13 @@
 import axios from "axios";
 import type {
   BootsOnTheGround,
+  KioskStationRow,
+  KioskStations,
   MyUsage,
   UsageReport,
   UsageReportParams,
   UsageSegmentReport,
-  UsageTimelineSegment,
+  UsageTimeline,
 } from "@/lib/screen-usage/types";
 
 /* Reads the Zustand-persisted token, same as screen-project.service.ts */
@@ -24,6 +26,17 @@ function buildHeaders() {
   const token = getToken();
   if (!token) throw new Error("Not logged in.");
   return { Authorization: `Bearer ${token}`, Accept: "application/json" };
+}
+
+/** The answer of GET /kiosk/stations: `{ stations, current_version }` (a bare list is accepted too). */
+function kioskStationsOf(data: unknown): KioskStations {
+  if (Array.isArray(data)) return { stations: data as KioskStationRow[], current_version: null };
+  const body = (data ?? {}) as { stations?: unknown; data?: unknown; current_version?: unknown };
+  const list = [body.stations, body.data].find(Array.isArray) ?? [];
+  return {
+    stations: list as KioskStationRow[],
+    current_version: typeof body.current_version === "string" ? body.current_version : null,
+  };
 }
 
 /** Statuses retrying can't fix — the recorder drops those segments instead of resending them forever. */
@@ -45,11 +58,16 @@ export const screenUsageService = {
     /** The browser's clock when the batch was built — the server corrects for a wrong client clock. */
     sentAt: string,
     keepalive = false,
+    /**
+     * Server clock minus the browser's, measured from a round trip (lib/screen-usage/clock-offset.ts).
+     * When given, the server corrects the times by it instead of by (arrival - sent_at). Omitted when unknown.
+     */
+    clockOffsetMs?: number,
   ): Promise<number> {
     const res = await fetch(`/api/screen-project/${encodeURIComponent(storeId)}/usage/segments`, {
       method: "POST",
       headers: { ...buildHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ sent_at: sentAt, segments }),
+      body: JSON.stringify({ sent_at: sentAt, ...(clockOffsetMs === undefined ? {} : { clock_offset_ms: clockOffsetMs }), segments }),
       keepalive,
     });
     if (res.ok || PERMANENT_REJECTIONS.has(res.status)) return res.status;
@@ -79,15 +97,15 @@ export const screenUsageService = {
   async getTimeline(
     params: { stores: string[]; userId: number; from: string; to: string },
     signal?: AbortSignal,
-  ): Promise<UsageTimelineSegment[]> {
+  ): Promise<UsageTimeline> {
     const query = new URLSearchParams({ user_id: String(params.userId), from: params.from, to: params.to });
     params.stores.forEach((s) => query.append("stores[]", s));
-    const { data } = await axios.get<{ segments: UsageTimelineSegment[] }>(`/api/screen-project/usage/timeline?${query}`, {
+    const { data } = await axios.get<UsageTimeline>(`/api/screen-project/usage/timeline?${query}`, {
       headers: buildHeaders(),
       timeout: 30_000,
       signal,
     });
-    return data.segments;
+    return { segments: data.segments ?? [], controls: data.controls ?? [] };
   },
 
   /**
@@ -102,6 +120,21 @@ export const screenUsageService = {
       signal,
     });
     return data;
+  },
+
+  /**
+   * The station kit of every station of these stores (HQ only: 403 for anyone else).
+   * Proxied through GET /api/screen-project/kiosk/stations
+   */
+  async getKioskStations(stores: string[], signal?: AbortSignal): Promise<KioskStations> {
+    const query = new URLSearchParams();
+    stores.forEach((s) => query.append("stores[]", s));
+    const { data } = await axios.get<unknown>(`/api/screen-project/kiosk/stations?${query}`, {
+      headers: buildHeaders(),
+      timeout: 30_000,
+      signal,
+    });
+    return kioskStationsOf(data);
   },
 
   /**

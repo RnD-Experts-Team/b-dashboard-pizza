@@ -49,6 +49,7 @@ export function StorageView() {
   const canRecordMovements = can("POST", "/stock-movements");
   const canRecordPayments = can("POST", "/payments");
   const canMarkMistaken = can("POST", "/stock-movements/*/mistaken");
+  const canEditMovements = can("POST", "/stock-movements/*/edit");
   const canManageLocations = can("POST", "/storage-locations");
   const canSetSpot = can("PUT", "/stock-balances/*/place");
   const canDeclareSpots = can("POST", "/storage-locations/*/place-levels/*/values");
@@ -153,6 +154,7 @@ export function StorageView() {
               parts={parts}
               locations={locationList.all}
               canMarkMistaken={canMarkMistaken}
+              canEdit={canEditMovements}
               revision={revision}
               onChanged={bump}
             />

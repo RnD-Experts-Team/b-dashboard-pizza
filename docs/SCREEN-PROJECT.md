@@ -28,6 +28,7 @@ This document explains the end-to-end architecture of the Screen Project feature
 15. [Drive Thru Station Mic Noise Filter (2026-10-07)](#15-drive-thru-station-mic-noise-filter-2026-10-07)
 16. [Usage Monitoring (2026-10-14)](#16-usage-monitoring-2026-10-14)
 17. [Station witness and anti-cheat (2026-12-02)](#17-station-witness-and-anti-cheat-2026-12-02)
+18. [Drive-thru permission and timed visits (2026-12-08)](#18-drive-thru-permission-and-timed-visits-2026-12-08)
 
 ---
 
@@ -141,6 +142,8 @@ The Screen Project REST API is **not** in `connect-src` — the browser only eve
 > **Symptom when missing or mismatched:** `Fetch API cannot load https://<host>/rtc/v1/validate ... Refused to connect because it violates the document's Content Security Policy.` Room state stays `disconnected`, all tracks return empty.
 
 `script-src` also carries `'wasm-unsafe-eval'` for the drive-thru mic noise filter's WebAssembly (see [section 15](#15-drive-thru-station-mic-noise-filter-2026-10-07)).
+
+The station page (`/:locale/station/:path*`) gets its own copy of the policy (`contentSecurityPolicy(true)` in `next.config.ts`, a second `headers()` entry that replaces the first for those paths): `connect-src` adds `http://127.0.0.1:47613`, the station kit's local facts listener (§17), and `upgrade-insecure-requests` is left out so that loopback address is never rewritten to `https://`. Every other page keeps the old policy.
 
 ---
 
@@ -628,6 +631,70 @@ Tokens are **supervisor tokens** with `canSubscribe: true, canPublish: true` (pu
 
 Real station devices publish `Track.Source.Camera` (confirmed via runtime debug logs). `Track.Source.ScreenShare` is retained as a fallback in `videoTrack.find()`. Microphone/ScreenShareAudio tracks are subscribed for audio playback.
 
+### Monitoring the station controls
+
+Three additions to the usage data (ScreensPizza `ScreenUsageReport`, mirrored in `lib/screen-usage/live-totals.ts`):
+
+- **Control log.**
+  - **What is recorded:** every remote change a manager makes to a station from the Screens page:
+    - station mic or camera on / off;
+    - camera, mic or speaker switched;
+    - voice or media volume (logged where the slider comes to rest, after 1.5 s);
+    - full screen;
+    - monitor;
+    - share started or stopped.
+  - **How it travels:** `usageRecorder.control()` adds a zero-length `control` row, with `action` and `value`, to the usage journal. It goes out with the segments to the same `POST /{store}/usage/segments`, so it is journaled offline and retried like them, with no extra requests. The backend keeps these rows in `screen_control_events` (re-sends ignored), not in the segments table.
+  - **Where it shows:** `GET /usage/timeline` returns them as `controls`. The manager sheet lists them under **Control log** for the chosen day.
+- **Sharing time.** Each share is a `share` segment on the station's room, with state `screen`, `audio` or `link`, from the moment it really started until it stopped. It is reported per manager as `sharing`.
+- **Station mic or camera switched off.**
+  - **What the station records:** when a manager switches a station's mic or camera off, the station records `st_mic` / `st_camera` state `off` instead of nothing. It is not counted as unplugged, and appears in the Stations table as *Cam switched off* and *Mic switched off*.
+  - **The counting rule:** present time while every station showing the manager had its camera or mic switched off is not counted as present (`present_controls_off`, shown as **Controls off** in the manager sheet). One station showing them with both on is enough.
+  - **Voice volume:** a station whose voice volume is set to 0 already reports its speaker `silent`, so that talking already counts as unheard.
+
+The daily aggregate (`screen_usage_daily`) and both CSV exports carry `present_controls_off` and `sharing`. Older ScreensPizza builds refuse the new kinds with a 422. The recorder then re-sends the batch without them, as it does for the flag kinds.
+
+### Station monitor choice
+
+The sliders panel has **Monitor**: *Monitor 1*, *Monitor 2* or *Both (same picture)* (`station/display-mode.ts`).
+
+- **The command:** the manager sends `{type:"display-control", mode}`. It is sent only once chosen in that session, and again when the station rejoins. The station saves it in localStorage (`station-display-mode`) and reports it back in `station-state` (`displayMode`, `screens`).
+- **The title marker:** the station page ends its window title with `[display=1|2|both]`, re-asserted every 10 s. The kiosk watchdog reads it and switches Windows to duplicate or extend. For 1 or 2 it places the station window and opens a media-only window (`/station/<key>?display=media`, `StationMediaWindow`) on the other monitor. See the kiosk README.
+- **The media window:** it gets the station's idle media from the station page over `BroadcastChannel("station-display")`, with the bytes from the shared media cache. It never joins the call or calls the join API, and is always muted.
+- **Monitor check:** once a choice is made, the station's monitor check (`station/monitor.ts`, `followCurrentMonitor`) follows a new monitor label instead of reading it as "the monitor is gone".
+
+### Sharing without hearing it, and sharing a link
+
+The share button's menu (pinned to the main station, like every share) has three ways to share:
+
+- **Share screen / Share audio only.** With **Don't play it on my device** ticked (remembered per browser), the capture asks the browser for `suppressLocalAudioPlayback`, so a shared **browser tab** keeps playing on the station but goes silent on the manager's device. It only works for a tab in Chrome or Edge. A whole screen or window share sends the computer's own sound, which the browser cannot silence locally. LiveKit 2.18 ignores its own option of that name, so the constraint goes in through `audio`.
+- **Play a link on the station.** This takes a YouTube video, a YouTube playlist (`playlist?list=`, or `watch?v=…&list=…`), or a direct video file link. Nothing is captured: the manager's tile sends the link over the data channel (topic `station-link-share`), and the station plays it full screen. YouTube plays through the `youtube.com` embed; anything else plays in a `<video>`. It loops until stopped.
+
+Rules shared with a screen share:
+
+- **Station:** the share is pinned to one station, can be moved to the main station, and is dropped when that station leaves the selection. It only shows on standard stations, and a real screen share wins.
+- **Manager's camera:** it shows as the inset on the station.
+- **Audio:** it plays at the station's Voice level and goes silent when the station is muted.
+
+Link-share protocol (`link-share/shared-link.ts`):
+
+- **Manager to station:** `{type:"link-share", link}`. The manager re-sends it every 20 s, and again when the station rejoins. `link: null` stops it.
+- **Station to the sharing manager only:** `{type:"link-share-status", key, state:"playing"|"failed", reason}`. The manager's button shows "Starting…" until `playing`. On `failed` the share ends with a toast saying why, for example that the owner does not allow embedding. If nothing confirms within 20 s, the share ends as "did not start" (the station is offline or on an older page).
+- **The station drops the link** when its manager stops it, leaves the room, or has not re-sent it for 65 s. A manager whose connection dropped also sends a stop once it is back.
+- **Re-parsing:** the station parses the link again itself, so only YouTube or http(s) video addresses are ever loaded.
+- **Playlists:** an unplayable video in a playlist that is already playing is skipped.
+- **YouTube's sign-in (bot) check.** YouTube may refuse to play on a station with "Sign in to confirm you're not a bot", typically from a shared store IP with no signed-in account. It sends no error, so the station reports a YouTube link that has not played after 15 s as failed with that reason. Signing in to YouTube once in the station's browser profile usually clears the check for that station, which is why the embed is `youtube.com` and not `youtube-nocookie.com`.
+- **CSP:** `frame-src` allows `https://www.youtube.com` and `media-src` allows `https:`.
+
+### Station device controls (sliders button)
+
+The manager controls a station's camera, mic, speaker and volumes over the LiveKit data channel. Data messages are not stored, so anyone not in the room when one is sent never gets it. To keep the controls always available:
+
+- The station sends its device list (`station-state`) on connect, 1 s after anyone joins, when its own tracks or active devices change, when a device is plugged or unplugged, when asked (`station-state-request`), and every 30 s.
+- A manager tile with no list asks for it: after 4 s, then 8, 16, 32 and every 60 s, starting over when someone joins. The list is dropped when the station leaves.
+- Load guard: the station sends at most one list per second, however many requests, joins or changes come in at once. A station on an old page that never answers costs one small message a minute per open manager tile.
+- The sliders button is always on a manager's tile. The volume sliders work without the list. Until the list arrives the panel says the station is not connected or that its devices are on the way. A kind with nothing plugged in shows "None plugged in".
+- The manager's chosen devices and volumes are sent again whenever the station (re)joins.
+
 ### Why `display: contents` on LiveKitRoom
 
 `<LiveKitRoom>` renders a `<div>` by default. Setting `style={{ display: "contents" }}` makes it a non-box so the tile's layout is driven entirely by `<ScreenTileInner>`'s root `<div>`.
@@ -1055,7 +1122,12 @@ report then says how much of the present and talking time actually reached the s
 station PC is a locked kiosk with no keyboard, mouse or touch (`ScreensPizza/kiosk/`), so the page has
 no control that needs a click and recovers from everything by itself: join retries with back-off
 (5 s to 60 s), a re-join 15 s after a duplicate-identity kick, a wake lock, and a reload every 24 h
-when no manager is in the room. The old password page (`/store/{n}/stations`) still exists until
+when no manager is in the room. Since 2026-12-09 it also reloads after a deploy: it asks
+`GET /api/build` (`app/api/build/route.ts`, the server's `.next/BUILD_ID`) every 10 minutes; the first
+answer is the build it runs, and once another id shows up it reloads at the first moment no manager
+is connected, or 60 minutes after it first saw that build, whatever happens in the room
+(`lib/station-witness/build-reload.ts`). It also tells the station kit how many managers are connected
+(`POST http://127.0.0.1:47613/page`, every 10 s and on change; `kit-link.ts`). The old password page (`/store/{n}/stations`) still exists until
 `STATION_PASSWORD_LOGIN=false` is set on ScreensPizza; set it once every station runs from its link.
 
 **Link and device.** The key in the URL is the station's secret. On first load the page makes a
@@ -1074,16 +1146,19 @@ and on `pagehide`:
 | Kind | States | How |
 |---|---|---|
 | `online` | none | connected to the room |
-| `display` | `shown` / `hidden` | shown = tab visible AND window focused AND window covers at least 90% of the screen AND the monitor it was set up on is still there (`monitor.ts`, Window Management API, remembered in `station-monitor`) |
-| `audio` | `heard` / `silent` | acoustic check, below; `silent` at once when there is no audio output device or the manager muted the station speaker |
+| `display` | `shown` / `hidden` | from facts only, see "Fact-based decisions" below (the old focus / 90 % coverage / monitor checks decide nothing any more) |
+| `audio` | `heard` / `silent` | from facts only, below; only while the page plays a manager's microphone |
 | `camera` | `ok` / `covered` / `missing` | same dark/flat test as the manager probe; `missing` = no live camera track for 10 s |
-| `mic` | `missing` / `dead` | trouble only; `dead` = no signal at all for 20 s |
+| `mic` | `missing` / `dead` | trouble only; `missing` = the browser can't open it or the kit has no capture endpoint; `dead` = the kit's capture meter exactly 0 for 120 s |
 | `manager` | the manager's user id | open while a `supervisor:` participant is in the room; the id is the `user_id` attribute ScreensPizza puts in the supervisor token |
+| `talk` | the manager's user id | per manager: their microphone audio arrives at speaking level (below) |
+| `video` | the manager's user id | per manager: their camera frames arrive and are decoded (below) |
 
 **Where it is stored.** There is no separate table. ScreensPizza files every station segment in
 `screen_usage_segments` under the manager connected at that time: surface `station`, kinds
 `st_online` (from `manager`), `st_display`, `st_audio`, `st_camera`, `st_mic`, with that manager's
-`user_id`. A state segment that spans two managers becomes one row per manager; time with no
+`user_id`; `talk` and `video` become `st_talk` (state `speaking`) and `st_video` (state `receiving`)
+under the user id in their state. A state segment that spans two managers becomes one row per manager; time with no
 manager connected is not stored. The manager's own endpoint (`POST /{storeId}/usage/segments`)
 accepts neither those kinds nor that surface and cannot extend a row that is not its sender's.
 
@@ -1095,21 +1170,122 @@ station reported on is left as it was, so stations still on the old page change 
 exports and `screen_usage_daily` gained `present_blocked` and `talking_unheard`. The manager's own
 Today view does not see station rows, so it can show more than the report.
 
-**Acoustic check** (`pilot-audio.ts` + `public/station-witness/pilot-meter.worklet.js`). Every 30 s
-the page plays a 0.4 s burst of two tones (17 and 18 kHz) through the normal output and listens with
-a second, raw microphone capture (no echo cancellation, noise suppression or auto gain). Both tones
-must rise at least 10 dB over the level just before the burst. Two results in a row change the state.
+### Fact-based decisions (2026-12-09)
+
+Every number now comes from a measured fact; a missing fact never takes time away (no row, no
+badge), only a proven fault does. The rules are pure functions in `lib/station-witness/decisions.ts`
+(unit tested in `decisions.test.ts`, `npm test`), used by `station-witness-probe.tsx` for the journal,
+the live badges and the `?debug=1` overlay alike.
+
+**Kit facts.** The station kit's watchdog (ScreensPizza `kiosk/`) serves
+`GET http://127.0.0.1:47613/facts` on the station PC: the station window in front / full screen, the
+monitor count, the display on or off, every active speaker endpoint (name, default, muted, level
+0–100, meter peak over 2 s) and the default microphone (present, muted, peak, seconds at exactly 0).
+`kit-link.ts` reads it every second (every 5 s after 10 failures in a row: an older kit has no
+listener); facts count only when under 5 s old (`lib/station-witness/kit-facts.ts`). No listener,
+blocked, or stale: "no kit facts", and the call is never affected. Chrome / Edge Local Network
+Access: the page only calls 127.0.0.1 when `navigator.permissions` says `loopback-network` /
+`local-network-access` is already granted (the kit's installer sets
+`LocalNetworkAccessAllowedForUrls`) or the browser has no such permission; otherwise it never asks,
+so a PC with an older kit never shows a permission prompt nobody could click.
+
+| Decision | With kit facts | Without kit facts |
+|---|---|---|
+| display | `hidden` unless in front AND full screen AND at least one monitor AND the display not off (`displayOn` unknown counts as on); reason `unfocused` / `windowed` / `no_monitor` / `display_off` | `hidden` (`tab_hidden`) only while `document.visibilityState === "hidden"`, else no row |
+| audio (only while a manager's mic plays) | `silent` when the page has Sound off, the page level < 30 %, the output endpoint (the default one, or the one named like the page's chosen output) is missing or muted, its level < 30, page level × endpoint level < 30 %, or its meter read 0 for 10 s of talking (added up across bursts, reset only by the meter above 0 while talking; the row is back-dated to the first such moment); else `heard` | `silent` on the page's own Sound off / level < 30 %, else no row |
+| mic | `missing` (kit `present: false`, or the browser can't open it), `dead` (kit `zeroFor` ≥ 120 s, back-dated) | only `missing` |
+| camera | unchanged | unchanged |
+
+The 30 % lives in one constant, `MIN_AUDIBLE_LEVEL = 0.3` (backend: `SCREENS_MIN_VOLUME`).
+
+**Report rules from `SCREENS_FACTS_FROM`** (ScreensPizza `ScreenUsageReport`; earlier days keep the
+rules below): present = a face on camera (with the hold) while connected to the main-tile station,
+minus every interval that station proved bad (`st_display` hidden, or `st_online` for this manager
+without `st_video` receiving) and minus controls-off; talking = per station `st_talk` minus
+`st_audio` silent, the manager's own LiveKit speaking where the station sent nothing for them, union
+over stations. The "unconfirmed" and acoustic "unheard" deductions below are gone from the new
+rules; `present_blocked` / `talking_unheard` keep their names, now meaning "taken away by a proven
+station fault".
+
+**Talk and video per manager** (`station/manager-media.ts`). For every `supervisor:` participant with
+a `user_id`: every 100 ms the station's `RTCRtpReceiver` of that manager's **microphone** track
+(screen-share audio is another track and never counts) gives its inbound-rtp audio stats; level =
+√(Δ`totalAudioEnergy` / Δ`totalSamplesDuration`) over the sample, fresh while `totalSamplesReceived`
+grows; a sample is voiced at a fresh level ≥ 0.01 (−40 dBFS; an unknown level is never voiced and never 0). LiveKit does
+not forward the ssrc-audio-level extension to subscribers, so `getSynchronizationSources()` has no
+`audioLevel` at the station (found on a real LiveKit 1.13 call). Since 2026-12-11 (contract 2 §A, was
+"a 300 ms unbroken run at ≥ 0.02") a stretch opens when 3 of the last 5 samples are voiced, back-dated
+to the first voiced one in that window; unvoiced samples inside it end nothing; it closes 1.5 s after
+the last voiced sample, ending at that sample + 100 ms. Every second the receiver of the manager's **camera** track gives inbound-rtp
+`framesDecoded`; `video` is open while it grew within the last 2 s (opens at the sample that showed
+growth, closes at the last one that did). A manager who leaves, or a track that goes away, closes
+what was open at its last proof.
+
+**Live badges.** Same decisions. An unknown display is sent as `shown`, an unknown speaker as
+`unknown`, so no badge ever shows for missing facts. Since 2026-12-11 the display and speaker badges
+are the "won't count" notices (below).
+
+**Debug.** `?debug=1` shows the kit facts (version and age, screen, every speaker, the mic), the
+page's sound (on/off, level, chosen output and the endpoint it maps to), each decision with its
+reason, and per manager the audio level, talk and video state. The acoustic speaker check and the
+browser's dead-mic RMS still run there, and only there, labelled "decides nothing", for comparison.
+
+**Speaker check (debug only since 2026-12-09)** (`speaker-check.ts` + `public/station-witness/speaker-meter.worklet.js`). It plays
+nothing: the test signal is the manager's own voice. The remote audio the page is playing and a
+second, raw capture of the station's microphone (no echo cancellation, noise suppression or auto
+gain) go into one worklet, which measures both in 20 ms frames in three voice bands (700, 1500,
+3000 Hz). Every 20 s that holds at least 6 s of manager speech, the loudness pattern of what was
+played is correlated with what the microphone heard, at every delay up to 0.8 s. 0.35 or more reads
+`heard`, 0.12 or less reads `silent`, in between changes nothing. Two results in a row change the
+state, back-dated to the first. Steady kitchen noise does not follow the manager's voice, so it
+does not hide the pattern. The check only runs while a manager talks, which is the time the report
+needs ("talking, but unheard").
 It catches anything between the page and the room: Windows mute, tab mute, volume zero, a speaker
-unplugged, switched off or turned down on its own knob. If the sound goes through the monitor's
-speakers it also catches the monitor being switched off. The thresholds have not been tuned on real
-station hardware: open the page with `?debug=1` (or read `window.__stationWitness.snapshot()`) and
-adjust `__stationWitness.tuning` from the console, then set the constants.
+unplugged, switched off or turned down on its own knob.
+
+History: the first rollout (2026-12-02) played an inaudible 17/18 kHz tone every 30 s instead. Most
+stations read "Speaker muted" with a working speaker, because their camera microphones do not carry
+that pitch, and an audible tone was not acceptable in the stores. Replaced on 2026-12-05.
+
+A station is reported `silent` only after that device has clearly heard a manager through its own
+speaker at least once (localStorage `station-speaker-heard`). Before that a failed check gives no
+verdict (`uncalibrated`, shown as unchecked sound in the station table), so a manager's talking
+time is never reduced by a microphone that cannot hear the speaker.
+
+The thresholds come from simulated audio, not from station hardware: open the page with `?debug=1`
+(or read `window.__stationWitness.snapshot()`), watch "alike" while a manager talks, and adjust
+`__stationWitness.tuning` from the console, then set the constants.
+
+**Two-way verification (2026-12-07).** From `SCREENS_VERIFY_FROM` (ScreensPizza `.env`, UTC;
+default 2026-12-08 05:00, midnight in New York) a manager's time counts only where a station
+confirmed it. Present is a face on the manager's camera while a station reported that manager
+connected with its page on screen (`st_online` + `st_display shown`, saved under the manager's
+user id). Talking said to a station counts only while that station reported the manager
+connected, minus the time its speaker was proven silent. Time no station confirmed is
+`present_unconfirmed` / `talking_unconfirmed`: not counted, shown in the report, the CSV
+("Unconfirmed present hours", "Unconfirmed talking hours") and the daily aggregate. A station
+that sends no reports (old password login, broken page) confirms nothing. Time before the
+cut-off keeps the rules it was counted with.
+
+**Live view = this shift.** The chip on the Screens page counts the manager's current shift
+(connected time chained across breaks under 4 h, at most 16 h: the report's work day), not the
+calendar day, and applies the same blocked / unheard / unconfirmed rules. The stations report
+once a minute, so the last 2.5 minutes count on the manager's side until their reports arrive.
+From `facts_from` (sent by `GET /usage/mine` in ms) the chip applies the fact-based rules
+(`liveTotals(…, facts)` in `lib/screen-usage/live-totals.ts`, the same cases as ScreensPizza's
+`FactBasedReportTest` in `live-totals.test.ts`); earlier time keeps the rules above unchanged.
+One gap: the report reads a station's reporting days from ANY manager's `st_talk` / `st_video`
+rows, but `/usage/mine` only returns this person's own rows. The chip therefore reads them from
+the person's own rows, and accepts an optional `reporting_days` (station id → [start, end) ms)
+from `/usage/mine` once ScreensPizza sends it. Until then, a manager whose video never reached a
+station that reported facts for other managers that day can see more present time on the chip
+than in the report.
 
 **Live badge.** The station also publishes `{ type: "station-witness", display, displayReason, audio,
-camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile
-(`station-witness-badges.tsx`) accepts it only from a `station:` identity and shows "Screen covered",
-"No monitor", "Speaker muted", "Camera covered / unplugged", "Mic unplugged / dead". No message for
-20 s shows nothing (an old station page).
+audioReason, camera, mic, speaker, at }` every 5 s on the data topic `station-witness`. The manager's tile
+(`station-witness-badges.tsx`) accepts it only from a `station:` identity and shows the "won't count"
+notices (below) and "Camera covered / unplugged", "Mic unplugged / dead". No message for
+20 s shows nothing (an old station page). Since 2026-12-11 it may also carry `video` (below).
 
 **Screen share.** While a manager shares their screen, the station keeps its self-view bottom-left
 and shows the manager's camera bottom-right. With the camera off the inset shows "Camera off":
@@ -1133,7 +1309,17 @@ present, and every "can't check" case ends as camera state `unverified`:
 | No verdict possible: `detectFace` returns null (detector error), or the camera gives no picture | previous state kept for at most **20 s** (`CANT_TELL_GRACE_MS`); then `unverified` |
 | Camera turned on while the detector is already known to be unavailable | the segment **starts** as `unverified`, not `visible` |
 
-A state change still needs two identical readings (3 s apart) and is back-dated to the first one.
+A state change still needs two identical readings (1 s apart since 2026-12-09, was 3 s) and is
+back-dated to the first one.
+
+**Face hold (2026-12-09)** (`lib/screen-usage/face-hold.ts`, tested in `face-hold.test.ts`). Present
+still needs a detected face, but after the last detected face the camera stays `visible` for up to
+**60 s** (`FACE_HOLD_MS`): a `no_face` or `unverified` reading inside the hold changes nothing; if no
+face comes back, the segment is cut at the last face + 60 s, back-dated, without waiting for a second
+reading. Covered and camera off are not held. The camera is sampled every **1 s** (`CAMERA_SAMPLE_MS`)
+on the tiles whose camera is on; the detector's answer is cached per camera device for 0.9 s
+(`detectFace`'s key is the track's `deviceId`), so the station rooms' tracks of one camera share one
+detection a second instead of one each.
 `unverified` is never present anywhere: the report, `live-totals.ts`, the Today chip
 (`my-usage-today.tsx` says "Not counted: your camera can't be checked for a face. Reload the
 page") and the debug panel. The camera segment is now opened and cut by the sampler itself
@@ -1143,7 +1329,7 @@ page") and the debug panel. The camera segment is now opened and cut by the samp
 `unavailable`), starts the first load and the retries, and is called on every sample.
 `loadFaceDetector()` no longer caches a failed promise. `detectFace()` now returns
 `{ score, box }` (the best detection's box as fractions of the frame **width**: centre `cx`,
-`cy`, size `w`, `h`), still cached per track for 2.5 s.
+`cy`, size `w`, `h`), cached per camera device for 0.9 s (per track for 2.5 s before 2026-12-09).
 
 ### Manager probe: flags
 
@@ -1157,11 +1343,11 @@ to or take from present or talking time.
 | `liveness` / `static` | a face is detected but has not moved at all for 3 minutes (a photo) | see below |
 
 **Static face.** While the reading is a face, the sampler follows the detected box. If over
-**3 minutes** (`LIVENESS_WINDOW_MS`, 3 s cadence) the box centre moved less than **0.4% of the
+**3 minutes** (`LIVENESS_WINDOW_MS`, 1 s cadence) the box centre moved less than **0.4% of the
 frame width** on both axes (`LIVENESS_MAX_CENTRE_MOVE`) and its width and height changed less
 than **0.4% of the frame width** (`LIVENESS_MAX_SIZE_CHANGE`), the segment opens, back-dated to
 the start of that window; it closes at the first sample that moves. The camera state stays
-`visible`. Guards against false flags: at least 30 samples in the window
+`visible`. Guards against false flags: at least 90 samples in the window (30 at the old 3 s cadence)
 (`LIVENESS_MIN_SAMPLES`); samples more than 15 s apart restart it (`LIVENESS_MAX_GAP_MS`, a
 throttled page); and nothing is judged while the tab is hidden, where frames may be stale (the
 `tab` flag covers that time). Whether 0.4% separates a photo from a person sitting very still
@@ -1234,6 +1420,21 @@ as a failure; when no station reported at all the tiles show "—" and "No stati
 - **How each number is calculated** (`metric-definitions.tsx`, i18n `screenMonitoring.how.*`,
   en + ar) explains every new number and quotes these thresholds. Change both together.
 
+### Stations kit (HQ only, 2026-12-09)
+
+The monitoring page ends with a **Stations kit** table (`monitoring/stations-kit-table.tsx`,
+section id `stations-kit`): one row per station of the selected stores, from ScreensPizza
+`GET /kiosk/stations?stores[]=` (the kit's heartbeat, stored per station) through the proxy
+`GET /api/screen-project/kiosk/stations` → `screenUsageService.getKioskStations` →
+`useKioskStations` (`lib/hooks/use-kiosk-stations.ts`). A 403 (not HQ: the pizzasys rule is
+unscoped) or 404 (a backend without kits) hides it silently, like the station links section. Rows
+are sorted problems first (`lib/station-witness/kit-status.ts`): **Not linked** (no device opened
+the link), **Old kit** (linked, never sent a heartbeat), **Not reporting** (no heartbeat for 3 min),
+**Outdated** (not the current kit version), **Fine**. Columns: status, store, station, link, kit
+version, last seen, screen (in front / full screen / monitors / display off), the default speaker
+(name, level, muted), the microphone, the updater state (note in the tooltip). en + ar under
+`screenMonitoring.kit`.
+
 ### Station links admin (HQ only)
 
 In the Stations dialog (`stations-dialog.tsx` mounts `station-links-section.tsx`), loaded only
@@ -1262,3 +1463,160 @@ Flow: `StationLinksSection` → `useStationLinks` (`lib/hooks/use-station-links.
 All three go through `station-links/_lib/upstream.ts`: `requireAuthorization`, the bearer token
 forwarded, 15 s timeout, `Cache-Control: no-store`, upstream status and body passed through.
 `stationId` must be digits. Access is decided upstream by the pizzasys auth rules.
+
+### Exact live counter, quicker talk, far faces, "won't count" notices (2026-12-11)
+
+Contract 2. Tests: `decisions.test.ts`, `settled.test.ts`, `face-detector.test.ts`, `wont-count.test.ts`.
+
+**Talk (§A)** (`lib/station-witness/decisions.ts`, `createTalkTracker`). Real speech dips between
+syllables and words, so short replies never made a 300 ms unbroken run. Now, from the same 100 ms
+inbound-rtp samples: voiced = fresh level ≥ `TALK_MIN_LEVEL` (0.01); a stretch opens when
+`TALK_OPEN_VOICED` (3) of the last `TALK_OPEN_WINDOW_SAMPLES` (5) samples are voiced, back-dated to the
+first voiced one in the window; it closes `TALK_JOIN_GAP_MS` (1.5 s) after the last voiced sample,
+ending at that sample + `TALK_SAMPLE_MS` (100 ms). Samples further apart than the window (a throttled
+page) never add up to an opening. A single voiced sample opens nothing; a 1 s reply counts about 1 s.
+
+**Live counter (§C)** (`lib/hooks/use-my-screen-usage.ts`, `my-usage-today.tsx`, `lib/screen-usage/settled.ts`).
+`GET /usage/mine` now returns `settled: { since, until, totals }` (null when not on a shift): the
+report's own numbers for [since, until), where `until` is the earliest of now, the person's latest
+segment push and the latest witness push of every station they are (or were in the last 2 min)
+connected to. The chip and the card show `settled.totals` for present, talking and connected, never
+the time after `until`, with "Counted up to HH:MM" and, from one minute on, a grey "Checking the last
+N min". Re-read every 30 s (was 60 s) and after each push of this page. If the server's number for the
+same shift is ever lower than the one shown before, both are logged to the console
+(`[screen-usage] the settled total went down…`) and the server's number is shown. The split under each
+number (no face, covered, silent, dead mic, …) is still this page's live count (`live-totals.ts`) over
+the server's shift, labelled "Live estimate". An older ScreensPizza without `settled`: the live count is
+shown as the numbers, with "Estimate: counted on this page, the report may differ."
+
+**Far faces (§D)** (`lib/screen-usage/face-detector.ts`). When the whole frame has no face at
+`FACE_MIN_CONFIDENCE`, one crop pass runs the same detector on crops drawn to a canvas at their native
+pixels (the model then sees them larger): the centre 60 %, then the left and the right half of the
+upper 70 % (`FACE_CROPS`). The first crop with a face wins; its box is mapped back to whole-frame
+coordinates (`mapCropBox`, fractions of the frame width as before), so the liveness window and the
+box logic in `usage-probe.tsx` never see crop coordinates. A crop failure keeps the whole frame's
+answer. Extra work only while no face is found, at most one pass per sample (the 0.9 s per-camera
+cache); 1 s sampling, the 60 s hold and fail-closed are unchanged.
+
+**"Won't count" notices (§E)** (`lib/station-witness/wont-count.ts`, `station-witness-badges.tsx`).
+On the manager's own tiles, while it happens, in en and ar, built only from proven causes:
+
+| Notice | From |
+|---|---|
+| Talking isn't counted: the station's speaker is muted | `audio` silent, `audioReason` `page_muted` / `speaker_muted` |
+| … the station's speaker is below 30% | `page_low` / `speaker_low` / `too_quiet` (the tooltip says page or Windows) |
+| … the station has no speaker | `no_speaker` |
+| … no sound is coming out of the station's speaker | `no_output` |
+| You're not counted as present: the station's screen is covered | `display` hidden, `tab_hidden` / `unfocused` (or no reason, an older page) |
+| … the station's screen is off | `display_off` / `no_monitor` |
+| … the station's screen is not full screen | `windowed` |
+| … no face on your camera | this tile's probe state `no_face` (only after the 60 s hold ran out) |
+| … your camera is covered / is off | probe state `covered` / the manager's camera switched off |
+| … your video isn't reaching the station | the station's `video[userId] === false`, while the manager's camera is on |
+
+Silent with no reason, `unverified` and anything unknown show nothing. Station faults (screen,
+speaker) show on every tile; the manager's own camera and video notices only on the main tile, the
+one present is counted for. The main tile shows the sentence (and a tooltip with the exact setting);
+side tiles show the icon with the sentence as its tooltip, in the same top-right stack as before. The
+old "Screen covered / Screen off / No monitor / Speaker muted" badges are gone; the station's own
+camera and mic badges stay, now translated. The tile reads its probe through `usageDebug.probe(key)`
+(`probeKeyOf(surface, room)`).
+
+The station message gains an optional `video: { [userId]: boolean }` (`witness-message.ts`): from
+`manager-media.ts`, whether the station decodes that manager's camera frames (the `video` tracker), for
+every manager the station has watched longer than 2 s. Older station pages don't send it, and then
+nothing is said about video.
+
+---
+
+## 18. Drive-thru permission and timed visits (2026-12-08)
+
+One pizzasys permission, `drive thru`, decides two things. It is given through a **role held at the store**, so its rules are `scoped` and the dashboard probes them with the store's numeric id: it works at the stores where the role is held. (A global `none` rule would ignore a store role — that is why it is scoped.) ScreensPizza also reads it from `ext.store.per_store_permissions`, which pizzasys sends for a scoped rule, to send holders' `/tokens/supervisor` to a visit.
+
+| Who | Drive Thru | Other stations |
+|---|---|---|
+| Holds `drive thru` | Yes, exactly as before (shared `supervisor:{storeId}` identity, voice only, no timer) | **Timed visits** (below) |
+| `screens user` / `screens manager` without it | **No** (button hidden, server refuses) | Unchanged: untimed, shared identity |
+| Super admin | Yes | Unchanged: untimed (never timed) |
+
+### Timed visits
+
+- **Own identity.** `supervisor:{storeId}:visit:{visitId}` — unique per visit, so a visitor never kicks a manager or another visitor out of a room (LiveKit `DUPLICATE_IDENTITY`), and is never kicked by them. The `supervisor:` prefix keeps the station witness and the usage-debug relay working.
+- **One clock per visit**, covering every station joined. `SCREENS_VISIT_MINUTES` (10). Asking for tokens again (retry, second tab, other stations) reuses the running visit and its deadline; only after it ends does joining start a new one. Rejoining right after is allowed.
+- **Extend** adds `SCREENS_VISIT_EXTEND_MINUTES` (5), and is allowed only in the last `SCREENS_VISIT_EXTEND_WINDOW_SECONDS` (60): one per period, no stacking, unlimited in total. The server refuses earlier (`409 too_early`) and after the end (`410 ended`).
+- **Cut-off.** The browser leaves at the deadline (`ScreenVisitWatcher` → `expiredVisitId` → the page's `exitSession("expired")`, the mini-player closes). ScreensPizza's `screens:end-visits` (every 15 s) also removes the identity from every room of the visit, for a browser that doesn't.
+- The countdown runs on the browser's clock from `expires_in`, so a wrong system clock doesn't matter. The warning sound plays when the extend window opens.
+- Usage is recorded for a visitor only where the `POST /*/usage/segments` rule passes (i.e. they also hold `screens user`).
+- **Shared rooms.** A station room can now hold several managers at once (the store manager and visitors). `screen-tile.tsx` therefore picks video by identity: a manager's tile shows the station (`station:`) only, never another manager; the station screen shows every manager (`supervisor:`) on camera, side by side from two (`stationCameraGrid`); a screen share still fills it. Everyone hears everyone. Settings are re-sent to the station only when the STATION (re)connects, and a tile that joins a room another manager is already in does not push its own defaults (mic, camera, volumes, full screen, monitor) over theirs — only changes made after joining are sent.
+
+### API (ScreensPizza)
+
+| Route | What |
+|---|---|
+| `POST /{storeId}/tokens/drive-thru` | The Drive Thru token. 404 `no_drive_thru` when the store has none |
+| `POST /{storeId}/tokens/visit?stations[]=` | Supervisor-style tokens + `visit {id, expires_at, expires_in, extensions, extend_minutes, extend_window}` |
+| `POST /{storeId}/tokens/visit/{visit}/extend` | `{ visit }`, or 409 `too_early` (`opens_in`), 410 `ended`, 404 |
+| `POST /{storeId}/tokens/supervisor` | Never returns the Drive Thru now; 403 `visit_required` for holders of `drive thru` (not super admins) |
+| `POST /{storeId}/tokens/observer` | Never returns the Drive Thru now |
+
+### Files
+
+| File | Role |
+|---|---|
+| `lib/store/screen-visit.store.ts` | The running visit (memory only), extend, expiry |
+| `components/screen-project/visit/` | `VisitTimer` (bar + PiP), `ScreenVisitWatcher` (mounted in the PiP overlay), `use-visit-clock.ts` |
+| `lib/hooks/use-screen-project.ts` | token type `"visit"` |
+| `app/api/screen-project/[storeId]/tokens/{drive-thru,visit,visit/[visitId]/extend}` | BFF proxies (`_lib/forward-token.ts`) |
+| `components/screen-project/drive-thru/*` | gated on `/*/tokens/drive-thru`; media library only where the media rule passes |
+
+---
+
+## 19. Media library across stores (2026-12-08)
+
+Holders of the **`screens media`** permission send one image or video to many stores at once, and see
+and control every station's media at their stores. Page: `/dashboard/screen-project/media` (sidebar:
+Screen Project › Media Library, and its bottom-nav mirror), shown when `GET /media-library` is allowed
+at any of the user's stores.
+
+**Permission.** `screens media` is store-scoped: it comes through a role held AT a store (pizzasys role
+"Screens Media"); the head holds the role globally too. Every endpoint is a `scoped` rule with
+`store_match_policy` all, reading the stores from ONE field (`stores` in the query or body, `store` on a
+chunk), so one store the person lacks refuses the whole request. The page only ever offers the stores
+where `canAccessRoute(GET /media-library, store)` passes. The per-station library (the sheet on a tile)
+is unchanged and still `screens user` / `screens manager`.
+
+**Upload once, copied by the server.** The browser uploads the file ONE time (2 MB chunks, the same
+retry/stall logic as the per-station library: `withRetry`, `describeUpload` exported from
+`use-screen-project-media.ts`). ScreensPizza joins the chunks into a master file, answers 202, and after
+the response (`CopyMediaBroadcast` → `MediaBroadcaster`) copies it **once per chosen store**
+(`station-media/{store}/shared/broadcast-{id}.ext`); the screens CHOSEN on the page (`stations`, station ids,
+each at one of the chosen stores, else 422) get a `station_media` row pointing at the store's copy, with
+`broadcast_id` set. The page picks screens by name across stores ("Make line" everywhere) or one by one
+under each store; a store's screens start chosen except the Drive Thru. Without `stations` every station
+of the store gets it (the Drive Thru only with `include_drive_thru`). "Make it the primary media" makes it each station's primary. Each store's stations are
+told at once over LiveKit (server `SendData`, the same `media-update` message on topic `station-media` a
+supervisor's sheet sends), so a running station switches without a reload; an offline one gets it from its
+next token. A copy run a deploy or crash stops is finished by `screens:media-broadcasts:resume` (every
+5 min; stores already done are skipped).
+
+**Deleting.** A store's copy is shared by its stations, so the file goes only with the last row that
+points at it (`StationMedia::deleteWithFile`, also used by the per-station bulk delete).
+
+| Call (ScreensPizza) | BFF | What |
+|---|---|---|
+| `GET /media-library?stores[]=` | `GET /api/screen-project/media-library?stores=` | every station's media + the last 30 uploads sent to those stores (cut to them) |
+| `POST /media-library/uploads` `{stores, total_chunks}` | same path | starts an upload for those stores |
+| `POST /media-library/uploads/{id}/chunks/{i}?store=X` | same path | one chunk; X is one of the upload's stores |
+| `POST /media-library/uploads/{id}/complete` `{stores, type, …, is_primary, include_drive_thru}` | same path | joins the file, 202, copies after |
+| `POST /media-library/media/primary` `{stores, ids}` | same path | each id becomes its station's primary |
+| `DELETE /media-library/media` `{stores, ids}` | same path | deletes them |
+
+An upload belongs to whoever started it (404 for anyone else), and `complete` may only name stores chosen
+at the start. A media id at a store the request does not name is a 404.
+
+**Page** (`components/screen-project/media-library/all-stores/`): "Send to stores" (pick stores, the two
+switches, the same dropzone), "Recent uploads" (copy progress `n of N` while the server copies — the page
+polls every 3 s until it is done — failures per store, and "Make primary everywhere" / "Delete everywhere"
+over every copy still on a screen), and "Screens by store" (each store folds open to its stations, each
+with the same `MediaGrid` as the per-station sheet). Hook `lib/hooks/use-screen-media-library.ts`, service
+`lib/api/services/screen-media-library.service.ts`, BFF `app/api/screen-project/media-library/**`.

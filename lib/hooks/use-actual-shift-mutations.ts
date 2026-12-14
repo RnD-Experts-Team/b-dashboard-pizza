@@ -75,7 +75,12 @@ export interface UseActualShiftMutationsResult {
     actualId: string,
     input: Omit<SaveActualInput, "employeeId" | "shiftDate">,
   ) => Promise<boolean>;
-  markAbsent: (actual: ActualShift, note?: string) => Promise<boolean>;
+  /** `absenceReasonId` is required by the server; it travels as an integer. */
+  markAbsent: (
+    actual: ActualShift,
+    absenceReasonId: number,
+    note?: string,
+  ) => Promise<boolean>;
   /**
    * Mark a planned shift as a no-show when it has no actual yet.
    *
@@ -86,7 +91,11 @@ export interface UseActualShiftMutationsResult {
    * spent two calls against the daily TCP quota to write a segment purely to
    * delete it.
    */
-  markAbsentForPlan: (plannedShift: Shift, note?: string) => Promise<boolean>;
+  markAbsentForPlan: (
+    plannedShift: Shift,
+    absenceReasonId: number,
+    note?: string,
+  ) => Promise<boolean>;
   /**
    * Accept an unlinked clock-in as the actual for a planned shift.
    *
@@ -257,9 +266,15 @@ export function useActualShiftMutations({
   );
 
   const markAbsentForPlan = useCallback(
-    (plannedShift: Shift, note?: string) =>
+    (plannedShift: Shift, absenceReasonId: number, note?: string) =>
       run(
-        () => schedulingService.absentActual(storeId!, plannedShift.id, note),
+        () =>
+          schedulingService.absentActual(
+            storeId!,
+            plannedShift.id,
+            note,
+            absenceReasonId,
+          ),
         "Could not mark this as a no-show.",
         "Marked as a no-show",
       ),
@@ -267,9 +282,15 @@ export function useActualShiftMutations({
   );
 
   const markAbsent = useCallback(
-    (actual: ActualShift, note?: string) =>
+    (actual: ActualShift, absenceReasonId: number, note?: string) =>
       run(
-        () => schedulingService.markActualAbsent(storeId!, actual.id, note),
+        () =>
+          schedulingService.markActualAbsent(
+            storeId!,
+            actual.id,
+            note,
+            absenceReasonId,
+          ),
         "Could not mark this as a no-show.",
         "Marked as no attendance",
       ),

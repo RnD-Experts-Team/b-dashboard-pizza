@@ -10,6 +10,7 @@
  */
 
 import type { IssueStatus, TicketIssueDetail } from "@/types/maintenance-system";
+import { newestFirst } from "./newest";
 
 export type IssuePhase = IssueStatus | "approved" | "not_fixed";
 
@@ -50,7 +51,7 @@ export function issuePhase(issue: TicketIssueDetail): IssuePhase {
   const review = lastIntoReview(issue);
   if (review === null) return status;
 
-  const approval = issue.approvals.filter((a) => !a.mistaken).sort((a, b) => b.id - a.id)[0];
+  const approval = issue.approvals.filter((a) => !a.mistaken).sort(newestFirst((a) => a.decidedAt))[0];
   if (approval?.decision === "approved" && caused(approval.decidedAt, review)) return "approved";
   if (issue.storeConfirmedWorking === false && caused(issue.storeConfirmedAt, review)) return "not_fixed";
   return status;

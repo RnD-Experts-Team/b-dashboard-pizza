@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { StoreMultiSelect } from "@/components/business-reports/store-multi-select";
 import { FilterMulti } from "@/components/maintenance-tickets/list/filter-multi";
 import { useTechnicianCategories, useTechnicians } from "@/lib/hooks/use-maintenance-catalog";
+import { useCatalogIssues } from "@/components/maintenance-technicians/use-catalog-issues";
 import { matchPreset, presetDays, type RangePreset } from "@/lib/maintenance-tickets/local-range";
 import type { AnalyticsFilters } from "./use-analytics-filters";
 
@@ -25,7 +26,9 @@ export function AnalyticsFilterBar({ filters }: { filters: AnalyticsFilters }) {
   const t = useTranslations("maintenanceSystem.analytics");
   const { categories } = useTechnicianCategories();
   const usesDates = filters.tab !== "coverage";
-  const usesCategory = filters.tab !== "overview";
+  const usesCategory = filters.tab === "finances" || filters.tab === "coverage";
+  const usesIssues = filters.tab === "issues";
+  const { issues: catalogIssues } = useCatalogIssues(usesIssues);
   const usesTechnicians = filters.tab === "finances";
   const { technicians } = useTechnicians({ perPage: TECHNICIAN_PAGE_SIZE, ...(filters.categoryId ? { categoryId: filters.categoryId } : {}) }, usesTechnicians);
   const active = matchPreset(filters.from, filters.to, undefined, PRESET_OPTIONS);
@@ -88,6 +91,17 @@ export function AnalyticsFilterBar({ filters }: { filters: AnalyticsFilters }) {
               {categories.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
             </SelectContent>
           </Select>
+        )}
+
+        {usesIssues && (
+          <FilterMulti<number>
+            label={t("issueTypes")}
+            allLabel={t("allIssueTypes")}
+            options={catalogIssues.map((issue) => ({ value: issue.id, label: issue.title }))}
+            value={filters.issueIds}
+            onChange={filters.setIssueIds}
+            deferred
+          />
         )}
 
         {usesTechnicians && (

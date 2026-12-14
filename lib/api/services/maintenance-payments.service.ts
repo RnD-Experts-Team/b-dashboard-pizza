@@ -98,6 +98,10 @@ export const maintenancePaymentsService = {
   createTechnicianPurchase(input: TechnicianPurchaseInput): Promise<TechnicianPurchase> {
     return http.post<TechnicianPurchase>("/technician-purchases", input);
   },
+  /** Edit: the old one is kept, marked mistaken. Refused (422 status) once paid back: edit the payment. */
+  editTechnicianPurchase(id: number, input: Omit<TechnicianPurchaseInput, "technicianId" | "tripId"> & { technicianId?: number }): Promise<TechnicianPurchase> {
+    return http.post<TechnicianPurchase>(`/technician-purchases/${seg(id)}/edit`, input);
+  },
   markTechnicianPurchaseMistaken(id: number, payload?: Partial<ReasonPayload>): Promise<TechnicianPurchase> {
     return http.post<TechnicianPurchase>(`/technician-purchases/${seg(id)}/mistaken`, payload);
   },

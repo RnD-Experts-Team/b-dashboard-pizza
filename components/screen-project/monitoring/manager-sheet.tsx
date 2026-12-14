@@ -12,11 +12,12 @@ import { SectionError } from "@/components/maintenance-tickets/analytics/analyti
 import { daysToInstants } from "@/lib/maintenance-tickets/local-range";
 import { useScreenUsageTimeline } from "@/lib/hooks/use-screen-usage";
 import { USAGE_COLORS, formatDuration, percent } from "@/lib/screen-usage/format";
-import type { UsageUserRow } from "@/lib/screen-usage/types";
+import type { UsageControlEvent, UsageUserRow } from "@/lib/screen-usage/types";
 import { BreakdownChart } from "./usage-charts";
 import { DayTimeline } from "./day-timeline";
 import { MetricNote } from "./metric-definitions";
 import { cn } from "@/lib/utils";
+import { MoreDetails } from "./more-details";
 
 /**
  * Everything about one manager in the selected range — the numbers, where the
@@ -68,11 +69,26 @@ export function ManagerSheet({
           { label: t("columns.delivered"), value: formatDuration(delivery.delivered), note: t("ofPresent", { share: percent(delivery.delivered, user.present) }) },
           { label: t("columns.blocked"), value: formatDuration(delivery.blocked), note: t("ofPresent", { share: percent(delivery.blocked, user.present) }), warn: delivery.blocked > 0 },
           { label: t("columns.presentNotVerified"), value: formatDuration(delivery.presentNotVerified), note: t("noStationReport") },
+          {
+            label: t("columns.controlsOff"),
+            value: formatDuration(orZero(user.present_controls_off)),
+            note: t("controlsOffNote"),
+            warn: orZero(user.present_controls_off) > 0,
+          },
           { label: t("columns.heard"), value: formatDuration(delivery.heard), note: t("ofTalking", { share: percent(delivery.heard, user.talking) }) },
           { label: t("columns.unheard"), value: formatDuration(delivery.unheard), note: t("ofTalking", { share: percent(delivery.unheard, user.talking) }), warn: delivery.unheard > 0 },
           { label: t("columns.talkingNotVerified"), value: formatDuration(delivery.talkingNotVerified), note: t("noStationReport") },
         ]
       : [];
+
+  // What leads the sheet: the time the store really saw and heard them.
+  const headline: { label: string; value: string; note: string }[] = user
+    ? [
+        { label: t("columns.present"), value: formatDuration(user.present), note: t("ofConnectedShort", { share: percent(user.present, user.on_screen) }) },
+        { label: t("columns.talking"), value: formatDuration(user.talking), note: t("ofConnectedShort", { share: percent(user.talking, user.on_screen) }) },
+        { label: t("columns.onScreen"), value: formatDuration(user.on_screen), note: t("visits", { count: user.visits }) },
+      ]
+    : [];
 
   const stats: { label: string; value: string; note?: string; warn?: boolean }[] = user
     ? [
@@ -85,6 +101,7 @@ export function ManagerSheet({
         { label: t("columns.deadMic"), value: formatDuration(user.dead_mic), warn: user.dead_mic > 0 },
         { label: t("columns.talkAll"), value: formatDuration(user.talk_all), note: t("talkingFor", { duration: formatDuration(user.talk_all_talking) }) },
         { label: t("columns.pip"), value: formatDuration(user.pip) },
+        { label: t("columns.sharing"), value: formatDuration(orZero(user.sharing)) },
         { label: t("columns.kicks"), value: String(user.kicks), warn: user.kicks > 0 },
       ]
     : [];
@@ -109,6 +126,17 @@ export function ManagerSheet({
             </SheetHeader>
 
             <div className="space-y-5 px-6 py-6">
+              <div className="grid grid-cols-3 gap-3">
+                {headline.map((s) => (
+                  <div key={s.label} className="rounded-lg border bg-muted/20 px-3 py-3">
+                    <p className="truncate text-xs font-medium text-muted-foreground">{s.label}</p>
+                    <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">{s.value}</p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.note}</p>
+                  </div>
+                ))}
+              </div>
+
+              <MoreDetails className="space-y-5">
               <SheetSection title={t("sections.figures")}>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {stats.map((s) => (
@@ -198,7 +226,7 @@ export function ManagerSheet({
                 ) : (
                   range && (
                     <div className={timeline.isLoading ? "opacity-60" : undefined}>
-                      <DayTimeline segments={timeline.data ?? []} dayStart={Date.parse(range.from)} dayEnd={Date.parse(range.to)} />
+                      <DayTimeline segments={timeline.data?.segments ?? []} dayStart={Date.parse(range.from)} dayEnd={Date.parse(range.to)} />
                     </div>
                   )
                 )}
@@ -209,11 +237,42 @@ export function ManagerSheet({
                   </p>
                 )}
               </SheetSection>
+
+              <SheetSection title={t("sections.controlLog")}>
+                {dayInRange && timeline.data ? (
+                  <ControlLog events={timeline.data.controls ?? []} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("controls.pickDay")}</p>
+                )}
+              </SheetSection>
+              </MoreDetails>
             </div>
           </>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** The remote changes the manager made to stations on the day, oldest first. */
+function ControlLog({ events }: { events: UsageControlEvent[] }) {
+  const t = useTranslations("screenMonitoring");
+  if (events.length === 0) return <p className="text-sm text-muted-foreground">{t("controls.none")}</p>;
+  return (
+    <ol className="max-h-80 divide-y overflow-y-auto text-sm">
+      {events.map((e) => (
+        <li key={e.id} className="flex items-baseline gap-3 py-1.5">
+          <time dateTime={e.at} className="w-14 shrink-0 tabular-nums text-muted-foreground">
+            {new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+          </time>
+          <span className="w-32 shrink-0 truncate font-medium" title={e.station ?? undefined}>{e.station ?? "—"}</span>
+          <span className="min-w-0 break-words">
+            {t(`controls.actions.${e.action}`)}
+            {e.value && <span className="text-muted-foreground"> · {e.value}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

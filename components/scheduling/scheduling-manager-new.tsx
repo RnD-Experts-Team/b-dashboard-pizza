@@ -1522,48 +1522,51 @@ export function SchedulingManager() {
     [editingActualTarget, week, actualMutations, withPending]
   );
 
-  /** Mark a planned shift as a no-show. */
-  const handleMarkAbsent = useCallback(() => {
-    if (!editingActualTarget) return;
-    const { plannedShift, actual } = editingActualTarget;
+  /**
+   * Mark a planned shift as a no-show, with the reason the server requires.
+   *
+   * Resolves to whether it worked: the dialog stays open on a failure so the
+   * server's message (shown from `actualMutations.error`) sits next to the
+   * reason that was picked, instead of the dialog closing on a refusal.
+   */
+  const handleMarkAbsent = useCallback(
+    async (absenceReasonId: number): Promise<boolean> => {
+      if (!editingActualTarget) return false;
+      const { plannedShift, actual } = editingActualTarget;
 
-    /**
-     * The absent endpoint addresses an ACTUAL. When a planned shift has not been
-     * reviewed yet there is no actual to mark, so one is created from the plan
-     * first and then flipped — two calls, but it keeps the client from having to
-     * assert a status the server owns.
-     */
-    // The card behind the dialog is the one that will change, so it is the one
-    // that should look busy once the dialog closes.
-    const keys = actual
-      ? [pendingActualKey(actual.id)]
-      : plannedShift
-        ? [pendingShiftKey(plannedShift.id)]
-        : [];
+      /**
+       * Two endpoints: one addresses an ACTUAL, the other a planned shift that
+       * has no actual yet. Both need a reason, and neither creates a work
+       * segment for the absence.
+       */
+      // The card behind the dialog is the one that will change, so it is the one
+      // that should look busy once the dialog closes.
+      const keys = actual
+        ? [pendingActualKey(actual.id)]
+        : plannedShift
+          ? [pendingShiftKey(plannedShift.id)]
+          : [];
 
-    const run = async () => {
-      // No actual yet: the hook creates one from the plan and flips it in a
-      // single step. This used to stop after the create and ask the user to
-      // repeat the action from the card — so "mark no attendance" recorded them
-      // as having WORKED the shift, the opposite of what was clicked.
-      if (!actual && plannedShift) {
-        const ok = await actualMutations.markAbsentForPlan(plannedShift);
-        if (ok) {
-          setActualDialogOpen(false);
-          setEditingActualTarget(null);
+      let ok = false;
+      await withPending(keys, async () => {
+        // No actual yet: one call to the dedicated endpoint, which records the
+        // absence directly. This used to stop after the create and ask the user
+        // to repeat the action from the card — so "mark no attendance" recorded
+        // them as having WORKED the shift, the opposite of what was clicked.
+        if (!actual && plannedShift) {
+          ok = await actualMutations.markAbsentForPlan(plannedShift, absenceReasonId);
+        } else if (actual) {
+          ok = await actualMutations.markAbsent(actual, absenceReasonId);
         }
-        return;
-      }
-      if (!actual) return;
-      const ok = await actualMutations.markAbsent(actual);
+      });
       if (ok) {
         setActualDialogOpen(false);
         setEditingActualTarget(null);
       }
-    };
-
-    void withPending(keys, run);
-  }, [editingActualTarget, actualMutations, withPending]);
+      return ok;
+    },
+    [editingActualTarget, actualMutations, withPending],
+  );
 
   /**
    * Accept a timeclock punch as the actual for the planned shift it sits on.
@@ -2229,7 +2232,7 @@ export function SchedulingManager() {
         manager was left to guess. The card's busy state made that worse, not
         better: it now clearly does something and then clearly undoes it.
       */}
-      {actualMutations.error && (
+      {actualMutations.error && !actualDialogOpen && (
         <ScheduleErrorAlert
           error={actualMutations.error}
           title="Couldn't record that"
@@ -3425,6 +3428,9 @@ export function SchedulingManager() {
           editingActual={editingActualTarget?.actual}
           onSave={handleSaveActualShift}
           onMarkAbsent={handleMarkAbsent}
+          storeNumber={storeId}
+          absentError={actualMutations.error?.message ?? null}
+          onClearAbsentError={actualMutations.clearError}
         />
 
         {/* Copy Previous Week — confirmation dialog */}

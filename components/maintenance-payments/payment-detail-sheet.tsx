@@ -41,6 +41,7 @@ import type { Payment, PaymentLine, PaymentRefund } from "@/types/maintenance-sy
 import { paymentHref } from "@/components/maintenance-technicians/payments-list";
 import { LINE_TYPE_ICONS } from "./line-type-badges";
 import { RecordRefundDialog } from "./record-refund-dialog";
+import { RevisionScopeProvider, useGlobalRevisionScope } from "@/components/maintenance-tickets/revisions";
 
 export function formatPaidDate(iso: string): string {
   const d = parseISO(iso);
@@ -83,6 +84,8 @@ export function PaymentDetailSheet({
     void refresh();
     onChanged();
   };
+  // Edit a note / replace a file on this payment or its lines (MOS).
+  const revisionScope = useGlobalRevisionScope(afterWrite);
 
   return (
     <Sheet open={paymentId != null} onOpenChange={(open) => !open && onClose()}>
@@ -115,7 +118,11 @@ export function PaymentDetailSheet({
               </Button>
             </div>
           )}
-          {payment && <PaymentDetailBody payment={payment} />}
+          {payment && (
+            <RevisionScopeProvider value={revisionScope}>
+              <PaymentDetailBody payment={payment} />
+            </RevisionScopeProvider>
+          )}
         </div>
 
         {payment && !payment.mistaken && (

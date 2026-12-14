@@ -78,6 +78,10 @@ export const maintenanceTripsService = {
   addStop(tripId: number, stop: TripStopInput): Promise<Trip> {
     return http.post<Trip>(`${tripPath(tripId)}/stops`, stop);
   },
+  /** Edit = the old stop is marked mistaken and the edited one takes its place (same body as adding). */
+  editStop(tripId: number, stopId: number, stop: TripStopInput): Promise<Trip> {
+    return http.post<Trip>(`${tripPath(tripId)}/stops/${seg(stopId)}/edit`, stop);
+  },
   markStopMistaken(tripId: number, stopId: number, payload?: Partial<ReasonPayload>): Promise<Trip> {
     return http.post<Trip>(`${tripPath(tripId)}/stops/${seg(stopId)}/mistaken`, payload);
   },

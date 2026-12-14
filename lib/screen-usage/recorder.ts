@@ -20,7 +20,14 @@
  *     timers to once a minute, which made sampled counts useless;
  *   - a journal left behind by a closed/crashed tab is adopted on the next
  *     page load: its open segments end at the last moment they were seen
- *     alive, and it is pushed.
+ *     alive, and it is pushed;
+ *   - no time across a sleep / frozen page counts (lib/screen-usage/page-gap.ts):
+ *     a 1 s watchdog tick (and visibilitychange / resume / pageshow, and every
+ *     call into this recorder) notices when the page stood still for more than
+ *     5 s, ends every open segment at the last tick + 1 s and reopens from now
+ *     only what is still true (the camera as `unverified`); callers' ids follow
+ *     to the continuation (`successors`), and probes are told (onPageGap) so they
+ *     drop what they had seen before the gap.
  *
  * Must never affect the call: every entry point swallows its own errors and
  * nothing is awaited by callers.
@@ -28,7 +35,11 @@
 
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
 import type { FaceDetectorStatus } from "./face-detector";
-import type { UsageKind, UsageSegmentReport, UsageState, UsageSurface } from "./types";
+import type { ControlAction, UsageKind, UsageSegmentReport, UsageState, UsageSurface } from "./types";
+import type { RecordedUsageKind } from "./recorded-kind";
+import { PAGE_TICK_MS, aliveUntil, continuationAfterGap, gapStep } from "./page-gap";
+import { latestSuccessor } from "./successors";
+import { freshClockOffset, type ClockOffset } from "./clock-offset";
 
 const FLUSH_INTERVAL_MS = 5 * 60_000;
 /** After a station disconnects, wait for its sibling tiles to close too, then push once. */
@@ -37,18 +48,23 @@ const DISCONNECT_FLUSH_DELAY_MS = 1_500;
 const HEARTBEAT_MS = 30_000;
 /** A journal whose tab hasn't saved a heartbeat for this long belongs to a dead tab. */
 const ORPHAN_AFTER_MS = 3 * 60_000;
+/** The backend keeps at most this many characters of a control value (a device label, a link). */
+const CONTROL_VALUE_MAX = 120;
+
 /** Open segments longer than this are split so no single row grows unbounded. */
 const ROLLOVER_MS = 6 * 60 * 60_000;
 const MAX_PER_REQUEST = 500;
 const MAX_PER_KEEPALIVE = 120; // keepalive bodies are limited to 64 KB
 const MAX_ENTRIES = 3000;
 const STORAGE_PREFIX = "screen-usage:journal:";
+/** A session cut by a sleep / frozen page ends with this reason; its continuation starts at the wake. */
+const GAP_END_REASON = "page_gap";
 
 interface Entry {
   id: string;
   storeId: string;
   room: string | null;
-  kind: UsageKind;
+  kind: RecordedUsageKind;
   state: UsageState;
   surface: UsageSurface;
   startedAt: number;
@@ -60,20 +76,28 @@ interface Entry {
   /** Set while the manager is speaking into this (mic / talk_all) segment. */
   speakingSince: number | null;
   endReason: string | null;
+  /** kind `control` only: what was changed on the station, and to what. */
+  action?: ControlAction;
+  value?: string | null;
 }
 
 // Declared before anything that builds an id at module load (tabId below).
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const tabId = randomId(12);
 const entries = new Map<string, Entry>();
-/** Segments split internally (rollover) → their continuation, so callers' old ids keep working. */
+/** Segments split internally (rollover, page gap) → their continuation, so callers' old ids keep working. */
 const successors = new Map<string, string>();
 let started = false;
+/** The watchdog's last tick (null until the recorder starts). */
+let lastTickAt: number | null = null;
+const gapListeners = new Set<(gap: { cutAt: number; at: number }) => void>();
 let disconnectFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let intervalStartedAt = 0;
 let disconnectPushAt: number | null = null;
+/** Server clock minus this page's, as last measured (usageRecorder.setClockOffset); null: never. */
+let clockOffset: ClockOffset | null = null;
 
 /* ── Ids (ULID: 10 time chars + 16 random chars, Crockford base32) ────── */
 
@@ -154,6 +178,7 @@ function adoptOrphans() {
 /* ── Lifecycle ─────────────────────────────────────────────────────────── */
 
 function heartbeat() {
+  checkPageGap();
   const now = Date.now();
   for (const e of entries.values()) if (e.endedAt === null) e.lastSeenAt = now;
   persistNow();
@@ -162,15 +187,16 @@ function heartbeat() {
 function onPageHide(event: PageTransitionEvent) {
   try {
     if (!event.persisted) {
-      // The page is going away for good: everything ends now. The journal is
-      // saved first, so whatever the keepalive push doesn't deliver is pushed
-      // by the next page load.
-      const now = Date.now();
+      // The page is going away for good: everything ends now, or at the last moment the
+      // page was alive if it is closed straight out of a sleep. The journal is saved
+      // first, so whatever the keepalive push doesn't deliver is pushed by the next page load.
+      const end = aliveUntil(lastTickAt, Date.now());
       for (const e of entries.values()) {
         if (e.endedAt !== null) continue;
-        endSpeaking(e, now);
-        e.endedAt = now;
-        e.lastSeenAt = now;
+        const at = Math.max(end, e.startedAt);
+        endSpeaking(e, at);
+        e.endedAt = at;
+        e.lastSeenAt = at;
         if (e.kind === "session") e.endReason ??= "page_closed";
       }
     }
@@ -187,8 +213,14 @@ function ensureStarted() {
   adoptOrphans();
   // Module-lifetime timers: the recorder lives as long as the page.
   intervalStartedAt = Date.now();
+  lastTickAt = intervalStartedAt;
   setInterval(() => flush(false), FLUSH_INTERVAL_MS);
   setInterval(heartbeat, HEARTBEAT_MS);
+  setInterval(checkPageGap, PAGE_TICK_MS);
+  // A woken or restored page checks at once, before any sampler or LiveKit event runs on stale state.
+  document.addEventListener("visibilitychange", checkPageGap);
+  document.addEventListener("resume", checkPageGap);
+  window.addEventListener("pageshow", checkPageGap);
   window.addEventListener("pagehide", onPageHide);
   // Push whatever an earlier tab left behind.
   if (entries.size > 0) setTimeout(() => flush(false), 5_000);
@@ -212,14 +244,9 @@ function scheduleDisconnectFlush() {
   }, DISCONNECT_FLUSH_DELAY_MS);
 }
 
+/** The entry an id stands for now: the end of its successor chain, any length (successors.ts compresses it). */
 function resolve(id: string | null): Entry | undefined {
-  let current = id;
-  for (let hops = 0; current && hops < 64; hops++) {
-    const next = successors.get(current);
-    if (!next) break;
-    current = next;
-  }
-  return current ? entries.get(current) : undefined;
+  return id ? entries.get(latestSuccessor(successors, id)) : undefined;
 }
 
 function endSpeaking(e: Entry, at: number) {
@@ -228,12 +255,59 @@ function endSpeaking(e: Entry, at: number) {
   e.speakingSince = null;
 }
 
+/**
+ * The page stood still from `cutAt` to `now`: every open segment ends at `cutAt` (its talking
+ * time too) and only what is still true reopens at `now`, not speaking (the next speaking
+ * event starts that again). The old id leads to the continuation.
+ */
+function splitAtGap(cutAt: number, now: number) {
+  [...entries.values()]
+    .filter((e) => e.endedAt === null)
+    .forEach((e) => {
+      const end = Math.min(Math.max(cutAt, e.startedAt), now);
+      endSpeaking(e, end);
+      e.endedAt = end;
+      e.lastSeenAt = end;
+      if (e.kind === "session") e.endReason ??= GAP_END_REASON;
+      const next = continuationAfterGap(e.kind, e.state);
+      if (!next.reopen) return;
+      const id = usageRecorder.open({ storeId: e.storeId, room: e.room, kind: e.kind, state: next.state, surface: e.surface, at: now });
+      if (id) successors.set(e.id, id);
+    });
+  persistNow();
+}
+
+/**
+ * The watchdog: any tick, page event or recorder call proves the page is running now. Ticks
+ * further apart than PAGE_GAP_MS mean it was not, in between: split there and tell the probes.
+ */
+function checkPageGap() {
+  try {
+    if (!started) return;
+    const now = Date.now();
+    const step = gapStep(lastTickAt, now);
+    // Moved first: the split below calls open(), which checks again.
+    lastTickAt = now;
+    if (!step.gap) return;
+    splitAtGap(step.cutAt, now);
+    gapListeners.forEach((listener) => {
+      try {
+        listener({ cutAt: step.cutAt, at: now });
+      } catch {
+        /* a broken probe never breaks recording */
+      }
+    });
+  } catch {
+    /* never break the call */
+  }
+}
+
 /* ── Public API ─────────────────────────────────────────────────────────── */
 
 export interface OpenSegment {
   storeId: string;
   room: string | null;
-  kind: UsageKind;
+  kind: RecordedUsageKind;
   state?: UsageState;
   surface: UsageSurface;
   /** When it actually started (default: now). */
@@ -248,6 +322,7 @@ export const usageRecorder = {
     try {
       if (!seg.storeId) return null;
       ensureStarted();
+      checkPageGap();
       const at = Math.min(seg.at ?? Date.now(), Date.now());
       const id = ulid(at);
       entries.set(id, {
@@ -279,6 +354,7 @@ export const usageRecorder = {
    */
   transition(id: string | null, state: UsageState, at = Date.now()): string | null {
     try {
+      checkPageGap();
       const e = resolve(id);
       if (!e || e.endedAt !== null || e.state === state) return e?.id ?? id;
       const cut = Math.min(Math.max(at, e.startedAt), Date.now());
@@ -294,6 +370,7 @@ export const usageRecorder = {
   /** Exact talking time: call on every speaking start/stop event. */
   setSpeaking(id: string | null, speaking: boolean, at = Date.now()) {
     try {
+      checkPageGap();
       const e = resolve(id);
       if (!e || e.endedAt !== null) return;
       if (speaking) e.speakingSince ??= Math.max(at, e.startedAt);
@@ -304,9 +381,43 @@ export const usageRecorder = {
     }
   },
 
+  /**
+   * A remote change the manager made to a station (the control log): a moment, sent with the
+   * segments and kept by the backend in its own table. Never throws.
+   */
+  control(storeId: string, room: string, action: ControlAction, value: string | null = null) {
+    try {
+      if (!storeId || !room) return;
+      ensureStarted();
+      const at = Date.now();
+      const id = ulid(at);
+      entries.set(id, {
+        id,
+        storeId,
+        room,
+        kind: "control",
+        state: null,
+        surface: "page",
+        startedAt: at,
+        endedAt: at,
+        lastSeenAt: at,
+        talkingMs: 0,
+        speakingSince: null,
+        endReason: null,
+        action,
+        value: value === null ? null : value.slice(0, CONTROL_VALUE_MAX),
+      });
+      trim();
+      persistSoon();
+    } catch {
+      /* never break the call */
+    }
+  },
+
   /** Idempotent: closing an already-closed (or unknown) id does nothing. */
   close(id: string | null, opts: { endReason?: string; at?: number } = {}) {
     try {
+      checkPageGap();
       const e = resolve(id);
       if (!e || e.endedAt !== null) return;
       const at = Math.min(Math.max(opts.at ?? Date.now(), e.startedAt), Date.now());
@@ -320,6 +431,34 @@ export const usageRecorder = {
     } catch {
       /* never break the call */
     }
+  },
+
+  /** Checks for a sleep / frozen page now (samplers call it before reading anything). */
+  checkPageGap,
+
+  /** The last moment the page is known to have been alive: now, unless it has just woken from a gap. */
+  aliveUntil(): number {
+    return aliveUntil(lastTickAt, Date.now());
+  },
+
+  /**
+   * Called after a sleep / frozen page was found and the open segments were split (the
+   * camera is `unverified` again, `speak` and `liveness` are closed). Returns the unsubscribe.
+   */
+  onPageGap(listener: (gap: { cutAt: number; at: number }) => void): () => void {
+    gapListeners.add(listener);
+    return () => {
+      gapListeners.delete(listener);
+    };
+  },
+
+  /**
+   * The server's clock minus this page's (ms), measured at `measuredAt` (this page's clock, ms),
+   * e.g. from GET /usage/mine `now` against the request's midpoint. Each push sends it as
+   * `clock_offset_ms` while the measurement is younger than 10 minutes. A non-finite value clears it.
+   */
+  setClockOffset(ms: number, measuredAt: number = Date.now()) {
+    clockOffset = Number.isFinite(ms) && Number.isFinite(measuredAt) ? { ms, measuredAt } : null;
   },
 };
 
@@ -351,11 +490,15 @@ function report(e: Entry, now: number): UsageSegmentReport {
     ended_at: new Date(end).toISOString(),
     talking_seconds: Math.min(Math.round((end - e.startedAt) / 1000), Math.round(talking / 1000)),
     end_reason: e.endReason,
+    ...(e.kind === "control" ? { action: e.action, value: e.value ?? null } : {}),
   };
 }
 
-/** Added on 2026-12-02 (docs/SCREEN-PROJECT.md §17): the flag kinds and the `unverified` camera state. */
-const FLAG_KINDS: readonly UsageKind[] = ["tab", "device", "liveness"];
+/**
+ * Kinds an older ScreensPizza refuses: the flag kinds and the `unverified` camera state
+ * (2026-12-02, docs/SCREEN-PROJECT.md §17), shares and the control log (2026-12-08), speak (2026-12-14).
+ */
+const FLAG_KINDS: readonly RecordedUsageKind[] = ["tab", "device", "liveness", "share", "control", "speak"];
 const isAntiCheatSegment = (r: UsageSegmentReport) => FLAG_KINDS.includes(r.kind) || r.state === "unverified";
 const UNPROCESSABLE = 422;
 
@@ -364,12 +507,18 @@ const UNPROCESSABLE = 422;
  * WHOLE batch (422) because of them, and a refused batch is dropped: so on a 422 the batch
  * is sent once more without them, and the ordinary segments are not lost with the flags.
  */
-async function sendBatch(storeId: string, reports: UsageSegmentReport[], sentAt: string, keepalive: boolean): Promise<number> {
-  const status = await screenUsageService.reportSegments(storeId, reports, sentAt, keepalive);
+async function sendBatch(
+  storeId: string,
+  reports: UsageSegmentReport[],
+  sentAt: string,
+  keepalive: boolean,
+  clockOffsetMs: number | undefined,
+): Promise<number> {
+  const status = await screenUsageService.reportSegments(storeId, reports, sentAt, keepalive, clockOffsetMs);
   if (status !== UNPROCESSABLE) return status;
   const ordinary = reports.filter((r) => !isAntiCheatSegment(r));
   if (ordinary.length === 0 || ordinary.length === reports.length) return status;
-  return screenUsageService.reportSegments(storeId, ordinary, sentAt, keepalive);
+  return screenUsageService.reportSegments(storeId, ordinary, sentAt, keepalive, clockOffsetMs);
 }
 
 function flush(keepalive: boolean) {
@@ -377,6 +526,8 @@ function flush(keepalive: boolean) {
   if (flushing && !keepalive) return;
 
   try {
+    // A push right after a wake must not report the open rows as running across the sleep.
+    if (!keepalive) checkPageGap();
     const now = Date.now();
     rollover(now);
     const limit = keepalive ? MAX_PER_KEEPALIVE : MAX_PER_REQUEST;
@@ -394,8 +545,10 @@ function flush(keepalive: boolean) {
     persistNow();
 
     flushing = true;
+    // Sent only while measured in the last 10 minutes (clock-offset.ts); else the server falls back to arrival - sent_at.
+    const clockOffsetMs = freshClockOffset(clockOffset, now);
     const sends = [...byStore].map(([storeId, group]) =>
-      sendBatch(storeId, group.reports, new Date(now).toISOString(), keepalive)
+      sendBatch(storeId, group.reports, new Date(now).toISOString(), keepalive, clockOffsetMs)
         .then((status) => {
           lastPush = { at: Date.now(), ok: status < 300, status, count: group.reports.length, keepalive };
           // Delivered: closed segments are done; open ones stay and are extended next time.
@@ -453,6 +606,8 @@ export interface LivenessDiagnostics {
 export interface CameraDiagnostics {
   on: boolean;
   state: "visible" | "no_face" | "covered" | "unverified";
+  /** The last sample's frame was live and fresh (frame-fresh.ts); a stale one gives no verdict. */
+  fresh?: boolean;
   /** Mean brightness 0-255 of the last sample, and its spread (contrast). */
   mean: number | null;
   stddev: number | null;
@@ -465,6 +620,17 @@ export interface CameraDiagnostics {
   label: string;
   virtual: boolean;
   liveness: LivenessDiagnostics | null;
+  /**
+   * The start of the CURRENT still window whenever one exists, whatever the camera state: exactly the
+   * moment a `liveness` / `static` row would be back-dated to if this window lasts LIVENESS_WINDOW_MS
+   * (usage-probe.tsx). A one-sample flicker of the camera state does not touch it. null only when the
+   * window is reset: a verdict without a face, "can't tell" in a hidden tab (stale frames, no picture),
+   * the camera off, or a page gap. A move (or a gap between face samples longer than the window allows)
+   * restarts the window at that sample, so the value only ever moves forward while a face is followed;
+   * it can precede the visible segment's start when the window survived a short "can't tell" stretch
+   * in a visible tab. Updated every camera sample (1 s).
+   */
+  stillSince?: number | null;
   /** The reading waiting for confirmation, and how many in a row so far. */
   pending: string | null;
   streak: number;
@@ -558,6 +724,11 @@ export const usageDebug = {
       delivered: [...delivered],
       probes: [...probes.values()],
     };
+  },
+
+  /** One tile's latest measurements (cheap, unlike snapshot()); undefined when the tile has no probe. */
+  probe(key: string): ProbeDiagnostics | undefined {
+    return probes.get(key);
   },
 
   /** Probes call this with what they just measured (merged into the tile's entry). */

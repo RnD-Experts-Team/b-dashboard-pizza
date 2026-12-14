@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, Loader2, Paperclip, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Link2, Loader2, Paperclip, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import { useCatalogIssues } from "@/components/maintenance-technicians/use-catalog-issues";
 import {
   maintenanceTicketsService,
   MaintenanceTicketsError,
@@ -28,6 +31,12 @@ interface DraftStep {
 function draftOf(guide: TroubleshootingGuide | null): DraftStep[] {
   if (!guide || guide.steps.length === 0) return [newStep()];
   return guide.steps.map((s) => ({ key: `s${s.id}`, id: s.id, body: s.body, attachments: s.attachments }));
+}
+
+/** The issues a guide is on, with this page's issue named (an old API sends ids only). */
+function linkedOf(guide: TroubleshootingGuide | null, issueId: number, issueTitle: string): LinkedIssue[] {
+  if (!guide || guide.issues.length === 0) return [{ id: issueId, title: issueTitle }];
+  return guide.issues.map((i) => (i.id === issueId && !i.title ? { id: issueId, title: issueTitle } : i));
 }
 
 function newStep(): DraftStep {
@@ -80,11 +89,115 @@ function FilesField({
   );
 }
 
+type LinkedIssue = { id: number; title: string };
+
+/**
+ * The issues a guide is shown for. One guide can serve several issues ("A
+ * sink or faucet has a major leak" is a Sink, a Sink faucet/tap and a Leakage
+ * problem); it stays one guide, so an edit shows on all of them. A guide is
+ * always on at least one issue; `locked` (the issue a new guide is written
+ * for) cannot be taken off.
+ */
+function IssuesField({
+  linked,
+  locked,
+  disabled,
+  onChange,
+}: {
+  linked: LinkedIssue[];
+  locked: number | null;
+  disabled: boolean;
+  onChange: (next: LinkedIssue[]) => void;
+}) {
+  const t = useTranslations("maintenanceSystem.troubleshooting");
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const { issues, isLoading, error } = useCatalogIssues(open);
+  const linkedIds = useMemo(() => new Set(linked.map((i) => i.id)), [linked]);
+  const q = query.trim().toLowerCase();
+  const choices = issues.filter((i) => !linkedIds.has(i.id) && (q === "" || i.title.toLowerCase().includes(q)));
+
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-sm">{t("issuesLabel")}</Label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {linked.map((issue) => {
+          const removable = linked.length > 1 && issue.id !== locked;
+          return (
+            <span key={issue.id} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 ps-2.5 pe-1 text-xs">
+              {issue.title || `#${issue.id}`}
+              {removable ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-5 w-5 rounded-full"
+                  onClick={() => onChange(linked.filter((i) => i.id !== issue.id))}
+                  disabled={disabled}
+                  aria-label={t("unlinkIssue", { issue: issue.title || `#${issue.id}` })}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              ) : (
+                <span className="w-1" aria-hidden="true" />
+              )}
+            </span>
+          );
+        })}
+        <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(""); }}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" disabled={disabled}>
+              <Link2 className="me-1 h-3 w-3" aria-hidden="true" /> {t("linkIssue")}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80 p-2">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("searchIssues")}
+              className="h-8 text-sm"
+              autoFocus
+            />
+            <div className="mt-2 max-h-64 overflow-y-auto">
+              {isLoading && <p className="px-2 py-3 text-xs text-muted-foreground">{t("loading")}</p>}
+              {error && <p className="px-2 py-3 text-xs text-destructive">{error.message}</p>}
+              {!isLoading && !error && choices.length === 0 && (
+                <p className="px-2 py-3 text-xs text-muted-foreground">{t("noIssuesToLink")}</p>
+              )}
+              {!isLoading && !error && choices.length > 0 && (
+                <ul>
+                  {choices.map((issue) => (
+                    <li key={issue.id}>
+                      <button
+                        type="button"
+                        className="w-full rounded px-2 py-1.5 text-start text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                        onClick={() => onChange([...linked, { id: issue.id, title: issue.title }].sort((a, b) => a.title.localeCompare(b.title)))}
+                      >
+                        {issue.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {linked.length > 1 ? t("sharedNote", { count: linked.length }) : t("issuesHint")}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Write or change one troubleshooting guide: the problem it is for, the steps
  * in order (each with its own photos or videos), an optional link and files
- * for the whole guide. Every save is a new version -- a ticket keeps the
- * version its manager tried, so editing a guide never rewrites history.
+ * for the whole guide, and the issues it is shown for. Every save is a new
+ * version -- a ticket keeps the version its manager tried, so editing a guide
+ * never rewrites history. A guide linked to several issues is one guide: the
+ * save changes it on all of them. Taking it off this page's issue closes the
+ * editor and drops it from the page (`onRemoved`).
  */
 export function GuideEditor({
   issueId,
@@ -107,6 +220,7 @@ export function GuideEditor({
   const [title, setTitle] = useState(guide?.title ?? "");
   const [steps, setSteps] = useState<DraftStep[]>(() => draftOf(guide));
   const [linkUrl, setLinkUrl] = useState(guide?.linkUrl ?? "");
+  const [linked, setLinked] = useState<LinkedIssue[]>(() => linkedOf(guide, issueId, issueTitle));
   const [current, setCurrent] = useState<TroubleshootingGuide | null>(guide);
   const [busy, setBusy] = useState<"save" | "remove" | "file" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,16 +250,26 @@ export function GuideEditor({
   async function save() {
     setBusy("save");
     setError(null);
+    const ids = linked.map((i) => i.id);
     const payload = {
       title: title.trim(),
       steps: realSteps.map((s) => ({ ...(s.id ? { id: s.id } : {}), body: s.body.trim() })),
       link_url: linkUrl.trim() || null,
+      // New: the other issues (the API adds this one). Saved: the whole list.
+      issue_ids: current ? ids : ids.filter((id) => id !== issueId),
     };
     try {
       const saved = current
         ? await maintenanceTicketsService.updateTroubleshootingGuide(current.id, payload)
         : await maintenanceTicketsService.createTroubleshootingGuide(issueId, payload);
+      if (!saved.issues.some((i) => i.id === issueId)) {
+        // Taken off this issue: it lives on the others now.
+        toast.success(t("unlinkedToast", { issue: issueTitle }));
+        onRemoved?.();
+        return;
+      }
       setSteps(draftOf(saved));
+      setLinked(linkedOf(saved, issueId, issueTitle));
       publish(saved);
     } catch (err) {
       setError(errorMessage(err, t("saveFailed")));
@@ -156,7 +280,10 @@ export function GuideEditor({
 
   async function remove() {
     if (!current) return;
-    if (!window.confirm(t("removeConfirm", { title: current.title, issue: issueTitle }))) return;
+    const others = current.issues.filter((i) => i.id !== issueId).length;
+    if (!window.confirm(others > 0
+      ? t("removeSharedConfirm", { title: current.title, count: current.issues.length })
+      : t("removeConfirm", { title: current.title, issue: issueTitle }))) return;
     setBusy("remove");
     setError(null);
     try {
@@ -231,6 +358,8 @@ export function GuideEditor({
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("problemPlaceholder")} className="text-sm" maxLength={255} />
       </div>
 
+      <IssuesField linked={linked} locked={current ? null : issueId} disabled={busy !== null} onChange={setLinked} />
+
       <div className="space-y-2">
         <Label className="text-sm">{t("stepsLabel")}</Label>
         {steps.map((step, i) => (
@@ -298,7 +427,7 @@ export function GuideEditor({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={() => void save()} disabled={busy !== null || realSteps.length === 0 || title.trim() === ""}>
+        <Button type="button" size="sm" onClick={() => void save()} disabled={busy !== null || realSteps.length === 0 || title.trim() === "" || linked.length === 0}>
           {busy === "save" && <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" />}
           {current ? t("saveNewVersion") : t("saveGuide")}
         </Button>

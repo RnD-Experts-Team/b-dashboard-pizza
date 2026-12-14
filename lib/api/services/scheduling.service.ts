@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { ScheduleMode, SchedulingInsights } from "@/types/scheduling.types";
+import type { AbsenceReason, CallOffBody, ScheduleMode, SchedulingInsights } from "@/types/scheduling.types";
 import type {
   EmployeeSkillRating,
   EmployeeSkills,
@@ -359,10 +359,10 @@ export const schedulingService = {
     return data.data;
   },
 
-  async markActualAbsent(storeId: string, actualId: string, note?: string) {
+  async markActualAbsent(storeId: string, actualId: string, note?: string, absenceReasonId?: number) {
     const { data } = await axios.post<DataEnvelope<unknown>>(
       `${base(storeId)}/actual-shifts/${encodeURIComponent(actualId)}/absent`,
-      note ? { note } : {},
+      { ...(note ? { note } : {}), ...(absenceReasonId ? { absence_reason_id: absenceReasonId } : {}) },
       { headers: buildHeaders(), timeout: TIMEOUT_MS },
     );
     return data.data;
@@ -384,10 +384,36 @@ export const schedulingService = {
    * a create-then-flip pair that briefly recorded the person as having worked
    * the shift and spent two calls against the daily TCP quota to do it.
    */
-  async absentActual(storeId: string, assignmentId: string, note?: string) {
+  async absentActual(storeId: string, assignmentId: string, note?: string, absenceReasonId?: number) {
     const { data } = await axios.post<DataEnvelope<unknown>>(
       `${base(storeId)}/shift-assignments/${encodeURIComponent(assignmentId)}/absent-actual`,
-      note ? { note } : {},
+      { ...(note ? { note } : {}), ...(absenceReasonId ? { absence_reason_id: absenceReasonId } : {}) },
+      { headers: buildHeaders(), timeout: TIMEOUT_MS },
+    );
+    return data.data;
+  },
+
+  /** The shared list of why people miss a shift. Retired reasons are included; pickers show the active ones. */
+  async listAbsenceReasons(storeNumber: string, signal?: AbortSignal): Promise<AbsenceReason[]> {
+    // The scoped auth rule needs the store; a store-level manager is refused without it.
+    const { data } = await axios.get<DataEnvelope<AbsenceReason[]>>("/api/scheduling/absence-reasons", {
+      params: { stores: storeNumber },
+      headers: buildHeaders(),
+      timeout: TIMEOUT_MS,
+      signal,
+    });
+    return data.data;
+  },
+
+  /**
+   * "They told us they can't come": releases the person from the shift (against
+   * the ASSIGNMENT id) and records the reason and when they told us. On a
+   * published week it also unassigns them in Humanity at once.
+   */
+  async callOff(storeId: string, assignmentId: string, body: CallOffBody) {
+    const { data } = await axios.post<DataEnvelope<unknown>>(
+      `${base(storeId)}/shift-assignments/${encodeURIComponent(assignmentId)}/call-off`,
+      body,
       { headers: buildHeaders(), timeout: TIMEOUT_MS },
     );
     return data.data;

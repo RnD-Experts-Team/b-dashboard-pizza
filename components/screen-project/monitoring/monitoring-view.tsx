@@ -24,6 +24,7 @@ import {
 } from "@/lib/utils/business-week";
 import { formatDateOnly } from "@/lib/utils/date-display";
 import { MonitoringReport } from "./monitoring-report";
+import { StationsKitTable } from "./stations-kit-table";
 
 /** Only these are buttons; the page still opens on "Last 7 days" (named in the subtitle, not offered). */
 const QUICK_PRESETS = RANGE_PRESETS.filter((p) => p.id === "yesterday" || p.id === "today");
@@ -179,6 +180,9 @@ export function MonitoringView() {
               <MonitoringReport report={report} stores={stores} startDate={startDate} endDate={endDate} />
             </div>
           )}
+
+          {/* HQ only: hidden by itself for anyone else (ScreensPizza answers 403). */}
+          {stores.length > 0 && <StationsKitTable stores={stores} />}
         </>
       )}
     </div>

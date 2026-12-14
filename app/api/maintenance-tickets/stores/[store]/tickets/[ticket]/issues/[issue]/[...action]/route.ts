@@ -16,7 +16,9 @@ type Params = {
  *
  *   review · info-requests[/{r}/answer] · inspections[/{i}/result] ·
  *   approval-request · approvals · schedule · schedules/{a}/move ·
- *   work-done · confirmation · close · jump
+ *   work-done · confirmation · close · jump, and the edits under them
+ *   (info-requests/{r}/edit, inspections/{i}/edit, approvals/{a}/edit,
+ *   schedules/{a}/edit, schedules/{a}/delays/{d}/edit)
  *
  * Only these first segments are forwarded; the older per-action folders next
  * to this one (notes, attachments, cancel, assigned-priority) keep their own

@@ -13,6 +13,8 @@ import { AttachmentGallery } from "../attachment-gallery";
 import { ReadMoreText } from "../read-more-text";
 import { LocalTimestamp } from "../local-timestamp";
 import { formatDay, formatDayTime } from "./format";
+import { EditedByNote, EditRecordButton } from "./record-edit";
+import { newestFirst } from "@/lib/maintenance-workflow";
 
 const TASK_TONE: Record<string, string> = {
   pending: "bg-muted text-muted-foreground",
@@ -58,6 +60,25 @@ function Empty({ text }: { text: string }) {
   return <p className="rounded-md border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">{text}</p>;
 }
 
+/** The booking's moves, each with its reason (editable where allowed), on their own line under the booking. */
+function BookingMoves({ booking }: { booking: IssueSchedule }) {
+  const t = useTranslations("maintenanceSystem");
+  const moves = booking.delays.filter((d) => !d.mistaken);
+  if (!moves.length) return null;
+  return (
+    <ul className="w-full space-y-1 border-s ps-2 text-xs text-muted-foreground">
+      {moves.map((d) => (
+        <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="tabular-nums">{t("tickets.edit.movedTo", { date: formatDayTime(d.newDate, d.newHour) })}</span>
+          <span className="min-w-0 break-words text-foreground">{d.reason}</span>
+          <EditedByNote record={d} />
+          <EditRecordButton target={{ kind: "delay", record: d, scheduleId: booking.id }} className="ms-auto" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Minutes between arrival and leaving, when both are known. */
 function minutesOnSite(v: IssueVisit): number | null {
   if (!v.arrivedAt || !v.leftAt) return null;
@@ -84,7 +105,7 @@ export function WorkTab({
 }) {
   const t = useTranslations("maintenanceSystem");
   const locale = useLocale();
-  const inspections = issue.inspections.filter((i) => !i.mistaken).sort((a, b) => b.id - a.id);
+  const inspections = issue.inspections.filter((i) => !i.mistaken).sort(newestFirst((i) => i.createdAt));
   // Ended bookings (the issue finished before the day) stay listed, marked.
   const bookings: IssueSchedule[] = issue.schedules.filter((s) => !s.mistaken).sort((a, b) => b.id - a.id);
   const terminal = issue.status.value === "closed" || issue.status.value === "cancelled";
@@ -118,6 +139,8 @@ export function WorkTab({
             {i.estimatedCost != null ? (
                 <span className="ms-auto text-sm font-semibold tabular-nums">{t("tickets.work.quote", { amount: formatMoney(i.estimatedCost) })}</span>
               ) : null}
+              <EditedByNote record={i} />
+              <EditRecordButton target={{ kind: "inspection", record: i }} className={i.estimatedCost != null ? undefined : "ms-auto"} />
             </div>
             {i.findings ? (
               <div>
@@ -168,7 +191,9 @@ export function WorkTab({
                 {t("tickets.work.bookingEnded")}
               </span>
             ) : null}
+            <EditedByNote record={b} />
             <span className="ms-auto flex items-center gap-1">
+              {!terminal ? <EditRecordButton target={{ kind: "schedule", record: b }} /> : null}
               {b.tripId && isMos ? (
                 <Button asChild variant="ghost" size="sm" className="h-8">
                   <Link href={`/${locale}/dashboard/maintenance-trips?trip=${b.tripId}`}>{t("tickets.work.openTrip")}</Link>
@@ -180,6 +205,7 @@ export function WorkTab({
                 </Button>
               ) : null}
             </span>
+            <BookingMoves booking={b} />
           </div>
         ))}
       </Block>

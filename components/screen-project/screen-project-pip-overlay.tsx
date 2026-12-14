@@ -9,6 +9,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useScreenProjectPiPStore } from "@/lib/store/screen-project-pip.store";
 import { useSelectedStoreStore } from "@/lib/store";
 import { ScreenTile } from "@/components/screen-project/screen-tile";
+import { useScreenVisitStore } from "@/lib/store/screen-visit.store";
+import { ScreenVisitWatcher } from "./visit/screen-visit-watcher";
+import { VisitTimer } from "./visit/visit-timer";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,6 +25,16 @@ import { cn } from "@/lib/utils";
  * is saved back to the store on drag end.
  */
 export function ScreenProjectPiPOverlay() {
+  return (
+    <>
+      {/* Timed visits' deadline, on every page (this overlay is the one global Screens mount). */}
+      <ScreenVisitWatcher />
+      <PiPPlayer />
+    </>
+  );
+}
+
+function PiPPlayer() {
   const {
     activeStation,
     isVisible,
@@ -50,6 +63,12 @@ export function ScreenProjectPiPOverlay() {
     y.set(position.y);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position.x, position.y]);
+
+  // A timed visit ran out: the mini-player leaves the station with the rest of the visit.
+  const expiredVisitId = useScreenVisitStore((s) => s.expiredVisitId);
+  useEffect(() => {
+    if (activeStation?.visitId !== undefined && activeStation.visitId === expiredVisitId) closePiP();
+  }, [activeStation, expiredVisitId, closePiP]);
 
   // Close PiP if the selected store changes (stale token)
   useEffect(() => {
@@ -105,9 +124,15 @@ export function ScreenProjectPiPOverlay() {
             videoQuality={VideoQuality.LOW}
             viewerOnly={true}
             className="absolute inset-0 h-full w-full"
-            usage={{ storeId: activeStation.storeId, surface: "pip", isMain: true }}
+            usage={activeStation.recordUsage === false ? undefined : { storeId: activeStation.storeId, surface: "pip", isMain: true }}
           />
         </div>
+
+        {activeStation.visitId !== undefined && (
+          <div className="flex items-center bg-black/80 px-2 pt-1.5">
+            <VisitTimer variant="pip" />
+          </div>
+        )}
 
         {/* Controls bar */}
         <div className="flex items-center justify-between bg-black/80 backdrop-blur-sm px-2 py-1.5">

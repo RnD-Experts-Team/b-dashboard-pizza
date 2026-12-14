@@ -14,7 +14,9 @@
  *   device    the camera looks like a virtual camera (state `virtual`)
  *   liveness  a face is detected but has not moved at all, like a photo (state `static`)
  */
-export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness";
+/** share: sharing to the station (state screen | audio | link). control: a remote change to the station, a moment. */
+/** speak: the manager's own LiveKit speaking detection at one station (the strict talking rule). */
+export type UsageKind = "session" | "main" | "camera" | "mic" | "talk_all" | "tab" | "device" | "liveness" | "share" | "control" | "speak";
 
 /**
  * camera: visible (face) | no_face | covered | unverified (on and uncovered, but the face
@@ -31,9 +33,33 @@ export type UsageState =
   | "hidden"
   | "virtual"
   | "static"
+  | "screen"
+  | "audio"
+  | "link"
   | null;
 
+/** What a `control` row records (ScreenControlEvent::ACTIONS on the backend). */
+export type ControlAction =
+  | "station_mic"
+  | "station_camera"
+  | "camera_device"
+  | "mic_device"
+  | "speaker_device"
+  | "voice_volume"
+  | "media_volume"
+  | "fullscreen"
+  | "monitor"
+  | "share_start"
+  | "share_stop";
+
 export type UsageSurface = "page" | "pip";
+
+/**
+ * What a station reported while a manager was connected to it (surface `station`), saved
+ * under that manager: connected to them, page shown / hidden, speaker heard / silent.
+ */
+/** st_talk (state `speaking`) / st_video (state `receiving`): what reached the station from the manager (contract §5). */
+export type StationUsageKind = "st_online" | "st_display" | "st_audio" | "st_camera" | "st_mic" | "st_talk" | "st_video" | "st_hear";
 
 /** What the browser sends. `room` is the station's LiveKit room (null for talk_all). */
 export interface UsageSegmentReport {
@@ -46,6 +72,9 @@ export interface UsageSegmentReport {
   ended_at: string;
   talking_seconds: number;
   end_reason: string | null;
+  /** kind `control` only. */
+  action?: ControlAction;
+  value?: string | null;
 }
 
 /* ── The report (GET /usage/report) — every duration in SECONDS ──────────── */
@@ -59,6 +88,14 @@ export interface UsageWitnessFields {
   /** Present while the watched station's page was really shown / was hidden or covered by another window. */
   present_delivered?: number;
   present_blocked?: number;
+  /** Present on the manager's side, but no station reported them connected (two-way verification): not counted. */
+  present_unconfirmed?: number;
+  /** Talking no station reported hearing them connected for: not counted. */
+  talking_unconfirmed?: number;
+  /** Present while every station showing them had its camera or mic switched off from the dashboard: not counted. */
+  present_controls_off?: number;
+  /** Time sharing a screen, audio or a link to a station. */
+  sharing?: number;
   /** Talking while the station's speaker was verified audible / verified silent. */
   talking_heard?: number;
   talking_unheard?: number;
@@ -134,6 +171,9 @@ export interface UsageScreenRow {
   /** The station's camera / microphone was unplugged (the mic: unplugged or dead). */
   camera_missing?: number;
   mic_missing?: number;
+  /** Switched off from the dashboard by a manager (who: the control log). */
+  camera_switched_off?: number;
+  mic_switched_off?: number;
   /** The station was online but its page check / speaker check gave no verdict: in neither shown nor hidden, heard nor silent. */
   unchecked_display?: number;
   unchecked_audio?: number;
@@ -208,6 +248,23 @@ export interface UsageTimelineSegment {
   end_reason: string | null;
 }
 
+/** One remote change the manager made to a station (the control log). */
+export interface UsageControlEvent {
+  id: string;
+  store: string | null;
+  station: string | null;
+  action: ControlAction;
+  value: string | null;
+  at: string;
+}
+
+/** The manager's day: their segments and their control log. */
+export interface UsageTimeline {
+  segments: UsageTimelineSegment[];
+  /** Missing from a ScreensPizza that predates the control log. */
+  controls?: UsageControlEvent[];
+}
+
 /* ── Boots on the Ground (GET /usage/boots-on-the-ground) — the store dashboards' slice ─ */
 
 /** Connected / present (a face on camera) / talking, in SECONDS. */
@@ -215,6 +272,10 @@ export interface BootsTimes {
   connected: number;
   present: number;
   talking: number;
+  /** Present time not counted: every watched station had its camera or mic switched off from the dashboard. Missing from an older ScreensPizza. */
+  controls_off?: number;
+  /** Time sharing a screen, audio or a link to a station. Missing from an older ScreensPizza. */
+  sharing?: number;
 }
 
 export interface BootsManager extends BootsTimes {
@@ -238,16 +299,97 @@ export interface BootsOnTheGround {
 
 export interface MyUsageSegment {
   id: string;
-  kind: UsageKind;
-  state: UsageState;
-  surface: UsageSurface;
+  /** The station the segment belongs to; null for talk_all. Missing from an older ScreensPizza. */
+  station_id?: number | null;
+  /** The person's own kinds, and (surface `station`) what a station reported about them. */
+  kind: UsageKind | StationUsageKind;
+  state: UsageState | "shown" | "heard" | "silent" | "ok" | "missing" | (string & {});
+  surface: UsageSurface | "station";
   started_at: string;
   ended_at: string;
   talking_seconds: number;
 }
 
+/** Seconds per measure, computed by ScreenUsageReport itself for this person over [since, until). */
+export interface SettledTotals {
+  connected: number;
+  present: number;
+  talking: number;
+  present_blocked: number;
+  talking_unheard: number;
+  present_controls_off: number;
+}
+
+/**
+ * The part of the current shift that is final (contract 2 §C): what the report will say for
+ * [since, until), and will keep saying. Time after `until` is still being checked.
+ */
+export interface SettledUsage {
+  /** Start of the current shift, ms (the report's shift rules); null when not on a shift. */
+  since: number | null;
+  /** Everything before this (ms, server clock) is final. */
+  until: number;
+  totals: SettledTotals;
+}
+
 export interface MyUsage {
   /** Server clock in ms when the answer was built — lines this browser's unsent segments up with the saved ones. */
   now: number;
+  /**
+   * The settled totals of the current shift; null when the person has no shift. Missing
+   * (undefined) from an older ScreensPizza: the page then shows its own live count, as an estimate.
+   */
+  settled?: SettledUsage | null;
+  /** From this moment (ms) only station-confirmed time counts; null: never. Missing from an older ScreensPizza. */
+  verify_from?: number | null;
+  /** From this moment (ms) the fact-based rules count (shared contract §7); null: never. Missing from an older ScreensPizza. */
+  facts_from?: number | null;
+  /**
+   * Optional (not sent yet): station_id → [start, end) ms of the days that station reported facts,
+   * from any manager's rows (ScreenUsageReport::reportingDays). Without it the browser reads them
+   * from this person's own st_talk / st_video rows.
+   */
+  reporting_days?: Record<string, [number, number][]>;
+  /** From this moment (ms) the strict rules count (ScreenUsageReport::strictFrom()); null: never. */
+  strict_from?: number | null;
+  /** station_id → [start, end) ms of the days that station sent st_hear (ScreenUsageReport::hearDays). */
+  hear_days?: Record<string, [number, number][]>;
+  /** [first `speak` of the work day, day end) ms for this person (ScreenUsageReport::speakDays). */
+  speak_days?: [number, number][];
+  /** The report's shift rules: a new shift after this long without being connected, none longer than max. */
+  shift_gap_seconds?: number;
+  shift_max_seconds?: number;
+  /** station_id → LiveKit room name, for the stations in `segments`. */
+  rooms?: Record<string, string>;
   segments: MyUsageSegment[];
+}
+
+/* ── Station kits (GET /kiosk/stations, HQ only) — shared contract §4 ── */
+
+export type KioskUpdaterState = "ok" | "applying" | "rolled_back" | "verify_failed" | "error";
+
+/** One station and the state of the station kit on its PC. */
+export interface KioskStationRow {
+  /** Store number. */
+  store: string;
+  station_id: number;
+  name: string;
+  type: "standard" | "drive_through" | (string & {});
+  /** The secret link was opened by a device. */
+  linked: boolean;
+  /** The kit version from the last heartbeat; null: never reported (an older kit, or none). */
+  kit: string | null;
+  kit_current: boolean;
+  last_seen: string | null;
+  /** Seen less than 3 minutes ago. */
+  online: boolean;
+  /** The kit's last `/facts` (KitFacts in lib/station-witness/kit-facts.ts), as sent. */
+  facts: unknown;
+  updater: { state: KioskUpdaterState | (string & {}); note?: string | null } | null;
+}
+
+export interface KioskStations {
+  stations: KioskStationRow[];
+  /** The newest released kit version. */
+  current_version: string | null;
 }

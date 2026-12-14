@@ -22,14 +22,24 @@
  * nothing is awaited by callers.
  */
 
-export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" | "mic";
+import { latestSuccessor } from "@/lib/screen-usage/successors";
+import { bestSample, offsetFromDateHeader, withSample, type RoundTripSample } from "@/lib/screen-usage/clock-offset";
+
+export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" | "mic" | "talk" | "video" | "hear";
 /**
  * display: shown | hidden — audio: heard | silent — camera: ok | covered | missing —
  * mic: missing | dead (only trouble is recorded: no segment while the mic is fine) — online: null —
  * manager: the user id of the manager connected to the station (digits). The backend files every
  * other segment under the manager connected during it; time with no manager is not stored.
+ * talk / video: per manager, state = that manager's user id (digits): their voice arrived at the
+ * station at speaking level / their camera's frames arrived and were decoded (shared contract §5).
+ * hear: per manager, state = that manager's user id (digits): their microphone track is subscribed,
+ * unmuted and its RTP packets and real (not concealed) decoded samples keep arriving, whatever the level (stored as st_hear
+ * `receiving`). The station only confirms the audio ARRIVES; talking is the manager's own
+ * speaking detection (`speak` on the manager page).
  */
-export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | `${number}` | null;
+/** camera / mic `off`: switched off from the dashboard by a manager (not trouble). */
+export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | "off" | `${number}` | null;
 
 /** What the browser sends (the shared contract's `WitnessSegment`). */
 export interface WitnessSegment {
@@ -65,7 +75,6 @@ const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ULID_TIME_CHARS = 10;
 const ULID_RANDOM_CHARS = 16;
 const TAB_ID_CHARS = 12;
-const MAX_SUCCESSOR_HOPS = 64;
 
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
@@ -78,6 +87,12 @@ const HTTP_TOO_EARLY = 425;
 const HTTP_TOO_MANY_REQUESTS = 429;
 /** Throttled or timed out: worth another try. Any other 4xx is a permanent refusal. */
 const RETRYABLE_STATUSES = new Set([HTTP_REQUEST_TIMEOUT, HTTP_TOO_EARLY, HTTP_TOO_MANY_REQUESTS]);
+const HTTP_UNPROCESSABLE = 422;
+/**
+ * Kinds an older ScreensPizza refuses (hear: 2026-12-14). It refuses the WHOLE batch (422), and a
+ * refused batch is dropped: so on a 422 the batch is sent once more without them.
+ */
+const NEWER_KINDS: readonly WitnessKind[] = ["hear"];
 
 interface Entry {
   id: string;
@@ -113,6 +128,21 @@ let changeFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let lastPush: WitnessRecorderSnapshot["lastPush"] = null;
+/**
+ * Server clock minus this page's, from the `Date` header of the last pushes' answers
+ * (clock-offset.ts); the shortest round trip among them is sent as `clock_offset_ms`.
+ */
+let offsetSamples: RoundTripSample[] = [];
+/**
+ * Closed segments the server has taken, kept for LIVE_DELIVERED_MS after they left the journal:
+ * the live rows (liveRows()) still carry them, so a manager page that has not re-read the
+ * server yet does not lose them in between.
+ */
+const recentlyDelivered = new Map<string, { entry: Entry; at: number }>();
+/** Run first on pagehide, so a tracker can end its segments at their last evidence before the rest end now. */
+const pageHideListeners = new Set<() => void>();
+/** A delivered segment stays in the live rows this long: longer than the manager page's 30 s re-read. */
+const LIVE_DELIVERED_MS = 180_000;
 
 /* ── Ids ───────────────────────────────────────────────────────────────── */
 
@@ -237,6 +267,13 @@ function heartbeat() {
 function onPageHide(event: PageTransitionEvent) {
   try {
     if (!event.persisted) {
+      pageHideListeners.forEach((listener) => {
+        try {
+          listener();
+        } catch {
+          /* a broken listener never stops the rest */
+        }
+      });
       // The page is going away for good: everything ends now. The journal is
       // saved first, so whatever the keepalive push doesn't deliver is pushed
       // by the next page load.
@@ -280,14 +317,9 @@ function scheduleChangeFlush() {
   }, CHANGE_FLUSH_DELAY_MS);
 }
 
-/** Follows rollover continuations to the segment an id stands for today. */
-function latestId(id: string, hops = 0): string {
-  const next = successors.get(id);
-  return next && hops < MAX_SUCCESSOR_HOPS ? latestId(next, hops + 1) : id;
-}
-
+/** Follows rollover continuations, any number, to the segment an id stands for today (successors.ts compresses the chain). */
 function resolve(id: string | null): Entry | undefined {
-  return id ? entries.get(latestId(id)) : undefined;
+  return id ? entries.get(latestSuccessor(successors, id)) : undefined;
 }
 
 /* ── Public API ─────────────────────────────────────────────────────────── */
@@ -319,6 +351,7 @@ export const witnessRecorder = {
         // Another link on the same page load: the old rows can't be sent under it.
         entries.clear();
         successors.clear();
+        recentlyDelivered.clear();
       }
       credentials = { key, device, link };
       ensureStarted();
@@ -387,9 +420,36 @@ export const witnessRecorder = {
     return { pending: entries.size, open: openEntries().length, pushing: flushing, lastPush };
   },
 
+  /**
+   * The rows as the server has them or will get them, for the manager pages in the room
+   * (station/live-rows.ts): every segment in the journal, open ones ending `now`, and the
+   * ones delivered in the last LIVE_DELIVERED_MS, in the exact form a push sends them.
+   */
+  liveRows(now = Date.now()): WitnessSegment[] {
+    try {
+      recentlyDelivered.forEach(({ at }, id) => {
+        if (now - at > LIVE_DELIVERED_MS || entries.has(id)) recentlyDelivered.delete(id);
+      });
+      return [...[...recentlyDelivered.values()].map(({ entry }) => entry), ...entries.values()].map((e) => report(e, now));
+    } catch {
+      return [];
+    }
+  },
+
   /** Push the journal now (debug). */
   pushNow() {
     flush(false);
+  },
+
+  /**
+   * Called when the page goes away for good, before every still-open segment is ended at that
+   * moment: close yours at their last evidence here. Returns the unsubscribe.
+   */
+  onPageHide(listener: () => void): () => void {
+    pageHideListeners.add(listener);
+    return () => {
+      pageHideListeners.delete(listener);
+    };
   },
 };
 
@@ -424,8 +484,36 @@ function forget(batch: Entry[], endedAtWhenSent: Map<string, number | null>) {
       const sentEnd = endedAtWhenSent.get(e.id);
       return sentEnd !== null && sentEnd !== undefined && entries.get(e.id)?.endedAt === sentEnd;
     })
-    .forEach((e) => entries.delete(e.id));
+    .forEach((e) => {
+      const kept = entries.get(e.id);
+      if (kept) recentlyDelivered.set(e.id, { entry: kept, at: Date.now() });
+      entries.delete(e.id);
+    });
   persistNow();
+}
+
+async function post(creds: Credentials, segments: WitnessSegment[], now: number, keepalive: boolean, signal?: AbortSignal) {
+  const best = bestSample(offsetSamples);
+  const requestStart = Date.now();
+  const res = await fetch(WITNESS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      key: creds.key,
+      device: creds.device,
+      sent_at: new Date(now).toISOString(),
+      // Omitted until one push has been answered: the server then falls back to arrival - sent_at.
+      ...(best ? { clock_offset_ms: Math.round(best.offsetMs) } : {}),
+      segments,
+    }),
+    keepalive,
+    cache: "no-store",
+    signal,
+  });
+  // Answered by the server (through the proxy): its Date header against this request's midpoint.
+  const sample = res.ok ? offsetFromDateHeader(res.headers.get("Date"), requestStart, Date.now()) : null;
+  if (sample) offsetSamples = withSample(offsetSamples, sample);
+  return res;
 }
 
 async function push(creds: Credentials, batch: Entry[], now: number, keepalive: boolean) {
@@ -435,19 +523,12 @@ async function push(creds: Credentials, batch: Entry[], now: number, keepalive: 
   const controller = keepalive ? null : new AbortController();
   const timer = controller ? setTimeout(() => controller.abort(), PUSH_TIMEOUT_MS) : null;
   try {
-    const res = await fetch(WITNESS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        key: creds.key,
-        device: creds.device,
-        sent_at: new Date(now).toISOString(),
-        segments,
-      }),
-      keepalive,
-      cache: "no-store",
-      signal: controller?.signal,
-    });
+    let res = await post(creds, segments, now, keepalive, controller?.signal);
+    const older = segments.filter((s) => !NEWER_KINDS.includes(s.kind));
+    if (res.status === HTTP_UNPROCESSABLE && older.length > 0 && older.length < segments.length) {
+      // An older server: the rows it knows still get there (the newer ones are dropped with this batch).
+      res = await post(creds, older, now, keepalive, controller?.signal);
+    }
     const { status } = res;
     lastPush = { at: Date.now(), ok: res.ok, status, count: segments.length, keepalive };
     const refused =

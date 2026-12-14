@@ -32,14 +32,13 @@ export function DriveThruButton() {
   const selectedStore = useSelectedStoreStore((s) => s.selectedStore);
   const storeId = selectedStore?.storeId ?? ""; // human-readable code, used for API calls below
   const overviewStores = useAuthStore((s) => s.overviewStores);
-  // Same rule as the "Screen Project" sidebar nav item: wildcard path +
-  // the numeric id that actually keys storePermissions (not the human-readable
-  // storeId code used elsewhere for API calls).
+  // Only holders of the drive-thru permission, through a role held at THIS store
+  // (scoped rule: the numeric id keys storePermissions) — docs/SCREEN-PROJECT.md §18.
   const effectiveStoreId = selectedStore?.id ?? overviewStores?.[0]?.id;
   const canAccess = useCanAccessRoute({
     service: "Screens",
     method: "POST",
-    path: `/*/tokens/supervisor`,
+    path: `/*/tokens/drive-thru`,
     storeId: effectiveStoreId,
   });
 
@@ -93,7 +92,7 @@ export function DriveThruButton() {
     if (!storeId || !driveThruStation) return;
     setConnecting(true);
     try {
-      const tokenData = await screenProjectService.getSupervisorTokens(storeId, undefined, [driveThruStation.id]);
+      const tokenData = await screenProjectService.getDriveThruToken(storeId);
       const entry = tokenData.tokens.find((t) => t.room === driveThruStation.room_name) ?? tokenData.tokens[0];
       if (!entry) {
         setConnecting(false);

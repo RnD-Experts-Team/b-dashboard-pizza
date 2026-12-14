@@ -114,10 +114,33 @@ export interface TicketAttachment {
   kind?: "before" | "after" | null;
   createdBy: number | null;
   createdAt: string;
+  /** A file that replaced another: who replaced it. Null when never replaced. */
+  editedBy?: { id: number; name: string } | null;
+  /** The files it replaced, newest first (kept, never listed or counted). */
+  history?: AttachmentVersion[];
+}
+
+/** A file that was replaced (see TicketAttachment.history). */
+export interface AttachmentVersion {
+  id: number;
+  url: string;
+  fileName: string;
+  contentType: string | null;
+  uploadedBy: { id: number; name: string } | null;
+  replacedAt: string;
+}
+
+/** An earlier version of an edited note (see TicketNote.history). */
+export interface NoteVersion {
+  id: number;
+  body: string;
+  writtenBy: { id: number; name: string } | null;
+  replacedAt: string;
 }
 
 /**
- * A free-text note attached to any entity. Notes are append-only.
+ * A free-text note attached to any entity. A note is never changed in place:
+ * editing it keeps the old version (`history`) and writes a new one.
  * `type` is null for generic notes; ticket closing notes use a NoteType.
  */
 export interface TicketNote {
@@ -138,6 +161,11 @@ export interface TicketNote {
   creator: UserRef | null;
   createdAt: string;
   updatedAt: string;
+  /** An edited note: who edited it last, and when. Null when never edited. */
+  editedBy?: { id: number; name: string } | null;
+  editedAt?: string | null;
+  /** What it said before, newest first. */
+  history?: NoteVersion[];
 }
 
 
@@ -465,6 +493,8 @@ export interface ApiTicketAttachment {
   kind?: "before" | "after" | null;
   created_by?: number | null;
   created_at: string;
+  edited_by?: { id: number; name: string } | null;
+  history?: { id: number; url: string; original_name: string | null; mime_type: string | null; uploaded_by: { id: number; name: string } | null; replaced_at: string }[];
 }
 
 export interface ApiTicketNote {
@@ -481,6 +511,9 @@ export interface ApiTicketNote {
   creator: { id: number; name: string; email: string } | null;
   created_at: string;
   updated_at: string;
+  edited_by?: { id: number; name: string } | null;
+  edited_at?: string | null;
+  history?: { id: number; body: string; written_by: { id: number; name: string } | null; replaced_at: string }[];
 }
 
 /** What a note from the ticket's notes reads sits on. */
@@ -698,7 +731,11 @@ export interface ApiTroubleshootingStep {
 
 export interface ApiTroubleshootingGuide {
   id: number;
-  issue_id: number;
+  /** Every issue the guide is linked to (since 2026-12-08). */
+  issue_ids?: number[];
+  issues?: { id: number; title: string }[];
+  /** Before 2026-12-08 a guide had exactly one issue. */
+  issue_id?: number;
   title: string;
   steps: ApiTroubleshootingStep[];
   link_url: string | null;
@@ -736,12 +773,14 @@ export interface TroubleshootingStep {
 }
 
 /**
- * What to try for one specific problem with a catalog issue ("Oven" ->
- * "Won't heat"). An issue can have several.
+ * What to try for one specific problem ("Won't heat"). An issue can have
+ * several, and one guide can be linked to several issues: it is one guide, so
+ * an edit shows on every issue it is linked to.
  */
 export interface TroubleshootingGuide {
   id: number;
-  issueId: number;
+  /** Every issue the guide is shown for, by title. */
+  issues: { id: number; title: string }[];
   /** The specific problem: "Won't heat". */
   title: string;
   /** In order: what to try first, then next. */
@@ -784,6 +823,8 @@ export interface TroubleshootingSnapshot {
 export interface TroubleshootingGuideSummary {
   id: number;
   title: string;
+  /** Every issue the guide is linked to; more than one means it is shared. */
+  issueIds: number[];
   stepsCount: number;
   version: number;
   fixedCount: number;
@@ -803,6 +844,12 @@ export interface TroubleshootingGuideInput {
   title: string;
   steps: { id?: number; body: string }[];
   link_url: string | null;
+  /**
+   * The issues the guide is linked to. Creating: other issues besides the one
+   * it is created on. Saving: the whole list (at least one); leave it out to
+   * keep the links as they are.
+   */
+  issue_ids?: number[];
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */

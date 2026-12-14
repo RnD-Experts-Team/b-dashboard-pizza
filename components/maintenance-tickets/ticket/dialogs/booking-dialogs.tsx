@@ -21,7 +21,7 @@ export function timeWindowError(from: string, to: string): "start" | "order" | n
 }
 
 /** "From" and "To" for a booking: a window of time, both optional. */
-function TimeWindowFields({
+export function TimeWindowFields({
   from,
   to,
   onFrom,
