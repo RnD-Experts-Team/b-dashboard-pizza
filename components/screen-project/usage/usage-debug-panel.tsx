@@ -10,6 +10,7 @@ import type { LiveTotals } from "@/lib/screen-usage/live-totals";
 import { toDebugView, type DebugView } from "@/lib/screen-usage/debug-view";
 import { useRemoteUsageDebugStore } from "@/lib/store/screen-usage-remote-debug.store";
 import { FACE_MIN_CONFIDENCE } from "@/lib/screen-usage/face-detector";
+import { CANT_TELL_GRACE_MS } from "@/lib/screen-usage/face-hold";
 import { formatDuration, percent, share } from "@/lib/screen-usage/format";
 
 /**
@@ -26,13 +27,13 @@ const COVERED_STDDEV = 3;
 const DEAD_RMS = 0.0003;
 const DEAD_AFTER_S = 20;
 const FLIP_SAMPLES = 2;
-/** No verdict possible for this long: an uncovered camera becomes "not verified". */
-const CANT_TELL_AFTER_S = 20;
 /** Static face: the face moved and changed size less than this share of the frame width for this long. */
 const STATIC_MAX_MOVE = 0.004;
 const STATIC_AFTER_S = 180;
 const PERCENT = 100;
 const MS_PER_SECOND = 1000;
+/** No verdict possible for this long: an uncovered camera becomes "not verified" (the probe's own limit). */
+const CANT_TELL_AFTER_S = CANT_TELL_GRACE_MS / MS_PER_SECOND;
 /** Kinds and states this build has words for; anything else (a newer recorder) is shown as sent. */
 const KNOWN_KINDS = ["session", "main", "camera", "mic", "talk_all", "tab", "device", "liveness"];
 const KNOWN_STATES = ["visible", "no_face", "covered", "unverified", "open", "dead", "hidden", "virtual", "static"];

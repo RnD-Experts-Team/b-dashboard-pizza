@@ -22,7 +22,7 @@
  * nothing is awaited by callers.
  */
 
-export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" | "mic" | "talk" | "video";
+export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" | "mic" | "talk" | "video" | "hear";
 /**
  * display: shown | hidden — audio: heard | silent — camera: ok | covered | missing —
  * mic: missing | dead (only trouble is recorded: no segment while the mic is fine) — online: null —
@@ -30,6 +30,10 @@ export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" 
  * other segment under the manager connected during it; time with no manager is not stored.
  * talk / video: per manager, state = that manager's user id (digits): their voice arrived at the
  * station at speaking level / their camera's frames arrived and were decoded (shared contract §5).
+ * hear: per manager, state = that manager's user id (digits): their microphone track is subscribed,
+ * unmuted and its decoded audio samples keep arriving, whatever the level (stored as st_hear
+ * `receiving`). The station only confirms the audio ARRIVES; talking is the manager's own
+ * speaking detection (`speak` on the manager page).
  */
 /** camera / mic `off`: switched off from the dashboard by a manager (not trouble). */
 export type WitnessState = "shown" | "hidden" | "heard" | "silent" | "ok" | "covered" | "missing" | "dead" | "off" | `${number}` | null;
@@ -81,6 +85,12 @@ const HTTP_TOO_EARLY = 425;
 const HTTP_TOO_MANY_REQUESTS = 429;
 /** Throttled or timed out: worth another try. Any other 4xx is a permanent refusal. */
 const RETRYABLE_STATUSES = new Set([HTTP_REQUEST_TIMEOUT, HTTP_TOO_EARLY, HTTP_TOO_MANY_REQUESTS]);
+const HTTP_UNPROCESSABLE = 422;
+/**
+ * Kinds an older ScreensPizza refuses (hear: 2026-12-14). It refuses the WHOLE batch (422), and a
+ * refused batch is dropped: so on a 422 the batch is sent once more without them.
+ */
+const NEWER_KINDS: readonly WitnessKind[] = ["hear"];
 
 interface Entry {
   id: string;
@@ -122,6 +132,8 @@ let lastPush: WitnessRecorderSnapshot["lastPush"] = null;
  * server yet does not lose them in between.
  */
 const recentlyDelivered = new Map<string, { entry: Entry; at: number }>();
+/** Run first on pagehide, so a tracker can end its segments at their last evidence before the rest end now. */
+const pageHideListeners = new Set<() => void>();
 /** A delivered segment stays in the live rows this long: longer than the manager page's 30 s re-read. */
 const LIVE_DELIVERED_MS = 180_000;
 
@@ -248,6 +260,13 @@ function heartbeat() {
 function onPageHide(event: PageTransitionEvent) {
   try {
     if (!event.persisted) {
+      pageHideListeners.forEach((listener) => {
+        try {
+          listener();
+        } catch {
+          /* a broken listener never stops the rest */
+        }
+      });
       // The page is going away for good: everything ends now. The journal is
       // saved first, so whatever the keepalive push doesn't deliver is pushed
       // by the next page load.
@@ -419,6 +438,17 @@ export const witnessRecorder = {
   pushNow() {
     flush(false);
   },
+
+  /**
+   * Called when the page goes away for good, before every still-open segment is ended at that
+   * moment: close yours at their last evidence here. Returns the unsubscribe.
+   */
+  onPageHide(listener: () => void): () => void {
+    pageHideListeners.add(listener);
+    return () => {
+      pageHideListeners.delete(listener);
+    };
+  },
 };
 
 /* ── Push ──────────────────────────────────────────────────────────────── */
@@ -460,6 +490,22 @@ function forget(batch: Entry[], endedAtWhenSent: Map<string, number | null>) {
   persistNow();
 }
 
+function post(creds: Credentials, segments: WitnessSegment[], now: number, keepalive: boolean, signal?: AbortSignal) {
+  return fetch(WITNESS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      key: creds.key,
+      device: creds.device,
+      sent_at: new Date(now).toISOString(),
+      segments,
+    }),
+    keepalive,
+    cache: "no-store",
+    signal,
+  });
+}
+
 async function push(creds: Credentials, batch: Entry[], now: number, keepalive: boolean) {
   const segments = batch.map((e) => report(e, now));
   const endedAtWhenSent = new Map(batch.map((e) => [e.id, e.endedAt] as const));
@@ -467,19 +513,12 @@ async function push(creds: Credentials, batch: Entry[], now: number, keepalive: 
   const controller = keepalive ? null : new AbortController();
   const timer = controller ? setTimeout(() => controller.abort(), PUSH_TIMEOUT_MS) : null;
   try {
-    const res = await fetch(WITNESS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        key: creds.key,
-        device: creds.device,
-        sent_at: new Date(now).toISOString(),
-        segments,
-      }),
-      keepalive,
-      cache: "no-store",
-      signal: controller?.signal,
-    });
+    let res = await post(creds, segments, now, keepalive, controller?.signal);
+    const older = segments.filter((s) => !NEWER_KINDS.includes(s.kind));
+    if (res.status === HTTP_UNPROCESSABLE && older.length > 0 && older.length < segments.length) {
+      // An older server: the rows it knows still get there (the newer ones are dropped with this batch).
+      res = await post(creds, older, now, keepalive, controller?.signal);
+    }
     const { status } = res;
     lastPush = { at: Date.now(), ok: res.ok, status, count: segments.length, keepalive };
     const refused =

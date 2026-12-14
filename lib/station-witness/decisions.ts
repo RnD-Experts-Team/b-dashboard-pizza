@@ -35,6 +35,13 @@ export const TALK_OPEN_VOICED = 3;
 export const TALK_JOIN_GAP_MS = 1_500;
 /** Video: frames must have been decoded within this window. */
 export const VIDEO_WINDOW_MS = 2_000;
+/**
+ * Hear: an open stretch closes once the manager's decoded audio samples have not advanced for
+ * this long (10 polls of TALK_SAMPLE_MS; one poll can read stats the browser has not refreshed yet).
+ */
+export const HEAR_STALL_MS = 1_000;
+/** A getStats() that has not settled by then is given up on, so a hung promise never blocks the next polls. */
+export const STATS_TIMEOUT_MS = 2_000;
 
 /* ── Display ───────────────────────────────────────────────────────────── */
 
@@ -320,4 +327,68 @@ export function createVideoTracker(): VideoTracker {
     },
     isOpen: () => open,
   };
+}
+
+/* ── Audio arriving (hear) ─────────────────────────────────────────────── */
+
+export interface HearTracker {
+  /**
+   * One poll (every TALK_SAMPLE_MS): `advanced` = the microphone track's inbound-rtp
+   * totalSamplesReceived grew since the previous poll of the same receiver; null = the track is
+   * not subscribed, muted, or has no stats (it is not arriving at all).
+   */
+  sample(at: number, advanced: boolean | null): SegmentEvent[];
+  /** The manager left / the page goes away: an open stretch ends at the last advancing poll. */
+  end(): SegmentEvent[];
+  isOpen(): boolean;
+}
+
+/**
+ * The manager's audio ARRIVES, whatever its level: opens at a poll whose samples advanced;
+ * closes, back-dated to the last advancing poll, once they stop for HEAR_STALL_MS or at once
+ * when the track is no longer received.
+ */
+export function createHearTracker(): HearTracker {
+  let lastAdvanceAt: number | null = null;
+  let open = false;
+
+  const close = (): SegmentEvent[] => {
+    open = false;
+    return [{ type: "close", at: lastAdvanceAt as number }];
+  };
+
+  return {
+    sample(at, advanced) {
+      if (advanced) {
+        lastAdvanceAt = at;
+        if (open) return [];
+        open = true;
+        return [{ type: "open", at }];
+      }
+      if (!open) return [];
+      if (advanced === null || at - (lastAdvanceAt as number) > HEAR_STALL_MS) return close();
+      return [];
+    },
+    end() {
+      return open ? close() : [];
+    },
+    isOpen: () => open,
+  };
+}
+
+/* ── Stats that never answer ───────────────────────────────────────────── */
+
+/** `promise`, or `fallback` once `ms` have passed without it settling (a rejection is `fallback` too). */
+export async function settleWithin<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
 }

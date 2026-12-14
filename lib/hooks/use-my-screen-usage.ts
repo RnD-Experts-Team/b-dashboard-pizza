@@ -108,6 +108,16 @@ export function nowState(probes: ProbeDiagnostics[]): MyUsageNow {
   return { connected: live.length > 0, camera, mic };
 }
 
+/** station id → days, re-keyed by the station's room. */
+function byRoom(byStation: Record<string, [number, number][]>, rooms: Record<string, string> | undefined): Record<string, [number, number][]> {
+  return Object.fromEntries(
+    Object.entries(byStation).flatMap(([stationId, days]) => {
+      const room = rooms?.[stationId];
+      return room ? [[room, days] as const] : [];
+    }),
+  );
+}
+
 export function useMyScreenUsageToday(): MyUsageToday | null {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [savedFailed, setSavedFailed] = useState(false);
@@ -165,6 +175,8 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
           rowSkew: Math.abs(skew) > SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0,
           verifyFrom: res.verify_from ?? null,
           factsFrom: res.facts_from ?? null,
+          strictFrom: res.strict_from ?? null,
+          hear: res.hear_days ? byRoom(res.hear_days, res.rooms) : undefined,
           reporting: res.reporting_days
             ? Object.fromEntries(
                 Object.entries(res.reporting_days).flatMap(([stationId, days]) => {
