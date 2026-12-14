@@ -231,8 +231,10 @@ export interface FactRules {
   reporting?: Record<string, [number, number][]>;
   /** ms; the strict rules from here on (ScreensPizza livekit.strict_from); null / missing: never. */
   strictFrom?: number | null;
-  /** room → [start, end) ms of the days the station sent st_hear (ScreenUsageReport::hearDays). */
+  /** room → [first st_hear of the day, day end) ms (ScreenUsageReport::hearDays). */
   hear?: Record<string, [number, number][]>;
+  /** [first `speak` of the day, day end) ms for this person (ScreenUsageReport::speakDays). */
+  speak?: [number, number][];
 }
 
 /** Wall-clock parts of `sec` in the stores' clock, read back as if UTC (seconds). */
@@ -289,15 +291,38 @@ function reportingDays(segments: CountedSegment[], rules: FactRules, factsFromS:
   return days.reduce((map, { room, days: d }) => map.set(room, merge([...(map.get(room) ?? []), ...d])), new Map<string, Interval[]>());
 }
 
-/** room → merged days the station sent st_hear: from the server, else from this person's own rows. */
+/**
+ * Rows ([start, end) seconds) as [first start of each work day, the day's end), merged
+ * (ScreenUsageReport::fromFirstEvidence): a row running into the next day counts there from its start.
+ */
+function fromFirstEvidence(rows: Interval[]): Interval[] {
+  const first = new Map<number, Interval>();
+  rows.forEach(([a, b]) => {
+    for (let t = a; t < Math.max(b, a + 1); ) {
+      const [dayStart, dayEnd] = workDayOf(t);
+      const kept = first.get(dayStart);
+      first.set(dayStart, [Math.min(kept?.[0] ?? Infinity, t), dayEnd]);
+      t = dayEnd;
+    }
+  });
+  return merge([...first.values()]);
+}
+
+const rowSeconds = (s: CountedSegment): Interval => [toSec(Date.parse(s.started_at)), toSec(Date.parse(s.ended_at))];
+const fromMs = (days: [number, number][]) => days.map(([a, b]) => [toSec(a), toSec(b)] as Interval);
+
+/**
+ * room → from the station's first st_hear of each work day to the day's end (ScreenUsageReport::
+ * hearDays): the server's (any manager's rows) joined with this person's own newer rows.
+ */
 function hearDays(segments: CountedSegment[], rules: FactRules): Map<string, Interval[]> {
-  if (rules.hear) {
-    return new Map(Object.entries(rules.hear).map(([room, days]) => [room, merge(days.map(([a, b]) => [toSec(a), toSec(b)] as Interval))]));
-  }
-  const days = segments
+  const own = segments
     .filter((s) => s.surface === STATION_SURFACE && s.kind === "st_hear" && s.room)
-    .map((s) => ({ room: s.room as string, days: [workDayOf(toSec(Date.parse(s.started_at))), workDayOf(Math.max(toSec(Date.parse(s.ended_at)) - 1, 0))] }));
-  return days.reduce((map, { room, days: d }) => map.set(room, merge([...(map.get(room) ?? []), ...d])), new Map<string, Interval[]>());
+    .reduce((map, s) => map.set(s.room as string, [...(map.get(s.room as string) ?? []), rowSeconds(s)]), new Map<string, Interval[]>());
+  const rooms = new Set([...Object.keys(rules.hear ?? {}), ...own.keys()]);
+  return new Map(
+    [...rooms].map((room) => [room, merge([...fromMs(rules.hear?.[room] ?? []), ...fromFirstEvidence(own.get(room) ?? [])])] as const),
+  );
 }
 
 /** The station in the main tile at each moment: the latest-started main tile still open (ScreenUsageReport::mainTiles). */
@@ -464,7 +489,12 @@ export function liveTotals(
   // at each station while their audio arrived there (st_hear on its hear days, else st_online) and its
   // speaker was not proven silent. The fact rules below keep the rest of the time.
   const speakCut = cut.filter(({ kind, room }) => kind === "speak" && room);
-  const speakDays = merge(speakCut.flatMap(({ iv: [a, b] }) => [workDayOf(a), workDayOf(Math.max(b - 1, a))]));
+  // From this person's first `speak` of each work day on (ScreenUsageReport::speakDays): the server's,
+  // joined with every own row here (any shift: the window does not limit it).
+  const speakDays = merge([
+    ...fromMs(facts?.speak ?? []),
+    ...fromFirstEvidence(segments.filter((s) => s.kind === "speak" && s.surface !== STATION_SURFACE).map(rowSeconds)),
+  ]);
   const strictTalk = strict.length === 0 ? [] : intersect(strict, speakDays);
   const hearing = strict.length === 0 || !facts ? new Map<string, Interval[]>() : hearDays(segments, facts);
   const strictCountedParts: Interval[] = [];

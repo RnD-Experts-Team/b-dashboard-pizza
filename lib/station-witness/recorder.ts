@@ -22,6 +22,9 @@
  * nothing is awaited by callers.
  */
 
+import { latestSuccessor } from "@/lib/screen-usage/successors";
+import { bestSample, offsetFromDateHeader, withSample, type RoundTripSample } from "@/lib/screen-usage/clock-offset";
+
 export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" | "mic" | "talk" | "video" | "hear";
 /**
  * display: shown | hidden — audio: heard | silent — camera: ok | covered | missing —
@@ -31,7 +34,7 @@ export type WitnessKind = "online" | "manager" | "display" | "audio" | "camera" 
  * talk / video: per manager, state = that manager's user id (digits): their voice arrived at the
  * station at speaking level / their camera's frames arrived and were decoded (shared contract §5).
  * hear: per manager, state = that manager's user id (digits): their microphone track is subscribed,
- * unmuted and its decoded audio samples keep arriving, whatever the level (stored as st_hear
+ * unmuted and its RTP packets and real (not concealed) decoded samples keep arriving, whatever the level (stored as st_hear
  * `receiving`). The station only confirms the audio ARRIVES; talking is the manager's own
  * speaking detection (`speak` on the manager page).
  */
@@ -72,7 +75,6 @@ const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const ULID_TIME_CHARS = 10;
 const ULID_RANDOM_CHARS = 16;
 const TAB_ID_CHARS = 12;
-const MAX_SUCCESSOR_HOPS = 64;
 
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
@@ -126,6 +128,11 @@ let changeFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let lastPush: WitnessRecorderSnapshot["lastPush"] = null;
+/**
+ * Server clock minus this page's, from the `Date` header of the last pushes' answers
+ * (clock-offset.ts); the shortest round trip among them is sent as `clock_offset_ms`.
+ */
+let offsetSamples: RoundTripSample[] = [];
 /**
  * Closed segments the server has taken, kept for LIVE_DELIVERED_MS after they left the journal:
  * the live rows (liveRows()) still carry them, so a manager page that has not re-read the
@@ -310,14 +317,9 @@ function scheduleChangeFlush() {
   }, CHANGE_FLUSH_DELAY_MS);
 }
 
-/** Follows rollover continuations to the segment an id stands for today. */
-function latestId(id: string, hops = 0): string {
-  const next = successors.get(id);
-  return next && hops < MAX_SUCCESSOR_HOPS ? latestId(next, hops + 1) : id;
-}
-
+/** Follows rollover continuations, any number, to the segment an id stands for today (successors.ts compresses the chain). */
 function resolve(id: string | null): Entry | undefined {
-  return id ? entries.get(latestId(id)) : undefined;
+  return id ? entries.get(latestSuccessor(successors, id)) : undefined;
 }
 
 /* ── Public API ─────────────────────────────────────────────────────────── */
@@ -490,20 +492,28 @@ function forget(batch: Entry[], endedAtWhenSent: Map<string, number | null>) {
   persistNow();
 }
 
-function post(creds: Credentials, segments: WitnessSegment[], now: number, keepalive: boolean, signal?: AbortSignal) {
-  return fetch(WITNESS_URL, {
+async function post(creds: Credentials, segments: WitnessSegment[], now: number, keepalive: boolean, signal?: AbortSignal) {
+  const best = bestSample(offsetSamples);
+  const requestStart = Date.now();
+  const res = await fetch(WITNESS_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       key: creds.key,
       device: creds.device,
       sent_at: new Date(now).toISOString(),
+      // Omitted until one push has been answered: the server then falls back to arrival - sent_at.
+      ...(best ? { clock_offset_ms: Math.round(best.offsetMs) } : {}),
       segments,
     }),
     keepalive,
     cache: "no-store",
     signal,
   });
+  // Answered by the server (through the proxy): its Date header against this request's midpoint.
+  const sample = res.ok ? offsetFromDateHeader(res.headers.get("Date"), requestStart, Date.now()) : null;
+  if (sample) offsetSamples = withSample(offsetSamples, sample);
+  return res;
 }
 
 async function push(creds: Credentials, batch: Entry[], now: number, keepalive: boolean) {

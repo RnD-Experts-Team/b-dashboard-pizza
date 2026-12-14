@@ -354,6 +354,8 @@ export interface MyUsage {
   strict_from?: number | null;
   /** station_id → [start, end) ms of the days that station sent st_hear (ScreenUsageReport::hearDays). */
   hear_days?: Record<string, [number, number][]>;
+  /** [first `speak` of the work day, day end) ms for this person (ScreenUsageReport::speakDays). */
+  speak_days?: [number, number][];
   /** The report's shift rules: a new shift after this long without being connected, none longer than max. */
   shift_gap_seconds?: number;
   shift_max_seconds?: number;

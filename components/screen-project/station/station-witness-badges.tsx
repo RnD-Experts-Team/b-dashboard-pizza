@@ -39,7 +39,8 @@ function sameReport(a: StationWitnessMsg, b: StationWitnessMsg): boolean {
     a.audioReason === b.audioReason &&
     a.camera === b.camera &&
     a.mic === b.mic &&
-    sameVideo(a.video, b.video)
+    sameVideo(a.video, b.video) &&
+    sameVideo(a.hear, b.hear)
   );
 }
 

@@ -17,6 +17,14 @@ const MS_PER_HOUR = 3_600_000;
 /** Rows that ended longer ago than this are no longer kept (a shift is at most 16 h, plus its 4 h gap and a margin). */
 const KEEP_HOURS = 26;
 const KEEP_MS = KEEP_HOURS * MS_PER_HOUR;
+/**
+ * Sends arrive every 2 s (LIVE_ROWS_REPEAT_MS); one this much after the previous means the station
+ * stopped (froze, slept). Its first sends after that still carry stretches open across the stop:
+ * the station cuts them back on its next polls.
+ */
+const LIVE_GAP_MS = 6_000;
+/** After a stop, the counter waits for this many sends before it trusts the station's newest moment. */
+const SENDS_AFTER_GAP = 3;
 /** A send whose parts have not all arrived within this long is given up. */
 const PART_WAIT_MS = 10_000;
 
@@ -30,6 +38,11 @@ export interface StationLiveRoom {
   userId: string | null;
   /** The tile is connected: the counter waits for this station's next send. */
   live: boolean;
+  /**
+   * After the station stopped sending for a while: its last send before the stop (station
+   * clock, ms). The counter counts no further until a few sends have come since; null otherwise.
+   */
+  heldAt: number | null;
 }
 
 interface RoomState {
@@ -38,6 +51,8 @@ interface RoomState {
   receivedAt: number;
   userId: string | null;
   live: boolean;
+  heldAt: number | null;
+  sendsSinceGap: number;
   /** seq → parts received so far. */
   pending: Map<number, { parts: Map<number, WitnessSegment[]>; firstAt: number }>;
 }
@@ -57,7 +72,7 @@ function notify() {
 function stateOf(room: string): RoomState {
   let state = rooms.get(room);
   if (!state) {
-    state = { rows: new Map(), at: 0, receivedAt: 0, userId: null, live: false, pending: new Map() };
+    state = { rows: new Map(), at: 0, receivedAt: 0, userId: null, live: false, heldAt: null, sendsSinceGap: 0, pending: new Map() };
     rooms.set(room, state);
   }
   return state;
@@ -72,7 +87,10 @@ function applied(state: RoomState, rows: WitnessSegment[], at: number, receivedA
   const next = new Map(state.rows);
   rows.forEach((row) => next.set(row.id, row));
   const fresh = new Map([...next].filter(([, row]) => receivedAt - Date.parse(row.ended_at) <= KEEP_MS));
-  return { ...state, rows: fresh, at: Math.max(state.at, at), receivedAt };
+  const stopped = state.at > 0 && at - state.at > LIVE_GAP_MS;
+  const sendsSinceGap = stopped ? 0 : state.sendsSinceGap + 1;
+  const heldAt = stopped ? state.at : state.heldAt !== null && sendsSinceGap < SENDS_AFTER_GAP ? state.heldAt : null;
+  return { ...state, rows: fresh, at: Math.max(state.at, at), receivedAt, heldAt, sendsSinceGap };
 }
 
 export const stationLive = {
@@ -112,7 +130,10 @@ export const stationLive = {
 
   snapshot(): Map<string, StationLiveRoom> {
     return new Map(
-      [...rooms].map(([room, s]) => [room, { rows: [...s.rows.values()], at: s.at, receivedAt: s.receivedAt, userId: s.userId, live: s.live }]),
+      [...rooms].map(([room, s]) => [
+        room,
+        { rows: [...s.rows.values()], at: s.at, receivedAt: s.receivedAt, userId: s.userId, live: s.live, heldAt: s.heldAt },
+      ]),
     );
   },
 

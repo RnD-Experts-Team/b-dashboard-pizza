@@ -77,3 +77,23 @@ describe("the live rows store", () => {
     assert.equal(after?.rows.length, rows.length);
   });
 });
+
+describe("a station that stopped sending", () => {
+  const STOP_MS = 30_000;
+  const EVERY_MS = 2_000;
+  it("holds the counter at its last send before the stop until a few sends have come since", () => {
+    const send = (at: number) => stationLive.receive("room-gap", liveRowsParts([row(1, SHORT_S)], at)[0], "42", at + LATENCY);
+    const heldAt = () => stationLive.snapshot().get("room-gap")?.heldAt ?? null;
+    send(SEND_1);
+    send(SEND_1 + EVERY_MS);
+    assert.equal(heldAt(), null);
+    const resumed = SEND_1 + EVERY_MS + STOP_MS;
+    send(resumed);
+    assert.equal(heldAt(), SEND_1 + EVERY_MS);
+    send(resumed + EVERY_MS);
+    send(resumed + 2 * EVERY_MS);
+    assert.equal(heldAt(), SEND_1 + EVERY_MS);
+    send(resumed + 3 * EVERY_MS);
+    assert.equal(heldAt(), null);
+  });
+});

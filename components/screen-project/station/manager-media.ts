@@ -15,10 +15,16 @@
  *           managers (the witness message's `video` map, contract 2 §E) once the station
  *           has watched a manager for longer than that window.
  *  - hear   the manager's microphone audio ARRIVES, whatever its level: the track is
- *           subscribed and unmuted and inbound-rtp totalSamplesReceived grows between the
- *           100 ms polls; closes 1 s after it stops, back-dated to the last poll that grew
- *           (decisions.ts createHearTracker). Talking itself is the manager's own speaking
- *           detection (`speak`); `talk` is still sent for older servers.
+ *           subscribed and unmuted, and between two 100 ms polls inbound-rtp packetsReceived
+ *           grew AND real decoded samples (totalSamplesReceived - concealedSamples) grew
+ *           (decisions.ts audioArriving: concealment alone keeps totalSamplesReceived growing
+ *           after packets stop; a missing counter = not arriving). Closes 1 s after it stops,
+ *           back-dated to the last poll that grew, or at the last proof before a gap of more
+ *           than 2 s between polls (decisions.ts createHearTracker). Talking itself is the manager's own speaking
+ *           detection (`speak`); `talk` is still sent for older servers. Also told to the managers
+ *           (the witness message's optional `hear` map) once the station has received a manager's
+ *           unmuted microphone for longer than HEAR_WINDOW_MS; a muted or unpublished mic drops them
+ *           from the map.
  * All three are journaled through the witness recorder with state = the manager's user id.
  * A getStats() that never settles is given up on after STATS_TIMEOUT_MS, so it cannot stall
  * the polls; when the page goes away, open stretches end at their last evidence, not at the
@@ -31,6 +37,7 @@ import { useEffect, useRef, useState } from "react";
 import { Track, type RemoteParticipant, type Room } from "livekit-client";
 import { witnessRecorder, type WitnessKind } from "@/lib/station-witness/recorder";
 import {
+  audioArriving,
   audioLevelBetween,
   createHearTracker,
   createTalkTracker,
@@ -48,6 +55,8 @@ import {
 } from "@/lib/station-witness/decisions";
 
 const VIDEO_SAMPLE_MS = 1_000;
+/** A manager's microphone has been received this long before the `hear` map tells whether it arrives. */
+const HEAR_WINDOW_MS = 2_000;
 
 /** A manager's LiveKit identity (the user id is in the token's attributes). */
 export const MANAGER_IDENTITY_PREFIX = "supervisor:";
@@ -83,6 +92,8 @@ interface ManagerLanes {
   frames: number | null;
   /** The first video sample of this manager: before VIDEO_WINDOW_MS has passed, receiving is not known yet. */
   videoSince: number | null;
+  /** Since when the manager's unmuted microphone was first received (null: mic muted, unpublished, or never received). */
+  hearSince: number | null;
 }
 
 /** What the debug overlay shows per manager. */
@@ -103,6 +114,8 @@ export interface ManagerMedia {
   talking: boolean;
   /** Per manager user id: the station receives their video. Only managers watched long enough to tell. */
   video: Record<string, boolean>;
+  /** Per manager user id: the station receives their microphone audio. Only managers with an unmuted mic received long enough to tell. */
+  hear: Record<string, boolean>;
   /** Live readings for the debug overlay. */
   debug: React.RefObject<ManagerMediaDebug[]>;
 }
@@ -130,18 +143,32 @@ function receiverOf(participant: RemoteParticipant, source: Track.Source): RTCRt
   return pub.track.receiver ?? null;
 }
 
-/** The receiver's cumulative inbound-rtp audio counters; null when the stats don't carry them. */
+/** The manager's microphone is published and not muted (whether or not the page receives it). */
+function micLive(participant: RemoteParticipant): boolean {
+  const pub = participant.getTrackPublication(Track.Source.Microphone);
+  return !!pub && !pub.isMuted;
+}
+
 /** The receiver's stats; null when they did not come within STATS_TIMEOUT_MS. */
 function statsOf(receiver: RTCRtpReceiver): Promise<RTCStatsReport | null> {
   return settleWithin<RTCStatsReport | null>(receiver.getStats(), STATS_TIMEOUT_MS, null);
 }
 
+/** The receiver's cumulative inbound-rtp audio counters; null when the stats don't carry them. */
 async function audioCountersOf(receiver: RTCRtpReceiver): Promise<AudioCounters | null> {
   const stats = await statsOf(receiver);
   if (!stats) return null;
   let counters: AudioCounters | null = null;
   stats.forEach(
-    (report: { type?: string; kind?: string; totalAudioEnergy?: number; totalSamplesDuration?: number; totalSamplesReceived?: number }) => {
+    (report: {
+      type?: string;
+      kind?: string;
+      totalAudioEnergy?: number;
+      totalSamplesDuration?: number;
+      totalSamplesReceived?: number;
+      packetsReceived?: number;
+      concealedSamples?: number;
+    }) => {
       if (
         report.type === "inbound-rtp" &&
         report.kind === "audio" &&
@@ -153,6 +180,9 @@ async function audioCountersOf(receiver: RTCRtpReceiver): Promise<AudioCounters 
           totalAudioEnergy: report.totalAudioEnergy,
           totalSamplesDuration: report.totalSamplesDuration,
           totalSamplesReceived: report.totalSamplesReceived,
+          // Absent on a browser without them: then the audio is never taken as arriving (hear).
+          ...(typeof report.packetsReceived === "number" ? { packetsReceived: report.packetsReceived } : {}),
+          ...(typeof report.concealedSamples === "number" ? { concealedSamples: report.concealedSamples } : {}),
         };
       }
     },
@@ -175,6 +205,7 @@ async function framesDecodedOf(receiver: RTCRtpReceiver): Promise<number | null>
 export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
   const [state, setState] = useState({ playing: false, talking: false });
   const [video, setVideo] = useState<Record<string, boolean>>({});
+  const [hear, setHear] = useState<Record<string, boolean>>({});
   const debug = useRef<ManagerMediaDebug[]>([]);
 
   useEffect(() => {
@@ -196,6 +227,7 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
         level: null,
         frames: null,
         videoSince: null,
+        hearSince: null,
       };
       lanes.set(userId, fresh);
       return fresh;
@@ -229,14 +261,17 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
           present.map(async ({ userId, participant }) => {
             const receiver = receiverOf(participant, Track.Source.Microphone);
             const counters = receiver ? await audioCountersOf(receiver).catch(() => null) : null;
-            return { userId, receiver, counters };
+            return { userId, receiver, counters, live: micLive(participant) };
           }),
         );
         if (disposed) return;
         const now = Date.now();
         let playing = false;
-        readings.forEach(({ userId, receiver, counters }) => {
+        readings.forEach(({ userId, receiver, counters, live }) => {
           const m = lanesOf(userId);
+          // The `hear` window starts at the first received unmuted mic; muting (or unpublishing) starts it over.
+          if (!live) m.hearSince = null;
+          else if (receiver !== null) m.hearSince ??= now;
           playing ||= receiver !== null;
           const prev = receiver !== null && receiver === m.lastReceiver ? m.lastAudio : null;
           const reading = audioLevelBetween(prev, counters);
@@ -244,8 +279,8 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
           m.lastReceiver = receiver;
           m.level = reading.level;
           m.talk.segmentId = journal("talk", userId, m.talk.segmentId, m.talk.tracker.sample(now, isSpeaking(reading)));
-          // Not received at all (unsubscribed, muted, no stats) vs. received: did the decoded samples advance?
-          const advanced = receiver === null || counters === null ? null : reading.fresh;
+          // Not received at all (unsubscribed, muted, no stats) vs. received: did packets and real samples arrive?
+          const advanced = receiver === null || counters === null ? null : audioArriving(prev, counters);
           m.hear.segmentId = journal("hear", userId, m.hear.segmentId, m.hear.tracker.sample(now, advanced));
         });
         // A manager who left: whatever was open ends where it was last proven.
@@ -258,6 +293,9 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
           });
         const talking = Array.from(lanes.values()).some((m) => m.talk.tracker.isOpen());
         setState((prev) => (prev.playing === playing && prev.talking === talking ? prev : { playing, talking }));
+        const heard = Array.from(lanes.entries()).filter(([, m]) => m.hearSince !== null && now - m.hearSince > HEAR_WINDOW_MS);
+        const nextHear = Object.fromEntries(heard.map(([userId, m]) => [userId, m.hear.tracker.isOpen()]));
+        setHear((prev) => (sameVideo(prev, nextHear) ? prev : nextHear));
         publish();
       } catch {
         /* never break the call */
@@ -310,10 +348,11 @@ export function useManagerMedia(room: Room, enabled: boolean): ManagerMedia {
       debug.current = [];
       setState({ playing: false, talking: false });
       setVideo({});
+      setHear({});
     };
   }, [room, enabled]);
 
-  return { ...state, video, debug };
+  return { ...state, video, hear, debug };
 }
 
 function sameVideo(a: Record<string, boolean>, b: Record<string, boolean>): boolean {

@@ -44,8 +44,10 @@ export interface Saved {
   factsFrom: number | null;
   /** The strict rules from here on (ms); null: never. */
   strictFrom?: number | null;
-  /** room → days the station sends st_hear (ms), when the server sends them. */
+  /** room → [first st_hear of the day, day end) ms, when the server sends them. */
   hear?: Record<string, [number, number][]>;
+  /** [first `speak` of the day, day end) ms for this person, when the server sends them. */
+  speak?: [number, number][];
   /** room → reporting days (ms), when the server sends them. */
   reporting: Record<string, [number, number][]> | undefined;
   shiftGapMs: number;
@@ -176,9 +178,20 @@ export function liveCount(input: LiveCountInput): LiveCountOutput {
   // The server's shift when it sends one, so the page counts the same time as the server.
   const since = settled?.since ?? shift?.start ?? now;
   const end = shift?.end ?? now;
-  const rules = { from: saved?.factsFrom ?? null, reporting, strictFrom: saved?.strictFrom ?? null, hear };
+  const rules = { from: saved?.factsFrom ?? null, reporting, strictFrom: saved?.strictFrom ?? null, hear, speak: saved?.speak };
   const verify = { from: saved?.verifyFrom ?? null, until: now - PROVISIONAL_MS };
-  const totals = liveTotals(segments, { from: since, to: Math.min(liveUntil, end) }, verify, rules);
+  const all = liveTotals(segments, { from: since, to: Math.min(liveUntil, end) }, verify, rules);
+  // A face that has not moved since `stillSince` may yet turn out still (the page flags it after
+  // 3 minutes, back-dated): present counts only up to that moment until it moves, so the counter
+  // never takes back time it showed. Talking and the rest are not held.
+  const stillSince = input.probes
+    .map((p) => (p.connected ? (p.camera?.stillSince ?? null) : null))
+    .filter((at): at is number => at !== null)
+    .reduce<number | null>((min, at) => (min === null ? at : Math.min(min, at)), null);
+  const totals =
+    stillSince === null || stillSince + clock >= Math.min(liveUntil, end)
+      ? all
+      : { ...all, present: liveTotals(segments, { from: since, to: Math.max(since, stillSince + clock) }, verify, rules).present };
   const upToUntil = settled && settled.since !== null ? liveTotals(segments, { from: since, to: Math.min(settled.until, end) }, verify, rules) : null;
   const parity =
     settled && upToUntil && input.lastParityUntil !== settled.until ? { until: settled.until, diff: parityOf(settled, upToUntil) } : null;
