@@ -5,9 +5,12 @@ import { groupByFrequency, type AssignmentDraft } from "./assignments";
 /*  Assign grid → PNG (browser only).                                          */
 /*                                                                            */
 /*  Drawn straight onto a canvas from the DRAFT rather than screenshotting the */
-/*  page: the picture is always the same clean, print-friendly sheet (white,   */
-/*  full names, every task — not only the filtered ones, not the part that is  */
-/*  scrolled into view), whatever theme or width the manager is looking at.    */
+/*  page: the picture is always the same sheet (full names, every task — not   */
+/*  only the filtered ones, not the part that is scrolled into view), whatever  */
+/*  theme or width the manager is looking at. Dark board with colour, like the  */
+/*  Cleaning Report's colourful export (amber title + header bands, green =    */
+/*  planned, sky = suggested, a calm tint per frequency). Literal hex on       */
+/*  purpose: a canvas cannot read the app's theme tokens.                      */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 export interface AssignmentsImageLabels {
@@ -38,10 +41,33 @@ const MAX_NAME_LINES = 3;
 const COUNT_W = 44;
 const BOX = 16;
 
-const INK = "#111827";
-const MUTED = "#6b7280";
-const LINE = "#e5e7eb";
-const BAND = "#f3f4f6";
+const INK = "#f1f5f9";
+const MUTED = "#94a3b8";
+const BOARD = "#0b1020";
+const ROW_A = "#111827";
+const ROW_B = "#0f1627";
+const LINE = "#273449";
+const TITLE_BG = "#b45309"; // amber-700
+const TITLE_INK = "#fffbeb";
+const TITLE_SUB = "#fde68a";
+const HEAD_BG = "#78350f"; // amber-900
+const HEAD_INK = "#fef3c7";
+const OK = "#22c55e"; // planned
+const OK_INK = "#052e16";
+const SUGGEST = "#38bdf8"; // suggested, not saved yet
+const SUGGEST_INK = "#082f49";
+const WARN = "#fbbf24"; // nobody on this task
+const BOX_EMPTY = "#0b1020";
+const BOX_LINE = "#475569";
+
+/** A calm tint per frequency band: [background, text]. */
+const BAND_STYLE: Record<string, [string, string]> = {
+  daily: ["#0c4a6e", "#bae6fd"],
+  hourly: ["#4c1d95", "#ddd6fe"],
+  weekly: ["#064e3b", "#a7f3d0"],
+  monthly: ["#7c2d12", "#fed7aa"],
+};
+const BAND_FALLBACK: [string, string] = ["#334155", "#e2e8f0"];
 
 export function assignmentsImageFileName(date: string): string {
   return `cleaning-assignments-${date}.png`;
@@ -103,7 +129,7 @@ export async function buildAssignmentsImage(
   if (!ctx) throw new Error("Canvas is not available.");
   ctx.scale(SCALE, SCALE);
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = BOARD;
   ctx.fillRect(0, 0, width, height);
   ctx.textBaseline = "middle";
 
@@ -128,25 +154,28 @@ export async function buildAssignmentsImage(
   };
   const colX = (i: number) => PAD + taskColW + i * COL_W;
 
-  // Title block
-  text(labels.title, PAD, PAD + 14, { px: 20, weight: 700 });
-  text(labels.subtitle, PAD, PAD + 38, { px: 13, color: MUTED });
+  // Title block — an amber band over the table's width, like the report's
+  ctx.fillStyle = TITLE_BG;
+  ctx.beginPath();
+  ctx.roundRect(PAD, PAD, tableW, titleH - 8, [8, 8, 0, 0]);
+  ctx.fill();
+  text(labels.title, PAD + 14, PAD + 15, { px: 20, weight: 800, color: TITLE_INK });
+  text(labels.subtitle, PAD + 14, PAD + 37, { px: 13, color: TITLE_SUB });
 
   // Header: each person's full name, horizontal, wrapped inside its own column
   const headTop = PAD + titleH;
-  ctx.fillStyle = BAND;
+  ctx.fillStyle = HEAD_BG;
   ctx.fillRect(PAD, headTop, tableW, headH);
-  text(labels.taskColumn, PAD + 12, headTop + headH - 14, { px: 12, weight: 600, color: MUTED });
+  text(labels.taskColumn, PAD + 12, headTop + headH - 14, { px: 12, weight: 700, color: HEAD_INK });
   grid.employees.forEach((emp, i) => {
     const lines = nameLines[i];
     const x = colX(i) + COL_W / 2;
     // bottom-aligned block: the last line sits just above the header's edge
     lines.forEach((line, k) => {
       const y = headTop + headH - 14 - (lines.length - 1 - k) * NAME_LINE_H;
-      text(line, x, y, { px: 12, weight: 600, align: "center" });
+      text(line, x, y, { px: 12, weight: 600, color: HEAD_INK, align: "center" });
     });
   });
-  hline(headTop + headH);
 
   // Body
   let y = headTop + headH;
@@ -156,14 +185,17 @@ export async function buildAssignmentsImage(
     ctx.beginPath();
     ctx.roundRect(x, top, BOX, BOX, 4);
     if (on) {
-      ctx.fillStyle = dashed ? "#374151" : INK;
+      // planned = solid green, suggested (not saved yet) = sky with a dashed edge
+      ctx.fillStyle = dashed ? SUGGEST : OK;
       ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash(dashed ? [3, 2] : []);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = "#ffffff";
+      if (dashed) {
+        ctx.strokeStyle = SUGGEST_INK;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.strokeStyle = dashed ? SUGGEST_INK : OK_INK;
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -173,39 +205,47 @@ export async function buildAssignmentsImage(
       ctx.lineTo(x + 12.5, top + 5);
       ctx.stroke();
     } else {
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = BOX_EMPTY;
       ctx.fill();
-      ctx.strokeStyle = "#9ca3af";
+      ctx.strokeStyle = BOX_LINE;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   };
 
+  let rowNo = 0;
   for (const group of groups) {
     if (bands) {
-      ctx.fillStyle = BAND;
+      const [bandBg, bandInk] = BAND_STYLE[group.frequency] ?? BAND_FALLBACK;
+      ctx.fillStyle = bandBg;
       ctx.fillRect(PAD, y, tableW, BAND_H);
       const name = labels.frequency[group.frequency] ?? group.frequency;
-      text(name, PAD + 12, y + BAND_H / 2, { px: 11, weight: 700, color: MUTED });
-      text(labels.groupCount(group.tasks.length), PAD + 12 + measure(name, 11, 700) + 8, y + BAND_H / 2, {
+      text(name, PAD + 12, y + BAND_H / 2, { px: 11, weight: 800, color: bandInk });
+      text(labels.groupCount(group.tasks.length), PAD + 12 + measure(name, 11, 800) + 8, y + BAND_H / 2, {
         px: 11,
-        color: MUTED,
+        color: bandInk,
       });
       y += BAND_H;
-      hline(y);
     }
     for (const task of group.tasks) {
       const ids = new Set(ticked(task.taskId, task.employeeIds));
       const suggested = task.copiedFrom != null;
-      text(task.name, PAD + 12, y + ROW_H / 2, { px: 13, weight: 500 });
+      ctx.fillStyle = rowNo++ % 2 === 0 ? ROW_A : ROW_B;
+      ctx.fillRect(PAD, y, tableW, ROW_H);
+      text(task.name, PAD + 12, y + ROW_H / 2, { px: 13, weight: 600 });
       if (suggested) {
-        text(labels.suggested, PAD + 12 + measure(task.name, 13, 500) + 8, y + ROW_H / 2, { px: 10, color: MUTED });
+        text(labels.suggested, PAD + 12 + measure(task.name, 13, 600) + 8, y + ROW_H / 2, {
+          px: 10,
+          weight: 600,
+          color: SUGGEST,
+        });
       }
       grid.employees.forEach((emp, i) => drawBox(colX(i) + COL_W / 2, y + ROW_H / 2, ids.has(emp.id), suggested));
+      // How many people hold it: a green number, or an amber dash when nobody does.
       text(ids.size > 0 ? String(ids.size) : "–", PAD + tableW - COUNT_W / 2, y + ROW_H / 2, {
         px: 12,
-        weight: ids.size > 0 ? 700 : 400,
-        color: ids.size > 0 ? INK : MUTED,
+        weight: 800,
+        color: ids.size > 0 ? OK : WARN,
         align: "center",
       });
       y += ROW_H;
@@ -214,10 +254,19 @@ export async function buildAssignmentsImage(
   }
 
   // Footer: how many tasks each person holds
-  text(labels.totalRow, PAD + 12, y + ROW_H / 2, { px: 12, weight: 600, color: MUTED });
+  ctx.fillStyle = HEAD_BG;
+  ctx.fillRect(PAD, y, tableW, ROW_H);
+  text(labels.totalRow, PAD + 12, y + ROW_H / 2, { px: 12, weight: 700, color: HEAD_INK });
   grid.employees.forEach((emp, i) => {
     const n = grid.tasks.filter((t) => ticked(t.taskId, t.employeeIds).includes(emp.id)).length;
-    text(String(n), colX(i) + COL_W / 2, y + ROW_H / 2, { px: 12, weight: 700, align: "center" });
+    const cx = colX(i) + COL_W / 2;
+    if (n > 0) {
+      ctx.fillStyle = OK;
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, y + ROW_H / 2 - 9, 24, 18, 9);
+      ctx.fill();
+    }
+    text(String(n), cx, y + ROW_H / 2, { px: 12, weight: 800, color: n > 0 ? OK_INK : HEAD_INK, align: "center" });
   });
 
   return new Promise<Blob>((resolve, reject) => {

@@ -48,6 +48,7 @@ import {
   DsErrorState,
   WeekPicker,
   exportNodeAsPng,
+  fmtGlanceQty,
   fmtPct,
   fmtQty,
   fmtSignedPct,
@@ -176,7 +177,14 @@ export function WeeklyReportView() {
     for (const r of results) {
       for (const c of r.cells.cells) {
         // A day with no plan still carries data when its night-before count was judged against a base.
-        if (c.kind === "counted" || c.kind === "missing" || (c.kind === "no-plan" && c.ok != null)) s.add(c.date);
+        // A count that is in but not judged yet (its base isn't built) is data too — its figure is on screen.
+        if (
+          c.kind === "counted" ||
+          c.kind === "missing" ||
+          (c.kind === "awaiting" && c.count) ||
+          (c.kind === "no-plan" && (c.ok != null || c.counted != null))
+        )
+          s.add(c.date);
       }
     }
     return s;
@@ -677,9 +685,36 @@ function ReportCell({ cell, first }: { cell?: WeekCell; first?: boolean }) {
       );
     case "missing":
       return na("bg-amber-500/15 !text-amber-700 !font-bold dark:!text-amber-400", t("neverCounted"));
-    case "awaiting":
-      return na(undefined, t(cell.reason === "base" ? "awaitingBase" : "awaiting"));
+    case "awaiting": {
+      // Counted, base not built yet: the report has no verdict to draw, so it shows the figure itself, plain and
+      // unjudged. Once the real base arrives the cell becomes a ✓/✕ on its own.
+      const c = cell.count;
+      if (!c) return na(undefined, t(cell.reason === "base" ? "awaitingBase" : "awaiting"));
+      return (
+        <td
+          className={cn("px-0.5 py-1 text-center text-[10px] font-medium tabular-nums text-foreground/80", edge)}
+          title={
+            t("awaitingBase") +
+            convertedNote(t, c.morning == null ? c.rawCounted : null, c.divisor, c.night) +
+            morningNote(t, c.night, c.morning, c.rawMorning, c.morningDivisor)
+          }
+        >
+          {fmtGlanceQty(c.counted)}
+        </td>
+      );
+    }
     case "no-plan":
+      if (cell.counted != null && cell.base == null) {
+        // Counted, but no base to judge it against yet: the figure, not a dash.
+        return (
+          <td
+            className={cn("px-0.5 py-1 text-center text-[10px] font-medium tabular-nums text-foreground/80", edge)}
+            title={t("noPlan") + convertedNote(t, cell.morning == null ? cell.rawCounted : null, cell.divisor, cell.night) + morningNote(t, cell.night, cell.morning, cell.rawMorning, cell.morningDivisor)}
+          >
+            {fmtGlanceQty(cell.counted)}
+          </td>
+        );
+      }
       if (cell.ok == null || cell.counted == null || cell.base == null) return na(undefined, t("noPlan"));
       return (
         <td
