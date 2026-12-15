@@ -106,7 +106,7 @@ export function isBodyEmpty(html: string | null | undefined): boolean {
  *  - `new`: just uploaded, or a picked GIF. `path` is what the API wants.
  */
 export type FormMedia =
-  | { source: "existing"; url: string; type: AnnouncementMediaType }
+  | { source: "existing"; url: string; type: AnnouncementMediaType; posterUrl?: string | null }
   | {
       source: "new";
       path: string;
@@ -116,6 +116,9 @@ export type FormMedia =
       width?: number | null;
       height?: number | null;
       durationSeconds?: number | null;
+      /** A video's cover photo: the uploaded picture's path, and its preview url. */
+      posterPath?: string | null;
+      posterUrl?: string | null;
     };
 
 export interface AnnouncementFormState {
@@ -188,7 +191,7 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
     endsAt: toLocalInputValue(a.ends_at),
     media:
       a.media_url && a.media_type
-        ? { source: "existing", url: a.media_url, type: a.media_type }
+        ? { source: "existing", url: a.media_url, type: a.media_type, posterUrl: a.media_poster_url ?? null }
         : null,
     colorStart: normalizeHex(a.color_start) ?? "",
     colorEnd: normalizeHex(a.color_end) ?? "",
@@ -212,7 +215,7 @@ function colorsOf(form: AnnouncementFormState): { start: string | null; end: str
 
 type MediaFields = Pick<
   CreateAnnouncementPayload,
-  "media_path" | "media_type" | "media_width" | "media_height" | "media_duration_seconds"
+  "media_path" | "media_type" | "media_width" | "media_height" | "media_duration_seconds" | "media_poster_path"
 >;
 
 function newMediaFields(media: Extract<FormMedia, { source: "new" }>): MediaFields {
@@ -220,11 +223,14 @@ function newMediaFields(media: Extract<FormMedia, { source: "new" }>): MediaFiel
     media_path: media.path,
     media_type: media.type,
   };
-  // Dimensions and duration are for video only.
+  // Dimensions and duration are for video only. Always sent for a new video (null
+  // when unknown): on an edit the backend keeps the old values for a missing key,
+  // which would give the new video the replaced one's size and length.
   if (media.type === "video") {
-    if (media.width != null) fields.media_width = media.width;
-    if (media.height != null) fields.media_height = media.height;
-    if (media.durationSeconds != null) fields.media_duration_seconds = media.durationSeconds;
+    fields.media_width = media.width ?? null;
+    fields.media_height = media.height ?? null;
+    fields.media_duration_seconds = media.durationSeconds ?? null;
+    fields.media_poster_path = media.posterPath ?? null;
   }
   return fields;
 }

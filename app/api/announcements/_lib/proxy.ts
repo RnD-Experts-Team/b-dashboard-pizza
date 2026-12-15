@@ -42,6 +42,14 @@ export const DEFAULT_TIMEOUT_MS =
 export const UPLOAD_TIMEOUT_MS = 120_000;
 
 /**
+ * A video chunk. The answer to the LAST chunk comes only after Notifications has
+ * joined every piece (a 2 GB video is ~1000 of them), which can take minutes. A
+ * stalled earlier chunk does not hold this long: the browser gives up after 45 s
+ * and its abort reaches the upstream fetch through `request.signal`.
+ */
+export const CHUNK_TIMEOUT_MS = 15 * 60_000;
+
+/**
  * Upstream path of ONE comment (delete / like).
  *
  * OPEN QUESTION 1 (docs/ANNOUNCEMENTS.md): the backend contract documents this
@@ -177,7 +185,12 @@ export async function proxyNotifications(
   let body: string | ArrayBuffer | undefined;
 
   if (bodyKind === "json") {
-    const raw = await readBodyLimited(request, options.maxBytes ?? DEFAULT_JSON_MAX_BYTES);
+    let raw: Uint8Array | null;
+    try {
+      raw = await readBodyLimited(request, options.maxBytes ?? DEFAULT_JSON_MAX_BYTES);
+    } catch {
+      return errorResponse("INVALID_REQUEST", "Could not read the request body", 400);
+    }
     if (raw === null) return TOO_LARGE();
     let text: string;
     let parsed: unknown;
@@ -236,11 +249,16 @@ export async function proxyNotifications(
     // gateway error page) is replaced by a plain error and never shown or parsed.
     if (text !== "" && !/json/i.test(contentType)) {
       const failed = upstream.status >= 400;
+      // A gateway in front of Notifications (nginx) refuses an over-limit body with an HTML 413.
+      const message =
+        upstream.status === 413
+          ? "The server refused this upload because it is too large"
+          : failed
+            ? "The notifications service answered with an error"
+            : "The notifications service sent an unexpected answer";
       const replacement = errorResponse(
         "UPSTREAM_ERROR",
-        failed
-          ? "The notifications service answered with an error"
-          : "The notifications service sent an unexpected answer",
+        message,
         failed ? upstream.status : 502,
       );
       for (const [name, value] of Object.entries(responseHeaders)) {

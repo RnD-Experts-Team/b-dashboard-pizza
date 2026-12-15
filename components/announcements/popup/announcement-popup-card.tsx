@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, CalendarDays, Check, Hourglass, Loader2, Pin, Vote, X } from "lucide-react";
+import { ArrowDown, CalendarDays, Check, Hourglass, Loader2, Pin, PlayCircle, Vote, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,7 @@ import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
@@ -84,7 +85,7 @@ const LOCK_TICK_MS = 250;
 /** "At the end" allows this much slack (sub-pixel scroll positions, rounding). */
 const END_SLACK_PX = 8;
 
-type LockReason = "vote" | "scroll" | "wait";
+type LockReason = "vote" | "watch" | "scroll" | "wait";
 
 /**
  * The rules "Got it" waits for, one item at a time (the frame is keyed by the
@@ -101,12 +102,16 @@ type LockReason = "vote" | "scroll" | "wait";
 function useGotItLock({
   enabled,
   poll,
+  hasVideo,
   scrollRef,
 }: {
   enabled: boolean;
   poll: Announcement["poll"];
+  /** The post has a video: it must be played through to its end (no skipping, see AnnouncementMedia `noSkip`). */
+  hasVideo: boolean;
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
+  const [videoWatched, setVideoWatched] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [atEnd, setAtEnd] = useState(false);
   const [endReached, setEndReached] = useState(false);
@@ -158,7 +163,16 @@ function useGotItLock({
 
   const needsVote = enabled && !voteRejected && pollNeedsVote(poll);
   const scrollOk = !enabled || endReached || atEnd;
-  const reason: LockReason | null = needsVote ? "vote" : !scrollOk ? "scroll" : !timeDone ? "wait" : null;
+  const needsWatch = enabled && hasVideo && !videoWatched;
+  const reason: LockReason | null = needsVote
+    ? "vote"
+    : needsWatch
+      ? "watch"
+      : !scrollOk
+        ? "scroll"
+        : !timeDone
+          ? "wait"
+          : null;
 
   return {
     reason,
@@ -167,6 +181,7 @@ function useGotItLock({
     progress: enabled ? Math.min(1, elapsed / LOCK_MS) : 1,
     onScroll: () => check(true),
     onVoteRejected: () => setVoteRejected(true),
+    onVideoWatched: useCallback(() => setVideoWatched(true), []),
   };
 }
 
@@ -209,8 +224,11 @@ function PopupShell({
   title,
   description,
   contentRef,
+  wide = false,
   children,
 }: {
+  /** A video post: the card is wider so the video has room. */
+  wide?: boolean;
   open: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Cannot be dismissed. */
@@ -236,7 +254,10 @@ function PopupShell({
           event.preventDefault();
           contentRef.current?.focus({ preventScroll: true });
         }}
-        className="w-[min(36rem,calc(100vw-1.5rem))] max-w-none gap-0 rounded-2xl border-0 bg-transparent p-0 shadow-none sm:max-w-none"
+        className={cn(
+          "max-w-none gap-0 rounded-2xl border-0 bg-transparent p-0 shadow-none transition-[width] duration-300 motion-reduce:transition-none sm:max-w-none",
+          wide ? "w-[min(56rem,calc(100vw-1.5rem))]" : "w-[min(36rem,calc(100vw-1.5rem))]",
+        )}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
@@ -256,6 +277,10 @@ function QueuePopup() {
   const reduceMotion = useReducedMotion();
 
   const queue = useAnnouncementStore((s) => s.unseen.queue);
+  // Whoever may post announcements reads them on their own terms: Got it works at once.
+  // The whole store on purpose: the answer changes when the auth rules arrive.
+  const { canAccessRoute } = useAuthStore();
+  const exempt = canAccessRoute({ service: "Notifications", method: "POST", path: "/announcements" });
   const acknowledgeCurrent = useAnnouncementStore((s) => s.acknowledgeCurrent);
 
   const current = queue[0];
@@ -293,6 +318,7 @@ function QueuePopup() {
     <PopupShell
       open={queue.length > 0}
       forced
+      wide={item?.media_type === "video"}
       title={item?.title ?? ""}
       description={t("description")}
       contentRef={contentRef}
@@ -318,6 +344,7 @@ function QueuePopup() {
               position={position}
               total={total}
               leaving={leaving}
+              exempt={exempt}
               onGotIt={handleGotIt}
             />
           </motion.div>
@@ -353,6 +380,7 @@ function PreviewPopup({
       open={open && item !== null}
       onOpenChange={onOpenChange}
       forced={false}
+      wide={item?.media_type === "video"}
       title={item?.title ?? ""}
       description={t("previewDescription")}
       contentRef={contentRef}
@@ -384,6 +412,8 @@ interface PopupFrameProps {
   position: number;
   total: number;
   leaving: boolean;
+  /** Can post announcements: no reading rules (forced popup, but Got it works at once). */
+  exempt?: boolean;
   onGotIt: () => void;
 }
 
@@ -394,6 +424,7 @@ function PopupFrame({
   position,
   total,
   leaving,
+  exempt = false,
   onGotIt,
 }: PopupFrameProps) {
   const t = useTranslations("announcements");
@@ -411,7 +442,9 @@ function PopupFrame({
   const pollRef = useRef<HTMLDivElement>(null);
 
   // Only the forced queue is locked; the admin's preview closes freely.
-  const lock = useGotItLock({ enabled: !preview, poll: item.poll, scrollRef });
+  const hasVideo = item.media_type === "video";
+  const rules = !preview && !exempt;
+  const lock = useGotItLock({ enabled: rules, poll: item.poll, hasVideo, scrollRef });
   const [pollNudge, setPollNudge] = useState(false);
   useEffect(() => {
     if (!pollNudge) return;
@@ -425,6 +458,11 @@ function PopupFrame({
     if (lock.reason === "vote") {
       pollRef.current?.scrollIntoView({ block: "center", behavior });
       setPollNudge(true);
+    } else if (lock.reason === "watch") {
+      // A click is a user gesture, so the browser lets it start the video.
+      const video = scrollRef.current?.querySelector("video");
+      video?.scrollIntoView({ block: "nearest", behavior });
+      void video?.play().catch(() => undefined);
     } else if (lock.reason === "scroll") {
       const box = scrollRef.current;
       box?.scrollTo({ top: box.scrollHeight, behavior });
@@ -520,12 +558,13 @@ function PopupFrame({
       <div
         ref={scrollRef}
         data-slot="popup-scroll"
-        onScroll={preview ? undefined : lock.onScroll}
+        onScroll={rules ? lock.onScroll : undefined}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {item.media_url && item.media_type && (
           <AnnouncementMedia
             src={item.media_url}
+            poster={item.media_poster_url}
             type={item.media_type}
             width={item.media_width}
             height={item.media_height}
@@ -533,6 +572,8 @@ function PopupFrame({
             alt={item.title}
             variant="popup"
             delay={base + 0.1}
+            noSkip={rules}
+            onWatched={rules ? lock.onVideoWatched : undefined}
           />
         )}
 
@@ -631,7 +672,7 @@ function PopupFrame({
         transition={{ duration: 0.3, ease: "easeOut", delay: base + 0.35 }}
         className="shrink-0 border-t bg-card"
       >
-        {!preview && <LockHint reason={lock.reason} secondsLeft={lock.secondsLeft} />}
+        {rules && <LockHint reason={lock.reason} secondsLeft={lock.secondsLeft} />}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:px-4">
           <div className="min-w-0 flex-1" inert={preview || undefined}>
             <ReactionsBar
@@ -707,7 +748,7 @@ function LockHint({ reason, secondsLeft }: { reason: LockReason | null; secondsL
   const [wasLocked, setWasLocked] = useState(reason !== null);
   if (reason !== null && !wasLocked) setWasLocked(true);
 
-  const Icon = reason === "vote" ? Vote : reason === "scroll" ? ArrowDown : Hourglass;
+  const Icon = reason === "vote" ? Vote : reason === "watch" ? PlayCircle : reason === "scroll" ? ArrowDown : Hourglass;
   const spoken = reason === null ? (wasLocked ? t("ready") : "") : reason === "wait" ? t("waitSr") : t(reason);
 
   return (
