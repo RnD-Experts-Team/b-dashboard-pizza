@@ -62,9 +62,9 @@ import {
   type SpeakerCheck,
   type SpeakerStatus,
 } from "./speaker-check";
-import { useDeadMic, useDeviceCensus, useTrackHealth, type DeviceCensus } from "./device-health";
+import { cameraLiveNow, useDeadMic, useDeviceCensus, useTrackHealth, type DeviceCensus } from "./device-health";
 import { readMonitor, type MonitorReading } from "./monitor";
-import { useKitFacts, type KitFactsReading } from "./kit-link";
+import { setKitCameraReader, useKitFacts, type KitFactsReading } from "./kit-link";
 import { managerUserIdOf, useManagerMedia, type ManagerMediaDebug } from "./manager-media";
 import { broadcastLiveRows } from "./live-rows";
 import {
@@ -604,6 +604,13 @@ export function StationWitnessProbe({
     cameraTrack?.track?.mediaStreamTrack,
     cameraHealth.live,
   );
+  // For the kit's page-health guard (kit-link.ts): the camera is read at each 10 s report. Not
+  // expected (null) when a manager switched it off or the PC lists no camera at all.
+  const cameraExpected = connected && cameraWanted && devices.cameras !== 0;
+  useEffect(() => {
+    if (!cameraExpected) return;
+    return setKitCameraReader(() => cameraLiveNow(room));
+  }, [room, cameraExpected]);
   const cameraKnown = cameraHealth.live || cameraHealth.missing !== null;
   const camera = cameraStateOf(cameraHealth.missing, cameraHealth.liveSince, covered);
   // Switched off by a manager: recorded as "off" (the report does not count it as present time

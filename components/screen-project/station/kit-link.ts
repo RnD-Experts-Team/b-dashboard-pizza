@@ -3,8 +3,11 @@
 /**
  * The station page ↔ the station kit's watchdog on the same PC (shared contract §2):
  *  - `useKitFacts`        reads `GET http://127.0.0.1:47613/facts` every second;
- *  - `useKitPageReport`   tells it how many managers are connected (`POST /page`), every 10 s
- *                         and on every change, so the kit's updater knows when the station is idle.
+ *  - `useKitPageReport`   tells it how many managers are connected, whether the page is in its
+ *                         call and whether its camera is live (`POST /page`), every 10 s and on
+ *                         every change: the kit's updater knows when the station is idle, and its
+ *                         page-health guard restarts a browser whose page went silent or stuck
+ *                         (kit 2026.12.16.1, lib/station-witness/kit-page.ts).
  *
  * A PC with an older kit has no listener: every request fails at once, nothing is shown and
  * the decisions simply have no kit facts. Nothing here can affect the call: every failure is
@@ -19,6 +22,7 @@
 
 import { useEffect, useState } from "react";
 import { KIT_FACTS_URL, KIT_PAGE_URL, isFresh, parseKitFacts, type KitFacts } from "@/lib/station-witness/kit-facts";
+import { kitPageReport } from "@/lib/station-witness/kit-page";
 
 const FACTS_POLL_MS = 1_000;
 /** After this many failures in a row (no listener: an older kit), ask less often. */
@@ -128,7 +132,30 @@ export function useKitFacts(enabled: boolean): KitFactsReading {
   return reading;
 }
 
-async function postManagers(managers: number): Promise<void> {
+/**
+ * Reads, at report time, whether the station's own camera track is live (null: unknown / not
+ * expected). Set by the witness probe inside the room; none = null (drive-thru, no room yet).
+ */
+type CameraReader = () => boolean | null;
+let cameraReader: CameraReader | null = null;
+
+/** Registers the camera reader; returns the function that removes it again. */
+export function setKitCameraReader(read: CameraReader): () => void {
+  cameraReader = read;
+  return () => {
+    if (cameraReader === read) cameraReader = null;
+  };
+}
+
+function readCamera(): boolean | null {
+  try {
+    return cameraReader ? cameraReader() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postPage(managers: number, inCall: boolean | null): Promise<void> {
   if (!(await localAccessAllowed())) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PAGE_TIMEOUT_MS);
@@ -136,7 +163,7 @@ async function postManagers(managers: number): Promise<void> {
     await fetch(KIT_PAGE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ managers, at: new Date().toISOString() }),
+      body: JSON.stringify(kitPageReport(managers, inCall, readCamera(), new Date())),
       cache: "no-store",
       signal: controller.signal,
     });
@@ -147,11 +174,15 @@ async function postManagers(managers: number): Promise<void> {
   }
 }
 
-/** Tells the kit how many managers are connected: now, on every change, and every 10 s. */
-export function useKitPageReport(managers: number) {
+/**
+ * Tells the kit how many managers are connected and whether the page is in its call (null: a
+ * restart cannot help, e.g. the link is invalid): now, on every change, and every 10 s. The
+ * camera is read at each report. Only to 127.0.0.1: no server request.
+ */
+export function useKitPageReport(managers: number, inCall: boolean | null) {
   useEffect(() => {
-    void postManagers(managers);
-    const timer = setInterval(() => void postManagers(managers), PAGE_REPORT_MS);
+    void postPage(managers, inCall);
+    const timer = setInterval(() => void postPage(managers, inCall), PAGE_REPORT_MS);
     return () => clearInterval(timer);
-  }, [managers]);
+  }, [managers, inCall]);
 }
