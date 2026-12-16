@@ -10,12 +10,15 @@ import { useKioskStations } from "@/lib/hooks/use-kiosk-stations";
 import { KIT_PROBLEMS, kitRowsOf, type KitProblem, type KitRow } from "@/lib/station-witness/kit-status";
 import { useSortable } from "./use-sortable";
 import { DEAD_MIC_ZERO_SECONDS, MIN_AUDIBLE_LEVEL } from "@/lib/station-witness/decisions";
+import { kitPageSortOf, parseKitPage, type KitPage } from "@/lib/station-witness/kit-page";
 
 /**
  * Stations kit (HQ only, shared contract §8, docs/SCREEN-PROJECT.md §17): one row per
  * station of the selected stores with the state of the station kit on its PC, problems
  * first: not linked, old kit (never reported), not reporting for 3 minutes, outdated, fine.
  * The screen, speaker and microphone columns are the kit's last facts, as Windows saw them.
+ * The page column is the kit's page-health guard's view of the station page (kit 2026.12.16.1:
+ * in its call, camera live, still reporting) and the kit's last restart of the browser.
  *
  * Anyone who is not HQ gets a 403 from ScreensPizza and sees nothing at all.
  */
@@ -47,6 +50,8 @@ type SortableKitRow = KitRow & {
   kit_sort: string;
   last_seen_sort: number;
   screen_sort: number;
+  page: KitPage;
+  page_sort: number;
   speaker_sort: number;
   mic_sort: number;
   updater_sort: string;
@@ -63,6 +68,7 @@ function sortableOf(row: KitRow): SortableKitRow {
   const speaker = row.parsed?.speakers.find((s) => s.default);
   const mic = row.parsed?.mic;
   const micTrouble = !mic ? -1 : !mic.present ? 2 : mic.muted || mic.zeroFor >= DEAD_MIC_ZERO_SECONDS ? 1 : 0;
+  const page = parseKitPage(row.facts);
   return {
     ...row,
     severity: KIT_PROBLEMS.length - 1 - KIT_PROBLEMS.indexOf(row.problem),
@@ -73,6 +79,9 @@ function sortableOf(row: KitRow): SortableKitRow {
     screen_sort: display
       ? Number(!display.front) + Number(!display.fullscreen) + Number(display.monitors < 1) + Number(display.displayOn === false)
       : -1,
+    // Silent, not in call, camera off, unknown, OK; the longest first within each (-1: no facts).
+    page,
+    page_sort: row.parsed ? kitPageSortOf(page) : -1,
     // The speaker's volume, 0 when muted (-1: no facts or no speaker).
     speaker_sort: speaker ? (speaker.muted ? 0 : speaker.level) : -1,
     mic_sort: micTrouble,
@@ -100,6 +109,25 @@ function ScreenCell({ row }: { row: KitRow }) {
           {p.text}
         </span>
       ))}
+    </span>
+  );
+}
+
+function PageCell({ row }: { row: SortableKitRow }) {
+  const t = useTranslations("screenMonitoring.kit");
+  if (!row.parsed) return <span className={MUTED}>—</span>;
+  const { state, since, lastRestart } = row.page;
+  const sinceText = since ? shortDate(since) : "?";
+  const label =
+    state === "ok" || state === "unknown" ? t(`page.${state}`) : t(`page.${state}`, { since: sinceText });
+  return (
+    <span className="text-xs">
+      <span className={cn("block", state === "unknown" && MUTED, state !== "ok" && state !== "unknown" && BAD)}>{label}</span>
+      {lastRestart && (
+        <span className={cn("block", MUTED)} title={lastRestart.reason}>
+          {t("page.restarted", { at: shortDate(lastRestart.at) })}
+        </span>
+      )}
     </span>
   );
 }
@@ -191,6 +219,7 @@ export function StationsKitTable({ stores }: { stores: string[] }) {
                 {head("kit_sort", t("columns.kit"))}
                 {head("last_seen_sort", t("columns.lastSeen"))}
                 {head("screen_sort", t("columns.screen"))}
+                {head("page_sort", t("columns.page"))}
                 {head("speaker_sort", t("columns.speaker"))}
                 {head("mic_sort", t("columns.mic"))}
                 {head("updater_sort", t("columns.updater"))}
@@ -216,6 +245,7 @@ export function StationsKitTable({ stores }: { stores: string[] }) {
                     {r.last_seen ? shortDate(r.last_seen) : <span className={MUTED}>{t("never")}</span>}
                   </td>
                   <td className={TD}><ScreenCell row={r} /></td>
+                  <td className={TD}><PageCell row={r} /></td>
                   <td className={TD}><SpeakerCell row={r} /></td>
                   <td className={TD}><MicCell row={r} /></td>
                   <td className={TD}><UpdaterCell row={r} /></td>

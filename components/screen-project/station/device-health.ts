@@ -123,6 +123,20 @@ function isLive(room: Room, source: HealthSource): boolean {
   }
 }
 
+/**
+ * The station's own camera right now, for the kit's page-health guard: published, its
+ * MediaStreamTrack "live", not muted (no frames) and enabled, and the publication not muted.
+ */
+export function cameraLiveNow(room: Room): boolean {
+  try {
+    const pub = room.localParticipant.getTrackPublication(Track.Source.Camera);
+    const track = pub?.track?.mediaStreamTrack;
+    return !!pub && !!track && !pub.isMuted && track.readyState === "live" && !track.muted && track.enabled;
+  } catch {
+    return false;
+  }
+}
+
 /** Brings the track back: first on the device it had, then on the first device of that kind that is left. */
 async function recover(room: Room, source: HealthSource) {
   const local = room.localParticipant;

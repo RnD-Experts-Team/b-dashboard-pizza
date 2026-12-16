@@ -2150,6 +2150,7 @@
         "kit": "Kit version",
         "lastSeen": "Last seen",
         "screen": "Screen",
+        "page": "Page",
         "speaker": "Speaker",
         "mic": "Microphone",
         "updater": "Updater"
@@ -2172,6 +2173,14 @@
         "notFullscreen": "Not full screen",
         "monitors": "{count, plural, =0 {No monitor} one {# monitor} other {# monitors}}",
         "displayOff": "Display off"
+      },
+      "page": {
+        "ok": "OK",
+        "not_in_call": "Not in call since {since}",
+        "camera_off": "Camera off since {since}",
+        "silent": "Page silent since {since}",
+        "unknown": "Unknown (older kit)",
+        "restarted": "Browser restarted {at}"
       },
       "speaker": {
         "none": "No speaker",
