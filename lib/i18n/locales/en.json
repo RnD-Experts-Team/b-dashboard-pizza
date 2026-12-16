@@ -2836,6 +2836,7 @@
     },
     "tabs": {
       "due": "Due Today",
+      "assign": "Assign",
       "tasks": "Tasks",
       "evaluation": "Evaluation",
       "reports": "Reports",
@@ -2869,7 +2870,8 @@
       "pending": "Pending",
       "done": "Done",
       "overdue": "Overdue",
-      "done_late": "Done late"
+      "done_late": "Done late",
+      "not_done": "Can't do"
     },
     "itemValue": {
       "pass": "Pass",
@@ -2890,6 +2892,7 @@
       "statusPending": "Pending",
       "statusDone": "Done",
       "statusOverdue": "Overdue",
+      "statusNotDone": "Can't do",
       "table": {
         "task": "Task",
         "status": "Status",
@@ -2907,6 +2910,15 @@
       "attachmentsOpen": "See the photos and videos in the history",
       "undo": "Undo",
       "complete": "Complete",
+      "cantDo": "Can't do",
+      "cantDoHint": "Say this task will not be done, and why",
+      "unassigned": "Unassigned",
+      "assignedTo": "Assigned: {names}",
+      "undoDeclaredDialog": {
+        "title": "Remove “Can't do”?",
+        "description": "“{label}” goes back to open for {date}. The reason you gave will be removed.",
+        "confirm": "Remove"
+      },
       "evaluateHint": "Set this task's cleaning-chart verdict for the selected date",
       "evaluatePass": "Pass",
       "evaluateFail": "Fail",
@@ -2922,6 +2934,7 @@
       },
       "toasts": {
         "reverted": "“{label}” reverted to pending.",
+        "declaredReverted": "“{label}” is open again.",
         "undoFailed": "Could not undo.",
         "evaluated": "“{label}” evaluated.",
         "evaluateCleared": "“{label}” evaluation cleared.",
@@ -3095,6 +3108,7 @@
       "retry": "Retry",
       "note": "Note (optional)",
       "notePlaceholder": "e.g. done during opening",
+      "preselectedHint": "Pre-selected from the assignment — change it if someone else did it.",
       "photo": "Photo or video",
       "photoHint": "(paste with Ctrl+V too)",
       "choosePhoto": "Choose photo",
@@ -3125,6 +3139,8 @@
       "photoEvidence": "Proof",
       "notCompleted": "This period was not completed in time.",
       "notCompletedYet": "Not completed yet — this period is still open.",
+      "declaredAt": "Declared {date}",
+      "declaredNoReason": "The manager said this would not be done.",
       "retry": "Try again",
       "loadFailed": "Failed to load history."
     },
@@ -3572,7 +3588,10 @@
       "notAvailable": "Not available yet",
       "noPermission": "No permission",
       "somethingWrong": "Something went wrong",
-      "retry": "Try again"
+      "retry": "Try again",
+      "signInTitle": "Your session has ended",
+      "signInDescription": "Please sign in again to continue.",
+      "signIn": "Sign in"
     },
     "media": {
       "localCantPreview": "This browser can't show a preview of this file. It will still be sent exactly as it is.",
@@ -3599,6 +3618,103 @@
       "close": "Close",
       "previous": "Previous",
       "next": "Next"
+    },
+    "notDone": {
+      "title": "Can't do: {label}",
+      "description": "Tell the auditor why this task will not be done. You can undo it later.",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "reasons": {
+        "store_closed": "Store closed",
+        "equipment_down": "Equipment down",
+        "not_applicable": "Not applicable",
+        "other": "Other"
+      },
+      "noteLabel": "Note",
+      "noteOptional": "(optional)",
+      "noteRequired": "(required for “Other”)",
+      "notePlaceholder": "e.g. Service booked for Sunday.",
+      "hint": "A task you can't do is not counted as missing. The auditor sees your reason and decides whether to accept it.",
+      "submit": "Save",
+      "cancel": "Cancel",
+      "reasonLine": "{reason}: “{note}”",
+      "errors": {
+        "reasonRequired": "Pick a reason.",
+        "noteRequired": "Write a short note for “Other”.",
+        "noteTooLong": "The note is too long (at most {max} characters).",
+        "alreadyComplete": "This task is already complete for this period. Press Undo first, then try again."
+      },
+      "toasts": {
+        "saved": "“{label}” marked as can't do.",
+        "failed": "Could not save. Please try again.",
+        "forbidden": "You do not have access to this store."
+      },
+      "auditor": {
+        "badge": "Can't do",
+        "title": "The store says it can't do this: {reason}",
+        "titleWithNote": "The store says it can't do this: {reason} — “{note}”",
+        "hint": "N/A accepts the reason and takes the task out of the score. Fail does not accept it."
+      }
+    },
+    "assign": {
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "tomorrow": "Tomorrow",
+      "today": "Today",
+      "refresh": "Refresh",
+      "save": "Save",
+      "saving": "Saving…",
+      "clearAll": "Clear all",
+      "exportCsv": "Export CSV",
+      "exportImage": "Export image",
+      "noStoreAccess": "You do not have access to this store.",
+      "readOnly": "You can see this plan but you are not allowed to change it.",
+      "imageTitle": "Cleaning Assignments — {date}",
+      "imageTotalRow": "Tasks per person",
+      "unsaved": "Unsaved changes",
+      "suggested": "Suggested",
+      "unassigned": "Unassigned",
+      "unassignedCount": "{count} unassigned",
+      "taskCount": "{count, plural, one {# task} other {# tasks}}",
+      "banner": "{count, plural, one {# task was} other {# tasks were}} carried over from {from} as a suggestion — edit what changed, then Save.",
+      "filters": {
+        "all": "All",
+        "daily": "Daily",
+        "hourly": "Hourly",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "columns": {
+        "task": "Task",
+        "assigned": "People assigned",
+        "tasksFor": "{count, plural, one {# task} other {# tasks}} for {employee}"
+      },
+      "groupCount": "{count, plural, one {# task} other {# tasks}}",
+      "cellOn": "{employee} is assigned to {task}. Click to remove.",
+      "cellOff": "Assign {employee} to {task}",
+      "empty": "Nothing is due for this store on {date}.",
+      "emptyFiltered": "No tasks in this filter.",
+      "noEmployees": "This store has no active employees to assign.",
+      "advisory": "This is a plan. It never stops anyone from completing a task.",
+      "clearDialog": {
+        "title": "Clear these assignments?",
+        "description": "{count, plural, one {# task} other {# tasks}} will be emptied. Nothing is stored until you press Save.",
+        "confirm": "Clear"
+      },
+      "discardDialog": {
+        "title": "Discard your changes?",
+        "description": "You have unsaved changes for {date}. Leaving drops them.",
+        "keep": "Keep editing",
+        "discard": "Discard"
+      },
+      "toasts": {
+        "saved": "Assignments saved.",
+        "saveFailed": "Could not save the assignments.",
+        "loadFailed": "Could not load the assignments.",
+        "exported": "CSV downloaded.",
+        "exportedImage": "Image downloaded.",
+        "exportImageFailed": "Could not create the image."
+      }
     },
     "deadline": {
       "finishBy": "Finish by {time}",
@@ -3836,6 +3952,7 @@
       "estimateCellTitle": "Estimate: the average of the last 4 {weekday}s. The real base replaces it once the day's sales are built ({next}, after 10:30).",
       "explainEstimate": "Before the sales are built the plan can be made on the average of the last 4 {weekday}s (marked ≈). Once confirmed it is frozen; to switch to the real base later, edit the plan and confirm again.",
       "prevBaseWaiting": "Base not built yet",
+      "prevSyncWaiting": "Shown after the 10:30 sync",
       "onHandBaseWaiting": "This day's sales aren't built yet, so there is no base to judge this count against. It is judged against the real base once they are built (never against the average the plan may have been made on)."
     },
     "stores": {

@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { CleaningError } from "@/lib/api/services/cleaning.service";
 import { processingIds } from "@/lib/cleaning/media";
+import { reasonLabelKey } from "@/lib/cleaning/not-done";
 import { useMediaPolling } from "@/lib/hooks/use-cleaning-media-polling";
 import type {
   EvaluationGrid as Grid,
@@ -90,6 +91,15 @@ const CHART_CYCLE: Record<ChartVerdict, ChartVerdict> = {
   pass: "fail",
   fail: "not_applicable",
   not_applicable: "pass",
+};
+
+/** A task the store declared "Can't do" is graded one of two ways — N/A (the
+ *  reason is accepted; the task leaves the score) or Fail (it is not) — so its
+ *  click toggles between those two, starting with N/A. Pass makes no sense there. */
+const DECLARED_CYCLE: Record<ChartVerdict, ChartVerdict> = {
+  pass: "not_applicable",
+  fail: "not_applicable",
+  not_applicable: "fail",
 };
 
 /** Neutral "locked", not a pass/fail color — finalized doesn't mean "good". */
@@ -370,7 +380,13 @@ export function EvaluationGrid({
    *  click handler at all (see `renderChartChip`), so this never needs to
    *  reason about locked states itself. */
   const cycleChart = (storeId: number, cell: ChartCell) => {
-    const next: ChartVerdict = cell.verdict ? CHART_CYCLE[cell.verdict] : "pass";
+    const next: ChartVerdict = cell.declaredNotDone
+      ? cell.verdict
+        ? DECLARED_CYCLE[cell.verdict]
+        : "not_applicable"
+      : cell.verdict
+        ? CHART_CYCLE[cell.verdict]
+        : "pass";
     void guard(`c-${storeId}-${cell.taskId}`, async () => {
       try {
         await onSetChartCell(storeId, cell.taskId, next);
@@ -520,6 +536,19 @@ export function EvaluationGrid({
     const allocatedTotal = isAllocated
       ? cell.allocatedFrom.reduce((sum, a) => sum + a.amount, 0)
       : 0;
+    // The store said it can't do this task — the cell is unlocked so the auditor
+    // can judge the reason. Shown beside the chip, not only in a tooltip.
+    const declaredKey = reasonLabelKey(cell.declaredReasonCode);
+    const declaredReason = declaredKey
+      ? t(`notDone.reasons.${declaredKey}`)
+      : (cell.declaredReasonCode ?? "");
+    if (cell.declaredNotDone) {
+      title = `${title} — ${
+        cell.declaredReasonNote
+          ? t("notDone.auditor.titleWithNote", { reason: declaredReason, note: cell.declaredReasonNote })
+          : t("notDone.auditor.title", { reason: declaredReason })
+      }. ${t("notDone.auditor.hint")}`;
+    }
     return (
       <div
         key={cell.taskId}
@@ -598,6 +627,16 @@ export function EvaluationGrid({
           >
             <X className="h-3 w-3" />
           </button>
+        )}
+        {cell.declaredNotDone && (
+          <p
+            className="mt-0.5 break-words px-2 pb-1 text-[10px] leading-snug text-muted-foreground"
+            title={title}
+          >
+            <span className="font-semibold text-foreground">{t("notDone.auditor.badge")}</span>
+            {declaredReason && ` · ${declaredReason}`}
+            {cell.declaredReasonNote && ` — “${cell.declaredReasonNote}”`}
+          </p>
         )}
       </div>
     );

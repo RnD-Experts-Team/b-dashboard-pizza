@@ -321,6 +321,28 @@ function Cell({ cell }: { cell: WeekCell }) {
         </div>
       );
     case "awaiting":
+      // Counted already, but the day's real base isn't built yet: show the figure now, with a clock instead of ✓/✕
+      // (nothing is judged or scored); it turns into a normal counted cell when the base arrives.
+      if (cell.count) {
+        const c = cell.count;
+        return (
+          <div
+            className={STACK}
+            title={
+              titled(t("awaitingBase"), cell.planned, cell.bufferPct) +
+              converted(c.morning == null ? c.rawCounted : null, c.divisor, c.night) +
+              withMorning(c.night, c.morning, c.rawMorning, c.morningDivisor)
+            }
+          >
+            <span className="inline-flex items-center gap-1 text-sm font-semibold">
+              <Clock className="h-3 w-3 text-muted-foreground" />
+              <span className={cn(c.divisor > 1 && CONVERTED)}>{fmtGlanceQty(c.counted)}</span>
+            </span>
+            <span className="text-[11px] text-muted-foreground">{t("plan", { n: fmtQty(round2(cell.planned)) })}</span>
+            <BaseLine ingredient={cell.key} planned={cell.planned} bufferPct={cell.bufferPct} />
+          </div>
+        );
+      }
       return (
         <div className={STACK} title={titled(t(cell.reason === "base" ? "awaitingBase" : "awaiting"), cell.planned, cell.bufferPct)}>
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">

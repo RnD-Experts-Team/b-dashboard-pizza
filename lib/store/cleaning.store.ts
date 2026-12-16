@@ -9,6 +9,7 @@ import type {
   ChartVerdict,
   PeriodType,
   CompleteTaskPayload,
+  DeclareNotDonePayload,
   CreateTaskPayload,
   UpdateTaskPayload,
   AllocationCopyRequest,
@@ -43,6 +44,12 @@ interface CleaningState {
     storeId: number,
     taskId: number,
     payload: CompleteTaskPayload
+  ) => Promise<void>;
+  /** Can't Do — then the same guarded refresh as a completion. Undone with `uncompleteTask`. */
+  declareNotDone: (
+    storeId: number,
+    taskId: number,
+    payload: DeclareNotDonePayload
   ) => Promise<void>;
   uncompleteTask: (storeId: number, taskId: number, date: string) => Promise<void>;
 
@@ -165,6 +172,11 @@ export const useCleaningStore = create<CleaningState>((set, get) => ({
     // refresh: a video upload can take minutes, and if the person has moved to
     // another store or day meanwhile, the answer for THIS one must not replace
     // the list now on screen.
+    await get().refreshDue(storeId, payload.date);
+  },
+
+  declareNotDone: async (storeId, taskId, payload) => {
+    await cleaningService.declareNotDone(storeId, taskId, payload);
     await get().refreshDue(storeId, payload.date);
   },
 

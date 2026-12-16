@@ -61,6 +61,22 @@ export type WeekCell =
       bufferPct: number;
       /** "base": the count is in but the day's real base isn't built yet, so it can't be judged. Absent: no count yet. */
       reason?: "base";
+      /**
+       * With `reason: "base"`: the count that IS in, shown as a plain figure with no ✓/✕ (user-requested 2026-12-15 — a
+       * count must be visible as soon as it is taken, not only after the 10:30 build). It is never scored: the cell stays
+       * `awaiting` until the real base arrives, then it turns into a normal `counted` cell on its own.
+       */
+      count?: {
+        countDate: string;
+        /** What the day would be judged on, in the base's unit (morning count if entered, else the night count ÷ divisor). */
+        counted: number;
+        night: number | null;
+        morning: number | null;
+        rawMorning: number | null;
+        morningDivisor: number;
+        rawCounted: number | null;
+        divisor: number;
+      };
     }
   /**
    * No confirmed plan for this day. If the night-before count exists and the day's base was
@@ -261,18 +277,36 @@ export function buildWeekCells(
       // lookup could not be made. A day whose sales are known not to be built yet waits — never judged on an average.
       const sameDay = date >= BASE_SAME_DAY_FROM;
       const real = sameDay ? bases?.get(id) ?? null : null;
-      if (sameDay && real == null && unbuilt?.has(date)) {
-        awaitingCount++;
-        cells.push({ kind: "awaiting", date, key, planned: plan.planned_qty, bufferPct: plan.buffer_pct, reason: "base" });
-        continue;
-      }
-      const base = real ?? targetQty(plan.planned_qty, plan.buffer_pct);
       const divisor = countDivisor?.[key] ?? 1;
       const night = count ? toBaseUnit(count.total_in_unit_1, divisor) : null;
       const morningDivisor = morningDivisors?.[key] ?? 1;
       const morning = rawMorning != null ? toBaseUnit(rawMorning, morningDivisor) : null;
       // Either the morning count or the night count exists here (the guard above). A morning answer wins.
       const counted = (morning ?? night)!;
+      if (sameDay && real == null && unbuilt?.has(date)) {
+        // Not judged and not scored, but the figure that was counted is carried so it can be shown right away.
+        awaitingCount++;
+        cells.push({
+          kind: "awaiting",
+          date,
+          key,
+          planned: plan.planned_qty,
+          bufferPct: plan.buffer_pct,
+          reason: "base",
+          count: {
+            countDate,
+            counted,
+            night,
+            morning,
+            rawMorning,
+            morningDivisor,
+            rawCounted: count ? count.total_in_unit_1 : null,
+            divisor,
+          },
+        });
+        continue;
+      }
+      const base = real ?? targetQty(plan.planned_qty, plan.buffer_pct);
       const v = variance(counted, base);
       const ok = isOkWithinStep(key, v);
       cellsScored++;

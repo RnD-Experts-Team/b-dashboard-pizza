@@ -4,7 +4,7 @@ import { forwardRef } from "react";
 import { useTranslations } from "next-intl";
 import type { StoreWeekResult } from "@/lib/hooks/use-dough-sauce";
 import { INGREDIENT_KEYS } from "@/types/dough-sauce.types";
-import { fmtPct, fmtSignedPct, useDayFormatter } from "./ds-ui";
+import { fmtGlanceQty, fmtPct, fmtSignedPct, useDayFormatter } from "./ds-ui";
 
 /* ── Colourful palette — hex on purpose: the sheet is a picture and must not depend on the app theme ── */
 const C = {
@@ -237,6 +237,15 @@ export const ColorfulReportSheet = forwardRef<HTMLDivElement, Props>(function Co
                           }}
                         >
                           {c.ok ? "✓" : "✗"}
+                        </td>
+                      );
+                    }
+                    // Counted, but the day's base isn't built yet: the figure itself, not judged.
+                    const figure = c?.kind === "awaiting" ? c.count?.counted : c?.kind === "no-plan" && c.base == null ? c.counted : null;
+                    if (figure != null) {
+                      return (
+                        <td key={`${d}-${k}`} style={{ ...cellBase, fontWeight: 600 }}>
+                          {fmtGlanceQty(figure)}
                         </td>
                       );
                     }

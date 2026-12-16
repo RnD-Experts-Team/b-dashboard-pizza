@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { mediaFromPhotos, resolvePhotoUrl } from "@/lib/cleaning/media";
+import { reasonLabelKey } from "@/lib/cleaning/not-done";
 import type { DueStatus, ItemValue, ChartVerdict } from "@/types/cleaning.types";
 import { MediaThumbs } from "./media-thumbs";
 
@@ -55,6 +56,9 @@ const DUE_STATUS_ACCENT: Record<DueStatus, CleaningAccent> = {
   // red, which would tell them they lost something they did not.
   done_late: { bar: "bg-amber-500", text: "text-foreground" },
   overdue: { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" },
+  // Can't Do: the store ANSWERED, it did not go silent — so its own colour, and
+  // not red. Text stays neutral like the other states.
+  not_done: { bar: "bg-orange-600 dark:bg-orange-500", text: "text-foreground" },
 };
 /** Small accent-bar + text badge, matching the Maintenance Tickets status pill. */
 export function AccentBadge({
@@ -84,6 +88,29 @@ export function AccentBadge({
 export function StatusPill({ status }: { status: DueStatus }) {
   const t = useTranslations("cleaningChart.status");
   return <AccentBadge accent={DUE_STATUS_ACCENT[status]} label={t(status)} />;
+}
+
+/**
+ * Why a task was declared "Can't do": the reason's name, then the manager's own
+ * words in quotes when he wrote any ("Equipment down: “Service booked for
+ * Sunday.”"). A reason code this client doesn't know is shown as it came rather
+ * than as a missing translation. Renders nothing when there is neither.
+ */
+export function DeclaredReason({
+  code,
+  note,
+  className,
+}: {
+  code: string | null | undefined;
+  note: string | null | undefined;
+  className?: string;
+}) {
+  const t = useTranslations("cleaningChart.notDone");
+  const key = reasonLabelKey(code);
+  const reason = key ? t(`reasons.${key}`) : (code ?? "");
+  const text = note ? (reason ? t("reasonLine", { reason, note }) : `“${note}”`) : reason;
+  if (!text) return null;
+  return <p className={cn("text-xs text-muted-foreground", className)}>{text}</p>;
 }
 
 /* ── Evaluation / report value accents (Pass · Fail · Auto · N/A · Empty) ── */

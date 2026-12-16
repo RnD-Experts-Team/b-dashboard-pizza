@@ -45,6 +45,8 @@ export function DeadlineLabel({
 
   // Hourly tasks have no deadline ("every 2 hours, before 10:00" contradicts itself).
   if (!dueTimeEnabled || !item.dueTime || item.frequency === "hourly") return null;
+  // A declared "Can't do" has no deadline left to meet — the reason says it all.
+  if (item.status === "not_done") return null;
 
   const [from, to] = item.period;
   const multiDay = Boolean(to) && from !== to;

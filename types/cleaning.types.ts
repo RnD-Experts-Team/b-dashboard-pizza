@@ -15,7 +15,17 @@ export type CleaningFrequency = "daily" | "weekly" | "monthly" | "hourly";
 /** `done_late` is DONE — finished after the task's deadline. Never treat it as
  *  open/missing: use `isDoneStatus()` from `@/lib/cleaning/status` instead of
  *  comparing against `"done"` directly. */
-export type DueStatus = "pending" | "done" | "done_late" | "overdue";
+export type DueStatus = "pending" | "done" | "done_late" | "overdue" | "not_done";
+
+/* ── Can't Do (13 Dec 2026): the manager declares a task will not be done ──
+   Hard-coded, not fetched. `other` is the only one that REQUIRES a note. */
+export type NotDoneReasonCode = "store_closed" | "equipment_down" | "not_applicable" | "other";
+
+/** A person named on an assignment — same shape the due item's `assigned_to` uses. */
+export interface AssignedPerson {
+  id: number;
+  name: string;
+}
 /** Chart cells no longer accept `auto_fail` — it was arithmetically identical
  *  to `fail` there and the backend rejects it with 422. */
 export type ItemValue = "pass" | "fail" | "auto_fail" | "not_applicable" | "empty";
@@ -93,6 +103,12 @@ export interface ApiDueItem {
    *  completion once logged — never recompute lateness from `due_time`. */
   due_at?: string | null;
   is_late?: boolean;
+  /** Set only while `status === "not_done"` (Can't Do). */
+  reason_code?: NotDoneReasonCode | null;
+  reason_note?: string | null;
+  declared_at?: string | null;
+  /** Who the manager planned for this task (advisory — never gates anything). */
+  assigned_to?: AssignedPerson[];
   completion_id: number | null;
   /** Ever completed, in any period — not just this one. */
   has_history: boolean;
@@ -119,6 +135,12 @@ export interface DueItem {
   dueTime: string | null;
   dueAt: string | null;
   isLate: boolean;
+  /** Can't Do — all null unless `status === "not_done"`. */
+  reasonCode: NotDoneReasonCode | null;
+  reasonNote: string | null;
+  declaredAt: string | null;
+  /** The plan; empty = "unassigned". What was DONE and by whom is `doneBy`. */
+  assignedTo: AssignedPerson[];
   hasHistory: boolean;
   completionsCount: number;
   startedAtOrBeforePeriod: boolean;
@@ -166,6 +188,10 @@ export interface ApiHistoryEntry {
   due_time?: string | null;
   due_at?: string | null;
   is_late?: boolean;
+  /** Not documented for history yet — read leniently, the pill still says "Can't do". */
+  reason_code?: NotDoneReasonCode | null;
+  reason_note?: string | null;
+  declared_at?: string | null;
 }
 export interface HistoryEntry {
   taskId?: number;
@@ -183,6 +209,17 @@ export interface HistoryEntry {
   dueTime: string | null;
   dueAt: string | null;
   isLate: boolean;
+  reasonCode: NotDoneReasonCode | null;
+  reasonNote: string | null;
+  declaredAt: string | null;
+}
+
+/** POST …/tasks/{task}/not-done. `reasonNote` is required for `other` only. */
+export interface DeclareNotDonePayload {
+  /** Picks the period, same as `complete`. */
+  date: string;
+  reasonCode: NotDoneReasonCode;
+  reasonNote?: string;
 }
 
 export interface CompleteTaskPayload {
@@ -398,6 +435,13 @@ export interface ApiChartCell {
    *  `evaluable === false` alone (which also covers the not-yet-due case). */
   auto_failed?: boolean;
   lock_reason?: ChartLockReason | null;
+
+  /** Dec 2026 Can't Do: the store declared this task will not be done, which
+   *  UNLOCKS the cell (`evaluable` true, `auto_failed` false) for the auditor. */
+  declared_not_done?: boolean;
+  declared_periods?: number;
+  declared_reason_code?: NotDoneReasonCode | null;
+  declared_reason_note?: string | null;
 }
 export interface ChartCell {
   taskId: number;
@@ -428,6 +472,11 @@ export interface ChartCell {
   evaluable: boolean;
   autoFailed: boolean;
   lockReason: ChartLockReason | null;
+
+  declaredNotDone: boolean;
+  declaredPeriods: number;
+  declaredReasonCode: NotDoneReasonCode | null;
+  declaredReasonNote: string | null;
 }
 
 /** One graded inspection-item cell. */
@@ -1024,6 +1073,51 @@ export interface MediaUsage {
     enabled: boolean;
     dueNow: number;
   } | null;
+}
+
+/* ── Assign grid (13 Dec 2026): who does which task ─────────────────────────
+   Advisory — it never stops anyone completing anything. `copied_from` set means
+   the employee ids are a SUGGESTION taken from the previous period and nothing
+   is stored until the manager saves. */
+
+export interface ApiAssignmentTask {
+  task_id: number;
+  name: string;
+  frequency: CleaningFrequency;
+  weight: number;
+  period: [string, string] | string[];
+  employee_ids: number[];
+  /** `null` = saved. A date = suggestion copied from that period. */
+  copied_from: string | null;
+}
+export interface ApiAssignmentGrid {
+  date: string;
+  store_id: number;
+  employees: { id: number; name: string }[];
+  tasks: ApiAssignmentTask[];
+}
+export interface AssignmentTask {
+  taskId: number;
+  name: string;
+  frequency: CleaningFrequency;
+  weight: number;
+  period: [string, string];
+  employeeIds: number[];
+  copiedFrom: string | null;
+}
+export interface AssignmentGrid {
+  date: string;
+  storeId: number;
+  /** The store's ACTIVE employees, ordered by first name — the columns. */
+  employees: AssignedPerson[];
+  tasks: AssignmentTask[];
+}
+
+/** POST body: a task in the list is REPLACED, one left out is untouched,
+ *  `employeeIds: []` clears it. */
+export interface SaveAssignmentsPayload {
+  date: string;
+  tasks: { taskId: number; employeeIds: number[] }[];
 }
 
 /* ── Shared error shape returned by the proxy routes ───────────────────── */

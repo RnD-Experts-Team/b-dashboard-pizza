@@ -2835,6 +2835,7 @@
     },
     "tabs": {
       "due": "المستحق اليوم",
+      "assign": "التوزيع",
       "tasks": "المهام",
       "evaluation": "التقييم",
       "reports": "التقارير",
@@ -2868,7 +2869,8 @@
       "pending": "معلّق",
       "done": "منجز",
       "overdue": "متأخر",
-      "done_late": "منجز متأخرًا"
+      "done_late": "منجز متأخرًا",
+      "not_done": "لا يمكن إنجازه"
     },
     "itemValue": {
       "pass": "ناجح",
@@ -2889,6 +2891,7 @@
       "statusPending": "معلّق",
       "statusDone": "منجز",
       "statusOverdue": "متأخر",
+      "statusNotDone": "لا يمكن إنجازه",
       "table": {
         "task": "المهمة",
         "status": "الحالة",
@@ -2906,6 +2909,15 @@
       "attachmentsOpen": "عرض الصور والفيديوهات في السجل",
       "undo": "تراجع",
       "complete": "إنجاز",
+      "cantDo": "لا يمكن إنجازه",
+      "cantDoHint": "أعلن أن هذه المهمة لن تُنجز، مع السبب",
+      "unassigned": "غير موزّعة",
+      "assignedTo": "الموزّع عليه: {names}",
+      "undoDeclaredDialog": {
+        "title": "إزالة “لا يمكن إنجازه”؟",
+        "description": "ستعود “{label}” مفتوحة بتاريخ {date}. سيتم حذف السبب الذي ذكرته.",
+        "confirm": "إزالة"
+      },
       "evaluateHint": "تحديد نتيجة جدول التنظيف لهذه المهمة للتاريخ المحدد",
       "evaluatePass": "ناجح",
       "evaluateFail": "فاشل",
@@ -2921,6 +2933,7 @@
       },
       "toasts": {
         "reverted": "تم إعادة “{label}” إلى معلّق.",
+        "declaredReverted": "“{label}” مفتوحة من جديد.",
         "undoFailed": "تعذّر التراجع.",
         "evaluated": "تم تقييم “{label}”.",
         "evaluateCleared": "تم مسح تقييم “{label}”.",
@@ -3094,6 +3107,7 @@
       "retry": "إعادة المحاولة",
       "note": "ملاحظة (اختياري)",
       "notePlaceholder": "مثال: تم التنظيف أثناء الافتتاح",
+      "preselectedHint": "تم اختياره مسبقًا من التوزيع — غيّره إذا نفّذها شخص آخر.",
       "photo": "صورة أو فيديو",
       "photoHint": "(يمكن أيضًا اللصق بـ Ctrl+V)",
       "choosePhoto": "اختر صورة",
@@ -3124,6 +3138,8 @@
       "photoEvidence": "الإثبات",
       "notCompleted": "لم تُنجز هذه الفترة في الوقت المحدد.",
       "notCompletedYet": "لم تُنجز بعد — هذه الفترة لا تزال مفتوحة.",
+      "declaredAt": "أُعلن في {date}",
+      "declaredNoReason": "أعلن المدير أن هذه المهمة لن تُنجز.",
       "retry": "حاول مرة أخرى",
       "loadFailed": "فشل تحميل السجل."
     },
@@ -3571,7 +3587,10 @@
       "notAvailable": "غير متاح بعد",
       "noPermission": "لا يوجد صلاحية",
       "somethingWrong": "حدث خطأ ما",
-      "retry": "أعد المحاولة"
+      "retry": "أعد المحاولة",
+      "signInTitle": "انتهت جلستك",
+      "signInDescription": "يرجى تسجيل الدخول مرة أخرى للمتابعة.",
+      "signIn": "تسجيل الدخول"
     },
     "media": {
       "localCantPreview": "لا يستطيع هذا المتصفح عرض معاينة لهذا الملف. سيُرسل كما هو تمامًا.",
@@ -3598,6 +3617,103 @@
       "close": "إغلاق",
       "previous": "السابق",
       "next": "التالي"
+    },
+    "notDone": {
+      "title": "لا يمكن إنجازها: {label}",
+      "description": "أخبر المراجع لماذا لن تُنجز هذه المهمة. يمكنك التراجع لاحقًا.",
+      "reasonLabel": "السبب",
+      "reasonPlaceholder": "اختر سببًا",
+      "reasons": {
+        "store_closed": "الفرع مغلق",
+        "equipment_down": "المعدات معطّلة",
+        "not_applicable": "لا تنطبق",
+        "other": "أخرى"
+      },
+      "noteLabel": "ملاحظة",
+      "noteOptional": "(اختياري)",
+      "noteRequired": "(مطلوبة عند اختيار “أخرى”)",
+      "notePlaceholder": "مثال: تم حجز موعد الصيانة يوم الأحد.",
+      "hint": "المهمة التي لا يمكن إنجازها لا تُحتسب ضمن المفقودة. يرى المراجع السبب ويقرر هل يقبله.",
+      "submit": "حفظ",
+      "cancel": "إلغاء",
+      "reasonLine": "{reason}: “{note}”",
+      "errors": {
+        "reasonRequired": "اختر سببًا.",
+        "noteRequired": "اكتب ملاحظة قصيرة عند اختيار “أخرى”.",
+        "noteTooLong": "الملاحظة طويلة جدًا (بحد أقصى {max} حرف).",
+        "alreadyComplete": "هذه المهمة مُنجزة بالفعل لهذه الفترة. اضغط تراجع أولًا ثم حاول مرة أخرى."
+      },
+      "toasts": {
+        "saved": "تم تسجيل “{label}” كمهمة لا يمكن إنجازها.",
+        "failed": "تعذّر الحفظ. حاول مرة أخرى.",
+        "forbidden": "ليس لديك صلاحية الوصول إلى هذا المتجر."
+      },
+      "auditor": {
+        "badge": "لا يمكن إنجازها",
+        "title": "يقول الفرع إنه لا يستطيع إنجاز هذه المهمة: {reason}",
+        "titleWithNote": "يقول الفرع إنه لا يستطيع إنجاز هذه المهمة: {reason} — “{note}”",
+        "hint": "اختيار لا ينطبق يقبل السبب ويُخرج المهمة من الدرجة. أما الفشل فلا يقبله."
+      }
+    },
+    "assign": {
+      "previousDay": "اليوم السابق",
+      "nextDay": "اليوم التالي",
+      "tomorrow": "غدًا",
+      "today": "اليوم",
+      "refresh": "تحديث",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "clearAll": "مسح الكل",
+      "exportCsv": "تصدير CSV",
+      "exportImage": "تصدير صورة",
+      "noStoreAccess": "ليس لديك صلاحية الوصول إلى هذا المتجر.",
+      "readOnly": "يمكنك رؤية هذه الخطة لكن لا يُسمح لك بتعديلها.",
+      "imageTitle": "توزيع مهام التنظيف — {date}",
+      "imageTotalRow": "عدد المهام لكل شخص",
+      "unsaved": "تغييرات غير محفوظة",
+      "suggested": "مقترح",
+      "unassigned": "غير موزّعة",
+      "unassignedCount": "{count} غير موزّعة",
+      "taskCount": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}}",
+      "banner": "{count, plural, one {تم نقل مهمة واحدة} two {تم نقل مهمتين} few {تم نقل # مهام} many {تم نقل # مهمة} other {تم نقل # مهمة}} من {from} كاقتراح — عدّل ما تغيّر ثم احفظ.",
+      "filters": {
+        "all": "الكل",
+        "daily": "يومي",
+        "hourly": "بالساعة",
+        "weekly": "أسبوعي",
+        "monthly": "شهري"
+      },
+      "columns": {
+        "task": "المهمة",
+        "assigned": "عدد الموزّع عليهم",
+        "tasksFor": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}} لـ {employee}"
+      },
+      "groupCount": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}}",
+      "cellOn": "{employee} موزّع على {task}. اضغط للإزالة.",
+      "cellOff": "وزّع {employee} على {task}",
+      "empty": "لا توجد مهام مستحقة لهذا الفرع بتاريخ {date}.",
+      "emptyFiltered": "لا توجد مهام في هذه التصفية.",
+      "noEmployees": "لا يوجد موظفون نشطون في هذا الفرع للتوزيع عليهم.",
+      "advisory": "هذه خطة فقط. لا تمنع أحدًا من إنجاز أي مهمة.",
+      "clearDialog": {
+        "title": "مسح هذه التوزيعات؟",
+        "description": "{count, plural, one {سيتم تفريغ مهمة واحدة} two {سيتم تفريغ مهمتين} few {سيتم تفريغ # مهام} many {سيتم تفريغ # مهمة} other {سيتم تفريغ # مهمة}}. لا يُحفظ شيء حتى تضغط حفظ.",
+        "confirm": "مسح"
+      },
+      "discardDialog": {
+        "title": "تجاهل تغييراتك؟",
+        "description": "لديك تغييرات غير محفوظة لتاريخ {date}. المغادرة ستحذفها.",
+        "keep": "متابعة التعديل",
+        "discard": "تجاهل"
+      },
+      "toasts": {
+        "saved": "تم حفظ التوزيع.",
+        "saveFailed": "تعذّر حفظ التوزيع.",
+        "loadFailed": "تعذّر تحميل التوزيع.",
+        "exported": "تم تنزيل ملف CSV.",
+        "exportedImage": "تم تنزيل الصورة.",
+        "exportImageFailed": "تعذّر إنشاء الصورة."
+      }
     },
     "deadline": {
       "finishBy": "الموعد النهائي {time}",
@@ -3835,6 +3951,7 @@
       "estimateCellTitle": "تقدير: متوسط آخر 4 أيام {weekday}. يحلّ الأساس الفعلي محله عند بناء مبيعات اليوم ({next}، بعد 10:30).",
       "explainEstimate": "قبل بناء المبيعات يمكن إعداد الخطة على متوسط آخر 4 أيام {weekday} (بعلامة ≈). بعد التأكيد تُجمَّد؛ وللتحويل إلى الأساس الفعلي لاحقًا عدّل الخطة وأكّدها من جديد.",
       "prevBaseWaiting": "الأساس لم يُبنَ بعد",
+      "prevSyncWaiting": "يظهر بعد مزامنة 10:30",
       "onHandBaseWaiting": "لم تُبنَ مبيعات هذا اليوم بعد، فلا يوجد أساس يُقارن به هذا الجرد. سيُحكم عليه بالأساس الفعلي عند بنائها (وليس بالمتوسط الذي قد تكون الخطة بُنيت عليه)."
     },
     "stores": {

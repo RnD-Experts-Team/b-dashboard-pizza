@@ -78,6 +78,10 @@ import type {
   ListFeedbackQuery,
   ApiMediaUsage,
   MediaUsage,
+  DeclareNotDonePayload,
+  ApiAssignmentGrid,
+  AssignmentGrid,
+  SaveAssignmentsPayload,
 } from "@/types/cleaning.types";
 import { BUSY_MESSAGE } from "@/lib/api/utils/error";
 
@@ -384,6 +388,10 @@ function transformDueItem(raw: ApiDueItem): DueItem {
     dueTime: normalizeDueTime(raw.due_time),
     dueAt: raw.due_at ?? null,
     isLate: raw.is_late ?? raw.status === "done_late",
+    reasonCode: raw.reason_code ?? null,
+    reasonNote: raw.reason_note?.trim() || null,
+    declaredAt: raw.declared_at ?? null,
+    assignedTo: (raw.assigned_to ?? []).map((p) => ({ id: p.id, name: p.name })),
     completionId: raw.completion_id ?? null,
     hasHistory: raw.has_history ?? false,
     completionsCount: raw.completions_count ?? 0,
@@ -428,6 +436,9 @@ function transformHistory(raw: ApiHistoryEntry): HistoryEntry {
     dueTime: normalizeDueTime(raw.due_time),
     dueAt: raw.due_at ?? null,
     isLate: raw.is_late ?? raw.status === "done_late",
+    reasonCode: raw.reason_code ?? null,
+    reasonNote: raw.reason_note?.trim() || null,
+    declaredAt: raw.declared_at ?? null,
   };
 }
 
@@ -488,6 +499,28 @@ function transformChartCell(raw: ApiChartCell): ChartCell {
     evaluable: raw.evaluable ?? true,
     autoFailed: raw.auto_failed ?? false,
     lockReason: raw.lock_reason ?? null,
+
+    declaredNotDone: raw.declared_not_done ?? false,
+    declaredPeriods: raw.declared_periods ?? 0,
+    declaredReasonCode: raw.declared_reason_code ?? null,
+    declaredReasonNote: raw.declared_reason_note?.trim() || null,
+  };
+}
+
+function transformAssignments(raw: ApiAssignmentGrid, fallbackStoreId: number): AssignmentGrid {
+  return {
+    date: raw?.date ?? "",
+    storeId: raw?.store_id ?? fallbackStoreId,
+    employees: (raw?.employees ?? []).map((e) => ({ id: e.id, name: e.name })),
+    tasks: (raw?.tasks ?? []).map((task) => ({
+      taskId: task.task_id,
+      name: task.name,
+      frequency: task.frequency,
+      weight: task.weight ?? 0,
+      period: toPeriodTuple(task.period),
+      employeeIds: [...(task.employee_ids ?? [])],
+      copiedFrom: task.copied_from ?? null,
+    })),
   };
 }
 
@@ -908,6 +941,75 @@ export const cleaningService = {
         { date },
         { headers: authHeaders(), timeout: 15_000 }
       );
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /**
+   * Can't Do — the manager declares a still-open task will not be done. 200 with
+   * the completion row (not needed: the caller re-reads the due list). 422 keys:
+   * `reason_code`, `reason_note` (required for `other`), `state` (already complete
+   * for this period — Undo first). The same `uncompleteTask` removes it again.
+   */
+  async declareNotDone(
+    storeId: number,
+    taskId: number,
+    payload: DeclareNotDonePayload
+  ): Promise<void> {
+    try {
+      await axios.post(
+        `/api/cleaning/stores/${storeId}/tasks/${taskId}/not-done`,
+        {
+          date: payload.date,
+          reason_code: payload.reasonCode,
+          ...(payload.reasonNote?.trim() ? { reason_note: payload.reasonNote.trim() } : {}),
+        },
+        { headers: { ...authHeaders(), "Content-Type": "application/json" }, timeout: 20_000 }
+      );
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /* ── Assign grid (13 Dec 2026) ── */
+
+  /** `date` goes in the QUERY for the read and in the BODY for the save. */
+  async getAssignments(
+    storeId: number,
+    date: string,
+    signal?: AbortSignal
+  ): Promise<AssignmentGrid> {
+    try {
+      const res = await axios.get<ApiAssignmentGrid>(
+        `/api/cleaning/stores/${storeId}/assignments`,
+        { params: { date }, headers: authHeaders(), timeout: 15_000, signal }
+      );
+      return transformAssignments(res.data, storeId);
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /**
+   * A task in the list is REPLACED, one left out is untouched, `[]` clears it.
+   * Returns the grid again (same shape as the read) — `copiedFrom` is null on
+   * everything that was saved.
+   */
+  async saveAssignments(
+    storeId: number,
+    payload: SaveAssignmentsPayload
+  ): Promise<AssignmentGrid> {
+    try {
+      const res = await axios.post<ApiAssignmentGrid>(
+        `/api/cleaning/stores/${storeId}/assignments`,
+        {
+          date: payload.date,
+          tasks: payload.tasks.map((t) => ({ task_id: t.taskId, employee_ids: t.employeeIds })),
+        },
+        { headers: { ...authHeaders(), "Content-Type": "application/json" }, timeout: 20_000 }
+      );
+      return transformAssignments(res.data, storeId);
     } catch (err) {
       throw toCleaningError(err);
     }
