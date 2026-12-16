@@ -12,6 +12,7 @@ import {
   type ErrorTranslator,
 } from "@/lib/announcements/errors";
 import { IMAGE_MAX_BYTES, formatBytes } from "@/lib/announcements/media";
+import { DOCUMENT_MAX_BYTES } from "@/lib/announcements/attachments";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Text for an error                                                         */
@@ -34,6 +35,10 @@ export function useAnnouncementErrorText(): (error: AnnouncementError) => string
           return t("errors.unsupportedType");
         case "IMAGE_TOO_LARGE":
           return t("errors.imageTooLarge", { size: formatBytes(IMAGE_MAX_BYTES, locale) });
+        case "DOCUMENT_UNSUPPORTED_TYPE":
+          return t("errors.documentUnsupportedType");
+        case "DOCUMENT_TOO_LARGE":
+          return t("errors.documentTooLarge", { size: formatBytes(DOCUMENT_MAX_BYTES, locale) });
         case "EMPTY_FILE":
           return t("errors.emptyFile");
         default:
