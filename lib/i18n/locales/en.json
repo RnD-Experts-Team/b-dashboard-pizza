@@ -10418,6 +10418,9 @@
       },
       "preview": {
         "failed": "The video didn't load.",
+        "loading": "Loading video…",
+        "play": "Play video",
+        "tapToLoad": "The video loads only when you press play.",
         "tryAgain": "Try again",
         "note": "Preview for editors: you can skip around freely. Learners can't."
       },
