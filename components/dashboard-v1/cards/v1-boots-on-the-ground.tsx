@@ -20,14 +20,27 @@ import { V1Empty, V1Metric, V1MetricGrid, V1Progress, V1SubLabel, V1Toggle } fro
  *  Boots on the Ground — Screen Project usage on the store dashboards
  *  (DSPR V1 and Business Reports). A manager sees themselves and their
  *  partners at the same stores: talking time (Active Engagement), time with a
- *  face on camera (Store Presence) and that presence per station. A person's
- *  shares are of their stores' OPEN hours, never of their connected time.
+ *  face on camera (Store Presence) and that presence per station. The shares
+ *  are of the stores' OPEN hours by default; a switch shows them as a share of
+ *  the CONNECTED time instead (also for all managers together, and per station).
  *  Data: ScreensPizza GET /usage/boots-on-the-ground (rule: reports view).
  * ────────────────────────────────────────────────────────────────────────── */
 
 const ALL = "all";
 const ZERO: BootsTimes = { connected: 0, present: 0, talking: 0, controls_off: 0, sharing: 0 };
 const SKELETON_ROWS = 4;
+
+/** What the shares are of: the stores' open hours, or the time connected to Screen Project. */
+type ShareBase = "open" | "connected";
+const SHARE_BASE_KEY = "dspr:boots:share-base";
+
+function readShareBase(): ShareBase {
+  try {
+    return localStorage.getItem(SHARE_BASE_KEY) === "connected" ? "connected" : "open";
+  } catch {
+    return "open";
+  }
+}
 
 /** T = today on this device's clock, D = the day picked on the dashboard, W = week to date of that day. */
 type DayOrWeek = "T" | "D" | "W";
@@ -97,7 +110,8 @@ function openHoursOf(
   return known.length ? known.reduce((sum, h) => sum + openSeconds(h, fromMs, toMs), 0) : null;
 }
 
-function shareLine(part: number, picked: BootsManager | null, open: number | null, managers: number): string {
+function shareLine(part: number, picked: BootsManager | null, open: number | null, managers: number, base: ShareBase, connected: number): string {
+  if (base === "connected") return connected > 0 ? `${percent(part, connected)} of connected time` : "Not connected";
   if (picked === null) return `${managers} managers together`;
   if (open === null) return "Open hours not set";
   return `${percent(part, open)} of open hours`;
@@ -205,6 +219,15 @@ function BootsBody({
 
 function BootsLoaded({ data, range }: { data: BootsOnTheGround; range: { from: string; to: string } }) {
   const [pickState, setPick] = useState<string | null>(null);
+  const [base, setBaseState] = useState<ShareBase>(readShareBase);
+  const setBase = (next: ShareBase) => {
+    setBaseState(next);
+    try {
+      localStorage.setItem(SHARE_BASE_KEY, next);
+    } catch {
+      /* private mode: the choice lasts this visit */
+    }
+  };
   const me = useAuthStore((s) => s.user?.id);
   const overviewStores = useAuthStore((s) => s.overviewStores);
 
@@ -252,16 +275,28 @@ function BootsLoaded({ data, range }: { data: BootsOnTheGround; range: { from: s
         </Select>
       )}
 
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] text-muted-foreground">Share of</span>
+        <V1Toggle<ShareBase>
+          value={base}
+          onChange={setBase}
+          options={[
+            { value: "open", label: "Open hours" },
+            { value: "connected", label: "Connected" },
+          ]}
+        />
+      </div>
+
       <V1MetricGrid cols={2}>
         <V1Metric
           label="Active Engagement"
           value={formatDuration(times.talking)}
-          sub={<TileSub label="Speaking with team" share={shareLine(times.talking, picked, open, managers)} />}
+          sub={<TileSub label="Speaking with team" share={shareLine(times.talking, picked, open, managers, base, times.connected)} />}
         />
         <V1Metric
           label="Store Presence"
           value={formatDuration(times.present)}
-          sub={<TileSub label="Visible to store team" share={shareLine(times.present, picked, open, managers)} />}
+          sub={<TileSub label="Visible to store team" share={shareLine(times.present, picked, open, managers, base, times.connected)} />}
         />
       </V1MetricGrid>
 
@@ -275,7 +310,12 @@ function BootsLoaded({ data, range }: { data: BootsOnTheGround; range: { from: s
             title={`Connected ${formatDuration(r.times.connected)} · Present ${formatDuration(r.times.present)} · Talking ${formatDuration(r.times.talking)}`}
           >
             <div className="flex items-baseline justify-between gap-2 text-[11px]">
-              <span className="font-semibold tabular-nums">{formatDuration(r.times.present)}</span>
+              <span className="font-semibold tabular-nums">
+                {formatDuration(r.times.present)}
+                {base === "connected" && r.times.connected > 0 && (
+                  <span className="ms-1 font-normal text-muted-foreground">{percent(r.times.present, r.times.connected)}</span>
+                )}
+              </span>
               <span className="truncate text-muted-foreground">{r.name}</span>
             </div>
             <V1Progress value={r.times.present} max={maxPresent} category="sales" />
