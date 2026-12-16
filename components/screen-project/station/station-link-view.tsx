@@ -17,7 +17,8 @@
  *  - It asks `/api/build` every 10 minutes; on a new deploy it reloads at the first
  *    moment no manager is connected, or 60 minutes later whatever happens (and still
  *    once a day, at a quiet moment, as a safety net).
- *  - It tells the station kit's watchdog how many managers are connected (kit-link.ts),
+ *  - It tells the station kit's watchdog how many managers are connected and whether it is in
+ *    its call (kit-link.ts),
  *    so the kit's updater applies a new kit only while the station is idle.
  *  - The LiveKit token lives in memory only.
  *
@@ -375,6 +376,8 @@ function useStationSession(linkKey: string) {
     build: { running: null, latest: null, newSince: 0 },
   });
   const [managers, setManagers] = useState(0);
+  /** The current tile's LiveKit room is Connected (for the kit's page-health guard). */
+  const [roomConnected, setRoomConnected] = useState(false);
   const secret = useRef<DeviceSecret | null>(null);
   const joinRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -417,6 +420,7 @@ function useStationSession(linkKey: string) {
       c.connectedSince = 0;
       c.lastSessionMs = 0;
       c.offlineSince = Date.now();
+      setRoomConnected(false);
       setSession(outcome.session);
       setEpoch(c.epoch);
       setPhase("connecting");
@@ -432,6 +436,7 @@ function useStationSession(linkKey: string) {
     // The link is dead, or it belongs to another device: this page must stop
     // being the station, and keep asking (HQ can fix either from the dashboard).
     setSession(null);
+    setRoomConnected(false);
     setPhase(outcome.kind);
     schedule(BLOCKED_RETRY_MS);
   }, [linkKey, schedule]);
@@ -495,6 +500,7 @@ function useStationSession(linkKey: string) {
   const onConnection = useCallback((tileEpoch: number, connected: boolean) => {
     const c = control.current;
     if (tileEpoch !== c.epoch) return;
+    setRoomConnected(connected);
     if (connected) {
       c.connectedSince = Date.now();
       c.offlineSince = 0;
@@ -561,7 +567,10 @@ function useStationSession(linkKey: string) {
 
   // No session: nobody can be connected to this station.
   const reportedManagers = session ? managers : 0;
-  useKitPageReport(reportedManagers);
+  // In the call = in its station session with the room Connected. A link that is invalid or
+  // registered to another device is not something a browser restart fixes: unknown (null).
+  const inCall = phase === "invalid" || phase === "mismatch" ? null : session !== null && roomConnected;
+  useKitPageReport(reportedManagers, inCall);
 
   return { session, epoch, phase, storageBlocked, onDisconnected, onConnectError, onConnection, onRemoteParticipants };
 }
