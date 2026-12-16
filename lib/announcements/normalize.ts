@@ -2,6 +2,7 @@ import {
   ANNOUNCEMENT_SETTING_KEYS,
   DEFAULT_ANNOUNCEMENT_SETTINGS,
   type Announcement,
+  type AnnouncementAttachment,
   type AnnouncementComment,
   type AnnouncementMediaType,
   type AnnouncementMention,
@@ -10,6 +11,7 @@ import {
   type AnnouncementReport,
   type AnnouncementSettings,
   type CommentMediaType,
+  type DocumentUploadResult,
   type GifResult,
   type ImageUploadResult,
   type LikeResult,
@@ -125,6 +127,32 @@ function numOrNull(value: unknown): number | null {
   return value === null || value === undefined ? null : num(value);
 }
 
+/** One attached file; null when it has no usable id or link. */
+export function normalizeAttachment(raw: unknown): AnnouncementAttachment | null {
+  const r = asRecord(raw);
+  const id = num(r?.id);
+  const url = str(r?.url);
+  if (!r || id === null || !url) return null;
+  return {
+    id,
+    name: str(r.name) ?? "",
+    mime_type: str(r.mime_type) ?? "",
+    size_bytes: Math.max(0, num(r.size_bytes) ?? 0),
+    download_required: bool(r.download_required),
+    url,
+  };
+}
+
+/** The list in the order the server sent it; missing (old data) = []. */
+export function normalizeAttachments(raw: unknown): AnnouncementAttachment[] {
+  const out: AnnouncementAttachment[] = [];
+  for (const item of unwrapList(raw) ?? []) {
+    const a = normalizeAttachment(item);
+    if (a) out.push(a);
+  }
+  return out;
+}
+
 /** null for "no poll" (or a poll the reader can't make sense of). */
 export function normalizePoll(raw: unknown): AnnouncementPoll | null {
   const r = asRecord(unwrapResource(raw));
@@ -202,6 +230,7 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     settings: normalizeSettings(r.settings),
     poll: normalizePoll(r.poll),
     mentions: normalizeMentions(r.mentions),
+    attachments: normalizeAttachments(r.attachments),
     created_at: str(r.created_at) ?? "",
     updated_at: str(r.updated_at) ?? "",
   };
@@ -510,6 +539,17 @@ export function normalizeImageUpload(
     media_path: str(r.media_path) ?? "",
     media_url: str(r.media_url) ?? "",
     media_type: r.media_type === "gif" ? "gif" : r.media_type === "image" ? "image" : fallbackType,
+  };
+}
+
+export function normalizeDocumentUpload(raw: unknown, fallbackName = ""): DocumentUploadResult {
+  const r = asRecord(unwrapResource(raw)) ?? {};
+  return {
+    path: str(r.path) ?? "",
+    url: str(r.url) ?? "",
+    name: str(r.name) ?? fallbackName,
+    mime_type: str(r.mime_type) ?? "",
+    size_bytes: Math.max(0, num(r.size_bytes) ?? 0),
   };
 }
 

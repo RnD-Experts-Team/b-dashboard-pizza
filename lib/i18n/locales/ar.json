@@ -9235,7 +9235,9 @@
       "unknown": "حدث خطأ ما. يرجى المحاولة مجدداً.",
       "unsupportedType": "استخدم صورة بصيغة JPG أو PNG أو WebP أو GIF، أو فيديو بصيغة MP4 أو MOV أو WebM.",
       "imageTooLarge": "يمكن أن يصل حجم الصور وملفات GIF إلى {size}.",
-      "emptyFile": "هذا الملف فارغ."
+      "emptyFile": "هذا الملف فارغ.",
+      "documentUnsupportedType": "استخدم ملف PDF أو Word أو Excel أو CSV (‏pdf أو doc أو docx أو xls أو xlsx أو csv).",
+      "documentTooLarge": "يمكن أن يصل حجم الملف إلى {size}."
     },
     "warnings": {
       "videoMetadataUnavailable": "تعذّر على المتصفح قراءة أبعاد هذا الفيديو ومدته (بعض الصيغ، مثل ملفات HEVC بصيغة .mov، لا يمكن قراءتها هنا). لا يزال بإمكانك رفعه."
@@ -9439,6 +9441,22 @@
       "characters": "{count, plural, zero {# حرف} one {حرف واحد} two {حرفان} few {# أحرف} many {# حرفاً} other {# حرف}}",
       "charactersOf": "{count} / {max} حرف"
     },
+    "attachments": {
+      "title": "الملفات المرفقة",
+      "required": "مطلوب",
+      "downloaded": "تم التنزيل",
+      "download": "تنزيل {name}",
+      "add": "إضافة ملف",
+      "hint": "ملفات PDF أو Word أو Excel أو CSV، حتى {size} للملف",
+      "mustDownload": "يجب تنزيله",
+      "remove": "إزالة {name}",
+      "uploading": "جارٍ الرفع {percent}% · {size}",
+      "uploadingLabel": "جارٍ رفع الملف",
+      "retry": "إعادة المحاولة",
+      "cancel": "إلغاء رفع {name}",
+      "dismiss": "إخفاء {name}",
+      "notRequiredNote": "خيار «يجب تنزيله» لا يُطبَّق ما دام خيار «يجب قراءته قبل زر فهمت» متوقفاً."
+    },
     "mediaField": {
       "progress": "{percent}% · {loaded} من {total}",
       "speed": "{speed}/ث",
@@ -9490,6 +9508,7 @@
         "vote": "صوّت في الاستطلاع للمتابعة",
         "watch": "شاهد الفيديو حتى النهاية للمتابعة",
         "scroll": "مرّر إلى النهاية للمتابعة",
+        "download": "نزّل الملفات المطلوبة للمتابعة",
         "wait": "يمكنك المتابعة بعد {seconds} ث",
         "waitSr": "يمكنك المتابعة بعد ثوانٍ",
         "ready": "يمكنك المتابعة الآن"
@@ -9616,6 +9635,7 @@
         "style": "التنسيق",
         "details": "التفاصيل",
         "poll": "استطلاع",
+        "files": "الملفات",
         "interactions": "التفاعل"
       },
       "fields": {
@@ -9625,6 +9645,7 @@
         "emoji": "إضافة إيموجي",
         "body": "الرسالة",
         "mediaHint": "صورة أو GIF أو فيديو واحد يظهر أعلى الإعلان.",
+        "filesHint": "ملفات PDF أو Word أو Excel أو CSV يمكن للقرّاء تنزيلها. اختياري.",
         "styleHint": "يلوّن حدود البطاقة وعنوانها.",
         "type": "النوع",
         "version": "الإصدار",
@@ -9674,6 +9695,9 @@
       "settings": {
         "notify_enabled": "إرسال إشعار",
         "notify_enabledHint": "يصل إشعار للجميع عند النشر أو التعديل.",
+        "require_reading": "يجب قراءته قبل زر «فهمت»",
+        "require_readingHint": "يُفعَّل زر «فهمت» بعد أن يقرؤوا حتى النهاية ويشاهدوا الفيديو وينزّلوا الملفات المطلوبة.",
+        "require_readingOffHint": "يمكنهم الضغط على «فهمت» فوراً.",
         "comments_enabled": "السماح بالتعليقات",
         "comments_enabledHint": "عند الإيقاف: تبقى التعليقات السابقة مقروءة ولا يمكن إضافة جديدة.",
         "likes_enabled": "السماح بالإعجابات",

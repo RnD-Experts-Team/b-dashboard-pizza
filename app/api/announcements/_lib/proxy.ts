@@ -29,6 +29,7 @@ export const NOTIFICATIONS_BASE_URL =
  */
 export const DEFAULT_JSON_MAX_BYTES = 1024 * 1024; // 1 MB: text, comments, likes
 export const IMAGE_MAX_BYTES = 12 * 1024 * 1024; // the 10 MB image plus the multipart wrapping
+export const DOCUMENT_MAX_BYTES = 26 * 1024 * 1024; // the 25 MB document plus the multipart wrapping
 export const CHUNK_MAX_BYTES = 8 * 1024 * 1024; // a video chunk (the app sends 2 MB)
 
 /** Plain requests. */
