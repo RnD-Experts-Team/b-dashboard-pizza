@@ -2,6 +2,7 @@ import { accentOf } from "@/lib/announcements/colors";
 import { fieldError, type AnnouncementError } from "@/lib/announcements/errors";
 import {
   bodyMentions,
+  displayAttachments,
   localInputToIso,
   type AnnouncementFormState,
   type FormMedia,
@@ -25,6 +26,7 @@ export type ComposerField =
   | "title"
   | "body"
   | "media"
+  | "attachments"
   | "poll"
   | "color"
   | "type"
@@ -37,6 +39,7 @@ export const FIELD_ORDER: readonly ComposerField[] = [
   "title",
   "body",
   "media",
+  "attachments",
   "poll",
   "color",
   "type",
@@ -53,6 +56,7 @@ export const FIELD_ORDER: readonly ComposerField[] = [
 const PREFIX_TO_UI: Readonly<Record<string, ComposerField>> = {
   poll: "poll",
   settings: "settings",
+  attachments: "attachments",
   // Mentions live in the body text.
   mention_user_ids: "body",
 };
@@ -92,6 +96,7 @@ export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string
   ends_at: ["ends_at"],
   version: ["version"],
   // Prefix fields: every key that starts with these is read (see messageForField).
+  attachments: ["attachments"],
   poll: ["poll"],
   settings: ["settings"],
 };
@@ -102,6 +107,7 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
   if ("title" in patch) touched.push("title");
   if ("body" in patch || "mentions" in patch) touched.push("body");
   if ("media" in patch) touched.push("media");
+  if ("attachments" in patch) touched.push("attachments");
   if ("poll" in patch) touched.push("poll");
   if ("colorStart" in patch || "colorEnd" in patch) touched.push("color");
   if ("type" in patch) touched.push("type");
@@ -245,6 +251,7 @@ export function buildDraftPost(
     settings: { ...form.settings },
     poll: draftPoll(form, original),
     mentions: bodyMentions(form),
+    attachments: displayAttachments(form.attachments),
   };
 }
 

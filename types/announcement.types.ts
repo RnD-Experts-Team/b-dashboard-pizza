@@ -38,6 +38,11 @@ export type CommentMediaType = "image" | "gif";
  * server enforces them too (403 / 422), so hiding things is for the UX only.
  */
 export interface AnnouncementSettings {
+  /**
+   * false: "Got it" in the forced popup works at once (no vote / watch /
+   * scroll / download / wait lock). Missing on old data = true.
+   */
+  require_reading: boolean;
   /** false: posting a comment is a 403. */
   comments_enabled: boolean;
   /** false: liking the post or its comments is a 403. */
@@ -51,6 +56,7 @@ export interface AnnouncementSettings {
 }
 
 export const DEFAULT_ANNOUNCEMENT_SETTINGS: Readonly<AnnouncementSettings> = Object.freeze({
+  require_reading: true,
   comments_enabled: true,
   likes_enabled: true,
   mentions_enabled: true,
@@ -60,6 +66,7 @@ export const DEFAULT_ANNOUNCEMENT_SETTINGS: Readonly<AnnouncementSettings> = Obj
 
 export const ANNOUNCEMENT_SETTING_KEYS = [
   "notify_enabled",
+  "require_reading",
   "comments_enabled",
   "likes_enabled",
   "mentions_enabled",
@@ -104,6 +111,26 @@ export interface AnnouncementPoll {
   my_option_ids: number[];
   options: AnnouncementPollOption[];
 }
+
+/** A file (PDF / Word / Excel) attached to an announcement, as the server returns it. */
+export interface AnnouncementAttachment {
+  id: number;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  /** true: in the forced popup, "Got it" waits until this file was opened / downloaded. */
+  download_required: boolean;
+  /** Safe to use as a link `href`. */
+  url: string;
+}
+
+/**
+ * One item of the `attachments` list on create / update: an existing file
+ * (`id`) or a new upload (`path` from `POST /announcements/media/document`).
+ */
+export type AttachmentInput =
+  | { id: number; download_required: boolean }
+  | { path: string; name: string; download_required: boolean };
 
 export interface PollVoter {
   id: number;
@@ -152,6 +179,8 @@ export interface Announcement {
   poll: AnnouncementPoll | null;
   /** People @mentioned in the body. */
   mentions: AnnouncementMention[];
+  /** Attached files, in display order. `[]` when there are none (or on old data). */
+  attachments: AnnouncementAttachment[];
   /**
    * Present when the endpoint includes it. Left out of visible / unseen when
    * `settings.show_likes_count` is false: then show no number at all.
@@ -259,6 +288,15 @@ export interface ImageUploadResult {
   media_type: "image" | "gif";
 }
 
+/** `POST /announcements/media/document` (201). Send `path` + `name` in `attachments`. */
+export interface DocumentUploadResult {
+  path: string;
+  url: string;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+}
+
 export interface VideoInitPayload {
   total_chunks: number;
   total_size: number;
@@ -344,6 +382,11 @@ export interface CreateAnnouncementPayload {
    * current mentions, `[]` = remove them all). Only newly added people are notified.
    */
   mention_user_ids?: number[];
+  /**
+   * The COMPLETE list of attached files, in display order. On update, leaving
+   * the key out keeps the files as they are.
+   */
+  attachments?: AttachmentInput[];
 }
 
 /** Partial update: send only the keys that changed. */

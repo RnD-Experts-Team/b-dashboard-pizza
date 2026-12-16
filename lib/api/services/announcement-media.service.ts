@@ -1,5 +1,6 @@
 import axios, { AxiosError } from "axios";
 import type {
+  DocumentUploadResult,
   GifResult,
   ImageUploadResult,
   VideoChunkMeta,
@@ -9,6 +10,7 @@ import type {
 } from "@/types/announcement.types";
 import {
   normalizeChunkResult,
+  normalizeDocumentUpload,
   normalizeGifList,
   normalizeImageUpload,
   normalizeVideoInit,
@@ -41,6 +43,8 @@ function buildHeaders() {
 const REQUEST_TIMEOUT_MS = 15_000;
 /** An image request that makes no progress for this long is aborted (the BFF waits 120 s for Notifications). */
 const IMAGE_STALL_MS = 125_000;
+/** Same for a document (a PDF / Word / Excel file, 25 MB). */
+const DOCUMENT_STALL_MS = 125_000;
 /** A chunk request that makes no progress for this long is aborted (and retried by the caller). */
 export const CHUNK_STALL_MS = 45_000;
 export const GIF_PAGE_SIZE = 24;
@@ -119,6 +123,26 @@ export const announcementMediaService = {
       stallMs: IMAGE_STALL_MS,
     });
     return normalizeImageUpload(data, file.type === "image/gif" ? "gif" : "image");
+  },
+
+  /**
+   * Upload a file to attach (pdf, doc, docx, xls, xlsx; 25 MB by default).
+   * POST /api/announcements/media/document, multipart field "file".
+   * Send `path` + `name` in `attachments` when saving; `url` is the preview link.
+   */
+  async uploadDocument(
+    file: File,
+    options: { onProgress?: ByteProgress; signal?: AbortSignal } = {},
+  ): Promise<DocumentUploadResult> {
+    const form = new FormData();
+    form.append("file", file);
+
+    const data = await postWithStall("/api/announcements/media/document", form, {
+      signal: options.signal,
+      onProgress: options.onProgress,
+      stallMs: DOCUMENT_STALL_MS,
+    });
+    return normalizeDocumentUpload(data, file.name);
   },
 
   /**

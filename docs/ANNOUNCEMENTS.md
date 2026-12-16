@@ -1,6 +1,6 @@
 # Announcements (v2)
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-16_
 
 The Announcements feature: an admin posts an announcement (title, HTML body, one image / GIF / video, an accent colour). Users see it in a forced on-load popup (every unseen one, queued) and on `/dashboard/announcements`. There they can like it, comment (text + image / GIF; comments can be liked too), @mention people and vote in its poll. Each post has its own settings (comments, likes, mentions, like count, notify). Admins get a report per post and an overview of all posts.
 
@@ -166,6 +166,13 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 - `GET /announcements/reports/{id}?from=&to=&store_id=&per_page=`: one post's summary, poll results and six paged lists (`viewers`, `unseen`, `likers`, `comments` (+ top commenters), `voters`, `not_voted`).
 - Add `list=<name>&page=` to get one page of one list (`option_id` filters the voters). Add `format=csv` (with `list`) to download that list as a CSV file.
 
+### 1.4b Must-read and attached files (backend update, 2026-12-16)
+
+- **`settings.require_reading`** (boolean, default true; missing = true). Sent inside `settings` on create / update. Off: the forced popup has no lock at all, "Got it" works at once.
+- **`POST /announcements/media/document`**: multipart field `file` (pdf, doc, docx, xls, xlsx, csv; 25 MB by default) → 201 `{ path, url, name, mime_type, size_bytes }`. Local route: `app/api/announcements/media/document/route.ts`.
+- **`attachments`** on every announcement: `[{ id, name, mime_type, size_bytes, download_required, url }]` in display order (missing on old data = `[]`).
+- Create / update take `attachments` = the COMPLETE list in order; each item is `{ id, download_required }` (existing) or `{ path, name, download_required }` (new upload). On update, leaving the key out keeps the files; the app sends the full list whenever anything about them changed (`buildUpdatePayload`).
+
 ### 1.5 Errors (standard Laravel shapes)
 
 - **422** validation: `{ message, errors: { field: [msg] } }`.
@@ -193,6 +200,7 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 | UI: mentions | `mentions/` (`mention-picker`: `useMentionPicker` + `MentionSuggestions`, a popover list driven by the host's keys so focus never leaves the textarea / editor; `mention-text`: comment text with chips and links) |
 | UI: comments, pickers, editor | `comments/` (thread, item, composer), `pickers/` (Emoji \| GIF `expression-panel`, `emoji-picker`, `gif-picker`, `accent-color-picker`), `editor/` (Tiptap `announcement-editor`, `media-field`) |
 | UI: feed | `feed/` (`announcement-post` is the one post, also used by the composer's live preview with `preview`; `announcement-feed` is the user view: All / Unread chips, Mark all as read, the `?announcement=` scroll-and-ring; `post-skeleton`) |
+| UI: files | `display/announcement-attachments.tsx` (the file rows in the popup, the feed post and the composer's preview), `composer/attachments-field.tsx` (Add file, per-row "Must download" switch, upload progress), `lib/hooks/use-announcement-attachments-upload.ts` (many uploads at once, one row each), `lib/announcements/attachments.ts` (extensions, 25 MB check, icon kind) |
 | UI: composer | `composer/` (`announcement-composer-dialog` is the ONE dialog for create + edit; `composer-form` the form column, with the Poll and Interactions (settings) sections and the editor's @ picker; `poll-fields` the poll editor; `composer-preview` the live preview; `composer-draft` the pure helpers: field mapping (`poll.*` / `settings.*` / `mention_user_ids*` 422 keys go to a visible field), first-error field, draft post) |
 | UI: popup | `announcement-onload-popup.tsx` is a thin shell mounted in the dashboard layout: it calls `loadUnseen()` once and `next/dynamic`-loads `popup/announcement-popup-card.tsx` when the queue is non-empty. The card is the forced, queued popup (`mode="queue"`) and the admin's Preview (`mode="preview"`: dismissible, nothing marked seen) |
 | UI: admin | `admin/` (`announcement-admin-list`: the reports overview on top, status tabs with counts of the loaded items, title search, Load more, the delete dialog and the Preview; `admin-row`: views / comments / likes counts, poll chip, Report action) |
@@ -220,8 +228,12 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 
 **"Got it" lock (forced popup only, `useGotItLock` in `popup/announcement-popup-card.tsx`).** "Got it" unlocks once, in this order:
 1. The open poll is answered. A vote the server refuses for good (422 / 403, `PollCard`'s `onVoteRejected`) or a removed poll clears this, so nobody is trapped.
-2. The scroll box has been at its end (kept once reached).
-3. The card has been on screen for 10 s of visible time.
+2. A video has been played to its end.
+3. The scroll box has been at its end (kept once reached).
+4. Every attachment with `download_required` has been clicked (opened) in this popup (`requiredAttachmentIds`; a file with no usable link never counts). The attachments list shows a "Required" tag, and a check once opened, only while the lock is on.
+5. The card has been on screen for 10 s of visible time.
+
+None of this applies when the post has `settings.require_reading` off, nor to people who can write announcements.
 
 The button stays focusable (`aria-disabled`); a press while locked scrolls to what is missing. A fill grows over the 10 s, and one hint line says what it waits for; screen readers hear the reason once, not every second. The admin's Preview is never locked.
 
