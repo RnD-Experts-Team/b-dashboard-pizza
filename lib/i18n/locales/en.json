@@ -9359,7 +9359,9 @@
       "unknown": "Something went wrong. Please try again.",
       "unsupportedType": "Use a JPG, PNG, WebP or GIF image, or an MP4, MOV or WebM video.",
       "imageTooLarge": "Images and GIFs can be up to {size}.",
-      "emptyFile": "That file is empty."
+      "emptyFile": "That file is empty.",
+      "documentUnsupportedType": "Use a PDF, Word, Excel or CSV file (pdf, doc, docx, xls, xlsx or csv).",
+      "documentTooLarge": "Files can be up to {size}."
     },
     "warnings": {
       "videoMetadataUnavailable": "Your browser couldn't read this video's size and length (some formats, like HEVC .mov files, can't be read here). You can still upload it."
@@ -9563,6 +9565,22 @@
       "characters": "{count, plural, one {# character} other {# characters}}",
       "charactersOf": "{count} / {max} characters"
     },
+    "attachments": {
+      "title": "Attached files",
+      "required": "Required",
+      "downloaded": "Downloaded",
+      "download": "Download {name}",
+      "add": "Add file",
+      "hint": "PDF, Word, Excel or CSV, up to {size} each",
+      "mustDownload": "Must download",
+      "remove": "Remove {name}",
+      "uploading": "Uploading {percent}% · {size}",
+      "uploadingLabel": "Uploading the file",
+      "retry": "Retry",
+      "cancel": "Cancel the upload of {name}",
+      "dismiss": "Dismiss {name}",
+      "notRequiredNote": "“Must download” doesn't apply while “Must be read before Got it” is off."
+    },
     "mediaField": {
       "progress": "{percent}% · {loaded} of {total}",
       "speed": "{speed}/s",
@@ -9614,6 +9632,7 @@
         "vote": "Vote in the poll to continue",
         "watch": "Watch the video to the end to continue",
         "scroll": "Scroll to the end to continue",
+        "download": "Download the required files to continue",
         "wait": "You can continue in {seconds}s",
         "waitSr": "You can continue in a few seconds",
         "ready": "You can continue now"
@@ -9740,6 +9759,7 @@
         "style": "Style",
         "details": "Details",
         "poll": "Poll",
+        "files": "Files",
         "interactions": "Interactions"
       },
       "fields": {
@@ -9749,6 +9769,7 @@
         "emoji": "Add emoji",
         "body": "Message",
         "mediaHint": "One image, GIF or video, shown at the top of the announcement.",
+        "filesHint": "PDF, Word, Excel or CSV files readers can download. Optional.",
         "styleHint": "Colors the card's border and its title.",
         "type": "Type",
         "version": "Version",
@@ -9798,6 +9819,9 @@
       "settings": {
         "notify_enabled": "Send notification",
         "notify_enabledHint": "Everyone gets a notification when it is posted or updated.",
+        "require_reading": "Must be read before Got it",
+        "require_readingHint": "Got it unlocks after they read to the end, watch the video and download the required files.",
+        "require_readingOffHint": "They can press Got it straight away.",
         "comments_enabled": "Allow comments",
         "comments_enabledHint": "Off: old comments stay readable, nobody can add one.",
         "likes_enabled": "Allow likes",

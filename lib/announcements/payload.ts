@@ -2,9 +2,11 @@ import {
   ANNOUNCEMENT_SETTING_KEYS,
   DEFAULT_ANNOUNCEMENT_SETTINGS,
   type Announcement,
+  type AnnouncementAttachment,
   type AnnouncementMediaType,
   type AnnouncementMention,
   type AnnouncementSettings,
+  type AttachmentInput,
   type CreateAnnouncementPayload,
   type UpdateAnnouncementPayload,
 } from "@/types/announcement.types";
@@ -121,6 +123,71 @@ export type FormMedia =
       posterUrl?: string | null;
     };
 
+/**
+ * A file attached in the composer, in display order.
+ *
+ *  - `existing`: already on the announcement; sent back as `{ id, download_required }`.
+ *  - `new`: just uploaded; `path` is what the API wants, `url` is the preview link.
+ */
+export type FormAttachment =
+  | {
+      source: "existing";
+      id: number;
+      name: string;
+      mimeType: string;
+      sizeBytes: number;
+      url: string;
+      downloadRequired: boolean;
+    }
+  | {
+      source: "new";
+      path: string;
+      name: string;
+      mimeType: string;
+      sizeBytes: number;
+      url: string;
+      downloadRequired: boolean;
+    };
+
+/** A stable React key for a form attachment. */
+export function attachmentKey(a: FormAttachment): string {
+  return a.source === "existing" ? `e${a.id}` : `n${a.path}`;
+}
+
+/** The form's files as the display list draws them (a new file gets a negative, throwaway id). */
+export function displayAttachments(list: readonly FormAttachment[]): AnnouncementAttachment[] {
+  return list.map((a, index) => ({
+    id: a.source === "existing" ? a.id : -(index + 1),
+    name: a.name,
+    mime_type: a.mimeType,
+    size_bytes: a.sizeBytes,
+    download_required: a.downloadRequired,
+    url: a.url,
+  }));
+}
+
+function attachmentInputs(list: readonly FormAttachment[]): AttachmentInput[] {
+  return list.map((a) =>
+    a.source === "existing"
+      ? { id: a.id, download_required: a.downloadRequired }
+      : { path: a.path, name: a.name, download_required: a.downloadRequired },
+  );
+}
+
+/** Same files, same order, same "must download" flags. A new upload is always a change. */
+function sameAttachments(
+  original: readonly AnnouncementAttachment[],
+  list: readonly FormAttachment[],
+): boolean {
+  return (
+    original.length === list.length &&
+    list.every((a, i) => {
+      const o = original[i];
+      return a.source === "existing" && a.id === o.id && a.downloadRequired === o.download_required;
+    })
+  );
+}
+
 export interface AnnouncementFormState {
   type: string;
   title: string;
@@ -139,6 +206,8 @@ export interface AnnouncementFormState {
   /** "" or a hex colour. Meaningful only with a start colour. */
   colorEnd: string;
   settings: AnnouncementSettings;
+  /** Attached files, in display order. */
+  attachments: FormAttachment[];
   /** null = no poll. */
   poll: PollFormState | null;
   /**
@@ -163,6 +232,7 @@ export function emptyFormState(): AnnouncementFormState {
     colorStart: "",
     colorEnd: "",
     settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS },
+    attachments: [],
     poll: null,
     mentions: [],
   };
@@ -196,6 +266,15 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
     colorStart: normalizeHex(a.color_start) ?? "",
     colorEnd: normalizeHex(a.color_end) ?? "",
     settings: { ...a.settings },
+    attachments: a.attachments.map((f) => ({
+      source: "existing" as const,
+      id: f.id,
+      name: f.name,
+      mimeType: f.mime_type,
+      sizeBytes: f.size_bytes,
+      url: f.url,
+      downloadRequired: f.download_required,
+    })),
     poll: a.poll ? pollFormFromPoll(a.poll) : null,
     mentions: a.mentions.map((m) => ({ ...m })),
   };
@@ -253,6 +332,7 @@ export function buildCreatePayload(form: AnnouncementFormState): CreateAnnouncem
   if (end) payload.color_end = end;
   if (form.media?.source === "new") Object.assign(payload, newMediaFields(form.media));
   payload.settings = { ...form.settings };
+  if (form.attachments.length) payload.attachments = attachmentInputs(form.attachments);
   if (form.poll) payload.poll = buildPollCreate(form.poll);
   const mentions = bodyMentions(form);
   if (mentions.length) payload.mention_user_ids = mentions.map((m) => m.id);
@@ -312,6 +392,11 @@ export function buildUpdatePayload(
     if (form.settings[key] !== original.settings[key]) settings[key] = form.settings[key];
   }
   if (Object.keys(settings).length) payload.settings = settings;
+
+  // Files: the complete list whenever anything about them changed (left out = unchanged).
+  if (!sameAttachments(original.attachments, form.attachments)) {
+    payload.attachments = attachmentInputs(form.attachments);
+  }
 
   const poll = buildPollUpdate(original.poll, form.poll, isPollLocked(original));
   if (poll !== undefined) payload.poll = poll;

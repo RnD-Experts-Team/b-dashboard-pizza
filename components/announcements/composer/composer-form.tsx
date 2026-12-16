@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Smile } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ import { MediaField } from "../editor/media-field";
 import { AccentColorPicker } from "../pickers/accent-color-picker";
 import { ExpressionPanel } from "../pickers/expression-panel";
 import { ANNOUNCEMENT_TYPE_METAS } from "../shared/type-meta";
+import { AttachmentsField } from "./attachments-field";
 import { PollFields } from "./poll-fields";
 import {
   TITLE_MAX,
@@ -157,6 +158,19 @@ export function ComposerForm({
 
   const titleRef = useRef<HTMLInputElement>(null);
 
+  // Save waits while a picture / video or a file is still uploading.
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [filesBusy, setFilesBusy] = useState(false);
+  const busy = mediaBusy || filesBusy;
+  const onBusyRef = useRef(onMediaBusyChange);
+  useEffect(() => {
+    onBusyRef.current = onMediaBusyChange;
+  }, [onMediaBusyChange]);
+  useEffect(() => {
+    onBusyRef.current(busy);
+  }, [busy]);
+  useEffect(() => () => onBusyRef.current(false), []);
+
   /** Insert at the caret (or replace the selection) without taking focus away from the panel. */
   const insertTitleEmoji = (emoji: string) => {
     const el = titleRef.current;
@@ -270,8 +284,23 @@ export function ComposerForm({
             id={id("media")}
             value={mediaValue}
             onChange={(next) => onChange({ media: next ? fieldToFormMedia(next) : null })}
-            onBusyChange={onMediaBusyChange}
+            onBusyChange={setMediaBusy}
             error={errors.media ?? null}
+            disabled={disabled}
+          />
+        </div>
+      </Section>
+
+      {/* ── Files ───────────────────────────────────────────────────────── */}
+      <Section title={tc("sections.files")} description={tc("fields.filesHint")}>
+        <div data-field="attachments">
+          <AttachmentsField
+            id={id("files")}
+            value={form.attachments}
+            onChange={(attachments) => onChange({ attachments })}
+            requireReading={form.settings.require_reading}
+            onBusyChange={setFilesBusy}
+            error={errors.attachments ?? null}
             disabled={disabled}
           />
         </div>
@@ -459,7 +488,11 @@ export function ComposerForm({
               <SwitchRow
                 id={id(`setting-${key}`)}
                 label={tc(`settings.${key}`)}
-                hint={tc(`settings.${key}Hint`)}
+                hint={
+                  key === "require_reading" && !form.settings.require_reading
+                    ? tc("settings.require_readingOffHint")
+                    : tc(`settings.${key}Hint`)
+                }
                 checked={form.settings[key]}
                 onCheckedChange={(checked) =>
                   onChange({ settings: { ...form.settings, [key]: checked } })

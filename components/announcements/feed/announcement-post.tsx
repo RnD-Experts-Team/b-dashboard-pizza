@@ -13,6 +13,7 @@ import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
+import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
 import { PollCard } from "../display/poll-card";
@@ -47,6 +48,7 @@ export type AnnouncementPostData = Pick<
   | "settings"
   | "poll"
   | "mentions"
+  | "attachments"
 > &
   Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count">>;
 
@@ -238,6 +240,8 @@ function AnnouncementPostBase({
               <PollCard announcementId={announcement.id} poll={announcement.poll} preview={preview} />
             </div>
           )}
+
+          <AnnouncementAttachments attachments={announcement.attachments} preview={preview} />
 
           <p className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
             <CalendarDays className="mt-px size-3.5 shrink-0" aria-hidden />

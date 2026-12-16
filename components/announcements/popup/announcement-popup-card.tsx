@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, CalendarDays, Check, Hourglass, Loader2, Pin, PlayCircle, Vote, X } from "lucide-react";
+import { ArrowDown, CalendarDays, Check, Download, Hourglass, Loader2, Pin, PlayCircle, Vote, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,11 +25,13 @@ import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
+import { requiredAttachmentIds } from "@/lib/announcements/attachments";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
+import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
 import { PollCard } from "../display/poll-card";
@@ -45,9 +47,11 @@ import { typeMetaOf } from "../shared/type-meta";
  *    counter and dots. It cannot be dismissed: Esc and clicks outside are
  *    blocked, and "Got it" is the only way on. "Got it" marks the item seen
  *    and slides to the next; on the last one the popup closes. It unlocks
- *    only once (in this order) an open poll has been answered, the post has
- *    been scrolled to its end, and it has been on screen for 10 seconds
- *    (`useGotItLock`).
+ *    only once (in this order) an open poll has been answered, a video has
+ *    been watched, the post has been scrolled to its end, every file marked
+ *    "must download" has been opened, and it has been on screen for 10
+ *    seconds (`useGotItLock`). A post with `settings.require_reading` off has
+ *    none of these: "Got it" works at once.
  *  - `mode="preview"`: the same card for the admin's Preview action. One
  *    announcement, dismissible, nothing is marked seen, like and comment are off.
  *
@@ -85,7 +89,7 @@ const LOCK_TICK_MS = 250;
 /** "At the end" allows this much slack (sub-pixel scroll positions, rounding). */
 const END_SLACK_PX = 8;
 
-type LockReason = "vote" | "watch" | "scroll" | "wait";
+type LockReason = "vote" | "watch" | "scroll" | "download" | "wait";
 
 /**
  * The rules "Got it" waits for, one item at a time (the frame is keyed by the
@@ -93,25 +97,33 @@ type LockReason = "vote" | "watch" | "scroll" | "wait";
  *  1. vote: an open poll this user hasn't answered (`pollNeedsVote`). A vote
  *     the server refuses for good (422 / 403) clears it, and so does a removed
  *     poll, so a poll nobody can answer never traps anyone in a forced popup;
- *  2. scroll: the scroll box has been at its end. Scrolling there counts at
+ *  2. watch: a video is played through to its end;
+ *  3. scroll: the scroll box has been at its end. Scrolling there counts at
  *     once and is kept; a post that fits (or has grown to fit) counts once the
  *     10 seconds are over and is then kept too, so opening the comments later
  *     doesn't lock it again;
- *  3. wait: 10 seconds of the page being VISIBLE (a hidden tab doesn't count).
+ *  4. download: every attachment marked `download_required` has been clicked
+ *     (opened) in this popup (`requiredAttachmentIds`; a file with no usable
+ *     link doesn't count);
+ *  5. wait: 10 seconds of the page being VISIBLE (a hidden tab doesn't count).
  */
 function useGotItLock({
   enabled,
   poll,
   hasVideo,
+  requiredFileIds,
   scrollRef,
 }: {
   enabled: boolean;
   poll: Announcement["poll"];
   /** The post has a video: it must be played through to its end (no skipping, see AnnouncementMedia `noSkip`). */
   hasVideo: boolean;
+  /** Ids of the attachments that must be opened first. */
+  requiredFileIds: readonly number[];
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
   const [videoWatched, setVideoWatched] = useState(false);
+  const [openedFileIds, setOpenedFileIds] = useState<ReadonlySet<number>>(() => new Set());
   const [elapsed, setElapsed] = useState(0);
   const [atEnd, setAtEnd] = useState(false);
   const [endReached, setEndReached] = useState(false);
@@ -164,15 +176,18 @@ function useGotItLock({
   const needsVote = enabled && !voteRejected && pollNeedsVote(poll);
   const scrollOk = !enabled || endReached || atEnd;
   const needsWatch = enabled && hasVideo && !videoWatched;
+  const needsDownload = enabled && requiredFileIds.some((id) => !openedFileIds.has(id));
   const reason: LockReason | null = needsVote
     ? "vote"
     : needsWatch
       ? "watch"
       : !scrollOk
         ? "scroll"
-        : !timeDone
-          ? "wait"
-          : null;
+        : needsDownload
+          ? "download"
+          : !timeDone
+            ? "wait"
+            : null;
 
   return {
     reason,
@@ -182,6 +197,11 @@ function useGotItLock({
     onScroll: () => check(true),
     onVoteRejected: () => setVoteRejected(true),
     onVideoWatched: useCallback(() => setVideoWatched(true), []),
+    openedFileIds,
+    onFileOpened: useCallback(
+      (id: number) => setOpenedFileIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id))),
+      [],
+    ),
   };
 }
 
@@ -443,8 +463,17 @@ function PopupFrame({
 
   // Only the forced queue is locked; the admin's preview closes freely.
   const hasVideo = item.media_type === "video";
-  const rules = !preview && !exempt;
-  const lock = useGotItLock({ enabled: rules, poll: item.poll, hasVideo, scrollRef });
+  // The author can switch the reading rules off for a post (`require_reading`).
+  const rules = !preview && !exempt && item.settings?.require_reading !== false;
+  const requiredFileIds = useMemo(() => requiredAttachmentIds(item.attachments ?? []), [item.attachments]);
+  const lock = useGotItLock({ enabled: rules, poll: item.poll, hasVideo, requiredFileIds, scrollRef });
+  const filesRef = useRef<HTMLDivElement>(null);
+  const [filesNudge, setFilesNudge] = useState(false);
+  useEffect(() => {
+    if (!filesNudge) return;
+    const timer = window.setTimeout(() => setFilesNudge(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [filesNudge]);
   const [pollNudge, setPollNudge] = useState(false);
   useEffect(() => {
     if (!pollNudge) return;
@@ -466,6 +495,9 @@ function PopupFrame({
     } else if (lock.reason === "scroll") {
       const box = scrollRef.current;
       box?.scrollTo({ top: box.scrollHeight, behavior });
+    } else if (lock.reason === "download") {
+      filesRef.current?.scrollIntoView({ block: "center", behavior });
+      setFilesNudge(true);
     }
   };
 
@@ -618,6 +650,23 @@ function PopupFrame({
             </div>
           )}
 
+          {item.attachments && item.attachments.length > 0 && (
+            <div
+              ref={filesRef}
+              className={cn(
+                "rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
+                filesNudge && "ring-2 ring-ring/70 ring-offset-2 ring-offset-card",
+              )}
+            >
+              <AnnouncementAttachments
+                attachments={item.attachments}
+                gate={rules}
+                downloadedIds={lock.openedFileIds}
+                onDownload={rules ? lock.onFileOpened : undefined}
+              />
+            </div>
+          )}
+
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -748,7 +797,16 @@ function LockHint({ reason, secondsLeft }: { reason: LockReason | null; secondsL
   const [wasLocked, setWasLocked] = useState(reason !== null);
   if (reason !== null && !wasLocked) setWasLocked(true);
 
-  const Icon = reason === "vote" ? Vote : reason === "watch" ? PlayCircle : reason === "scroll" ? ArrowDown : Hourglass;
+  const Icon =
+    reason === "vote"
+      ? Vote
+      : reason === "watch"
+        ? PlayCircle
+        : reason === "scroll"
+          ? ArrowDown
+          : reason === "download"
+            ? Download
+            : Hourglass;
   const spoken = reason === null ? (wasLocked ? t("ready") : "") : reason === "wait" ? t("waitSr") : t(reason);
 
   return (
