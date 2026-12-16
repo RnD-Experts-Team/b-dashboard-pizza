@@ -3836,6 +3836,7 @@
       "estimateCellTitle": "Estimate: the average of the last 4 {weekday}s. The real base replaces it once the day's sales are built ({next}, after 10:30).",
       "explainEstimate": "Before the sales are built the plan can be made on the average of the last 4 {weekday}s (marked ≈). Once confirmed it is frozen; to switch to the real base later, edit the plan and confirm again.",
       "prevBaseWaiting": "Base not built yet",
+      "prevSyncWaiting": "Shown after the 10:30 sync",
       "onHandBaseWaiting": "This day's sales aren't built yet, so there is no base to judge this count against. It is judged against the real base once they are built (never against the average the plan may have been made on)."
     },
     "stores": {

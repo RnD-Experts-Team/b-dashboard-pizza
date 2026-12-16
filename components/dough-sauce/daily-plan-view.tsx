@@ -997,6 +997,13 @@ function PlanTable({
                       <CircleDashed className="h-3.5 w-3.5" />
                       {t("prevNotCounted")}
                     </span>
+                  ) : prev.base == null ? (
+                    // Counted, but this day's base isn't built yet: the Daily plan stays quiet until the 10:30 sync
+                    // (user-requested 2026-12-15). The figure is already visible in the weekly report and its full report.
+                    <span className="inline-flex items-center justify-end gap-1.5 text-xs text-muted-foreground" title={t("onHandBaseWaiting")}>
+                      <CircleDashed className="h-3.5 w-3.5" />
+                      {t("prevSyncWaiting")}
+                    </span>
                   ) : (
                     <Tooltip>
                       <TooltipTrigger asChild>
