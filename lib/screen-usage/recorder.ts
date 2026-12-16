@@ -234,14 +234,24 @@ function trim() {
   }
 }
 
+/**
+ * Disconnect pushes at most this often: on a bad connection tiles drop and come back again and
+ * again, and each push is a request the auth server must check. What is not pushed now goes with
+ * the next push (nothing is lost: the journal keeps it).
+ */
+const DISCONNECT_PUSH_MIN_GAP_MS = 30_000;
+let lastDisconnectPushAt = 0;
+
 function scheduleDisconnectFlush() {
   if (disconnectFlushTimer) clearTimeout(disconnectFlushTimer);
-  disconnectPushAt = Date.now() + DISCONNECT_FLUSH_DELAY_MS;
+  const delay = Math.max(DISCONNECT_FLUSH_DELAY_MS, lastDisconnectPushAt + DISCONNECT_PUSH_MIN_GAP_MS - Date.now());
+  disconnectPushAt = Date.now() + delay;
   disconnectFlushTimer = setTimeout(() => {
     disconnectFlushTimer = null;
     disconnectPushAt = null;
+    lastDisconnectPushAt = Date.now();
     flush(false);
-  }, DISCONNECT_FLUSH_DELAY_MS);
+  }, delay);
 }
 
 /** The entry an id stands for now: the end of its successor chain, any length (successors.ts compresses it). */

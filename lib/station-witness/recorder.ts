@@ -309,12 +309,23 @@ function trim() {
     .forEach((e) => entries.delete(e.id));
 }
 
+/**
+ * Pushes for a change go out at most this often. On a bad connection the audio and video
+ * trackers open and close every few seconds, and a push 1.5 s after each change made every
+ * station a constant stream of requests. The manager pages get the rows live over LiveKit
+ * (live-rows.ts), so the server can wait; the 60 s push and pagehide still carry everything.
+ */
+const CHANGE_FLUSH_MIN_GAP_MS = 20_000;
+let lastChangeFlushAt = 0;
+
 function scheduleChangeFlush() {
   if (changeFlushTimer) return; // the pending push already carries this change
+  const delay = Math.max(CHANGE_FLUSH_DELAY_MS, lastChangeFlushAt + CHANGE_FLUSH_MIN_GAP_MS - Date.now());
   changeFlushTimer = setTimeout(() => {
     changeFlushTimer = null;
+    lastChangeFlushAt = Date.now();
     flush(false);
-  }, CHANGE_FLUSH_DELAY_MS);
+  }, delay);
 }
 
 /** Follows rollover continuations, any number, to the segment an id stands for today (successors.ts compresses the chain). */
