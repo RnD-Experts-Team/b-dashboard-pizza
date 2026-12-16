@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { screenUsageService } from "@/lib/api/services/screen-usage.service";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import { usageDebug, usageRecorder, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
 import type { LiveTotals } from "@/lib/screen-usage/live-totals";
 import { liveCount, type CountedNumbers, type Saved } from "@/lib/screen-usage/live-count";
@@ -55,7 +56,12 @@ const SKEW_MIN_MS = 60_000;
 const HALF = 2;
 const FETCH_MARGIN_MS = 60 * 60_000;
 /** The saved part (with the stations' reports and the settled totals) is re-read this often. */
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 60_000;
+/** After failed reads the next one waits longer, up to this: a struggling server is not hammered. */
+const REFRESH_MAX_MS = 5 * 60_000;
+/** The last answer is kept in the browser this long, so a reload while the server struggles still shows it. */
+const KEEP_ANSWER_MS = 30 * 60_000;
+const ANSWER_KEY = "screen-usage:mine";
 /** The report's shift rules, until ScreensPizza says otherwise (ScreenUsageReport::SHIFT_GAP / SHIFT_MAX). */
 const DEFAULT_SHIFT_GAP_S = 4 * 3600;
 const DEFAULT_SHIFT_MAX_S = 16 * 3600;
@@ -108,6 +114,29 @@ export function nowState(probes: ProbeDiagnostics[]): MyUsageNow {
   return { connected: live.length > 0, camera, mic };
 }
 
+/** Whose answer a kept one is: the signed-in user's id (another user on this browser must not see it). */
+const answerOwner = () => String(useAuthStore.getState().user?.id ?? "");
+
+/** Keeps the last answer in this browser (best effort: a full or blocked storage just skips it). */
+function keepAnswer(answer: Saved) {
+  try {
+    localStorage.setItem(ANSWER_KEY, JSON.stringify({ at: Date.now(), owner: answerOwner(), answer }));
+  } catch {
+    /* storage full or blocked */
+  }
+}
+
+/** The answer kept from before a reload, when it is recent and this user's. */
+function readAnswer(): Saved | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(ANSWER_KEY) ?? "null") as { at: number; owner: string; answer: Saved } | null;
+    if (!kept || Date.now() - kept.at > KEEP_ANSWER_MS || !kept.owner || kept.owner !== answerOwner()) return null;
+    return kept.answer;
+  } catch {
+    return null;
+  }
+}
+
 /** station id → days, re-keyed by the station's room. */
 function byRoom(byStation: Record<string, [number, number][]>, rooms: Record<string, string> | undefined): Record<string, [number, number][]> {
   return Object.fromEntries(
@@ -122,34 +151,27 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [savedFailed, setSavedFailed] = useState(false);
   const [view, setView] = useState<MyUsageToday | null>(null);
-  const lastPushAt = useRef<number | null>(null);
   /** The settled numbers last shown in this page view. */
   const lastShown = useRef<ShownSettled | null>(null);
   const [reload, setReload] = useState(0);
 
-  // Re-read the saved part after each successful push of this page.
-  useEffect(
-    () =>
-      usageDebug.subscribe(() => {
-      const push = usageDebug.snapshot().lastPush;
-      if (push?.ok && push.at !== lastPushAt.current) {
-        lastPushAt.current = push.at;
-        setReload((n) => n + 1);
-      }
-    }),
-    [],
-  );
-
-  // And every 30 s, for the stations' reports and the settled totals.
+  // The answer kept from before a reload: shown at once, replaced by the next read.
   useEffect(() => {
-    const timer = setInterval(() => setReload((n) => n + 1), REFRESH_MS);
-    return () => clearInterval(timer);
+    const kept = readAnswer();
+    if (kept) setSaved((current) => current ?? kept);
   }, []);
 
   // The saved part: this person's segments of the last shift-and-a-break, and the stations' reports on them.
+  // Read every REFRESH_MS; after a failed read, twice as long each time up to REFRESH_MAX_MS.
+  const failures = useRef(0);
   useEffect(() => {
     const controller = new AbortController();
     const askedAt = Date.now();
+    let next: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNext = () => {
+      const wait = Math.min(REFRESH_MAX_MS, REFRESH_MS * 2 ** failures.current);
+      next = setTimeout(() => setReload((n) => n + 1), wait);
+    };
     const load = async () => {
       try {
         const res = await screenUsageService.getMine(
@@ -171,7 +193,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
           }
           lastShown.current = shown;
         }
-        setSaved({
+        const answer: Saved = {
           segments: res.segments,
           clock: Math.round(skew),
           rowSkew: Math.abs(skew) > SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0,
@@ -192,14 +214,25 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
           shiftMaxMs: (res.shift_max_seconds ?? DEFAULT_SHIFT_MAX_S) * MS_PER_SECOND,
           rooms: res.rooms ?? {},
           settled: res.settled,
-        });
+        };
+        setSaved(answer);
+        keepAnswer(answer);
         setSavedFailed(false);
+        failures.current = 0;
+        scheduleNext();
       } catch {
-        if (!controller.signal.aborted) setSavedFailed(true);
+        if (controller.signal.aborted) return;
+        failures.current += 1;
+        // A read that failed keeps the last answer (this visit's, or the one kept from before a reload).
+        setSavedFailed(true);
+        scheduleNext();
       }
     };
     void load();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (next) clearTimeout(next);
+    };
   }, [reload]);
 
   // Every second: saved + this page's unsent segments + the stations' live rows, counted for the
