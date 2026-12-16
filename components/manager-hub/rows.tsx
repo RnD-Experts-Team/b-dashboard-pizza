@@ -8,7 +8,8 @@ import { getValueDisplay } from "@/components/due-keys/due-key-value-format";
 import { formatDateOnly, formatWireDateTime } from "@/lib/utils/date-display";
 import type { DatedEmployeeDebrief } from "@/lib/manager-hub/employee-debriefs";
 import type { MissingEntry } from "@/lib/manager-hub/missing";
-import { isDoneStatus } from "@/lib/cleaning/status";
+import { isDoneStatus, isNotDoneStatus, isOpenStatus } from "@/lib/cleaning/status";
+import { reasonLabelKey } from "@/lib/cleaning/not-done";
 import type { DueItem } from "@/types/cleaning.types";
 import type { DueKeyItem } from "@/types/due-key.types";
 import { HubRow, Meta, TONE_BAR, TONE_TEXT, TypePill, type Tone } from "./hub-ui";
@@ -42,6 +43,8 @@ export function debriefTone(item: DueKeyItem, missed: boolean): Tone {
 export function taskTone(item: DueItem, missed: boolean): Tone {
   // `done_late` is done too — the store cleaned, so it asks for no attention.
   if (isDoneStatus(item.status)) return "good";
+  // "Can't do" is answered, not missing: neutral (the hub only colours red/yellow).
+  if (isNotDoneStatus(item.status)) return "info";
   if (item.status === "overdue" || missed) return "bad";
   return "warn";
 }
@@ -61,8 +64,12 @@ export function DebriefStatusBadge({ item, missed = false }: { item: DueKeyItem;
 export function TaskStatusBadge({ item, missed = false }: { item: DueItem; missed?: boolean }) {
   const t = useTranslations("managerHub.status");
   const tStatus = useTranslations("cleaningChart.status");
-  if (missed && !isDoneStatus(item.status)) {
+  if (missed && isOpenStatus(item.status)) {
     return <AccentBadge accent={{ bar: TONE_BAR.bad, text: TONE_TEXT.bad }} label={t("missed")} />;
+  }
+  // The hub keeps "Can't do" neutral too — StatusPill's orange is for the Cleaning Chart.
+  if (isNotDoneStatus(item.status)) {
+    return <AccentBadge accent={{ bar: TONE_BAR.info, text: TONE_TEXT.info }} label={tStatus("not_done")} />;
   }
   // StatusPill paints "done" green; the hub keeps done neutral (red/yellow only).
   // `done_late` deliberately falls through to StatusPill: its amber "Done late"
@@ -162,7 +169,19 @@ export function TaskRow({
 }) {
   const t = useTranslations("managerHub");
   const tFreq = useTranslations("cleaningChart.frequency");
-  const done = isDoneStatus(item.status);
+  const tNotDone = useTranslations("cleaningChart.notDone");
+  // Answered (done, done late OR "Can't do"): no deadline chip, no Complete button.
+  const done = !isOpenStatus(item.status);
+  // A declared task shows the reason where a done one shows the note.
+  const reasonKey = reasonLabelKey(item.reasonCode);
+  const reason = reasonKey ? tNotDone(`reasons.${reasonKey}`) : (item.reasonCode ?? "");
+  const declaredExcerpt = isNotDoneStatus(item.status)
+    ? item.reasonNote
+      ? reason
+        ? tNotDone("reasonLine", { reason, note: item.reasonNote })
+        : `“${item.reasonNote}”`
+      : reason || null
+    : null;
   return (
     <HubRow
       tone={taskTone(item, missed)}
@@ -201,7 +220,7 @@ export function TaskRow({
           )}
         </>
       }
-      excerpt={item.note ? `“${item.note}”` : null}
+      excerpt={declaredExcerpt ?? (item.note ? `“${item.note}”` : null)}
       trailing={
         <>
           <span className="hidden sm:inline-flex">

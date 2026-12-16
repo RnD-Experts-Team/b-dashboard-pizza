@@ -14,8 +14,27 @@ export function isDoneStatus(status: DueStatus): status is "done" | "done_late" 
   return status === "done" || status === "done_late";
 }
 
-/** The four filters a list offers — `done_late` rolls up into `done`. */
-export type DueStatusFilter = "all" | "pending" | "done" | "overdue";
+/**
+ * Still to do: the two states where the store has NOT answered yet, so Complete
+ * and Can't Do are both offered. `not_done` is neither done nor open — the store
+ * answered ("Can't do"), so it leaves every "missing" count and gets an Undo.
+ */
+export function isOpenStatus(status: DueStatus): status is "pending" | "overdue" {
+  return status === "pending" || status === "overdue";
+}
+
+/** `not_done` — the manager declared the task will not be done (Can't Do). */
+export function isNotDoneStatus(status: DueStatus): status is "not_done" {
+  return status === "not_done";
+}
+
+/** Complete and Can't Do are undone the same way (the `uncomplete` endpoint). */
+export function canUndoStatus(status: DueStatus): boolean {
+  return isDoneStatus(status) || status === "not_done";
+}
+
+/** The filters a list offers — `done_late` rolls up into `done`. */
+export type DueStatusFilter = "all" | "pending" | "done" | "overdue" | "not_done";
 
 /** Does `status` belong under `filter`? (`done` includes `done_late`.) */
 export function matchesStatusFilter(status: DueStatus, filter: DueStatusFilter): boolean {
@@ -31,6 +50,7 @@ export function countByStatus(items: { status: DueStatus }[]): Record<DueStatusF
     pending: 0,
     done: 0,
     overdue: 0,
+    not_done: 0,
   };
   for (const item of items) {
     counts[isDoneStatus(item.status) ? "done" : item.status]++;
@@ -38,12 +58,14 @@ export function countByStatus(items: { status: DueStatus }[]): Record<DueStatusF
   return counts;
 }
 
-/** Needs attention first: overdue, then pending, then everything finished. */
+/** Needs attention first: overdue, then pending, then what the store answered
+ *  (declared, then done late), then done. */
 export const DUE_STATUS_ORDER: Record<DueStatus, number> = {
   overdue: 0,
   pending: 1,
-  done_late: 2,
-  done: 3,
+  not_done: 2,
+  done_late: 3,
+  done: 4,
 };
 
 /**

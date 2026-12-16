@@ -14,6 +14,7 @@ import {
   Plus,
   RefreshCw,
   Store,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -29,6 +30,7 @@ import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import {
   canAccessCleaningTab,
+  canDeclareCleaningNotDone,
   canEvaluateCleaning,
   canReopenCleaningEvaluation,
   canManageCleaningSettings,
@@ -42,6 +44,7 @@ import type {
   ChartVerdict,
   ChartLockReason,
   CompleteTaskPayload,
+  DeclareNotDonePayload,
   EvaluationGrid as Grid,
   PeriodType,
 } from "@/types/cleaning.types";
@@ -60,6 +63,7 @@ import {
   MyStoreResults,
   CleaningErrorState,
   FeedbackTab,
+  AssignTab,
   StorePicker,
   PeriodPicker,
   DueSkeleton,
@@ -109,6 +113,7 @@ const TAB_DEFS: {
       />
     ),
   },
+  { id: "assign", labelKey: "assign", icon: UserCheck, render: () => <AssignTab /> },
   { id: "tasks", labelKey: "tasks", icon: ClipboardList, render: () => <TasksTab /> },
   {
     id: "evaluation",
@@ -222,7 +227,9 @@ function CleaningChartScreen() {
   }, [pendingCleaningAction, visibleTabs, fetchGrid, clearPendingCleaningAction, t]);
 
   return (
-    <div className="space-y-6">
+    // pb-24: the floating Debrief button sits over the bottom-end corner, so the
+    // last rows' buttons need room to scroll out from under it.
+    <div className="space-y-6 pb-24">
       <PageHeader title={t("page.title")} description={t("page.description")} />
 
       {visibleTabs.length === 0 ? (
@@ -286,14 +293,14 @@ function DueTab({
   // at login from /auth/general-overview) — already scoped to whatever stores
   // THIS user can access (e.g. a store manager's 2 assigned stores), unlike
   // storeService.getStores() which lists every company store regardless of role.
-  const { overviewStores, canAccessRoute, hasAuthRule } = useAuthStore();
+  const { overviewStores, canAccessRoute, hasAnyRole, hasAuthRule } = useAuthStore();
   const { selectedStore } = useSelectedStoreStore();
   const { dueData, dueLoading, dueError, fetchDue, setChartCell } = useCleaningStore();
 
   const [store, setStore] = useState<StoreOption | null>(null);
   const [date, setDate] = useState<string>(initialDate ?? todayIso());
   // `done_late` is done, so the "Done" filter includes it (shown with an amber
-  // "late" mark in the row) — four filters, not five.
+  // "late" mark in the row). "Can't do" is its own filter, offered only when used.
   const [status, setStatus] = useState<DueStatusFilter>("all");
 
   const canEvaluate = canEvaluateCleaning({ canAccessRoute });
@@ -368,6 +375,15 @@ function DueTab({
   const completeTaskAndRefreshLock = useCallback(
     async (storeId: number, taskId: number, payload: CompleteTaskPayload) => {
       await useCleaningStore.getState().completeTask(storeId, taskId, payload);
+      await loadDueGrids();
+    },
+    [loadDueGrids]
+  );
+  // Declaring "Can't do" UNLOCKS the task's evaluation cell (the auditor now has
+  // something to judge), so the grids are reloaded just like after a completion.
+  const declareNotDoneAndRefreshLock = useCallback(
+    async (storeId: number, taskId: number, payload: DeclareNotDonePayload) => {
+      await useCleaningStore.getState().declareNotDone(storeId, taskId, payload);
       await loadDueGrids();
     },
     [loadDueGrids]
@@ -465,7 +481,38 @@ function DueTab({
     [overviewStores]
   );
 
-  const allItems = dueData?.items ?? [];
+  // The due endpoint does not always carry a task's description (user report,
+  // 2026-12-14: "never shown"). The task catalogue always has it, so when any
+  // row on screen has none we read the catalogue ONCE, quietly — a role that
+  // may not read it just keeps what the due items said. Local state, not the
+  // shared store, so a refused call never paints an error on the Tasks tab.
+  const [catalogueDescriptions, setCatalogueDescriptions] = useState<Record<number, string>>({});
+  const catalogueAsked = useRef(false);
+  const dueItems = dueData?.items;
+  useEffect(() => {
+    if (catalogueAsked.current || !dueItems?.some((i) => !i.description)) return;
+    catalogueAsked.current = true;
+    void cleaningService
+      .listTasks()
+      .then((rows) => {
+        const map: Record<number, string> = {};
+        for (const task of rows) if (task.description?.trim()) map[task.id] = task.description.trim();
+        setCatalogueDescriptions(map);
+      })
+      .catch(() => {
+        /* no access to the catalogue — nothing to add */
+      });
+  }, [dueItems]);
+
+  const allItems = useMemo(
+    () =>
+      (dueItems ?? []).map((i) =>
+        i.description?.trim() || !catalogueDescriptions[i.taskId]
+          ? i
+          : { ...i, description: catalogueDescriptions[i.taskId] }
+      ),
+    [dueItems, catalogueDescriptions]
+  );
   const counts = useMemo(() => countByStatus(allItems), [allItems]);
 
   const visibleItems = useMemo(
@@ -495,11 +542,16 @@ function DueTab({
     if (store) fetchDue(store.id, date);
   }, [store, date, fetchDue]);
 
+  // "Can't do" only gets a filter once something has been declared (or while it
+  // is the one selected), so a store that never uses it sees the same four as before.
   const STATUS_TABS: { key: DueStatusFilter; labelKey: string }[] = [
     { key: "all", labelKey: "statusAll" },
     { key: "pending", labelKey: "statusPending" },
     { key: "done", labelKey: "statusDone" },
     { key: "overdue", labelKey: "statusOverdue" },
+    ...(counts.not_done > 0 || status === "not_done"
+      ? [{ key: "not_done" as const, labelKey: "statusNotDone" }]
+      : []),
   ];
 
   return (
@@ -575,6 +627,13 @@ function DueTab({
               items={visibleItems}
               onComplete={completeTaskAndRefreshLock}
               onUncomplete={uncompleteTaskAndRefreshLock}
+              // "Can't do" is offered only to someone the rules (or their role) let
+              // declare for THIS store — not to everyone who can see the list.
+              onDeclareNotDone={
+                canDeclareCleaningNotDone({ canAccessRoute, hasAnyRole }, String(store.id))
+                  ? declareNotDoneAndRefreshLock
+                  : undefined
+              }
               canEvaluate={canEvaluate}
               onEvaluate={evaluateForTask}
               evaluatedVerdicts={evaluatedVerdicts}

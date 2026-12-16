@@ -1,6 +1,6 @@
 import type { DueItem } from "@/types/cleaning.types";
 import type { DueKeyItem } from "@/types/due-key.types";
-import { isDoneStatus } from "@/lib/cleaning/status";
+import { isOpenStatus } from "@/lib/cleaning/status";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  What is still missing — counted, never decided.                          */
@@ -34,10 +34,11 @@ export function unfilledDebriefs(items: DueKeyItem[] | null | undefined): DueKey
   return (items ?? []).filter((i) => !i.filled);
 }
 
-/** Same rule as the floating panel's badge: anything not done is open.
- *  `done_late` IS done — late is not missing. */
+/** Same rule as the floating panel's badge: only `pending` / `overdue` are open.
+ *  `done_late` IS done — late is not missing — and `not_done` ("Can't do") is
+ *  answered: the store said it will not be done, so nothing is missing. */
 export function openTasks(items: DueItem[] | null | undefined): DueItem[] {
-  return (items ?? []).filter((i) => !isDoneStatus(i.status));
+  return (items ?? []).filter((i) => isOpenStatus(i.status));
 }
 
 /** Today's list — overdue cleaning first, then debriefs, then pending cleaning. */
@@ -81,7 +82,8 @@ export function cleaningBacklog(
   for (const day of days ?? []) {
     for (const item of day.items ?? []) {
       const key = `${item.taskId}-${item.period[0]}-${item.period[1]}`;
-      if (isDoneStatus(item.status)) {
+      // Done, done late or declared "Can't do": this (task, period) is resolved.
+      if (!isOpenStatus(item.status)) {
         doneKeys.add(key);
         continue;
       }

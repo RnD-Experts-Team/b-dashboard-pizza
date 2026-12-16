@@ -58,7 +58,8 @@ import { useDebriefActionStore } from "@/lib/store/debrief-action.store";
 import type { DebriefPanelTab } from "@/lib/store/debrief-action.store";
 import { useFabPositionStore } from "@/lib/store/fab-position.store";
 import { canAccessCleaningTab } from "@/lib/auth/cleaning-access";
-import { isDoneStatus } from "@/lib/cleaning/status";
+import { canUndoStatus, isNotDoneStatus, isOpenStatus } from "@/lib/cleaning/status";
+import { DeclaredReason } from "@/components/cleaning/cleaning-ui";
 import { playSfx } from "@/lib/uisfx/play";
 import { cn } from "@/lib/utils";
 import type { DueKeyItem, DueKeyValuePayload } from "@/types/due-key.types";
@@ -286,7 +287,8 @@ export function FloatingDebriefButton() {
 
   const cleaningItems = useMemo(() => dueData?.items ?? [], [dueData]);
   const cleaningPendingCount = useMemo(
-    () => cleaningItems.filter((i) => !isDoneStatus(i.status)).length,
+    // Still to do = pending/overdue. A "Can't do" is answered, so it isn't counted.
+    () => cleaningItems.filter((i) => isOpenStatus(i.status)).length,
     [cleaningItems]
   );
 
@@ -405,7 +407,7 @@ export function FloatingDebriefButton() {
       cleaningPending: cleaningPendingCount,
       cleaningTotal: cleaningItems.length,
       cleaningPendingLabels: cleaningItems
-        .filter((i) => !isDoneStatus(i.status))
+        .filter((i) => isOpenStatus(i.status))
         .map((i) => i.label),
       cleaningDate: cleaningDate,
       cleaningReady: !dueLoading && dueData != null,
@@ -458,7 +460,7 @@ export function FloatingDebriefButton() {
     if (dueData.date !== cleaningTaskTarget.date || dueData.storeId !== cleaningStore.id) return;
     const item = dueData.items.find((i) => i.taskId === cleaningTaskTarget.taskId);
     setCleaningTaskTarget(null);
-    if (item && !isDoneStatus(item.status)) setCleaningCompleteItem(item);
+    if (item && isOpenStatus(item.status)) setCleaningCompleteItem(item);
   }, [cleaningTaskTarget, dueLoading, dueData, cleaningStore]);
 
   // Position of the item currently shown in the sheet within the visible list, so the
@@ -568,7 +570,11 @@ export function FloatingDebriefButton() {
     setCleaningUndoing(item.taskId);
     try {
       await uncompleteTask(cleaningStore.id, item.taskId, cleaningDate);
-      toast.success(t("due.toasts.reverted", { label: item.label }));
+      toast.success(
+        t(isNotDoneStatus(item.status) ? "due.toasts.declaredReverted" : "due.toasts.reverted", {
+          label: item.label,
+        })
+      );
       setCleaningUndoTarget(null);
       bumpRevision();
     } catch (err) {
@@ -1028,6 +1034,13 @@ export function FloatingDebriefButton() {
                         {t(`frequency.${item.frequency}`)} · {item.period[0]} → {item.period[1]}
                       </p>
                       <DeadlineLabel item={item} className="mt-0.5 text-[10px]" />
+                      {isNotDoneStatus(item.status) && (
+                        <DeclaredReason
+                          code={item.reasonCode}
+                          note={item.reasonNote}
+                          className="mt-0.5 text-[10px]"
+                        />
+                      )}
                       {item.doneBy.length > 0 && (
                         <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
                           <User className="h-3 w-3 shrink-0" />
@@ -1049,7 +1062,7 @@ export function FloatingDebriefButton() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       <StatusPill status={item.status} />
-                      {isDoneStatus(item.status) ? (
+                      {canUndoStatus(item.status) ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1268,12 +1281,21 @@ export function FloatingDebriefButton() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("due.undoDialog.title")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {cleaningUndoTarget && isNotDoneStatus(cleaningUndoTarget.status)
+                ? t("due.undoDeclaredDialog.title")
+                : t("due.undoDialog.title")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("due.undoDialog.description", {
-                label: cleaningUndoTarget?.label ?? "",
-                date: cleaningDate,
-              })}
+              {cleaningUndoTarget && isNotDoneStatus(cleaningUndoTarget.status)
+                ? t("due.undoDeclaredDialog.description", {
+                    label: cleaningUndoTarget.label,
+                    date: cleaningDate,
+                  })
+                : t("due.undoDialog.description", {
+                    label: cleaningUndoTarget?.label ?? "",
+                    date: cleaningDate,
+                  })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
