@@ -36,14 +36,20 @@ export function DueChip({
   if (tone === "none") return null;
 
   const date = formatDueDate(enrollment.due_date, locale);
+  // A far-off date also says how far ("Due Dec 25, 2026 · in 8 days"); an overdue one
+  // says how late. Both only when the calendar math is readable.
   const text =
     tone === "overdue"
-      ? t("overdue", { date })
+      ? days !== null && days < 0
+        ? t("overdueBy", { days: Math.abs(days), date })
+        : t("overdue", { date })
       : tone === "today"
         ? t("today")
         : tone === "soon"
           ? t("inDays", { days: days ?? 0 })
-          : t("on", { date });
+          : days !== null && days > 0
+            ? t("laterIn", { days, date })
+            : t("on", { date });
 
   return (
     <span

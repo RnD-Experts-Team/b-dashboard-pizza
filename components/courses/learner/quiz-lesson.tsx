@@ -7,7 +7,9 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/courses/shared/progress-bar";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import { answeredCount, buildAnswers, toggleOption, type Selection } from "@/lib/courses/quiz-answers";
+import { loadLastAttempt, saveLastAttempt, type LastAttempt } from "@/lib/courses/quiz-last-attempt";
 import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
 import { useQuizAttempt } from "@/lib/hooks/use-quiz-attempt";
 import type {
@@ -81,6 +83,7 @@ export function QuizLesson({
     null,
   );
   const topRef = useRef<HTMLDivElement>(null);
+  const userId = useAuthStore((s) => s.user?.id);
 
   const stats = live ?? statsOf(quiz);
   const questions = quiz.questions;
@@ -88,6 +91,13 @@ export function QuizLesson({
   const finished = stats.passed || stats.left === 0;
   const answered = answeredCount(selection, questions);
   const done = completion !== null || lesson.state === "done" || stats.passed;
+
+  // Opened again after the attempts are over: the server sends the right answers but
+  // not what the person picked, so the last attempt kept on this device fills that in.
+  const [saved, setSaved] = useState<LastAttempt | null>(null);
+  useEffect(() => {
+    setSaved(loadLastAttempt(userId, lesson.id, stats.used));
+  }, [userId, lesson.id, stats.used]);
 
   const pick = useCallback(
     (questionId: number, type: "single" | "multiple", optionId: number) => {
@@ -103,6 +113,12 @@ export function QuizLesson({
     if (!reply) return;
     setLive({ used: reply.attempts_used, left: reply.attempts_left, best: reply.best_score, passed: reply.passed });
     setOutcome({ reply, selection });
+    saveLastAttempt(userId, lesson.id, {
+      attemptNo: reply.attempt_no,
+      score: reply.score,
+      selection,
+      points: reply.points,
+    });
     applySummary(reply.course);
     if (reply.completed) {
       setCompletion({
@@ -113,7 +129,7 @@ export function QuizLesson({
     // Unlocks the next lesson, brings the revealed answers if they now apply.
     void refetch();
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [selection, questions, submit, applySummary, refetch]);
+  }, [selection, questions, submit, applySummary, refetch, userId, lesson.id]);
 
   // The server refused because the situation changed under us (another tab, a
   // lost reply): re-read and let the screen show where things really stand.
@@ -149,6 +165,8 @@ export function QuizLesson({
   }, [outcome, quiz.answers_revealed, questions]);
 
   const showingResult = outcome !== null;
+  // A finished quiz opened afresh: review the last attempt when it is known.
+  const review = outcome === null && finished ? saved : null;
   const finalDoneNext = completion ? completion.nextLessonId : nextLessonId;
   // The big "course complete" screen is for the moment it happens, not for every revisit.
   const finalCourseDone = completion?.courseCompleted ?? false;
@@ -158,6 +176,8 @@ export function QuizLesson({
       <QuizHeader quiz={quiz} stats={stats} total={total} finished={finished} showingResult={showingResult} />
 
       {outcome && <ResultCard reply={outcome.reply} finished={finished} total={total} />}
+
+      {outcome === null && finished && <ReviewNote review={review} />}
 
       {done && finished && (outcome === null || outcome.reply.passed) && (
         <LessonDonePanel
@@ -179,11 +199,11 @@ export function QuizLesson({
               <QuizQuestion
                 number={i + 1}
                 question={q}
-                picked={outcome ? (outcome.selection[q.id] ?? []) : (selection[q.id] ?? [])}
+                picked={outcome ? (outcome.selection[q.id] ?? []) : review ? (review.selection[q.id] ?? []) : (selection[q.id] ?? [])}
                 onPick={(optionId) => pick(q.id, q.type, optionId)}
                 disabled={sending}
                 showResult={reviewing}
-                earned={outcome ? (outcome.reply.points[id] ?? 0) : undefined}
+                earned={outcome ? (outcome.reply.points[id] ?? 0) : review ? (review.points[id] ?? 0) : undefined}
                 correct={reviewing ? right : null}
               />
             </li>
@@ -314,6 +334,21 @@ function ResultCard({
       </div>
       <ProgressBar value={Math.max(0, Math.min(100, score))} label={t("result.scoreLabel")} />
     </div>
+  );
+}
+
+/**
+ * Above the questions of a finished quiz that is opened again: says whose answers are
+ * marked. With the last attempt known: "Your answers from attempt 4 (60%) are marked,
+ * green is right". Without it (another device, cleared storage) only the right answers
+ * can be shown, and it says so instead of leaving the learner to wonder.
+ */
+function ReviewNote({ review }: { review: LastAttempt | null }) {
+  const t = useTranslations("courses.quiz.review");
+  return (
+    <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+      {review ? t("withAnswers", { n: review.attemptNo, score: Math.round(review.score) }) : t("rightOnly")}
+    </p>
   );
 }
 

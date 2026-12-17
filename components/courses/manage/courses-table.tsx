@@ -5,6 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { formatTimestamp } from "@/lib/courses/dates";
+import { needsPager } from "@/lib/courses/pager";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { RelativeTime, TicketsPagination } from "@/components/toolbox-tickets";
@@ -137,15 +139,19 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
                   </td>
                   <td className="px-3 py-2.5 text-end tabular-nums">{course.lessons_count}</td>
                   <td className="px-3 py-2.5">
-                    <CourseProgress counts={course.counts} />
+                    <CourseProgress counts={course.counts} compact />
                   </td>
-                  <td className="px-3 py-2.5 text-end text-xs whitespace-nowrap text-muted-foreground">
+                  <td
+                    className="px-3 py-2.5 text-end text-xs whitespace-nowrap text-muted-foreground"
+                    title={formatTimestamp(course.updated_at, locale)}
+                  >
                     <RelativeTime value={course.updated_at} />
                   </td>
                   <td className="px-2 py-2.5">
                     <CourseRowActions
                       course={course}
                       detailsHref={courseHref(locale, course.id)}
+                      assignHref={`${courseHref(locale, course.id)}/assignments`}
                       onEdit={askEdit}
                       onArchive={askArchive}
                     />
@@ -184,6 +190,7 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
               <CourseRowActions
                 course={course}
                 detailsHref={courseHref(locale, course.id)}
+                assignHref={`${courseHref(locale, course.id)}/assignments`}
                 onEdit={askEdit}
                 onArchive={askArchive}
                 className="-me-1 -mt-1 shrink-0"
@@ -196,7 +203,9 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
         ))}
       </ul>
 
-      <TicketsPagination page={toPagerPage(page)} onPageChange={onPageChange} onPerPageChange={onPerPageChange} />
+      {needsPager(page.total) && (
+        <TicketsPagination page={toPagerPage(page)} onPageChange={onPageChange} onPerPageChange={onPerPageChange} />
+      )}
 
       {editMounted && editing && (
         <EditDetailsDialog open={editOpen} onOpenChange={setEditOpen} course={editing} onSave={saveEdit} />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, Eye, MoreHorizontal, Pencil } from "lucide-react";
+import { Archive, Eye, MoreHorizontal, Pencil, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,8 @@ interface CourseRowActionsProps {
   course: Course;
   /** The course page. */
   detailsHref: string;
+  /** The course's Assign page. The item shows only for a published course. */
+  assignHref?: string;
   /** Opens the Edit details popup right here (no page change). */
   onEdit: (course: Course) => void;
   onArchive: (course: Course) => void;
@@ -30,13 +32,14 @@ interface CourseRowActionsProps {
 }
 
 /**
- * One three-dots button per course with Details · Edit · Archive in its menu.
+ * One three-dots button per course with Details · Edit · Assign · Archive in its menu
+ * (Assign only for a published course).
  * Courses are never erased by the server — "delete" is Archive (hidden from
  * learners, progress kept, restorable), so that is what the item says and does.
  * An archived course has no Edit or Archive (`is_editable` / `allowed_transitions`),
  * only Details.
  */
-export function CourseRowActions({ course, detailsHref, onEdit, onArchive, className }: CourseRowActionsProps) {
+export function CourseRowActions({ course, detailsHref, assignHref, onEdit, onArchive, className }: CourseRowActionsProps) {
   const t = useTranslations("courses.manage.list");
   return (
     <div className={cn("flex items-center justify-end", className)} data-slot="course-row-actions">
@@ -64,6 +67,14 @@ export function CourseRowActions({ course, detailsHref, onEdit, onArchive, class
             <DropdownMenuItem onSelect={() => onEdit(course)}>
               <Pencil className="h-4 w-4" />
               {t("actionEdit")}
+            </DropdownMenuItem>
+          )}
+          {assignHref && course.status === "published" && (
+            <DropdownMenuItem asChild>
+              <Link href={assignHref}>
+                <UserPlus className="h-4 w-4" />
+                {t("actionAssign")}
+              </Link>
             </DropdownMenuItem>
           )}
           {canArchive(course) && (

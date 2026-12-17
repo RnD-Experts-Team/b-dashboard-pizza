@@ -1,5 +1,13 @@
 import type { Paginator } from "@/types/courses.types";
 
+/** The smallest page size the pager offers; a list that fits in it needs no pager. */
+const SMALLEST_PAGE = 10;
+
+/** Is a pager worth drawing? Not for a list of 10 or fewer: it would only say "1 / 1". */
+export function needsPager(total: number): boolean {
+  return total > SMALLEST_PAGE;
+}
+
 /**
  * The Laravel paginator → the shape the shared pager (`TicketsPagination`)
  * wants. Generic, so every Courses list can use it.

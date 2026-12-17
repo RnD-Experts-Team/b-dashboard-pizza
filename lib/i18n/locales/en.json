@@ -10188,7 +10188,10 @@
         "overdueCount": "{count} overdue",
         "actionDetails": "Details",
         "actionEdit": "Edit",
-        "actionArchive": "Archive"
+        "actionArchive": "Archive",
+        "actionAssign": "Assign",
+        "assignLabel": "Assign {title}",
+        "editLabel": "Edit {title}"
       }
     },
     "create": {
@@ -10696,7 +10699,9 @@
         "inDays": "{days, plural, one {Due in # day} other {Due in # days}}",
         "on": "Due {date}",
         "completed": "Completed",
-        "completedOn": "Completed {date}"
+        "completedOn": "Completed {date}",
+        "laterIn": "{days, plural, one {Due {date} · in # day} other {Due {date} · in # days}}",
+        "overdueBy": "{days, plural, one {Overdue by # day} other {Overdue by # days}} · was due {date}"
       },
       "featured": {
         "next": "Up next",
@@ -10849,6 +10854,12 @@
         "outOfAttemptsBody": "You scored {score}% and the pass mark is {pass}%. You used all {total} attempts. Ask your manager if you need another one.",
         "resent": "This is your earlier result. No extra attempt was used.",
         "scoreLabel": "Your score"
+      },
+      "yourAnswer": "Your answer",
+      "yourAnswerRight": "Your answer · right",
+      "review": {
+        "withAnswers": "Your answers from attempt {n} ({score}%) are marked below. Green shows the right answer.",
+        "rightOnly": "The right answers are marked in green. Your own answers from your last attempt are not available on this device."
       }
     },
     "reports": {
@@ -10896,12 +10907,21 @@
         "overdue": "Overdue",
         "overdueHint": "open and past due",
         "completion": "Completion",
-        "onTime": "On time",
+        "onTime": "Finished on time",
         "onTimeHint": "{count} of {total} finished",
         "quizScore": "Average quiz",
         "quizScoreHint": "of people who took it",
         "note": "These numbers cover everyone assigned. Only the store filter changes them; status and search narrow the table.",
-        "noteStore": "These numbers cover the chosen store only. Status and search narrow the table, not the numbers."
+        "noteStore": "These numbers cover the chosen store only. Status and search narrow the table, not the numbers.",
+        "onTimeNone": "Nobody has finished yet",
+        "quizNone": "No quiz taken yet",
+        "helpLabel": "What does {name} mean?",
+        "help": {
+          "assigned": "Everyone this course is assigned to (in the chosen store, if one is picked).",
+          "overdue": "People who have not finished and are past the due date.",
+          "onTime": "Of the people who have finished, the share who finished by the due date. People who are overdue have not finished, so they are not in this number.",
+          "quiz": "The average quiz score of everyone who has taken the quiz."
+        }
       },
       "table": {
         "progressLabel": "Progress of {name}",
@@ -10936,6 +10956,15 @@
           "body": "Courses will be listed here once they exist.",
           "filteredTitle": "No course matches these filters",
           "filteredBody": "Try a different search or clear the filters."
+        },
+        "sortBy": "Sort by {column}",
+        "summary": {
+          "courses": "Courses",
+          "assigned": "Assigned",
+          "assignedHint": "across these courses",
+          "overdue": "Overdue",
+          "withOverdue": "Courses with overdue",
+          "partial": "Totals cover the {count} courses on this page."
         }
       },
       "dueDate": {
@@ -11048,7 +11077,8 @@
         },
         "spread": {
           "title": "How far people are",
-          "hint": "People by how much of the course they finished"
+          "hint": "People by how much of the course they finished",
+          "notStarted": "{count} not started — click to see who"
         },
         "stores": {
           "title": "Progress by store",
@@ -11062,6 +11092,14 @@
           "progress": "Progress",
           "due": "Due",
           "back": "Back"
+        },
+        "table": {
+          "show": "Show as table",
+          "hide": "Show as chart",
+          "status": "Status",
+          "progress": "Progress",
+          "store": "Store",
+          "total": "Total"
         }
       },
       "people": {

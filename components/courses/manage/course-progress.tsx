@@ -22,9 +22,12 @@ const SEGMENTS = [
 export function CourseProgress({
   counts,
   className,
+  compact,
 }: {
   counts: CourseCounts | undefined;
   className?: string;
+  /** Bar and one line only: no legend (the table; the Reports tab has the detail). */
+  compact?: boolean;
 }) {
   const t = useTranslations("courses.manage.list");
 
@@ -62,7 +65,10 @@ export function CourseProgress({
           </span>
         )}
       </div>
-      <ul className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] leading-tight text-muted-foreground" aria-hidden>
+      <ul
+        className={cn("flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] leading-tight text-muted-foreground", compact && "hidden")}
+        aria-hidden
+      >
         {parts.map((s) => (
           <li key={s.key} className="flex items-center gap-1">
             <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />

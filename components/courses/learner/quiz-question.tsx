@@ -113,17 +113,22 @@ export function QuizQuestion({
                 <span dir="auto" className="min-w-0 flex-1 whitespace-pre-wrap break-words">
                   {option.text}
                 </span>
+                {/* Review marks: what the person picked AND what was right, in words
+                    (never colour alone). Right + picked says both on one label. */}
                 {showResult && correct && isRight && (
                   <span className="flex shrink-0 items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
                     <Check className="h-3.5 w-3.5" aria-hidden />
-                    {t("rightAnswer")}
+                    {isPicked ? t("yourAnswerRight") : t("rightAnswer")}
                   </span>
                 )}
                 {wrongPick && (
                   <span className="flex shrink-0 items-center gap-1 text-xs text-destructive">
                     <X className="h-3.5 w-3.5" aria-hidden />
-                    {t("yourPick")}
+                    {t("yourAnswer")}
                   </span>
+                )}
+                {showResult && !correct && isPicked && (
+                  <span className="shrink-0 text-xs text-muted-foreground">{t("yourAnswer")}</span>
                 )}
               </label>
             </li>

@@ -65,7 +65,7 @@ export function CourseRow({ item }: { item: LearnerCourseItem }) {
         </div>
         <div className="flex max-w-sm items-center gap-2">
           <ProgressBar value={pct} label={t("card.progressLabel", { title: course.title })} className="h-1.5" />
-          <span className="w-9 shrink-0 text-end text-[11px] font-medium tabular-nums text-muted-foreground">
+          <span className="w-9 shrink-0 text-start text-[11px] font-medium tabular-nums text-muted-foreground">
             {pct}%
           </span>
         </div>

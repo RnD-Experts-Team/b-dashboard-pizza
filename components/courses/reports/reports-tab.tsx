@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BookOpenCheck, ChevronRight, RefreshCw, SearchX } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { AlertTriangle, ArrowDown, ArrowUp, BookOpenCheck, BookOpen, ChevronRight, ChevronsUpDown, RefreshCw, SearchX, Users } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ import {
   filtersToQuery,
   type CourseListFilters,
 } from "@/lib/courses/list-url";
-import { toPagerPage } from "@/lib/courses/pager";
+import { needsPager, toPagerPage } from "@/lib/courses/pager";
 import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
 import { useCourseStores } from "@/lib/hooks/use-course-stores";
 import { useCoursesList } from "@/lib/hooks/use-courses-list";
@@ -131,12 +131,14 @@ export function ReportsTab() {
         )
       ) : (
         <div className={cn("space-y-3 transition-opacity", (list.refreshing || list.loading) && "opacity-70")}>
-          <CoursesOverview rows={list.page.data} locale={locale} />
-          <TicketsPagination
-            page={toPagerPage(list.page)}
-            onPageChange={(page) => setFilters({ ...filters, page })}
-            onPerPageChange={(perPage) => setFilters({ ...filters, perPage, page: 1 })}
-          />
+          <CoursesOverview rows={list.page.data} total={list.page.total} locale={locale} />
+          {needsPager(list.page.total) && (
+            <TicketsPagination
+              page={toPagerPage(list.page)}
+              onPageChange={(page) => setFilters({ ...filters, page })}
+              onPerPageChange={(perPage) => setFilters({ ...filters, perPage, page: 1 })}
+            />
+          )}
         </div>
       )}
     </div>
@@ -145,32 +147,80 @@ export function ReportsTab() {
 
 const COUNT_KEYS = ["assigned", "not_started", "in_progress", "completed", "overdue"] as const;
 
-function CoursesOverview({ rows, locale }: { rows: Course[]; locale: string }) {
+type SortKey = "title" | (typeof COUNT_KEYS)[number] | "completion";
+/** `null` = the default order (see `sortCourses`). */
+type SortState = { key: SortKey; dir: "asc" | "desc" } | null;
+
+function sortValue(course: Course, key: SortKey): number | string {
+  if (key === "title") return course.title.toLocaleLowerCase();
+  if (key === "completion") return completionOf(course);
+  return course.counts?.[key] ?? 0;
+}
+
+/**
+ * Default order = what a manager has to look at first: courses with overdue people on
+ * top (most first), then the least finished, archived ones last. A click on a header
+ * replaces it. Only the courses on this page are ordered (the list is paged by the
+ * server, which has no sort).
+ */
+function sortCourses(rows: Course[], sort: SortState, locale: string): Course[] {
+  const byTitle = (a: Course, b: Course) => a.title.localeCompare(b.title, locale);
+  const out = [...rows];
+  if (!sort) {
+    const archived = (c: Course) => (c.status === "archived" ? 1 : 0);
+    return out.sort(
+      (a, b) =>
+        archived(a) - archived(b) ||
+        (b.counts?.overdue ?? 0) - (a.counts?.overdue ?? 0) ||
+        completionOf(a) - completionOf(b) ||
+        byTitle(a, b),
+    );
+  }
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return out.sort((a, b) => {
+    const va = sortValue(a, sort.key);
+    const vb = sortValue(b, sort.key);
+    const diff = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), locale);
+    return diff * sign || byTitle(a, b);
+  });
+}
+
+function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: number; locale: string }) {
   const t = useTranslations("courses.reports.overview");
   const tm = useTranslations("courses.manage.list");
+  const [sort, setSort] = useState<SortState>(null);
+  const sorted = useMemo(() => sortCourses(rows, sort, locale), [rows, sort, locale]);
+
+  // Names first, numbers next, a third click goes back to the default order.
+  const toggleSort = (key: SortKey) =>
+    setSort((cur) => {
+      const first = key === "title" ? "asc" : "desc";
+      if (!cur || cur.key !== key) return { key, dir: first };
+      return cur.dir === first ? { key, dir: first === "asc" ? "desc" : "asc" } : null;
+    });
 
   return (
     <>
+      <OverviewSummary rows={rows} total={total} />
+
       <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-start">{tm("course")}</th>
+                <SortHead label={tm("course")} sortKey="title" sort={sort} onSort={toggleSort} />
                 <th className="px-3 py-2 text-start">{tm("status")}</th>
                 {COUNT_KEYS.map((key) => (
-                  <th key={key} className="px-3 py-2 text-end">
-                    {tm(`counts.${key}`)}
-                  </th>
+                  <SortHead key={key} label={tm(`counts.${key}`)} sortKey={key} sort={sort} onSort={toggleSort} end />
                 ))}
-                <th className="px-3 py-2 text-start">{t("completion")}</th>
+                <SortHead label={t("completion")} sortKey="completion" sort={sort} onSort={toggleSort} />
                 <th className="w-8 px-3 py-2">
                   <span className="sr-only">{t("open")}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((course) => (
+              {sorted.map((course) => (
                 <tr key={course.id} className="group border-t transition-colors hover:bg-muted/40">
                   <td className="max-w-0 min-w-56 px-3 py-2.5">
                     <Link href={reportHref(locale, course.id)} className="flex min-w-0 items-center gap-3 outline-none">
@@ -211,7 +261,7 @@ function CoursesOverview({ rows, locale }: { rows: Course[]; locale: string }) {
       </div>
 
       <ul className="space-y-2 md:hidden">
-        {rows.map((course) => (
+        {sorted.map((course) => (
           <li key={course.id}>
             <Link
               href={reportHref(locale, course.id)}
@@ -245,6 +295,86 @@ function CoursesOverview({ rows, locale }: { rows: Course[]; locale: string }) {
         ))}
       </ul>
     </>
+  );
+}
+
+/** One header cell that sorts when clicked (`aria-sort` tells screen readers the state). */
+function SortHead({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  end,
+}: {
+  label: string;
+  sortKey: SortKey;
+  sort: SortState;
+  onSort: (key: SortKey) => void;
+  end?: boolean;
+}) {
+  const t = useTranslations("courses.reports.overview");
+  const active = sort?.key === sortKey ? sort.dir : null;
+  const Icon = active === "asc" ? ArrowUp : active === "desc" ? ArrowDown : ChevronsUpDown;
+  return (
+    <th
+      className={cn("px-3 py-2", end ? "text-end" : "text-start")}
+      aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        title={t("sortBy", { column: label })}
+        className={cn(
+          "inline-flex items-center gap-1 rounded uppercase tracking-wider outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          end && "flex-row-reverse",
+          active && "text-foreground",
+        )}
+      >
+        {label}
+        <Icon className={cn("h-3 w-3", !active && "opacity-40")} aria-hidden />
+      </button>
+    </th>
+  );
+}
+
+/**
+ * The totals of the courses on screen, above the table: how many courses, how many
+ * assignments, how many people are overdue and in how many courses. Red only for
+ * overdue, and only when there is some.
+ */
+function OverviewSummary({ rows, total }: { rows: Course[]; total: number }) {
+  const t = useTranslations("courses.reports.overview.summary");
+  const locale = useLocale();
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const assigned = rows.reduce((sum, c) => sum + (c.counts?.assigned ?? 0), 0);
+  const overdue = rows.reduce((sum, c) => sum + (c.counts?.overdue ?? 0), 0);
+  const withOverdue = rows.filter((c) => (c.counts?.overdue ?? 0) > 0).length;
+
+  const items = [
+    { key: "courses", icon: BookOpen, label: t("courses"), value: number.format(rows.length), alert: false },
+    { key: "assigned", icon: Users, label: t("assigned"), value: number.format(assigned), hint: t("assignedHint"), alert: false },
+    { key: "overdue", icon: AlertTriangle, label: t("overdue"), value: number.format(overdue), alert: overdue > 0 },
+    { key: "withOverdue", icon: AlertTriangle, label: t("withOverdue"), value: number.format(withOverdue), alert: withOverdue > 0 },
+  ];
+
+  return (
+    <div className="space-y-1.5">
+      <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {items.map((k) => (
+          <div key={k.key} className="min-w-0 rounded-lg border bg-card px-3 py-2.5">
+            <dt className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <k.icon className="h-3 w-3" aria-hidden />
+              {k.label}
+            </dt>
+            <dd className={cn("mt-1.5 font-heading text-2xl font-bold leading-none tabular-nums", k.alert && "text-destructive")}>
+              {k.value}
+            </dd>
+            {k.hint && <p className="mt-1 truncate text-xs text-muted-foreground">{k.hint}</p>}
+          </div>
+        ))}
+      </dl>
+      {total > rows.length && <p className="text-xs text-muted-foreground">{t("partial", { count: rows.length })}</p>}
+    </div>
   );
 }
 
