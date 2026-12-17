@@ -26,6 +26,8 @@ import { formatDateOnly, formatDateOnlyWithWeekday } from "@/lib/utils/date-disp
 import type { DatedEmployeeDebrief } from "@/lib/manager-hub/employee-debriefs";
 import { isDoneStatus, isNotDoneStatus } from "@/lib/cleaning/status";
 import { DeclaredReason } from "@/components/cleaning/cleaning-ui";
+import { TaskLinkText } from "@/components/cleaning/task-link-button";
+import { safeTaskHref } from "@/lib/cleaning/task-link";
 import type { DueItem } from "@/types/cleaning.types";
 import type { DueKeyItem } from "@/types/due-key.types";
 import type { DebriefAttachment } from "@/types/employee-debrief.types";
@@ -236,6 +238,7 @@ function TaskBody({ item, date, missed }: { item: DueItem; date: string; missed:
   const t = useTranslations("managerHub.detail");
   const tFreq = useTranslations("cleaningChart.frequency");
   const tNotDone = useTranslations("cleaningChart.notDone");
+  const tTask = useTranslations("cleaningChart.taskDetail");
   return (
     <div className="space-y-1">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -258,6 +261,13 @@ function TaskBody({ item, date, missed }: { item: DueItem; date: string; missed:
         <>
           <BlockTitle>{t("description")}</BlockTitle>
           <TextBlock>{item.description}</TextBlock>
+        </>
+      )}
+
+      {safeTaskHref(item.link) && (
+        <>
+          <BlockTitle>{tTask("reference")}</BlockTitle>
+          <TaskLinkText link={item.link} />
         </>
       )}
 

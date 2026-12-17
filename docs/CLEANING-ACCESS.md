@@ -1,6 +1,6 @@
 # Cleaning Chart — who can do what
 
-_Last updated: 2026-12-14 (source: backend guide `FRONTEND_GUIDE_UPDATES_2026-12-14_permissions.md`)_
+_Last updated: 2026-12-17 (sources: backend guides `FRONTEND_GUIDE_UPDATES_2026-12-14_permissions.md`, `FRONTEND_GUIDE_UPDATES_2026-12-17_task-link-and-details.md`)_
 
 ## The rule in one line
 
@@ -35,6 +35,7 @@ The page shows only the tabs the user may see, and falls back to the first visib
 | BFF route (`app/api/cleaning/**`) | Upstream | Store comes from | Store Manager | Specialist | UI gate |
 |---|---|---|---|---|---|
 | `POST stores/{id}/tasks/{task}/not-done` | same path | URL | yes | yes | `canDeclareCleaningNotDone` (Can't Do button) |
+| `GET stores/{id}/tasks/{task}` | same | URL (no header) | yes | yes | `canViewCleaningStoreTask` (the task name on a Due row opens it; **404** = the task does not run at that store — never 403; the head-office `GET tasks/{task}` is unchanged and still lists the stores) |
 | `GET stores/{id}/assignments` | same | URL | yes | yes | Assign tab |
 | `POST stores/{id}/assignments` | same | URL | yes | yes | `canWriteCleaningAssignments` (Save / Clear all, ticks) |
 | `GET stores/{id}/assignments/csv` | — | — | — | — | not used: the CSV is built in the browser from the draft (a plain link carries no Bearer token) |
@@ -64,6 +65,7 @@ The page shows only the tabs the user may see, and falls back to the first visib
 | Status | Meaning | What the screen does |
 |---|---|---|
 | 401 | no / expired token, or user not synced | `CleaningErrorState` says "Your session has ended" with a **Sign in** button (never a silent redirect — cleaning uses bare axios on purpose); "not synced" shows a retry-later message |
+| 404 | (store task read) the task does not run at this store | "This task does not run at this store." — no Retry |
 | 403 | signed in but not allowed for this store | "You do not have access to this store." (Assign load/save, Can't Do dialog); elsewhere the server's message. No retry button on a 403 |
 | 422 | validation | field errors (Can't Do `reason_code` / `reason_note` / `state`) |
 
