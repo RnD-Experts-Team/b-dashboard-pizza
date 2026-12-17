@@ -179,8 +179,11 @@ export function NotificationToastStack({ box }: { box?: TopbarBox | null }) {
       </span>
 
       {/* Every layer shares one grid cell, so the peeks take the top card's
-          size and an arriving card lands exactly on the one it replaces. */}
-      <div className="group/stack relative grid *:[grid-area:1/1]">
+          size and an arriving card lands exactly on the one it replaces.
+          `grid-cols-1` (minmax(0, 1fr)) + `min-w-0` keep that cell at the
+          stack's width — an auto column grows to the longest unbreakable
+          title or link and pushed the card off the screen. */}
+      <div className="group/stack relative grid grid-cols-1 *:min-w-0 *:[grid-area:1/1]">
         {behind
           .map((n, i) => <PeekLayer key={n.id} depth={i + 1} />)
           .reverse()}
@@ -300,11 +303,11 @@ function TopCard({
             <Icon className="size-4" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold leading-snug text-foreground">
+            <span className="line-clamp-2 text-sm font-semibold leading-snug text-foreground wrap-anywhere">
               {notification.title}
             </span>
             {body && (
-              <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
+              <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground wrap-anywhere">
                 {body}
               </span>
             )}
