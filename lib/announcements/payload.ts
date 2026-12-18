@@ -205,6 +205,9 @@ export interface AnnouncementFormState {
   colorStart: string;
   /** "" or a hex colour. Meaningful only with a start colour. */
   colorEnd: string;
+  /** The optional button: "" = none. Both or neither (see `actionProblem`). */
+  actionLabel: string;
+  actionUrl: string;
   settings: AnnouncementSettings;
   /** Attached files, in display order. */
   attachments: FormAttachment[];
@@ -231,6 +234,8 @@ export function emptyFormState(): AnnouncementFormState {
     media: null,
     colorStart: "",
     colorEnd: "",
+    actionLabel: "",
+    actionUrl: "",
     settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS },
     attachments: [],
     poll: null,
@@ -265,6 +270,8 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
         : null,
     colorStart: normalizeHex(a.color_start) ?? "",
     colorEnd: normalizeHex(a.color_end) ?? "",
+    actionLabel: a.action_label ?? "",
+    actionUrl: a.action_url ?? "",
     settings: { ...a.settings },
     attachments: a.attachments.map((f) => ({
       source: "existing" as const,
@@ -290,6 +297,11 @@ function colorsOf(form: AnnouncementFormState): { start: string | null; end: str
   const end = normalizeHex(form.colorEnd);
   if (pairRule(start, end) === "endNeedsStart") return { start: null, end: null };
   return { start, end: start ? end : null };
+}
+
+/** The button as it should be sent: trimmed, null when empty. */
+function actionOf(form: AnnouncementFormState): { label: string | null; url: string | null } {
+  return { label: form.actionLabel.trim() || null, url: form.actionUrl.trim() || null };
 }
 
 type MediaFields = Pick<
@@ -330,6 +342,11 @@ export function buildCreatePayload(form: AnnouncementFormState): CreateAnnouncem
   if (version) payload.version = version;
   if (start) payload.color_start = start;
   if (end) payload.color_end = end;
+  const action = actionOf(form);
+  if (action.label && action.url) {
+    payload.action_label = action.label;
+    payload.action_url = action.url;
+  }
   if (form.media?.source === "new") Object.assign(payload, newMediaFields(form.media));
   payload.settings = { ...form.settings };
   if (form.attachments.length) payload.attachments = attachmentInputs(form.attachments);
@@ -375,6 +392,16 @@ export function buildUpdatePayload(
   const originalEnd = normalizeHex(original.color_end);
   if (start !== originalStart) payload.color_start = start;
   if (end !== originalEnd) payload.color_end = end;
+
+  // The button travels as a pair: both set, or both cleared.
+  const action = actionOf(form);
+  const hasAction = action.label !== null && action.url !== null;
+  const nextLabel = hasAction ? action.label : null;
+  const nextUrl = hasAction ? action.url : null;
+  if (nextLabel !== (original.action_label ?? null) || nextUrl !== (original.action_url ?? null)) {
+    payload.action_label = nextLabel;
+    payload.action_url = nextUrl;
+  }
 
   if (form.media === null) {
     if (original.media_url) {

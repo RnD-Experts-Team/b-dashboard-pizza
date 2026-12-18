@@ -285,6 +285,16 @@ html[data-secondary-font="instrumentSans"] body {
   }
 }
 
+/* Courses: the light that sweeps over a running upload (RTL runs the other way). */
+@keyframes upload-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes upload-sheen-rtl {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-100%); }
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer {

@@ -99,6 +99,21 @@ const notificationsApiUrl =
 const notificationsOrigin =
   getApiDomain(notificationsApiUrl) || "https://notifications.lcportal.cloud";
 
+// Toolbox backend (ToolboxPizza). Every Courses call goes through app/api/toolbox/**
+// ('self'). What the browser loads DIRECTLY is the lesson video: the API hands out a
+// signed `stream_url` (/api/media/course-videos/{id}?…, no bearer, valid 4 h) and the
+// <video> element plays it from this host, so it needs media-src. Same env chain and
+// fallback as app/api/toolbox/_lib/toolbox-proxy.ts. The headers are fixed at build
+// time: restart or rebuild after changing the env. If the real stream host differs or
+// it does not answer Range requests with 206 (docs/COURSES.md, "Verified"), replace
+// this with a same-origin rewrite like the four above.
+const toolboxApiUrl =
+  process.env.TOOLBOX_API_URL ||
+  process.env.NEXT_PUBLIC_TOOLBOX_API_URL ||
+  "https://toolboxtesting.lcportal.cloud/api/v1";
+const toolboxOrigin =
+  getApiDomain(toolboxApiUrl) || "https://toolboxtesting.lcportal.cloud";
+
 // Chat widget (rdexperts) loaded by app/[locale]/(dashboard)/dashboard/layout.tsx.
 // Allowed in script-src / connect-src / frame-src below. Remove with the <Script>.
 const CHAT_WIDGET_ORIGIN = "https://chat.rdexperts.tech";
@@ -124,9 +139,10 @@ function contentSecurityPolicy(stationPage: boolean): string {
     // Station media plays from blob: object URLs (cached bytes) served
     // via our same-origin proxy. Without this, <video> falls back to
     // default-src 'self' and blob: playback is blocked.
-    // Announcement videos play straight from the Notifications host.
+    // Announcement videos play straight from the Notifications host,
+    // course lesson videos from the Toolbox host (signed stream_url).
     // https: lets a station play a video link a manager shares (Screen Project).
-    `media-src 'self' blob: https: ${notificationsOrigin}`,
+    `media-src 'self' blob: https: ${notificationsOrigin} ${toolboxOrigin}`,
     "font-src 'self' data:",
     `connect-src 'self' ${CHAT_WIDGET_ORIGIN}${apiDomain ? ` ${apiDomain}` : ""} ${livekitDomain} ${livekitWss}${reverbWss ? ` ${reverbWss}` : ""}${reverbAuthDomain ? ` ${reverbAuthDomain}` : ""}${isDev ? " ws://localhost:3000 wss://localhost:3000" : ""}${stationPage ? ` ${STATION_KIT_ORIGIN}` : ""}`,
     // youtube.com: YouTube links a manager shares to a station (Screen Project).

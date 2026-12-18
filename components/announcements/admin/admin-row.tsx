@@ -29,7 +29,7 @@ import {
   type AnnouncementStatus,
 } from "@/lib/announcements/status";
 import type { Announcement } from "@/types/announcement.types";
-import { typeMetaOf } from "../shared/type-meta";
+import { typeLabel, typeMetaOf } from "../shared/type-meta";
 
 /** Soft fills, -600 text with a dark pair: green is live, blue is waiting, amber is over, grey is off. */
 const STATUS_STYLES: Record<AnnouncementStatus, { chip: string; dot: string }> = {
@@ -195,7 +195,7 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
 
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[11px] font-medium text-muted-foreground">
-              {t(meta.labelKey)}
+              {typeLabel(meta, t)}
             </span>
 
             <span

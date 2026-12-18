@@ -35,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { announcementService } from "@/lib/api/services/announcement.service";
+import { actionProblem } from "@/lib/announcements/action";
 import {
   parseAnnouncementError,
   type AnnouncementError,
@@ -360,6 +361,10 @@ function ComposerSession({
     const problems: ComposerErrors = {};
     if (!form.title.trim()) problems.title = tc("errors.titleRequired");
     if (isBodyEmpty(form.body)) problems.body = tc("errors.bodyRequired");
+    const actionIssue = actionProblem(form.actionLabel, form.actionUrl);
+    if (actionIssue) {
+      problems.action = tc(actionIssue === "pair" ? "errors.actionPair" : "errors.actionUrl");
+    }
     setPollChecked(true);
     if (form.poll && pollProblems(form.poll, { optionsLocked: pollLocked }).length) {
       problems.poll = tc("errors.pollInvalid");
