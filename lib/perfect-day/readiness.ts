@@ -1,0 +1,72 @@
+import type { AnswerType, MissingItem, Step, StepResult, TaskInstance } from "@/types/perfect-day.types";
+
+type Need = MissingItem["needs"][number];
+
+const hasText = (value: string | null | undefined): boolean => (value ?? "").trim().length > 0;
+
+/** Whether a saved result counts as an answer for this answer type. Mirrors Data's `hasAnswer`. */
+const ANSWERED: Record<AnswerType, (result: StepResult) => boolean> = {
+  // A "none" step is confirmed by saving it.
+  none: () => true,
+  boolean: (r) => r.value_boolean !== null && r.value_boolean !== undefined,
+  number: (r) => r.value_number !== null && r.value_number !== undefined,
+  money: (r) => r.value_number !== null && r.value_number !== undefined,
+  decimal: (r) => r.value_number !== null && r.value_number !== undefined,
+  text: (r) => hasText(r.value_text),
+  choice: (r) => r.choice_id !== null && r.choice_id !== undefined,
+  // A typed name (no picker list) comes back in value_text.
+  employee: (r) => (r.employee_id !== null && r.employee_id !== undefined) || hasText(r.value_text),
+  date: (r) => hasText(r.value_date),
+  store: (r) => hasText(r.value_text),
+  shift: (r) => hasText(r.value_text),
+  // A list is answered once every row it asks for has a value; a free list needs one row. The server has the last word.
+  item_list: (r) => (r.items ?? []).length > 0 && (r.items ?? []).every((item) => item.value !== null && item.value !== undefined && item.value !== ""),
+};
+
+/** What a step still needs before the task can be marked done. */
+export function stepNeeds(step: Step): Need[] {
+  const result = step.result;
+  const needs: Need[] = [];
+  if (step.answer_required && step.answer_type !== "none" && !(result && ANSWERED[step.answer_type](result))) needs.push("answer");
+  if (step.proof_required && step.proof_type !== "none" && !(result && result.proofs.length > 0)) needs.push("proof");
+  if (result && result.check_passed === false && !hasText(result.note)) needs.push("note");
+  return needs;
+}
+
+/**
+ * Where a step stands in the checklist:
+ * `done` it holds a result and needs nothing more, `todo` the server would refuse "Done" for it,
+ * `optional` nothing is required of it and nothing is saved yet (it never blocks "Done").
+ */
+export type StepState = "done" | "todo" | "optional";
+
+export function stepState(step: Step): StepState {
+  if (stepNeeds(step).length > 0) return "todo";
+  return step.result ? "done" : "optional";
+}
+
+/** The first step (after `afterId` when given, else from the start) that is not done yet. */
+export function nextUnfinished(steps: Step[], afterId?: number): Step | null {
+  const from = afterId === undefined ? 0 : steps.findIndex((s) => s.id === afterId) + 1;
+  const later = steps.slice(from).find((s) => stepState(s) !== "done");
+  if (later || afterId === undefined) return later ?? null;
+  return steps.find((s) => s.id !== afterId && stepState(s) !== "done") ?? null;
+}
+
+/** The same list the server answers with on a 422, worked out locally. */
+export function taskMissing(task: Pick<TaskInstance, "steps">): MissingItem[] {
+  return (task.steps ?? [])
+    .map((step) => ({ step_id: step.id, needs: stepNeeds(step) }))
+    .filter((item) => item.needs.length > 0);
+}
+
+export interface Readiness {
+  ready: boolean;
+  missing: MissingItem[];
+}
+
+/** Ready to press "Done" when no step is missing anything. */
+export function completionReadiness(task: Pick<TaskInstance, "steps">): Readiness {
+  const missing = taskMissing(task);
+  return { ready: missing.length === 0, missing };
+}

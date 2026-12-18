@@ -5,7 +5,7 @@ import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useUIStore } from "@/lib/store/ui.store";
-import { FloatingDebriefButton } from "./floating-debrief-button";
+import { FloatingPerfectDayButton } from "./floating-perfect-day-button";
 import { ScreenProjectPiPOverlay } from "@/components/screen-project/screen-project-pip-overlay";
 import { DriveThruOverlay } from "@/components/screen-project/drive-thru/drive-thru-overlay";
 import { SoundFxInit } from "@/components/uisfx/sound-fx-init";
@@ -46,7 +46,7 @@ export function AppShell({ children }: AppShellProps) {
             <div className={cn("mx-auto w-full transition-[max-width] duration-300", sidebarCollapsed ? "max-w-400" : "max-w-7xl")}>{children}</div>
           </main>
         </div>
-        <FloatingDebriefButton />
+        <FloatingPerfectDayButton />
         <ScreenProjectPiPOverlay />
         <DriveThruOverlay />
         <SoundFxInit />
@@ -75,7 +75,7 @@ export function AppShell({ children }: AppShellProps) {
             </main>
           </div>
         </div>
-        <FloatingDebriefButton />
+        <FloatingPerfectDayButton />
         <ScreenProjectPiPOverlay />
         <DriveThruOverlay />
         <SoundFxInit />
@@ -104,7 +104,7 @@ export function AppShell({ children }: AppShellProps) {
             <div className={cn("mx-auto w-full transition-[max-width] duration-300", sidebarCollapsed ? "max-w-400" : "max-w-7xl")}>{children}</div>
           </main>
         </div>
-        <FloatingDebriefButton />
+        <FloatingPerfectDayButton />
         <ScreenProjectPiPOverlay />
         <DriveThruOverlay />
         <SoundFxInit />
@@ -133,7 +133,7 @@ export function AppShell({ children }: AppShellProps) {
       <main className="flex-1 overflow-auto px-4 py-4 md:px-6 md:py-6 pb-2">
         <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>
-      <FloatingDebriefButton />
+      <FloatingPerfectDayButton />
       <ScreenProjectPiPOverlay />
       <DriveThruOverlay />
       <SoundFxInit />

@@ -756,34 +756,11 @@ export interface WbrBulkComplaint {
   updated_at: string;
 }
 
-export interface WbrBulkMoneyOwed {
-  id: number;
-  form_id: string;
-  store_label: string;
-  store_manager_full_name: string;
-  manager_consulted_full_name: string;
-  employee_full_name: string;
-  expense_date: string;
-  expense_description: string;
-  expenses_amount: string;
-  group_manager_full_name: string;
-  approve: string | null;
-  notes: string | null;
-  rejection_reason: string | null;
-  bi_full_name: string | null;
-  bi_approve: string | null;
-  bi_notes: string | null;
-  bi_rejection_reason: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface WbrBulkStore {
   store_label: string;
   store_number: number;
   feedbacks: WbrBulkFeedback[];
   complaints: WbrBulkComplaint[];
-  money_owed: WbrBulkMoneyOwed[];
 }
 
 export interface WbrBulkResponse {
@@ -791,6 +768,46 @@ export interface WbrBulkResponse {
   end_date: string;
   /** Sorted by store_number ascending. */
   stores: WbrBulkStore[];
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ *  money-owed (Data: the Perfect Day "Money owed" reports)
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** The OK a Money owed report needs, and what became of it. */
+export interface MoneyOwedApproval {
+  status: "pending" | "approved" | "rejected";
+  /** The roles that may decide, e.g. ["Upper MGMT"]: any one of them decides. */
+  roles: string[];
+  decided_by: string | null;
+  decided_at: string | null;
+  /** The reject reason. */
+  reason: string | null;
+}
+
+/** One Money owed report. */
+export interface MoneyOwedRow {
+  id: number;
+  /** The old form's id, for reports imported from it; null for ones filed in the dashboard. */
+  form_id: string | null;
+  store_number?: string;
+  expense_date: string | null;
+  /** The free-text "why". */
+  expense_description: string | null;
+  expenses_amount: number | string;
+  employee_full_name: string | null;
+  /** The report type it was filed under. */
+  type: string | null;
+  status: string;
+  approval: MoneyOwedApproval | null;
+  reported_by: string | null;
+  note: string | null;
+  created_at: string | null;
+}
+
+/** POST /reports/business/money-owed: every asked store, each with its reports, newest first. */
+export interface MoneyOwedSection {
+  stores: Array<{ store_number: string; store_name: string | null; money_owed: MoneyOwedRow[] }>;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -809,6 +826,8 @@ export interface BusinessReportsData {
   orders: OrdersSection;
   quality: QualitySection;
   debriefs: DebriefsSection;
+  /** Data: the Perfect Day "Money owed" reports, with their approval. */
+  moneyOwed: MoneyOwedSection;
   storeScore: StoreScoreSection;
   labor: LaborReport;
   /** Payroll per store-week for final labor — its own small request, so labor never waits on `labor`. */

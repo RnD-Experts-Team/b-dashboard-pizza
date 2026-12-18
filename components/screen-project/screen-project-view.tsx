@@ -15,6 +15,9 @@ import { UsageDebugPanel, UsageDebugToggle } from "./usage/usage-debug-panel";
 import { MyUsageTodayChip } from "./usage/my-usage-today";
 import { VisitTimer } from "./visit/visit-timer";
 import { useScreenVisitStore } from "@/lib/store/screen-visit.store";
+import { TasksChip } from "./tasks/tasks-chip";
+import { ScreenTasksLayer } from "./tasks/screen-tasks-layer";
+import { useTileBoostStore } from "./tasks/tile-boost.store";
 import type { StationStateMsg, ShareStopReason, TileShare } from "./screen-tile";
 import { parseSharedLink, sharedLinkKey, sharedLinkLabel } from "./link-share/shared-link";
 import { capture as captureShare, NoAudioShareError, onEnded as onCaptureEnded, release as releaseCapture, type Capture, type CaptureMode } from "./share-captures";
@@ -255,6 +258,8 @@ export function ScreenProjectView() {
   const expiredVisitId = useScreenVisitStore((s) => s.expiredVisitId);
 
   const networkStatus = useNetworkStatus();
+  /** Side tiles a camera screenshot is pulling at high quality for a moment (tasks/capture-frame.ts). */
+  const boostedRooms = useTileBoostStore((s) => s.rooms);
 
   const activatePiP = useScreenProjectPiPStore((s) => s.activatePiP);
   const closePiP = useScreenProjectPiPStore((s) => s.closePiP);
@@ -1460,6 +1465,9 @@ export function ScreenProjectView() {
             return (
               <motion.div
                 key={s.room_name}
+                data-sp-tile={s.room_name}
+                data-sp-tile-name={s.name}
+                data-sp-main={s.isMain}
                 style={{ position: "absolute", ...rect }}
                 animate={{ opacity: fadingIds.has(s.room_name) ? 0 : 1 }}
                 transition={{ duration: 0.15, ease: "easeInOut" }}
@@ -1483,7 +1491,7 @@ export function ScreenProjectView() {
                   onToggleAudio={() => handleToggleAudio(s.room_name)}
                   volume={screenStates[s.room_name]?.volume ?? 1}
                   onVolumeChange={(v) => handleVolumeChange(s.room_name, v)}
-                  videoQuality={s.isMain ? VideoQuality.HIGH : VideoQuality.LOW}
+                  videoQuality={s.isMain || boostedRooms.includes(s.room_name) ? VideoQuality.HIGH : VideoQuality.LOW}
                   onLiveChange={(live) => {
                     if (live) liveRoomsRef.current.add(s.room_name);
                     else liveRoomsRef.current.delete(s.room_name);
@@ -1628,6 +1636,11 @@ export function ScreenProjectView() {
             </button>}
           </div>
         </motion.div>}
+
+        {/* Task panel over the side column, due-task toast on the main tile */}
+        {!sessionExited && storeId && (
+          <ScreenTasksLayer storeNumber={storeId} layout={{ isLg, sideWidth: deskSideW, hasSidePanel }} />
+        )}
       </div>
 
       {/* Bottom control bar — modern floating dark toolbar */}
@@ -1648,6 +1661,8 @@ export function ScreenProjectView() {
           <MyUsageTodayChip />
           {/* Timed visit (drive-thru permission): time left, Extend in the last minute */}
           {visitMode && <VisitTimer />}
+          {/* Today's tasks: done/total and the next one, opens the task panel */}
+          {storeId && <TasksChip storeNumber={storeId} />}
         </div>
 
         {/* ── Center: personal A/V controls ── */}

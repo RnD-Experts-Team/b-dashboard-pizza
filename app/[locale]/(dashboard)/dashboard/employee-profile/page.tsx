@@ -2,9 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { EmployeeDebriefDetailSheet } from "@/components/employee-debriefs/employee-debrief-detail-sheet";
-import { DebriefTypeBadge } from "@/components/employee-debriefs/debrief-type-badge";
-import { DebriefTypeSummary } from "@/components/employee-debriefs/debrief-type-summary";
+import { useTranslations } from "next-intl";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmployeeTasksTab } from "@/components/perfect-day/employee-tasks-tab";
 import { EmployeeSkillsPanel } from "@/components/skills/employee-skills-panel";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
@@ -24,7 +23,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useEmployeeOperational } from "@/lib/hooks/use-employee-operational";
-import { useEmployeeDebriefHistory } from "@/lib/hooks/use-employee-debriefs";
 import {
   AlertCircle,
   ArrowLeft,
@@ -35,10 +33,12 @@ import {
   Heart,
   Shirt,
   TrendingUp,
-  ScrollText,
 } from "lucide-react";
-import type { EmployeeDebriefItem } from "@/types/employee-debrief.types";
 import type { OpStatusHistory, OpEmployeeStore, OpObsession } from "@/types/employee-operational.types";
+
+/** Placeholder sizes while the profile and its score card load. */
+const INFO_SKELETON_COUNT = 4;
+const TABLE_SKELETON_ROWS = 5;
 
 function formatDate(raw: string | null | undefined): string {
   if (!raw) return "—";
@@ -93,7 +93,7 @@ function ProfileSkeleton() {
           </div>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
+          {Array.from({ length: INFO_SKELETON_COUNT }).map((_, i) => (
             <div key={i} className="space-y-1.5">
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-4 w-24" />
@@ -113,36 +113,11 @@ function OperationalTableSkeleton() {
         <Skeleton className="h-3 w-14" />
         <Skeleton className="ml-auto h-3 w-10" />
       </div>
-      {Array.from({ length: 5 }).map((_, i) => (
+      {Array.from({ length: TABLE_SKELETON_ROWS }).map((_, i) => (
         <div key={i} className="grid grid-cols-[10rem_1fr_9rem] items-center border-b px-5 py-3.5 last:border-0">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-4 w-40" />
           <Skeleton className="ml-auto h-6 w-16 rounded-md" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function DebriefTableSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-lg border border-border/60">
-      <div className="grid grid-cols-[4rem_8rem_6rem_1fr_2fr_6rem] border-b bg-muted/40 px-5 py-3">
-        <Skeleton className="h-3 w-6" />
-        <Skeleton className="h-3 w-10" />
-        <Skeleton className="h-3 w-10" />
-        <Skeleton className="h-3 w-12" />
-        <Skeleton className="h-3 w-10" />
-        <Skeleton className="ml-auto h-3 w-14" />
-      </div>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="grid grid-cols-[4rem_8rem_6rem_1fr_2fr_6rem] items-center border-b px-5 py-3.5 last:border-0">
-          <Skeleton className="h-5 w-10 rounded-md" />
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-4 w-16 rounded-full" />
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="ml-auto h-5 w-8 rounded-full" />
         </div>
       ))}
     </div>
@@ -200,6 +175,7 @@ function Pagination({
 }
 
 function EmployeeProfileContent() {
+  const tNotes = useTranslations("perfectDay.employeeTasks");
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -220,9 +196,6 @@ function EmployeeProfileContent() {
     canAccessRoute({ service: "Operations", method: "GET", path: "/v1/stores/*/employees/*/skills", storeId: effectiveStoreId });
 
   const [opPage, setOpPage] = useState(1);
-  const [debriefPage, setDebriefPage] = useState(1);
-  const [selectedItem, setSelectedItem] = useState<EmployeeDebriefItem | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
 
   const {
     employee,
@@ -239,22 +212,6 @@ function EmployeeProfileContent() {
     isValidParams ? employeeIdNum : null,
     opPage,
     {}
-  );
-
-  const {
-    items,
-    isLoading: debriefLoading,
-    error: debriefError,
-    currentPage: debriefCurrentPage,
-    lastPage: debriefLastPage,
-    total: debriefTotal,
-    typeSummary: debriefTypeSummary,
-    refetch: debriefRefetch,
-    clearError: debriefClearError,
-  } = useEmployeeDebriefHistory(
-    isValidParams ? storeId : null,
-    isValidParams ? employeeIdNum : null,
-    debriefPage
   );
 
   if (!isValidParams) {
@@ -291,6 +248,10 @@ function EmployeeProfileContent() {
 
   const employeeStores = (employee?.stores ?? []) as OpEmployeeStore[];
   const currentStore = employeeStores[0] ?? null;
+  const storeNumber = currentStore?.store?.store_number ?? storeId;
+  const storeLabel = storeNumber ? ` · Store ${storeNumber}` : "";
+  // Notes & reports reads every store the employee works at; the profile's own store comes first.
+  const taskStores = [storeId, ...employeeStores.map((entry) => entry.store?.store_number)].filter((n): n is string => !!n);
 
   const obsession = employee?.obsession as OpObsession | null;
   const imageUrl = (obsession?.image_url ?? (employee as Record<string, unknown> | null)?.image_url) as string | null ?? null;
@@ -303,9 +264,8 @@ function EmployeeProfileContent() {
       </Button>
 
       {/* ── Employee profile card ── */}
-      {opLoading && !employee ? (
-        <ProfileSkeleton />
-      ) : employee ? (
+      {opLoading && !employee && <ProfileSkeleton />}
+      {employee && (
         <Card className="overflow-hidden border-border/50 shadow-sm">
           {/* Decorative header strip */}
           <div className="h-14 bg-gradient-to-r from-muted/60 via-muted/40 to-muted/20 border-b border-border/40" />
@@ -341,11 +301,7 @@ function EmployeeProfileContent() {
                 </div>
                 <p className="text-sm text-muted-foreground mb-5">
                   Employee #{employeeIdNum}
-                  {currentStore?.store?.store_number
-                    ? ` · Store ${currentStore.store.store_number}`
-                    : storeId
-                    ? ` · Store ${storeId}`
-                    : ""}
+                  {storeLabel}
                 </p>
 
                 <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -415,7 +371,7 @@ function EmployeeProfileContent() {
             </div>
           </CardContent>
         </Card>
-      ) : null}
+      )}
 
       {/* ── Tabs ── */}
       <Tabs defaultValue="operational">
@@ -426,12 +382,7 @@ function EmployeeProfileContent() {
               <Badge variant="secondary" className="ms-2 text-xs">{opTotal}</Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="debriefs">
-            Debrief Notes
-            {!debriefLoading && !debriefError && debriefTotal > 0 && (
-              <Badge variant="secondary" className="ms-2 text-xs">{debriefTotal}</Badge>
-            )}
-          </TabsTrigger>
+          <TabsTrigger value="notes">{tNotes("title")}</TabsTrigger>
           {canSeeSkills && <TabsTrigger value="skills">Skills</TabsTrigger>}
         </TabsList>
 
@@ -499,104 +450,9 @@ function EmployeeProfileContent() {
           )}
         </TabsContent>
 
-        {/* ── Debrief Notes ── */}
-        <TabsContent value="debriefs" className="mt-4" tabIndex={-1}>
-          {debriefError && (
-            <ErrorBanner message={debriefError} onRetry={debriefRefetch} onDismiss={debriefClearError} />
-          )}
-
-          {!debriefLoading && !debriefError && debriefTypeSummary.length > 0 && (
-            <DebriefTypeSummary items={debriefTypeSummary} />
-          )}
-
-          {debriefLoading && !items.length ? (
-            <DebriefTableSkeleton />
-          ) : (
-            <div className="overflow-hidden rounded-lg border border-border/60">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="w-16 pl-5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">ID</TableHead>
-                    <TableHead className="w-36 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">Date</TableHead>
-                    <TableHead className="hidden w-32 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70 md:table-cell">Type</TableHead>
-                    <TableHead className="hidden w-40 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70 sm:table-cell">Author</TableHead>
-                    <TableHead className="hidden text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70 lg:table-cell">Notes</TableHead>
-                    <TableHead className="w-28 pr-5 text-right text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">Attachments</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.length === 0 ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="py-16 text-center">
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted/60 ring-1 ring-border">
-                            <ScrollText className="h-6 w-6 text-muted-foreground/40" />
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-sm font-medium text-muted-foreground">No debrief notes</p>
-                            <p className="text-xs text-muted-foreground/60">Notes added during debriefs will appear here.</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    items.map((item) => {
-                      const notesPreview = item.notes
-                        ? item.notes.length > 80
-                          ? item.notes.slice(0, 80) + "…"
-                          : item.notes
-                        : null;
-                      const attachmentCount = item.attachments?.length ?? 0;
-                      return (
-                        <TableRow
-                          key={item.id}
-                          className="cursor-pointer border-l-2 border-l-transparent transition-colors hover:border-l-primary/60 hover:bg-muted/20"
-                          onClick={() => { setSelectedItem(item); setSheetOpen(true); }}
-                        >
-                          <TableCell className="pl-5">
-                            <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
-                              #{item.id}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">{formatDate(item.date ?? item.createdAt)}</TableCell>
-                          <TableCell className="hidden md:table-cell">
-                            {item.type
-                              ? <DebriefTypeBadge type={item.type} />
-                              : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="hidden sm:table-cell">
-                            {item.authorName
-                              ? <span className="text-sm font-medium">{item.authorName}</span>
-                              : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="hidden max-w-xs lg:table-cell" title={item.notes ?? undefined}>
-                            {notesPreview
-                              ? <span className="truncate text-sm text-muted-foreground">{notesPreview}</span>
-                              : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="pr-5 text-right">
-                            {attachmentCount > 0
-                              ? <Badge variant="secondary" className="font-mono tabular-nums">{attachmentCount}</Badge>
-                              : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-
-          {!debriefError && items.length > 0 && (
-            <Pagination
-              currentPage={debriefCurrentPage}
-              lastPage={debriefLastPage}
-              isLoading={debriefLoading}
-              onPrev={() => setDebriefPage((p) => p - 1)}
-              onNext={() => setDebriefPage((p) => p + 1)}
-            />
-          )}
+        {/* ── Notes & reports (Perfect Day tasks about this employee) ── */}
+        <TabsContent value="notes" className="mt-4" tabIndex={-1}>
+          <EmployeeTasksTab employeeId={employeeIdNum} employeeName={fullName} stores={taskStores} />
         </TabsContent>
 
         {/* ── Skills (OperationsPizza) ── */}
@@ -606,13 +462,6 @@ function EmployeeProfileContent() {
           </TabsContent>
         )}
       </Tabs>
-
-      <EmployeeDebriefDetailSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        storeId={storeId}
-        debriefId={selectedItem?.id ?? null}
-      />
     </div>
   );
 }

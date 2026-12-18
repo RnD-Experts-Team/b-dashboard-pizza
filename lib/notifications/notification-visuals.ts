@@ -1,20 +1,23 @@
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
+  Ban,
   Bell,
   Briefcase,
   CalendarClock,
   CalendarPlus,
   CheckCircle,
+  CircleCheck,
   Coffee,
   FileBarChart,
   GraduationCap,
   Info,
-  KeyRound,
+  ListChecks,
   Megaphone,
   MessageSquareWarning,
   Shirt,
   SprayCan,
+  Stamp,
   TrendingUp,
   UserMinus,
   Wrench,
@@ -88,7 +91,12 @@ export function getNotificationVisuals(type: string): NotificationVisuals {
   if (type.startsWith("maintenance_")) return visuals(Wrench, "sky");
   if (type.startsWith("break_")) return visuals(Coffee, "amber");
   if (type.startsWith("ticket_")) return visuals(MessageSquareWarning, "rose");
-  if (type.startsWith("data_entry_key")) return visuals(KeyRound, "orange");
+  if (type === "task_late") return visuals(ListChecks, "destructive");
+  if (type === "task_due") return visuals(ListChecks, "orange");
+  // Reports that need an OK (Perfect Day): the request, the OK, the turn-down.
+  if (type === "task_approval") return visuals(Stamp, "blue");
+  if (type === "task_approved") return visuals(CircleCheck, "emerald");
+  if (type === "task_rejected") return visuals(Ban, "destructive");
   if (type.startsWith("announcement")) return visuals(Megaphone, "purple");
   // Something given to you in the Calendar ("Chosen people": a task or an event).
   if (type === "calendar_assigned") return visuals(CalendarPlus, "violet");

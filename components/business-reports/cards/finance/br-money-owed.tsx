@@ -2,131 +2,92 @@
 
 import { useMemo, useState } from "react";
 import { HandCoins } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { MoneyOwedBadge, moneyOwedAmount, moneyOwedCount, moneyOwedDecidedText, moneyOwedDecisionLabel } from "@/components/shared/money-owed";
 import { V1Card } from "@/components/dashboard-v1/v1-card";
 import { V1Empty, V1Metric, V1MetricGrid } from "@/components/dashboard-v1/v1-ui";
 import type { PagedColumn } from "@/components/business-reports/paged-table";
+import { useReport } from "@/components/business-reports/report-context";
 import { compareText, fmt$2, fmt$Compact, fmtDate } from "@/components/business-reports/report-format";
-import type { WbrBulkResponse } from "@/types/business-reports.types";
+import type { MoneyOwedRow, MoneyOwedSection } from "@/types/business-reports.types";
 import { CARD_LIST_LIMIT, Money, NO_VALUE, plural } from "@/components/business-reports/cards/operations/br-shared";
-import {
-  DetailItem,
-  RecordsDialog,
-  useWbrRecords,
-  type RecordStore,
-  type WbrRecord,
-} from "@/components/business-reports/cards/quality/br-records";
+import { DetailItem, RecordsDialog, type HooksStore, type RecordStore } from "@/components/business-reports/cards/quality/br-records";
 
-type MoneyOwed = WbrRecord<"money_owed">;
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  Money owed: the Perfect Day "Money owed" reports (Data), across the       */
+/*  loaded stores. One approval per report (approved, rejected, waiting),     */
+/*  who decided and why, in place of the old form's Group Mgr / BI answers.   */
+/* ────────────────────────────────────────────────────────────────────────── */
 
-const amountOf = (m: MoneyOwed): number => parseFloat(m.expenses_amount) || 0;
-const dateOf = (m: MoneyOwed) => m.expense_date;
-const answer = (v: string | null) => v?.trim().toLowerCase() ?? "";
-const sumOf = (rows: MoneyOwed[]) => rows.reduce((s, m) => s + amountOf(m), 0);
+type MoneyOwed = MoneyOwedRow & HooksStore;
 
-function money(amount: string): string {
-  const n = parseFloat(amount);
-  return Number.isNaN(n) ? amount : fmt$2(n);
-}
-
-function ApproveBadge({ value, large = false }: { value: string | null; large?: boolean }) {
-  if (!value) return <span className="text-muted-foreground">{NO_VALUE}</span>;
-  const yes = answer(value) === "yes";
-  const no = answer(value) === "no";
-  return (
-    <Badge
-      variant="secondary"
-      className={cn(
-        large ? "px-2 py-0.5 text-xs" : "h-4 px-1.5 py-0 text-[10px]",
-        yes && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-        no && "bg-red-500/15 text-red-600 dark:text-red-400",
-        !yes && !no && "bg-muted text-muted-foreground",
-      )}
-    >
-      {value}
-    </Badge>
-  );
-}
+const amountOf = moneyOwedAmount;
+const dateOf = (m: MoneyOwedRow) => m.expense_date;
+const sumOf = (rows: MoneyOwedRow[]) => rows.reduce((s, m) => s + amountOf(m), 0);
+const countOf = moneyOwedCount;
+const DecisionBadge = MoneyOwedBadge;
+const decidedText = (m: MoneyOwedRow): string => moneyOwedDecidedText(m, fmtDate, NO_VALUE);
 
 const COLUMNS: PagedColumn<MoneyOwed>[] = [
-  { key: "date", header: "Date", sortValue: dateOf, render: (m) => fmtDate(m.expense_date), className: "whitespace-nowrap" },
+  { key: "date", header: "Date", sortValue: dateOf, render: (m) => (m.expense_date ? fmtDate(m.expense_date) : NO_VALUE), className: "whitespace-nowrap" },
   { key: "store", header: "Store", sortValue: (m) => m.storeDisplay, render: (m) => m.storeDisplay },
-  { key: "employee", header: "Employee", sortValue: (m) => m.employee_full_name, render: (m) => m.employee_full_name },
+  { key: "employee", header: "Employee", sortValue: (m) => m.employee_full_name ?? "", render: (m) => m.employee_full_name || NO_VALUE },
+  { key: "type", header: "Type", sortValue: (m) => m.type ?? "", render: (m) => m.type || NO_VALUE },
   {
-    key: "desc",
-    header: "Description",
-    render: (m) => <span className="line-clamp-2 min-w-[220px] whitespace-normal">{m.expense_description || NO_VALUE}</span>,
+    key: "why",
+    header: "Why",
+    render: (m) => <span className="line-clamp-2 min-w-[200px] whitespace-normal">{m.expense_description || NO_VALUE}</span>,
   },
-  { key: "amount", header: "Amount", numeric: true, sortValue: amountOf, render: (m) => money(m.expenses_amount) },
-  { key: "approve", header: "Approved", sortValue: (m) => m.approve, render: (m) => <ApproveBadge value={m.approve} large /> },
-  { key: "bi", header: "BI", sortValue: (m) => m.bi_approve, render: (m) => <ApproveBadge value={m.bi_approve} large /> },
+  { key: "amount", header: "Amount", numeric: true, sortValue: amountOf, render: (m) => fmt$2(amountOf(m)) },
+  { key: "approval", header: "Approval", sortValue: moneyOwedDecisionLabel, render: (m) => <DecisionBadge m={m} large /> },
+  { key: "decided", header: "Decided by", render: (m) => <span className="whitespace-nowrap text-muted-foreground">{decidedText(m)}</span> },
 ];
 
 const STORE_COLUMNS: PagedColumn<RecordStore<MoneyOwed>>[] = [
   { key: "total", header: "Total owed", numeric: true, sortValue: (s) => sumOf(s.rows), render: (s) => fmt$2(sumOf(s.rows)) },
-  {
-    key: "approved",
-    header: "Approved",
-    numeric: true,
-    sortValue: (s) => s.rows.filter((m) => answer(m.approve) === "yes").length,
-    render: (s) => s.rows.filter((m) => answer(m.approve) === "yes").length.toLocaleString(),
-  },
-  {
-    key: "rejected",
-    header: "Rejected",
-    numeric: true,
-    sortValue: (s) => s.rows.filter((m) => answer(m.approve) === "no").length,
-    render: (s) => s.rows.filter((m) => answer(m.approve) === "no").length.toLocaleString(),
-  },
+  { key: "approved", header: "Approved", numeric: true, sortValue: (s) => countOf(s.rows, "approved"), render: (s) => countOf(s.rows, "approved").toLocaleString() },
+  { key: "rejected", header: "Rejected", numeric: true, sortValue: (s) => countOf(s.rows, "rejected"), render: (s) => countOf(s.rows, "rejected").toLocaleString() },
+  { key: "waiting", header: "Waiting", numeric: true, sortValue: (s) => countOf(s.rows, "waiting"), render: (s) => countOf(s.rows, "waiting").toLocaleString() },
 ];
 
 const searchText = (m: MoneyOwed) =>
-  `${m.employee_full_name} ${m.storeDisplay} ${m.expense_description ?? ""} ${m.store_manager_full_name ?? ""} ${m.notes ?? ""}`;
+  [m.employee_full_name, m.storeDisplay, m.type, m.expense_description, m.reported_by, m.note, m.approval?.decided_by, m.approval?.reason].filter(Boolean).join(" ");
 
 function MoneyOwedDetail({ m }: { m: MoneyOwed }) {
   return (
     <>
       <DetailItem label="Store" value={m.storeDisplay} />
-      <DetailItem label="Amount" value={money(m.expenses_amount)} />
-      <DetailItem label="Expense Date" value={fmtDate(m.expense_date)} />
+      <DetailItem label="Amount" value={fmt$2(amountOf(m))} />
+      <DetailItem label="Date" value={m.expense_date ? fmtDate(m.expense_date) : NO_VALUE} />
       <DetailItem label="Employee" value={m.employee_full_name} />
-      <DetailItem label="Store Mgr" value={m.store_manager_full_name} />
-      <DetailItem label="Consulted" value={m.manager_consulted_full_name} />
-      <DetailItem label="Group Mgr" value={m.group_manager_full_name} />
-      <DetailItem label="Approved" value={<ApproveBadge value={m.approve} large />} />
-      <DetailItem label="Description" value={m.expense_description} wide />
-      <DetailItem label="Notes" value={m.notes} wide />
-      <DetailItem label="Rejection Reason" value={m.rejection_reason} wide />
-      <DetailItem label="BI Reviewer" value={m.bi_full_name} />
-      <DetailItem label="BI Approved" value={<ApproveBadge value={m.bi_approve} large />} />
-      <DetailItem label="BI Notes" value={m.bi_notes} wide />
-      <DetailItem label="BI Rejection" value={m.bi_rejection_reason} wide />
+      <DetailItem label="Type" value={m.type} />
+      <DetailItem label="Approval" value={<DecisionBadge m={m} large />} />
+      <DetailItem label="Decided by" value={decidedText(m)} />
+      <DetailItem label="Reported by" value={m.reported_by} />
+      <DetailItem label="Why" value={m.expense_description} wide />
+      {m.approval?.reason && <DetailItem label="Reason" value={m.approval.reason} wide />}
+      {m.note && <DetailItem label="Note" value={m.note} wide />}
+      {m.form_id && <DetailItem label="Old form" value={m.form_id} />}
     </>
   );
 }
 
 function MoneyOwedDialog({ records, total, onClose }: { records: MoneyOwed[]; total: number; onClose: () => void }) {
-  const counts = useMemo(
-    () => ({
-      approved: records.filter((m) => answer(m.approve) === "yes").length,
-      rejected: records.filter((m) => answer(m.approve) === "no").length,
-      pending: records.filter((m) => !m.approve).length,
-    }),
-    [records],
-  );
   return (
     <RecordsDialog
       title="Money Owed"
       category="finance"
-      noun="record"
+      noun="report"
       rows={records}
       dateOf={dateOf}
       stats={[
         { label: "Total owed", value: fmt$Compact(total), sub: fmt$2(total), tone: "text-rose-600 dark:text-rose-400" },
-        { label: "Approved", value: counts.approved.toLocaleString(), tone: "text-emerald-600 dark:text-emerald-400" },
-        { label: "Rejected", value: counts.rejected.toLocaleString(), tone: counts.rejected > 0 ? "text-red-600 dark:text-red-400" : undefined },
-        { label: "Not decided", value: counts.pending.toLocaleString() },
+        { label: "Approved", value: countOf(records, "approved").toLocaleString(), tone: "text-emerald-600 dark:text-emerald-400" },
+        {
+          label: "Rejected",
+          value: countOf(records, "rejected").toLocaleString(),
+          tone: countOf(records, "rejected") > 0 ? "text-rose-600 dark:text-rose-400" : undefined,
+        },
+        { label: "Waiting", value: countOf(records, "waiting").toLocaleString(), tone: countOf(records, "waiting") > 0 ? "text-amber-700 dark:text-amber-400" : undefined },
       ]}
       storeColumns={STORE_COLUMNS}
       columns={COLUMNS}
@@ -135,8 +96,8 @@ function MoneyOwedDialog({ records, total, onClose }: { records: MoneyOwed[]; to
       searchText={searchText}
       detailTitle={(m) => (
         <span className="flex flex-wrap items-baseline justify-between gap-2">
-          <span>{m.employee_full_name}</span>
-          <span className="tabular-nums">{money(m.expenses_amount)}</span>
+          <span>{m.employee_full_name || NO_VALUE}</span>
+          <span className="tabular-nums">{fmt$2(amountOf(m))}</span>
         </span>
       )}
       renderDetail={(m) => <MoneyOwedDetail m={m} />}
@@ -145,15 +106,22 @@ function MoneyOwedDialog({ records, total, onClose }: { records: MoneyOwed[]; to
   );
 }
 
-/** Employee reimbursements across the stores: count, total, the latest records. */
-export function BrMoneyOwedCard({ data }: { data: WbrBulkResponse }) {
-  const records = useWbrRecords(data, "money_owed");
-  const [open, setOpen] = useState(false);
-  const latest = useMemo(
-    () => [...records].sort((a, b) => compareText(b.expense_date, a.expense_date)),
-    [records],
+/** Every store's reports as one list, each named like every other card ("03795-00043 · Name"). */
+function useMoneyOwedRecords(data: MoneyOwedSection): MoneyOwed[] {
+  const { storeName } = useReport();
+  return useMemo(
+    () => data.stores.flatMap((store) => store.money_owed.map((m) => ({ ...m, store: store.store_number, storeDisplay: storeName(store.store_number) }))),
+    [data, storeName],
   );
+}
+
+/** Money owed to employees across the stores: count, total, the latest reports and where each one's OK stands. */
+export function BrMoneyOwedCard({ data }: { data: MoneyOwedSection }) {
+  const records = useMoneyOwedRecords(data);
+  const [open, setOpen] = useState(false);
+  const latest = useMemo(() => [...records].sort((a, b) => compareText(b.expense_date ?? "", a.expense_date ?? "")), [records]);
   const total = useMemo(() => sumOf(records), [records]);
+  const waiting = countOf(records, "waiting");
   const empty = records.length === 0;
 
   return (
@@ -163,41 +131,42 @@ export function BrMoneyOwedCard({ data }: { data: WbrBulkResponse }) {
       category="finance"
       period="R"
       span={2}
-      headerNote={plural(records.length, "record")}
+      headerNote={plural(records.length, "report")}
       onExpand={empty ? undefined : () => setOpen(true)}
     >
       {empty ? (
-        <V1Empty icon={HandCoins}>No reimbursements in this range.</V1Empty>
+        <V1Empty icon={HandCoins}>No money owed in this range.</V1Empty>
       ) : (
         <div className="space-y-2">
-          <V1MetricGrid cols={2}>
-            <V1Metric label="Records" value={records.length.toLocaleString()} size="sm" />
+          <V1MetricGrid cols={3}>
+            <V1Metric label="Reports" value={records.length.toLocaleString()} size="sm" />
             <V1Metric label="Total Owed" value={<Money value={total} />} accent="text-rose-600 dark:text-rose-400" size="sm" />
+            <V1Metric label="Waiting" value={waiting.toLocaleString()} accent={waiting > 0 ? "text-amber-700 dark:text-amber-400" : undefined} size="sm" />
           </V1MetricGrid>
           <div className="space-y-1.5">
             {latest.slice(0, CARD_LIST_LIMIT).map((m) => (
               <div key={m.id} className="border-b border-border/40 pb-1.5 last:border-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-[11px] font-medium">
-                    {m.employee_full_name}
+                    {m.employee_full_name || NO_VALUE}
                     <span className="ms-1.5 text-[10px] font-normal text-muted-foreground">
-                      {m.storeDisplay} · {fmtDate(m.expense_date)}
+                      {[m.storeDisplay, m.expense_date ? fmtDate(m.expense_date) : null, m.type].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold tabular-nums">
-                    {money(m.expenses_amount)}
-                    <ApproveBadge value={m.approve} />
+                    {fmt$2(amountOf(m))}
+                    <DecisionBadge m={m} />
                   </span>
                 </div>
-                {m.expense_description && (
-                  <p className="line-clamp-1 text-[10px] text-muted-foreground">{m.expense_description}</p>
+                {(m.expense_description || m.approval?.reason) && (
+                  <p className="line-clamp-1 text-[10px] text-muted-foreground">
+                    {m.approval?.status === "rejected" && m.approval.reason ? `Rejected: ${m.approval.reason}` : m.expense_description}
+                  </p>
                 )}
               </div>
             ))}
             {records.length > CARD_LIST_LIMIT && (
-              <p className="text-[10px] text-muted-foreground">
-                +{(records.length - CARD_LIST_LIMIT).toLocaleString()} more — open for all
-              </p>
+              <p className="text-[10px] text-muted-foreground">+{(records.length - CARD_LIST_LIMIT).toLocaleString()} more — open for all</p>
             )}
           </div>
         </div>

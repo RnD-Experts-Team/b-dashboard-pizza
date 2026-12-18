@@ -182,10 +182,6 @@ export const REPORT_PAGES: ReportPage[] = [
   { path: "/camera-report", labelKey: "nav.cameraReport", sectionKey: K.qa },
   { path: "/entities-and-categories", labelKey: "nav.entitiesAndCategories", sectionKey: K.qa },
 
-  { path: "/keys", labelKey: "nav.keys", sectionKey: K.keys },
-  { path: "/due-keys", labelKey: "nav.dueKeys", sectionKey: K.debriefs },
-  { path: "/employee-debriefs", labelKey: "nav.employeeDebriefs", sectionKey: K.debriefs },
-  { path: "/employee-debrief-history", labelKey: "nav.employeeDebriefHistory", sectionKey: K.debriefs },
   { path: "/export-import", labelKey: "nav.exportImport", sectionKey: K.exportImport },
   { path: "/tags", labelKey: "nav.tags", sectionKey: K.tags },
   { path: "/goals", labelKey: "nav.goals", sectionKey: K.goals },

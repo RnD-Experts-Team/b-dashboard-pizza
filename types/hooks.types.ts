@@ -29,28 +29,6 @@ export interface WbrFeedback {
   updated_at: string;
 }
 
-export interface WbrMoneyOwed {
-  id: number;
-  form_id: string;
-  store_manager_full_name: string;
-  manager_consulted_full_name: string | null;
-  employee_full_name: string;
-  store_label: string;
-  expense_date: string;
-  expense_description: string | null;
-  expenses_amount: string;
-  group_manager_full_name: string | null;
-  approve: string | null;
-  notes: string | null;
-  rejection_reason: string | null;
-  bi_full_name: string | null;
-  bi_approve: string | null;
-  bi_notes: string | null;
-  bi_rejection_reason: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface WbrHooksResponse {
   store: string;
   store_number: number;
@@ -58,5 +36,4 @@ export interface WbrHooksResponse {
   week_end: string;
   complaints: WbrComplaint[];
   feedbacks: WbrFeedback[];
-  money_owed: WbrMoneyOwed[];
 }

@@ -17,6 +17,46 @@ export function isReportNotification(notification: Notification): boolean {
   return REPORT_NOTIFICATION_TYPES.has(notification.type);
 }
 
+/** The Perfect Day types: a task came due or went late, a report needs an OK, was approved or was turned down. */
+const PERFECT_DAY_TYPES: ReadonlySet<string> = new Set(["task_due", "task_late", "task_approval", "task_approved", "task_rejected"]);
+
+export function isPerfectDayNotification(type: string): boolean {
+  return PERFECT_DAY_TYPES.has(type);
+}
+
+// A store number, "03795-00012": digits and a dash only. Accepts "03795-00012", rejects "../x".
+// Tester: https://regex101.com/?flavor=javascript&regex=%5E%5Cd%7B1%2C10%7D-%5Cd%7B1%2C10%7D%24&testString=03795-00012
+const STORE_NUMBER_RE = /^\d{1,10}-\d{1,10}$/;
+// The one page tab a notification may open: `approve` (To approve). Anything else is dropped.
+const APPROVE_TAB = "approve";
+// A task id: digits only. Accepts "42", rejects "4a".
+// Tester: https://regex101.com/?flavor=javascript&regex=%5E%5Cd%7B1%2C12%7D%24&testString=42
+const TASK_ID_RE = /^\d{1,12}$/;
+
+/**
+ * Where a Perfect Day notification goes: the Perfect Day page on that store and
+ * task. `action_url` is `/dashboard/perfect-day?store={store}&task={id}`, or
+ * `?tab=approve&task={id}` for a report waiting for the caller's OK; only those
+ * values are read (validated), the path and origin are never followed.
+ */
+export function getPerfectDayNotificationHref(locale: string, notification: Notification): string {
+  const base = `/${locale}/dashboard/perfect-day`;
+  try {
+    const url = new URL(notification.action_url ?? "", "http://x");
+    const store = url.searchParams.get("store") ?? "";
+    const task = url.searchParams.get("task") ?? "";
+    const tab = url.searchParams.get("tab") ?? "";
+    const query = new URLSearchParams();
+    if (tab === APPROVE_TAB) query.set("tab", APPROVE_TAB);
+    if (STORE_NUMBER_RE.test(store)) query.set("store", store);
+    if (TASK_ID_RE.test(task)) query.set("task", task);
+    const qs = query.toString();
+    return qs ? `${base}?${qs}` : base;
+  } catch {
+    return base;
+  }
+}
+
 const REPORT_BUILDER_PATH = /^\/dashboard\/report-builder(?:\/runs\/[^/]+)?\/?$/;
 
 /**
@@ -117,10 +157,8 @@ export function getCalendarNotificationHref(locale: string, notification: Notifi
 export function getNotificationPageSegment(notification: Notification): string | null {
   const { type } = notification;
   if (type.startsWith("announcement")) return "announcements";
-  // data_entry_key notifications (debrief due soon) open the floating debrief
-  // panel, not a dedicated page — the Manager Hub (`/dashboard/due-keys`) is
-  // the page that tracks what's due, so the sidebar dot goes there.
-  if (type.startsWith("data_entry_key")) return "due-keys";
+  // task_due / task_late / task_approval / task_approved / task_rejected (Perfect Day) open the Perfect Day page on that task.
+  if (isPerfectDayNotification(type)) return "perfect-day";
   if (
     type.startsWith("hiring_request") ||
     type.startsWith("shirt_milestone") ||

@@ -5,45 +5,23 @@ import { cn } from "@/lib/utils";
 import { HandCoins } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import type { WbrMoneyOwed } from "@/types/hooks.types";
+import type { MoneyOwedRow } from "@/types/business-reports.types";
+import { MoneyOwedBadge, moneyOwedAmount, moneyOwedDecidedText } from "@/components/shared/money-owed";
 import { fmt$2, fmtDate, WbrCardSkeleton } from "./wbr-format";
 import { WbrDetailDialog, DetailField } from "./wbr-detail-dialog";
-
-function money(amount: string): string {
-  const n = parseFloat(amount);
-  return Number.isNaN(n) ? amount : fmt$2(n);
-}
-
-function ApproveBadge({ value }: { value: string | null }) {
-  if (!value) return <span className="text-muted-foreground">—</span>;
-  const yes = value.toLowerCase() === "yes";
-  const no = value.toLowerCase() === "no";
-  return (
-    <Badge
-      variant="secondary"
-      className={cn(
-        "h-4 px-1.5 py-0 text-[10px]",
-        yes && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-        no && "bg-red-500/15 text-red-600 dark:text-red-400",
-        !yes && !no && "bg-muted text-muted-foreground",
-      )}
-    >
-      {value}
-    </Badge>
-  );
-}
 
 export function WbrMoneyOwedCard({
   data,
   isLoading,
   className,
 }: {
-  data?: WbrMoneyOwed[];
+  data?: MoneyOwedRow[] | null;
   isLoading?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (isLoading) return <WbrCardSkeleton className={className} />;
+  // No data (failed, or no access to the report for this store): the card stays out, as before.
   if (!data) return null;
 
   const empty = data.length === 0;
@@ -88,17 +66,17 @@ export function WbrMoneyOwedCard({
               <div key={m.id} className="rounded-md bg-background/40 px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold">
-                    {m.employee_full_name}
+                    {m.employee_full_name || "—"}
                   </span>
                   <span className="text-[11px] font-semibold tabular-nums">
-                    {money(m.expenses_amount)}
+                    {fmt$2(moneyOwedAmount(m))}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] text-muted-foreground">
-                    {fmtDate(m.expense_date)}
+                    {[m.expense_date ? fmtDate(m.expense_date) : null, m.type].filter(Boolean).join(" · ")}
                   </span>
-                  <ApproveBadge value={m.approve} />
+                  <MoneyOwedBadge m={m} />
                 </div>
                 {m.expense_description && (
                   <p className="line-clamp-1 text-[11px] text-muted-foreground">
@@ -115,7 +93,7 @@ export function WbrMoneyOwedCard({
         open={open}
         onOpenChange={setOpen}
         title="Money Owed"
-        badgeText={`${data.length} record${data.length === 1 ? "" : "s"}`}
+        badgeText={`${data.length} report${data.length === 1 ? "" : "s"}`}
       >
         <div className="space-y-3">
           {data.map((m) => (
@@ -125,28 +103,21 @@ export function WbrMoneyOwedCard({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold">
-                  {m.employee_full_name}
+                  {m.employee_full_name || "—"}
                 </span>
                 <span className="text-sm font-semibold tabular-nums">
-                  {money(m.expenses_amount)}
+                  {fmt$2(moneyOwedAmount(m))}
                 </span>
               </div>
               <div className="space-y-1.5">
-                <DetailField label="Expense Date" value={fmtDate(m.expense_date)} />
-                <DetailField label="Store Mgr" value={m.store_manager_full_name} />
-                <DetailField
-                  label="Consulted"
-                  value={m.manager_consulted_full_name}
-                />
-                <DetailField label="Group Mgr" value={m.group_manager_full_name} />
-                <DetailField label="Approved" value={<ApproveBadge value={m.approve} />} />
-                <DetailField label="Description" value={m.expense_description} wrap />
-                <DetailField label="Notes" value={m.notes} wrap />
-                <DetailField
-                  label="Rejection Reason"
-                  value={m.rejection_reason}
-                  wrap
-                />
+                <DetailField label="Date" value={m.expense_date ? fmtDate(m.expense_date) : null} />
+                <DetailField label="Type" value={m.type} />
+                <DetailField label="Approval" value={<MoneyOwedBadge m={m} />} />
+                <DetailField label="Decided by" value={moneyOwedDecidedText(m, fmtDate)} />
+                <DetailField label="Reported by" value={m.reported_by} />
+                <DetailField label="Why" value={m.expense_description} wrap />
+                <DetailField label="Reason" value={m.approval?.reason ?? null} wrap />
+                <DetailField label="Note" value={m.note} wrap />
               </div>
             </div>
           ))}

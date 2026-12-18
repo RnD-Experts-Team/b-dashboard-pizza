@@ -22,6 +22,7 @@ const SECTIONS = new Set([
   "orders",
   "quality",
   "debriefs",
+  "money-owed",
   "store-score",
   "sales-history",
 ]);

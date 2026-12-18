@@ -15,12 +15,12 @@ const TRANSFER_SPANS: V1Span[] = [1];
 const MONEY_OWED_SPANS: V1Span[] = [HALF];
 const MAINTENANCE_SPANS: V1Span[] = [HALF];
 
-/** Finance & Cash over the range: cash control (sales), transfers (operations), money owed (hooks), maintenance costs. */
+/** Finance & Cash over the range: cash control (sales), transfers (operations), money owed (Data, Perfect Day reports), maintenance costs. */
 export function FinanceSection() {
   const { rangeLabel } = useReport();
   const sales = useSection("sales");
   const operations = useSection("operations");
-  const feedback = useSection("feedback");
+  const moneyOwed = useSection("moneyOwed");
   const maintenanceCosts = useSection("maintenanceCosts");
 
   return (
@@ -31,7 +31,7 @@ export function FinanceSection() {
       <SectionSlot state={operations} spans={TRANSFER_SPANS} label="Operations (transfers)">
         {(data) => <BrTransfersCard data={data} />}
       </SectionSlot>
-      <SectionSlot state={feedback} spans={MONEY_OWED_SPANS} label="Money owed">
+      <SectionSlot state={moneyOwed} spans={MONEY_OWED_SPANS} label="Money owed">
         {(data) => <BrMoneyOwedCard data={data} />}
       </SectionSlot>
       <SectionSlot state={maintenanceCosts} spans={MAINTENANCE_SPANS} label="Maintenance costs">

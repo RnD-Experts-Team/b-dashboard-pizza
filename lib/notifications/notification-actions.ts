@@ -1,7 +1,7 @@
 import type { Notification } from "@/types/notification.types";
 import type { HiringActionTab } from "@/lib/store/hiring-action.store";
 import type { PeriodType } from "@/types/cleaning.types";
-import { isReportNotification } from "@/lib/notifications/notification-routing";
+import { isPerfectDayNotification, isReportNotification } from "@/lib/notifications/notification-routing";
 
 /**
  * What clicking a notification does, as pure data: which feature it belongs to
@@ -16,14 +16,14 @@ export type NotificationFamily =
   | "announcement"
   | "calendar"
   | "course"
-  | "debrief"
   | "hiring"
   | "employee"
   | "cleaning"
   | "report"
   | "maintenance"
   | "break"
-  | "ticket";
+  | "ticket"
+  | "perfectDay";
 
 /**
  * Only these explicitly-coded type families are clickable — an uncoded type
@@ -34,7 +34,7 @@ export function getNotificationFamily(notification: Notification): NotificationF
   if (type.startsWith("announcement")) return "announcement";
   if (type.startsWith("calendar_")) return "calendar";
   if (type.startsWith("course_")) return "course";
-  if (type.startsWith("data_entry_key")) return "debrief";
+  if (isPerfectDayNotification(type)) return "perfectDay";
   if (
     type.startsWith("hiring_request") ||
     type.startsWith("shirt_milestone") ||
@@ -54,7 +54,6 @@ export function getNotificationFamily(notification: Notification): NotificationF
 /** The destination chip shown on a clickable notification ("Announcements", …). */
 export const NOTIFICATION_FAMILY_LABEL: Record<NotificationFamily, string> = {
   announcement: "Announcements",
-  debrief: "Open Debrief",
   hiring: "Hiring Requests",
   employee: "Employees",
   break: "Breaks",
@@ -64,6 +63,7 @@ export const NOTIFICATION_FAMILY_LABEL: Record<NotificationFamily, string> = {
   calendar: "Calendar",
   course: "Courses",
   cleaning: "Cleaning Chart",
+  perfectDay: "Your Perfect Day",
 };
 
 /** Relative time string (simple, no deps): "Just now", "5m ago", "3h ago", "2d ago". */
@@ -99,27 +99,6 @@ export function stripHtml(html: string | null | undefined): string {
   return source
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
     .replace(/<[^>]*>/g, "");
-}
-
-/**
- * Parse a debrief action URL and extract keyId, date, and storeId.
- * e.g. /data-entries/keys/29?date=2026-05-22&store_id=03795-00001
- */
-export function parseDebriefActionUrl(
-  url: string
-): { keyId: number; date: string; storeId: string } | null {
-  try {
-    const parsed = new URL(url, "http://x");
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    // pathname segments: ["data-entries", "keys", "29"]
-    const keyId = Number(parts[parts.length - 1]);
-    const date = parsed.searchParams.get("date") ?? "";
-    const storeId = parsed.searchParams.get("store_id") ?? "";
-    if (!keyId || !date || !storeId) return null;
-    return { keyId, date, storeId };
-  } catch {
-    return null;
-  }
 }
 
 /**

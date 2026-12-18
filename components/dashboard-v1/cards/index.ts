@@ -8,7 +8,7 @@ export { V1StoreScoreCard } from "./v1-store-score";
 export { V1SalesGuestsChannelsCard } from "./v1-sales-guests-channels";
 export { V1ChannelSalesWeeklyCard } from "./v1-channel-sales";
 export { V1OrdersVsSalesCard } from "./v1-orders-vs-sales";
-export { V1ManagerTasksCard } from "./v1-manager-tasks";
+export { V1PerfectDayCard } from "./v1-perfect-day";
 export { V1BootsOnTheGroundCard } from "./v1-boots-on-the-ground";
 
 // Operations

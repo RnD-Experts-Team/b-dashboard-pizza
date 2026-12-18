@@ -5,18 +5,18 @@ import {
   Coffee,
   FileBarChart,
   GraduationCap,
-  KeyRound,
+  ListChecks,
   Megaphone,
   MessageSquareWarning,
   SprayCan,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
-import { isReportNotification } from "@/lib/notifications/notification-routing";
+import { isPerfectDayNotification, isReportNotification } from "@/lib/notifications/notification-routing";
 import type { Notification } from "@/types/notification.types";
 
 export type NotificationGroupKey =
-  | "debrief"
+  | "tasks"
   | "hiring"
   | "cleaning"
   | "breaks"
@@ -36,7 +36,7 @@ export interface NotificationGroup {
 
 /** Display order of the panel's filter chips. */
 export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
-  { key: "debrief", label: "Debrief", icon: KeyRound },
+  { key: "tasks", label: "Your Perfect Day", icon: ListChecks },
   { key: "hiring", label: "Hiring", icon: Briefcase },
   { key: "cleaning", label: "Cleaning", icon: SprayCan },
   { key: "breaks", label: "Breaks", icon: Coffee },
@@ -56,7 +56,7 @@ export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
  */
 export function getNotificationGroupKey(notification: Notification): NotificationGroupKey {
   const { type } = notification;
-  if (type.startsWith("data_entry_key")) return "debrief";
+  if (isPerfectDayNotification(type)) return "tasks";
   if (
     type.startsWith("hiring_request") ||
     type.startsWith("shirt_milestone") ||
