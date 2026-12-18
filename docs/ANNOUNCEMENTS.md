@@ -239,7 +239,9 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 4. Every attachment with `download_required` has been clicked (opened) in this popup (`requiredAttachmentIds`; a file with no usable link never counts). The attachments list shows a "Required" tag, and a check once opened, only while the lock is on.
 5. The card has been on screen for 10 s of visible time.
 
-None of this applies when the post has `settings.require_reading` off, nor to people who can write announcements.
+None of this applies when the post has `settings.require_reading` off, nor to people who can write announcements, nor to targeted posts (`targeted: true`: course / meeting announcements; decided on the client by `readingRulesApply` in `lib/announcements/reading-rules.ts`, whatever their `require_reading` says).
+
+**New announcements for people already in the dashboard (`lib/announcements/arrival.ts`).** Only the first dashboard load of a page session (per user) opens the popup directly. After that, an announcement (realtime `announcement.created` / `announcement.updated`, targeted ones included) first shows the arrival notice (`arrival/announcement-arrival-notice.tsx`) from the moment it arrives: a countdown of 5 min plus up to 1 min of spread, a bar and "Open now"; several arriving together share one card, one countdown and a "+N more". Nothing counts down to an opening while the tab is hidden, and a late return gets at least 10 s of notice. Notifications missed while the socket was down are caught up from the unseen list (`catchUp` in `lib/store/announcement-arrival.store.ts`) when the dashboard shell mounts again, when the socket reconnects and when the tab comes back after 5 min or more hidden; they get the same notice. Marking one read in the tab takes it off the notice.
 
 The button stays focusable (`aria-disabled`); a press while locked scrolls to what is missing. A fill grows over the 10 s, and one hint line says what it waits for; screen readers hear the reason once, not every second. The admin's Preview is never locked.
 

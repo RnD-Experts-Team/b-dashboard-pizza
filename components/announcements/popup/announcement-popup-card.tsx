@@ -26,6 +26,7 @@ import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { requiredAttachmentIds } from "@/lib/announcements/attachments";
+import { readingRulesApply } from "@/lib/announcements/reading-rules";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Announcement } from "@/types/announcement.types";
@@ -51,8 +52,9 @@ import { typeLabel, typeMetaOf } from "../shared/type-meta";
  *    only once (in this order) an open poll has been answered, a video has
  *    been watched, the post has been scrolled to its end, every file marked
  *    "must download" has been opened, and it has been on screen for 10
- *    seconds (`useGotItLock`). A post with `settings.require_reading` off has
- *    none of these: "Got it" works at once.
+ *    seconds (`useGotItLock`). A post with `settings.require_reading` off, or
+ *    a targeted one (a course / meeting, `readingRulesApply`), has none of
+ *    these: "Got it" and its button work at once.
  *  - `mode="preview"`: the same card for the admin's Preview action. One
  *    announcement, dismissible, nothing is marked seen, like and comment are off.
  *
@@ -464,8 +466,8 @@ function PopupFrame({
 
   // Only the forced queue is locked; the admin's preview closes freely.
   const hasVideo = item.media_type === "video";
-  // The author can switch the reading rules off for a post (`require_reading`).
-  const rules = !preview && !exempt && item.settings?.require_reading !== false;
+  // Off for a targeted post (course / meeting), or when the author switched `require_reading` off.
+  const rules = readingRulesApply(item, { preview, exempt });
   const requiredFileIds = useMemo(() => requiredAttachmentIds(item.attachments ?? []), [item.attachments]);
   const lock = useGotItLock({ enabled: rules, poll: item.poll, hasVideo, requiredFileIds, scrollRef });
   const filesRef = useRef<HTMLDivElement>(null);
