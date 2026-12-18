@@ -11,7 +11,7 @@
  */
 
 // Shared
-export { typeMetaOf, ANNOUNCEMENT_TYPE_METAS } from "./shared/type-meta";
+export { typeMetaOf, typeLabel, typeKeyOf, ANNOUNCEMENT_TYPE_METAS } from "./shared/type-meta";
 export type { AnnouncementTypeMeta } from "./shared/type-meta";
 export {
   AnnouncementErrorAlert,

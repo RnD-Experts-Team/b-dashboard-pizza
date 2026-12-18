@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CalendarDays, ChevronUp, Pin } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronUp, Pin, UserCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
@@ -13,6 +13,7 @@ import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
+import { AnnouncementActionButton } from "../display/announcement-action";
 import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
@@ -21,7 +22,7 @@ import { ReactionsBar } from "../display/reactions-bar";
 import { CommentPreview } from "../comments/comment-preview";
 import { CommentThread } from "../comments/comment-thread";
 import { RelativeTime } from "../shared/relative-time";
-import { typeMetaOf } from "../shared/type-meta";
+import { typeLabel, typeMetaOf } from "../shared/type-meta";
 
 /**
  * What a post needs to draw itself. A real `Announcement` fits, and so does the
@@ -44,13 +45,15 @@ export type AnnouncementPostData = Pick<
   | "media_duration_seconds"
   | "color_start"
   | "color_end"
+  | "action_label"
+  | "action_url"
   | "created_at"
   | "settings"
   | "poll"
   | "mentions"
   | "attachments"
 > &
-  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count">>;
+  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted">>;
 
 export interface AnnouncementPostProps {
   announcement: AnnouncementPostData;
@@ -190,12 +193,19 @@ function AnnouncementPostBase({
         )}
 
         <div className="min-w-0 space-y-3 p-4 sm:p-5">
-          {(announcement.is_pinned || unread) && (
+          {(announcement.is_pinned || unread || announcement.targeted) && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               {announcement.is_pinned && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                   <Pin className="size-3" aria-hidden />
                   {tPost("pinned")}
+                </span>
+              )}
+
+              {announcement.targeted && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <UserCheck className="size-3" aria-hidden />
+                  {tPost("forYou")}
                 </span>
               )}
 
@@ -220,8 +230,8 @@ function AnnouncementPostBase({
             </AccentTitle>
 
             <span className="mt-1 flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-foreground/70 sm:mt-1.5">
-              {meta.type === "urgent" && <AlertTriangle className="size-3.5" aria-hidden />}
-              <span>{t(meta.labelKey)}</span>
+              {meta.known === "urgent" && <AlertTriangle className="size-3.5" aria-hidden />}
+              <span>{typeLabel(meta, t)}</span>
               <span aria-hidden>-</span>
               <RelativeTime value={announcement.created_at} />
             </span>
@@ -242,6 +252,12 @@ function AnnouncementPostBase({
           )}
 
           <AnnouncementAttachments attachments={announcement.attachments} preview={preview} />
+
+          {announcement.action_url && (
+            <div className="flex">
+              <AnnouncementActionButton announcement={announcement} preview={preview} />
+            </div>
+          )}
 
           <p className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
             <CalendarDays className="mt-px size-3.5 shrink-0" aria-hidden />

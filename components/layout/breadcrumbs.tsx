@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBreadcrumbLabels } from "@/lib/store/breadcrumb-labels.store";
 
 interface BreadcrumbsProps {
   pathname: string;
@@ -91,6 +92,8 @@ export function Breadcrumbs({ pathname, className }: BreadcrumbsProps) {
   const tNav = useTranslations("nav");
   const tCommon = useTranslations("common");
   const breadcrumbs = generateBreadcrumbs(pathname);
+  // Names a page registered for an id crumb (a course title instead of "1").
+  const namedLabels = useBreadcrumbLabels((s) => s.labels);
 
   // Get translated label for a breadcrumb key
 
@@ -139,7 +142,8 @@ export function Breadcrumbs({ pathname, className }: BreadcrumbsProps) {
         </li>
         {breadcrumbs.map((crumb, index) => {
           const isLast = index === breadcrumbs.length - 1;
-          const label = getLabel(crumb.key);
+          const named = namedLabels[crumb.href];
+          const label = named ?? getLabel(crumb.key);
           // Only render a link when this segment resolves to a real page —
           // the last crumb (current page) and any "no page of its own" segment
           // (e.g. an items/{id} that only has .../edit) render as plain text.
@@ -150,14 +154,20 @@ export function Breadcrumbs({ pathname, className }: BreadcrumbsProps) {
               {isLink ? (
                 <Link
                   href={crumb.href}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  title={named}
+                  className={cn(
+                    "text-muted-foreground hover:text-foreground transition-colors",
+                    named && "block max-w-40 truncate sm:max-w-56",
+                  )}
                 >
                   {label}
                 </Link>
               ) : (
                 <span
+                  title={named}
                   className={cn(
-                    isLast ? "font-medium text-foreground" : "text-muted-foreground"
+                    isLast ? "font-medium text-foreground" : "text-muted-foreground",
+                    named && "block max-w-48 truncate sm:max-w-72",
                   )}
                 >
                   {label}

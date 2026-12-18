@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Coffee,
   FileBarChart,
+  GraduationCap,
   KeyRound,
   Megaphone,
   MessageSquareWarning,
@@ -22,6 +23,7 @@ export type NotificationGroupKey =
   | "tickets"
   | "announcements"
   | "calendar"
+  | "courses"
   | "employees"
   | "reports"
   | "other";
@@ -41,6 +43,7 @@ export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
   { key: "tickets", label: "Tickets", icon: MessageSquareWarning },
   { key: "announcements", label: "Announcements", icon: Megaphone },
   { key: "calendar", label: "Calendar", icon: CalendarClock },
+  { key: "courses", label: "Courses", icon: GraduationCap },
   { key: "employees", label: "Employees", icon: TrendingUp },
   { key: "reports", label: "Reports", icon: FileBarChart },
   { key: "other", label: "Other", icon: Bell },
@@ -66,6 +69,7 @@ export function getNotificationGroupKey(notification: Notification): Notificatio
   if (type.startsWith("ticket_") || type.startsWith("maintenance_")) return "tickets";
   if (type.startsWith("announcement")) return "announcements";
   if (type.startsWith("calendar_")) return "calendar";
+  if (type.startsWith("course_")) return "courses";
   if (type.startsWith("employee_promoted")) return "employees";
   if (isReportNotification(notification)) return "reports";
   return "other";

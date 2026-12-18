@@ -1,3 +1,4 @@
+import { isValidActionUrl } from "./action";
 import {
   ANNOUNCEMENT_SETTING_KEYS,
   DEFAULT_ANNOUNCEMENT_SETTINGS,
@@ -207,6 +208,16 @@ export function normalizePollVoter(raw: unknown): PollVoter {
 /*  Announcements                                                             */
 /* ────────────────────────────────────────────────────────────────────────── */
 
+/** The button: dropped whole when the link is not one we may open (never `javascript:` and the like). */
+function normalizeAction(
+  label: unknown,
+  url: unknown,
+): { action_label: string | null; action_url: string | null } {
+  const href = str(url)?.trim() ?? "";
+  if (!isValidActionUrl(href)) return { action_label: null, action_url: null };
+  return { action_label: str(label)?.trim() || null, action_url: href };
+}
+
 export function normalizeAnnouncement(raw: unknown): Announcement {
   const r = asRecord(unwrapResource(raw)) ?? {};
   const a: Announcement = {
@@ -227,6 +238,8 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     media_duration_seconds: num(r.media_duration_seconds),
     color_start: str(r.color_start),
     color_end: str(r.color_end),
+    ...normalizeAction(r.action_label, r.action_url),
+    targeted: bool(r.targeted),
     settings: normalizeSettings(r.settings),
     poll: normalizePoll(r.poll),
     mentions: normalizeMentions(r.mentions),

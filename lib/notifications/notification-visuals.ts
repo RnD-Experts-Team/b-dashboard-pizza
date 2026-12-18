@@ -8,6 +8,7 @@ import {
   CheckCircle,
   Coffee,
   FileBarChart,
+  GraduationCap,
   Info,
   KeyRound,
   Megaphone,
@@ -92,6 +93,10 @@ export function getNotificationVisuals(type: string): NotificationVisuals {
   // Something given to you in the Calendar ("Chosen people": a task or an event).
   if (type === "calendar_assigned") return visuals(CalendarPlus, "violet");
   if (type.startsWith("calendar_")) return visuals(CalendarClock, "violet");
+  // Training: given to you (sky), coming due (amber), past due (red).
+  if (type === "course_overdue") return visuals(AlertTriangle, "destructive");
+  if (type === "course_due_soon") return visuals(CalendarClock, "amber");
+  if (type.startsWith("course_")) return visuals(GraduationCap, "sky");
   if (type.startsWith("hiring_request")) return visuals(Briefcase, "blue");
   if (type.startsWith("shirt_milestone")) return visuals(Shirt, "pink");
   if (type.startsWith("employee_promoted")) return visuals(TrendingUp, "green");

@@ -58,8 +58,13 @@ export function useRealtimeNotifications({
       // ── Connection-level logging (dev convenience) ──────────────────
       const pusher = echo.connector.pusher;
 
+      let connectedBefore = false;
       pusher.connection.bind("connected", () => {
         console.log("[Reverb] WebSocket connected");
+        // A REconnect: notifications sent while the socket was down are not
+        // replayed, so an announcement among them gets its heads-up this way.
+        if (connectedBefore) void useAnnouncementArrivalStore.getState().catchUp();
+        connectedBefore = true;
       });
 
       pusher.connection.bind("error", (err: unknown) => {

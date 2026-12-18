@@ -20,11 +20,6 @@ export function isKnownAnnouncementType(value: unknown): value is AnnouncementTy
   );
 }
 
-/** A type the UI knows, or "general" for anything the backend invents. */
-export function normalizeAnnouncementType(value: unknown): AnnouncementType {
-  return isKnownAnnouncementType(value) ? value : "general";
-}
-
 export type AnnouncementMediaType = "image" | "gif" | "video";
 /** Comments never carry video. */
 export type CommentMediaType = "image" | "gif";
@@ -152,7 +147,7 @@ export interface PollPayload {
 
 export interface Announcement {
   id: number;
-  /** Free text on the wire. Use `normalizeAnnouncementType` before styling. */
+  /** Free text on the wire (course types too). Use `typeMetaOf` before styling. */
   type: string;
   title: string;
   /** HTML. Only ever render it through `renderAnnouncementHtml`. */
@@ -173,6 +168,15 @@ export interface Announcement {
   media_duration_seconds: number | null;
   color_start: string | null;
   color_end: string | null;
+  /**
+   * An optional button on the post (courses use it to open the course).
+   * `action_url` is an app path without the locale (`/dashboard/courses/12`)
+   * or an absolute https address; both are null when there is no button.
+   */
+  action_label: string | null;
+  action_url: string | null;
+  /** Shown only to specific people (not everyone): the feed marks it "For you". */
+  targeted: boolean;
   /** Always the full set (defaults filled in when the server leaves it out). */
   settings: AnnouncementSettings;
   /** null when the post has no poll. */
@@ -373,6 +377,9 @@ export interface CreateAnnouncementPayload {
   media_poster_path?: string | null;
   color_start?: string | null;
   color_end?: string | null;
+  /** The button on the post: both or neither (`null` removes it on update). */
+  action_label?: string | null;
+  action_url?: string | null;
   /** Partial: keys left out keep their value (or the default on create). */
   settings?: Partial<AnnouncementSettings>;
   /** On update, `null` removes the poll and its votes. */

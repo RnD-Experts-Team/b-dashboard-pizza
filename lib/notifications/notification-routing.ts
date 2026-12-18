@@ -145,5 +145,28 @@ export function getNotificationPageSegment(notification: Notification): string |
   // report_ready / _failed / _delivery_failed / _schedule_paused open the run
   // page (or the schedules tab) of the Report Builder.
   if (REPORT_NOTIFICATION_TYPES.has(type)) return "report-builder";
+  // course_assigned / course_due_soon / course_overdue open the learner's course page.
+  if (type.startsWith("course_")) return "courses";
   return null;
+}
+
+/**
+ * Where a Courses notification (`course_assigned`, `course_due_soon`,
+ * `course_overdue`) takes you: the learner's page for that course.
+ *
+ * ToolboxPizza sends `action_url` `/toolbox/courses/{courseId}` (the prefix is
+ * its own setting, `TOOLBOX_COURSES_ACTION_URL`) — a page of another app, never
+ * followed. Only the course id is used: a numeric `data.course_id` first, else the
+ * id read from that path. With neither, the list of the person's courses.
+ */
+export function getCourseNotificationHref(locale: string, notification: Notification): string {
+  const fromData = Number(notification.data?.course_id);
+  let courseId = Number.isInteger(fromData) && fromData > 0 ? fromData : NaN;
+  if (!Number.isFinite(courseId)) {
+    const match = /\/courses\/(\d{1,12})(?:[/?#]|$)/.exec(notification.action_url ?? "");
+    courseId = match ? Number(match[1]) : NaN;
+  }
+  return Number.isFinite(courseId)
+    ? `/${locale}/dashboard/courses/${courseId}`
+    : `/${locale}/dashboard/courses`;
 }
