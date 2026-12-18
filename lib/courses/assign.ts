@@ -4,7 +4,8 @@ import type { AssignAudience, AssignPayload } from "@/types/courses.types";
 /**
  * The assign form as plain data, and the three things derived from it: whether it
  * may be sent, the request body, and a key that says "this preview was made for
- * exactly these inputs". Pure: no React, no network, no clock except `now`.
+ * exactly these inputs". `announce` rides along in the body but is not part of that key:
+ * the preview is the same count either way, so flipping the switch keeps it. Pure: no React, no network, no clock except `now`.
  *
  * Rules (guide §7, docs/COURSES.md):
  *  - audience `stores`      → `stores[]` (store numbers)
@@ -34,12 +35,14 @@ export interface AssignDraft {
   people: PickedPerson[];
   /** YYYY-MM-DD; empty until chosen. */
   dueDate: string;
+  /** Send the announcement + notification to the people who get the course. On by default. */
+  announce: boolean;
 }
 
 export const AUDIENCES: readonly AssignAudience[] = ["stores", "store_roles", "people"];
 
 export function blankAssignDraft(): AssignDraft {
-  return { audience: "stores", stores: [], roles: [], roleScope: "all", roleStores: [], people: [], dueDate: "" };
+  return { audience: "stores", stores: [], roles: [], roleScope: "all", roleStores: [], people: [], dueDate: "", announce: true };
 }
 
 export type AudienceProblem = "noStores" | "noRoles" | "noRoleStores" | "noPeople";
@@ -77,6 +80,7 @@ export function toAssignPayload(draft: AssignDraft, options: { dryRun: boolean }
   const base: AssignPayload = {
     audience: draft.audience,
     due_date: draft.dueDate,
+    announce: draft.announce,
     ...(options.dryRun ? { dry_run: true } : {}),
   };
   switch (draft.audience) {

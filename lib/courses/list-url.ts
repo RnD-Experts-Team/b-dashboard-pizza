@@ -28,6 +28,8 @@ export interface CourseListFilters {
   search: string;
   /** A store code such as `03795-00001`: the counts then cover only that store's people. `null` = all. */
   store: string | null;
+  /** A course type id; `null` = every type. */
+  courseTypeId: number | null;
   /** `null` = any. Applied in the browser, see `COURSE_PROGRESS_FILTERS`. */
   progress: CourseProgressFilter | null;
   page: number;
@@ -38,13 +40,14 @@ export const EMPTY_COURSE_FILTERS: CourseListFilters = {
   status: null,
   search: "",
   store: null,
+  courseTypeId: null,
   progress: null,
   page: 1,
   perPage: DEFAULT_PER_PAGE,
 };
 
 /** The URL keys this module owns (the home page clears them when the tab changes). */
-export const COURSE_FILTER_KEYS = ["q", "status", "store", "progress", "page", "per_page"] as const;
+export const COURSE_FILTER_KEYS = ["q", "status", "store", "type", "progress", "page", "per_page"] as const;
 
 function positiveInt(raw: string | null, fallback: number): number {
   const n = raw ? Number(raw) : NaN;
@@ -67,6 +70,7 @@ export function filtersFromParams(params: URLSearchParams): CourseListFilters {
     status: isStatus(status) ? status : null,
     search: params.get("q") ?? "",
     store: store || null,
+    courseTypeId: positiveInt(params.get("type"), 0) || null,
     progress: isProgress(progress) ? progress : null,
     page: positiveInt(params.get("page"), 1),
     perPage: Math.min(MAX_PER_PAGE, positiveInt(params.get("per_page"), DEFAULT_PER_PAGE)),
@@ -83,6 +87,7 @@ export function filtersToParams(
     value ? out.set(key, value) : out.delete(key);
   set("status", filters.status);
   set("store", filters.store);
+  set("type", filters.courseTypeId ? String(filters.courseTypeId) : null);
   set("progress", filters.progress);
   set("q", filters.search.trim());
   set("page", filters.page > 1 ? String(filters.page) : null);
@@ -98,6 +103,7 @@ export function filtersToQuery(filters: CourseListFilters): CourseListQuery {
     : { page: filters.page, per_page: filters.perPage };
   if (filters.status) query.status = filters.status;
   if (filters.store) query.store = filters.store;
+  if (filters.courseTypeId) query.course_type_id = filters.courseTypeId;
   const search = filters.search.trim();
   if (search) query.search = search;
   return query;
@@ -108,6 +114,7 @@ export function activeFilterCount(filters: CourseListFilters): number {
   return (
     (filters.status ? 1 : 0) +
     (filters.store ? 1 : 0) +
+    (filters.courseTypeId ? 1 : 0) +
     (filters.progress ? 1 : 0) +
     (filters.search.trim() ? 1 : 0)
   );

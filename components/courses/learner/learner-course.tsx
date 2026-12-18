@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CourseCover } from "@/components/courses/shared/course-cover";
 import { CoursesEmptyState, CoursesErrorState, useLoadingLabel } from "@/components/courses/shared/courses-states";
+import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
 import { ProgressBar } from "@/components/courses/shared/progress-bar";
 import { clampPercent, formatDuration } from "@/lib/courses/format";
 import { useCourseBreadcrumb } from "@/lib/hooks/use-course-breadcrumb";
@@ -137,6 +138,7 @@ function CourseHeader({
                 {StatusIcon && <StatusIcon className={cn("h-3.5 w-3.5", visual?.className)} aria-hidden />}
                 {isEnrollmentStatus(enrollment.status) ? tStatus(enrollment.status) : enrollment.status}
               </span>
+              <CourseTypeBadge type={course.course_type} />
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <DueChip enrollment={enrollment} />

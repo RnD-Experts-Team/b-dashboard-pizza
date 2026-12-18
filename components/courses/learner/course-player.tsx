@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Gauge, Loader2, Maximize, Minimize, Pause, Play, RotateCw, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Gauge, Loader2, Maximize, Minimize, Pause, Play, RotateCw, Settings2, Volume2, VolumeX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,12 +14,27 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatDuration } from "@/lib/courses/format";
 import type { CourseError } from "@/lib/courses/errors";
+import {
+  connectionType,
+  higherKey,
+  isQualityKey,
+  lowerKey,
+  nearestKey,
+  readSavedQuality,
+  saveQuality,
+  startingKey,
+  type QualityKey,
+} from "@/lib/courses/video-quality";
 import { forwardSeekLimit } from "@/lib/courses/watch-tracker";
 import { useLessonProgress } from "@/lib/hooks/use-lesson-progress";
-import type { LearnerVideo, ProgressReply } from "@/types/courses.types";
+import type { LearnerVideo, ProgressReply, VideoQuality } from "@/types/courses.types";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 const KEY_STEP = 5;
+/** Buffering (or a stalled download) for this long is a slow network, not a hiccup. */
+const SLOW_NETWORK_MS = 15_000;
+/** How long "Switched to lower quality" stays up. */
+const NOTICE_MS = 5_000;
 
 interface CoursePlayerProps {
   lessonId: number;
@@ -31,6 +46,12 @@ interface CoursePlayerProps {
   onProgressError: (error: CourseError) => void;
   /** The video could not be loaded or decoded: the page re-reads the course for a fresh link. */
   onMediaError: (position: number, manual: boolean) => void;
+  /**
+   * The video has been buffering or stalled for 15 s; fires once per stall. The player
+   * itself drops one quality level when there is a lower one (and then does NOT call
+   * `onMediaError`); at the lowest level this is followed by `onMediaError` as before.
+   */
+  onSlowNetwork?: () => void;
   /** Extra classes for the outer frame (the lesson console drops the border and corners). */
   className?: string;
 }
@@ -45,6 +66,10 @@ interface CoursePlayerProps {
  *  - going back is always fine,
  *  - what is watched is reported by `useLessonProgress`.
  *
+ * Quality: `video.qualities` lists the playable levels (low/medium/high). The start level
+ * is the learner's saved pick, else the connection's suggestion; a stall steps ONE level
+ * down (never up, never saved); a new signed link keeps the level in use.
+ *
  * The src is the signed `stream_url` (no bearer). The controls sit under the
  * picture, dark in every theme like any video player; the timeline stays LTR in
  * Arabic because time runs left to right.
@@ -56,6 +81,7 @@ export function CoursePlayer({
   onReply,
   onProgressError,
   onMediaError,
+  onSlowNetwork,
   className,
 }: CoursePlayerProps) {
   const t = useTranslations("courses.player");
@@ -74,6 +100,26 @@ export function CoursePlayer({
   const [playedTo, setPlayedTo] = useState(0);
   // The furthest second the SERVER has credited (the forward limit is this, not its +5 s tolerance).
   const [credited, setCredited] = useState(video.max_position);
+
+  // The levels on offer. A payload without `qualities` plays as one level (the stream_url).
+  const levels = useMemo<VideoQuality[]>(
+    () =>
+      video.qualities?.length
+        ? video.qualities
+        : [{ key: "high", label: "", stream_url: video.stream_url }],
+    [video.qualities, video.stream_url],
+  );
+  const [chosen, setChosen] = useState<QualityKey>(() =>
+    startingKey(levels, readSavedQuality(), connectionType()),
+  );
+  // The level in use; if a re-read dropped it, the nearest one that is left.
+  const qualityKey = nearestKey(chosen, levels) ?? "high";
+  const active = levels.find((l) => l.key === qualityKey) ?? levels[levels.length - 1];
+  const src = active.stream_url;
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set when a level change interrupted playback: resume once the new file is ready.
+  const resumeRef = useRef(false);
 
   const playedToRef = useRef(0);
   const seekLimitRef = useRef<number | null>(video.seek_limit);
@@ -95,6 +141,50 @@ export function CoursePlayer({
   useEffect(() => {
     durationRef.current = duration;
   }, [duration]);
+
+  /* ── Stall watchdog ───────────────────────────────────────────────────── */
+
+  const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const slowFired = useRef(false);
+  const hooks = useRef({ onMediaError, onSlowNetwork });
+  hooks.current = { onMediaError, onSlowNetwork };
+  // Drops one level; false when this is already the lowest. Set below, once `changeQuality` exists.
+  const stepDown = useRef<() => boolean>(() => false);
+  // Remembers where the learner is and that play should carry on, before the file is reloaded.
+  const holdPlace = useRef<(el: HTMLVideoElement) => void>(() => {});
+  // A failed lower level already fell back to a higher one (reset once a file loads).
+  const fellUp = useRef(false);
+
+  const clearTimers = useCallback(() => {
+    if (waitTimer.current) clearTimeout(waitTimer.current);
+    if (stallTimer.current) clearTimeout(stallTimer.current);
+    waitTimer.current = null;
+    stallTimer.current = null;
+  }, []);
+
+  const armTimer = useCallback((timer: typeof waitTimer) => {
+    if (timer.current || slowFired.current) return;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      const el = videoRef.current;
+      if (!el || el.paused || el.ended || slowFired.current) return;
+      slowFired.current = true;
+      hooks.current.onSlowNetwork?.();
+      // A lighter file is the cure for a slow network; only at the lowest level ask for a fresh link.
+      if (stepDown.current()) return;
+      // Lowest level: the page re-reads the course and the file reloads at the playhead,
+      // not at the old resume point, and keeps playing if it was.
+      holdPlace.current(el);
+      hooks.current.onMediaError(el.currentTime, false);
+    }, SLOW_NETWORK_MS);
+  }, []);
+
+  // A new link, or leaving: nothing of the old stall is left.
+  useEffect(() => {
+    slowFired.current = false;
+    return clearTimers;
+  }, [src, clearTimers]);
 
   const free = seekLimit === null;
   const limit = forwardSeekLimit(seekLimit, credited, playedTo, duration);
@@ -131,6 +221,7 @@ export function CoursePlayer({
     const el = videoRef.current;
     if (!el) return;
     setFailed(false);
+    fellUp.current = false;
     if (Number.isFinite(el.duration) && el.duration > 0) setDuration(el.duration);
     const total = Number.isFinite(el.duration) ? el.duration : durationRef.current;
     const start = startAtRef.current;
@@ -138,6 +229,10 @@ export function CoursePlayer({
     el.currentTime = start > 0 && start < total - 1 ? start : 0;
     setCurrent(el.currentTime);
     el.playbackRate = seekLimitRef.current === null ? rate : 1;
+    if (resumeRef.current) {
+      resumeRef.current = false;
+      void el.play().catch(() => {});
+    }
   };
 
   const handlePlay = () => {
@@ -162,6 +257,9 @@ export function CoursePlayer({
   const handleTimeUpdate = () => {
     const el = videoRef.current;
     if (!el) return;
+    // Right after a file swap the playhead reads 0 until the metadata is in: not a position.
+    if (el.readyState < HTMLMediaElement.HAVE_METADATA) return;
+    clearTimers(); // the playhead moves: the network keeps up
     setCurrent(el.currentTime);
     progress.noteTime(el.currentTime);
     if (!el.paused && el.currentTime > playedToRef.current) {
@@ -179,7 +277,7 @@ export function CoursePlayer({
       el.currentTime = max;
       return;
     }
-    progress.noteSeeking();
+    progress.noteSeeking(el.currentTime);
   };
 
   const handleSeeked = () => {
@@ -200,17 +298,89 @@ export function CoursePlayer({
   };
 
   const handleError = () => {
+    clearTimers();
     const el = videoRef.current;
-    startAtRef.current = el?.currentTime ?? current;
+    // After a failed file swap the playhead reads 0: keep the place we already hold.
+    if (el && el.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      startAtRef.current = el.currentTime;
+    }
+    if (playing) {
+      resumeRef.current = true;
+      setPlaying(false);
+      progress.notePause(startAtRef.current);
+    }
+    // A lower level that will not load: try the next one up once, before asking for fresh links.
+    const higher = higherKey(qualityKey, levels);
+    if (higher && !fellUp.current) {
+      fellUp.current = true;
+      setBuffering(true);
+      setChosen(higher);
+      return;
+    }
     setFailed(true);
-    setPlaying(false);
     onMediaError(startAtRef.current, false);
   };
 
   // A new link (after a re-read): load it and come back to where the learner was.
   useEffect(() => {
     setBuffering(true);
-  }, [video.stream_url]);
+  }, [src]);
+
+  /* ── Quality ──────────────────────────────────────────────────────────── */
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
+
+  /**
+   * Before the file goes away or reloads: remember the place (never past what the server lets
+   * this learner reach), and if it was playing, close the stretch watched so far and resume after.
+   */
+  const holdPlaceNow = useCallback(
+    (el: HTMLVideoElement) => {
+      startAtRef.current = Math.min(el.currentTime, limitNow());
+      if (!el.paused && !el.ended) {
+        resumeRef.current = true;
+        el.pause();
+        setPlaying(false);
+        progress.notePause(el.currentTime);
+      }
+    },
+    [limitNow, progress],
+  );
+  holdPlace.current = holdPlaceNow;
+
+  /** Swaps the file but keeps the position and the play state. */
+  const changeQuality = useCallback(
+    (next: QualityKey) => {
+      const el = videoRef.current;
+      if (!el || next === qualityKey) return;
+      holdPlaceNow(el);
+      clearTimers();
+      setChosen(next);
+    },
+    [qualityKey, holdPlaceNow, clearTimers],
+  );
+
+  const chooseQuality = (value: string) => {
+    if (!isQualityKey(value)) return;
+    saveQuality(value);
+    changeQuality(value);
+  };
+
+  // A stall: one level down, a brief notice, and NOT saved as the learner's choice.
+  stepDown.current = () => {
+    const lower = lowerKey(qualityKey, levels);
+    if (!lower) return false;
+    changeQuality(lower);
+    setNotice(t("quality.lowered"));
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
+    return true;
+  };
 
   /* ── Controls ─────────────────────────────────────────────────────────── */
 
@@ -312,19 +482,43 @@ export function CoursePlayer({
       <div className={cn("relative bg-black", fullscreen ? "min-h-0 flex-1" : "aspect-video")}>
         <video
           ref={videoRef}
-          src={video.stream_url}
+          src={src}
           playsInline
           preload="metadata"
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           onContextMenu={(e) => e.preventDefault()}
           onLoadedMetadata={handleLoadedMetadata}
-          onCanPlay={() => setBuffering(false)}
-          onWaiting={() => setBuffering(true)}
-          onPlaying={() => setBuffering(false)}
+          onCanPlay={() => {
+            setBuffering(false);
+            clearTimers();
+          }}
+          onWaiting={() => {
+            setBuffering(true);
+            armTimer(waitTimer);
+          }}
+          onPlaying={() => {
+            setBuffering(false);
+            clearTimers();
+            slowFired.current = false;
+          }}
+          onStalled={() => {
+            const el = videoRef.current;
+            if (el && !el.paused && !el.ended) armTimer(stallTimer);
+          }}
+          onProgress={() => {
+            if (stallTimer.current) clearTimeout(stallTimer.current);
+            stallTimer.current = null;
+          }}
           onPlay={handlePlay}
-          onPause={handlePause}
-          onEnded={handleEnded}
+          onPause={() => {
+            clearTimers();
+            handlePause();
+          }}
+          onEnded={() => {
+            clearTimers();
+            handleEnded();
+          }}
           onTimeUpdate={handleTimeUpdate}
           onSeeking={handleSeeking}
           onSeeked={handleSeeked}
@@ -363,6 +557,15 @@ export function CoursePlayer({
             <Play className="ms-0.5 h-6 w-6 fill-current" aria-hidden />
           </button>
         ) : null}
+
+        {notice && (
+          <p
+            role="status"
+            className="pointer-events-none absolute start-3 top-3 max-w-[calc(100%-1.5rem)] rounded-md bg-black/70 px-2.5 py-1 text-xs text-white"
+          >
+            {notice}
+          </p>
+        )}
       </div>
 
       <div className="flex items-center gap-2 bg-neutral-950 px-3 py-2">
@@ -428,6 +631,32 @@ export function CoursePlayer({
                 {SPEEDS.map((s) => (
                   <DropdownMenuRadioItem key={s} value={String(s)}>
                     {s}×
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        {levels.length > 1 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t("quality.label")}
+                className="h-8 shrink-0 gap-1 px-2 text-xs text-white hover:bg-white/10 hover:text-white"
+              >
+                <Settings2 className="h-4 w-4" aria-hidden />
+                <span className="tabular-nums">{active.label}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup value={qualityKey} onValueChange={chooseQuality}>
+                {levels.map((l) => (
+                  <DropdownMenuRadioItem key={l.key} value={l.key}>
+                    {t("quality.option", { name: t(`quality.${l.key}`), label: l.label })}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>

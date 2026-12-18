@@ -29,6 +29,7 @@ export type ComposerField =
   | "attachments"
   | "poll"
   | "color"
+  | "action"
   | "type"
   | "starts_at"
   | "ends_at"
@@ -41,6 +42,7 @@ export const FIELD_ORDER: readonly ComposerField[] = [
   "media",
   "attachments",
   "poll",
+  "action",
   "color",
   "type",
   "starts_at",
@@ -79,6 +81,8 @@ export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
   media_duration_seconds: "media",
   color_start: "color",
   color_end: "color",
+  action_label: "action",
+  action_url: "action",
   type: "type",
   starts_at: "starts_at",
   ends_at: "ends_at",
@@ -91,6 +95,7 @@ export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string
   body: ["body"],
   media: ["media_path", "media_type", "media_width", "media_height", "media_duration_seconds"],
   color: ["color_start", "color_end"],
+  action: ["action_label", "action_url"],
   type: ["type"],
   starts_at: ["starts_at"],
   ends_at: ["ends_at"],
@@ -110,6 +115,7 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
   if ("attachments" in patch) touched.push("attachments");
   if ("poll" in patch) touched.push("poll");
   if ("colorStart" in patch || "colorEnd" in patch) touched.push("color");
+  if ("actionLabel" in patch || "actionUrl" in patch) touched.push("action");
   if ("type" in patch) touched.push("type");
   if ("startsAt" in patch) touched.push("starts_at");
   if ("endsAt" in patch) touched.push("ends_at");
@@ -245,6 +251,9 @@ export function buildDraftPost(
         : (existingVideo?.media_duration_seconds ?? null),
     color_start: accent.start,
     color_end: accent.end,
+    action_label: form.actionLabel.trim() || null,
+    action_url: form.actionUrl.trim() || null,
+    targeted: original?.targeted ?? false,
     created_at: original?.created_at ?? createdAt,
     likes_count: original?.likes_count,
     liked_by_me: original?.liked_by_me,

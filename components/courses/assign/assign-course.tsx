@@ -9,7 +9,9 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { CourseStatusBadge } from "@/components/courses/shared/course-status-badge";
 import { CoursesErrorState, CourseBuilderSkeleton } from "@/components/courses/shared/courses-states";
 import {
@@ -140,6 +142,7 @@ export function AssignCourse() {
         <DoneCard
           result={assign.done}
           dueDate={formatDueDate(draft.dueDate, locale)}
+          announced={draft.announce}
           builderHref={builderHref}
           onMore={() => {
             assign.reset();
@@ -320,6 +323,32 @@ export function AssignCourse() {
             )}
           </div>
 
+          {/* 3 · Announcement (optional) */}
+          <div className="flex items-start justify-between gap-3 border-t pt-4">
+            <div className="min-w-0 space-y-0.5">
+              <Label htmlFor="assign-announce" className="leading-snug">
+                {t("announce.label")}
+              </Label>
+              <p id="assign-announce-help" className="text-xs text-muted-foreground">
+                {t("announce.help")}
+                {course.course_type?.name && (
+                  <>
+                    {" "}
+                    <span dir="auto">{t("announce.shownAs", { type: course.course_type.name })}</span>
+                  </>
+                )}
+              </p>
+            </div>
+            <Switch
+              id="assign-announce"
+              checked={draft.announce}
+              onCheckedChange={(announce) => change({ announce })}
+              disabled={busy}
+              aria-describedby="assign-announce-help"
+              className="mt-0.5"
+            />
+          </div>
+
           {/* Server refusal */}
           {assign.error && (
             <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
@@ -333,7 +362,7 @@ export function AssignCourse() {
             </div>
           )}
 
-          {/* 3 · Actions */}
+          {/* 4 · Actions */}
           <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
             <Button type="button" variant="outline" onClick={onPreview} disabled={busy} className="gap-1.5">
               {assign.status === "previewing" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -357,7 +386,7 @@ export function AssignCourse() {
         </div>
 
         <div className="lg:sticky lg:top-4">
-          <PreviewCard result={assign.preview} stale={!fresh} loading={assign.status === "previewing"} />
+          <PreviewCard result={assign.preview} stale={!fresh} loading={assign.status === "previewing"} announce={draft.announce} />
         </div>
       </div>
     </div>
@@ -402,11 +431,13 @@ function Header({
 function DoneCard({
   result,
   dueDate,
+  announced,
   builderHref,
   onMore,
 }: {
   result: AssignResult;
   dueDate: string;
+  announced: boolean;
   builderHref: string;
   onMore: () => void;
 }) {
@@ -426,7 +457,7 @@ function DoneCard({
         <Count value={result.reactivate} label={t("reactivated")} />
         <Count value={result.already} label={t("already")} />
       </dl>
-      <p className="mt-3 text-xs text-muted-foreground">{t("notified")}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{t(announced ? "notified" : "notNotified")}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button asChild size="sm">
           <Link href={builderHref}>{t("viewAssignments")}</Link>

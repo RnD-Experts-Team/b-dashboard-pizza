@@ -13,6 +13,7 @@ import { RelativeTime, TicketsPagination } from "@/components/toolbox-tickets";
 import { ConfirmDialog } from "@/components/toolbox-tickets/admin/confirm-dialog";
 import { CourseCover } from "@/components/courses/shared/course-cover";
 import { CourseStatusBadge } from "@/components/courses/shared/course-status-badge";
+import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
 import { useEverTrue } from "@/lib/hooks/use-ever-true";
 import { coursesService } from "@/lib/api/services/courses.service";
 import { parseCourseError } from "@/lib/courses/errors";
@@ -62,6 +63,7 @@ interface CoursesTableProps {
 export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, onChanged }: CoursesTableProps) {
   const t = useTranslations("courses.manage.list");
   const tb = useTranslations("courses.builder");
+  const tType = useTranslations("courses.types");
   const errorText = useCourseErrorText();
   const params = useParams();
   const locale = (params?.locale as string) || "en";
@@ -111,6 +113,7 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
             <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-start">{t("course")}</th>
+                <th className="px-3 py-2 text-start">{tType("column")}</th>
                 <th className="px-3 py-2 text-start">{t("status")}</th>
                 <th className="px-3 py-2 text-end">{t("lessons")}</th>
                 <th className="px-3 py-2 text-start">{t("progress")}</th>
@@ -133,6 +136,15 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
                         )}
                       </span>
                     </Link>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {course.course_type ? (
+                      <CourseTypeBadge type={course.course_type} />
+                    ) : (
+                      <span className="text-xs text-muted-foreground" aria-label={tType("noType")}>
+                        &mdash;
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2.5">
                     <CourseStatusBadge status={course.status} label={course.status_label} />
@@ -183,8 +195,9 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
                   <span aria-hidden>·</span>
                   <RelativeTime value={course.updated_at} />
                 </div>
-                <div className="mt-1.5">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <CourseStatusBadge status={course.status} label={course.status_label} />
+                  <CourseTypeBadge type={course.course_type} />
                 </div>
               </div>
               <CourseRowActions

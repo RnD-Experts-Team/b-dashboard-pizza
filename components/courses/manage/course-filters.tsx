@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Tags, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/shared/searchable-select";
 import { useCourseStatusLabel } from "@/components/courses/shared/course-status-badge";
+import { CourseTypesDialog } from "@/components/courses/shared/course-types-dialog";
+import { useCoursesAccess } from "@/lib/hooks/use-courses-access";
+import { useCourseTypesStore } from "@/lib/store/course-types.store";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import {
   COURSE_PROGRESS_FILTERS,
@@ -21,6 +24,8 @@ import type { AudienceStore, CourseStatus } from "@/types/courses.types";
 
 /** "No filter" in a single-select: a real option, so the choice can be undone. */
 const ALL = "__all__";
+/** The same for the type select, whose values are ids. */
+const ALL_TYPES = 0;
 
 interface CourseFiltersProps {
   filters: CourseListFilters;
@@ -44,6 +49,13 @@ export function CourseFilters({ filters, onChange, stores, storesLoading, action
   const t = useTranslations("courses.manage.filters");
   const statusLabel = useCourseStatusLabel();
   const searchId = useId();
+  const tTypes = useTranslations("courses.types");
+  const { canManage } = useCoursesAccess();
+  const { types, status: typesStatus, load: loadTypes } = useCourseTypesStore();
+  const [manageOpen, setManageOpen] = useState(false);
+  useEffect(() => {
+    void loadTypes();
+  }, [loadTypes]);
 
   // Search is typed locally and committed after a pause: one request per pause.
   const [search, setSearch] = useState(filters.search);
@@ -68,6 +80,10 @@ export function CourseFilters({ filters, onChange, stores, storesLoading, action
       ...COURSE_PROGRESS_FILTERS.map((p) => ({ value: p, label: tCounts(p) })),
     ],
     [t, tCounts],
+  );
+  const typeOptions = useMemo<SearchableSelectOption<number>[]>(
+    () => [{ value: ALL_TYPES, label: tTypes("all") }, ...types.map((x) => ({ value: x.id, label: x.name }))],
+    [types, tTypes],
   );
   const storeOptions = useMemo<SearchableSelectOption<string>[]>(
     () => [
@@ -113,6 +129,37 @@ export function CourseFilters({ filters, onChange, stores, storesLoading, action
           emptyText={t("noMatches")}
           ariaLabel={t("statusLabel")}
         />
+      </div>
+      <div className="flex w-full items-center gap-1 sm:w-48">
+        <div className="min-w-0 flex-1">
+          <SearchableSelect<number>
+            options={typeOptions}
+            value={filters.courseTypeId ?? ALL_TYPES}
+            onChange={(value) => set({ courseTypeId: value === ALL_TYPES ? null : value })}
+            searchPlaceholder={t("searchIn")}
+            emptyText={t("noMatches")}
+            loading={typesStatus === "loading" && !types.length}
+            // A failed type list leaves the filter off rather than blocking the page.
+            disabled={typesStatus === "error" && !types.length}
+            ariaLabel={tTypes("filterLabel")}
+          />
+        </div>
+        {canManage && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0 text-muted-foreground"
+              aria-label={tTypes("manage")}
+              title={tTypes("manage")}
+              onClick={() => setManageOpen(true)}
+            >
+              <Tags className="h-4 w-4" />
+            </Button>
+            <CourseTypesDialog open={manageOpen} onOpenChange={setManageOpen} />
+          </>
+        )}
       </div>
       {showProgress && (
         <div className="w-full sm:w-44">

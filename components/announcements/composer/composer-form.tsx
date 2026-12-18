@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { ACTION_LABEL_MAX, ACTION_URL_MAX } from "@/lib/announcements/action";
 import { addMention } from "@/lib/announcements/mentions";
 import {
   nowLocalInput,
@@ -31,7 +32,7 @@ import { AnnouncementEditor } from "../editor/announcement-editor";
 import { MediaField } from "../editor/media-field";
 import { AccentColorPicker } from "../pickers/accent-color-picker";
 import { ExpressionPanel } from "../pickers/expression-panel";
-import { ANNOUNCEMENT_TYPE_METAS } from "../shared/type-meta";
+import { ANNOUNCEMENT_TYPE_METAS, typeLabel, typeMetaOf } from "../shared/type-meta";
 import { AttachmentsField } from "./attachments-field";
 import { PollFields } from "./poll-fields";
 import {
@@ -321,6 +322,47 @@ export function ComposerForm({
         </div>
       </Section>
 
+      {/* ── Button ──────────────────────────────────────────────────────── */}
+      <Section title={tc("sections.action")} description={tc("fields.actionHint")}>
+        <div data-field="action" className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor={id("action-label")}>{tc("fields.actionLabel")}</Label>
+            <Input
+              id={id("action-label")}
+              value={form.actionLabel}
+              onChange={(event) => onChange({ actionLabel: event.target.value })}
+              maxLength={ACTION_LABEL_MAX}
+              placeholder={tc("fields.actionLabelPlaceholder")}
+              disabled={disabled}
+              autoComplete="off"
+              aria-invalid={errors.action ? true : undefined}
+              aria-describedby={errors.action ? id("action-error") : undefined}
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor={id("action-url")}>{tc("fields.actionUrl")}</Label>
+            <Input
+              id={id("action-url")}
+              value={form.actionUrl}
+              onChange={(event) => onChange({ actionUrl: event.target.value })}
+              maxLength={ACTION_URL_MAX}
+              placeholder={tc("fields.actionUrlPlaceholder")}
+              disabled={disabled}
+              autoComplete="off"
+              inputMode="url"
+              dir="ltr"
+              aria-invalid={errors.action ? true : undefined}
+              aria-describedby={errors.action ? id("action-error") : undefined}
+            />
+          </div>
+          {errors.action && (
+            <div className="sm:col-span-2">
+              <FieldError id={id("action-error")}>{errors.action}</FieldError>
+            </div>
+          )}
+        </div>
+      </Section>
+
       {/* ── Style ───────────────────────────────────────────────────────── */}
       <Section title={tc("sections.style")} description={tc("fields.styleHint")}>
         <div data-field="color">
@@ -357,11 +399,19 @@ export function ComposerForm({
                 {ANNOUNCEMENT_TYPE_METAS.map((meta) => (
                   <SelectItem key={meta.type} value={meta.type}>
                     <meta.icon className={meta.text} aria-hidden />
-                    {t(meta.labelKey)}
+                    {typeLabel(meta, t)}
                   </SelectItem>
                 ))}
                 {/* A type the backend invented: keep it selectable so editing never silently changes it. */}
-                {!knownType && form.type && <SelectItem value={form.type}>{form.type}</SelectItem>}
+                {!knownType && form.type && (
+                  <SelectItem value={form.type}>
+                    {(() => {
+                      const Icon = typeMetaOf(form.type).icon;
+                      return <Icon aria-hidden />;
+                    })()}
+                    {form.type}
+                  </SelectItem>
+                )}
               </SelectContent>
             </Select>
             {errors.type && <FieldError id={id("type-error")}>{errors.type}</FieldError>}

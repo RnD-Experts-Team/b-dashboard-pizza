@@ -18,6 +18,7 @@ import { useCourseBreadcrumb } from "@/lib/hooks/use-course-breadcrumb";
 import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
 import { useEverTrue } from "@/lib/hooks/use-ever-true";
 import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
+import { useTranscodeRefresh } from "@/lib/hooks/use-transcode-refresh";
 import type { CourseReadinessProblem, CourseStatus, UpdateCoursePayload } from "@/types/courses.types";
 import { AssignmentsPanel } from "./assignments-panel";
 import { BuilderHeader } from "./builder-header";
@@ -64,6 +65,7 @@ function CourseBuilderScreen() {
   const courseId = rawId && /^\d{1,12}$/.test(rawId) ? Number(rawId) : null;
   const { course, loading, refreshing, error, reload, refetch, update } = useCourse(courseId);
   useCourseBreadcrumb(courseId, course?.title);
+  useTranscodeRefresh(course, refetch);
 
   const [busyAction, setBusyAction] = useState<CourseTransitionAction | null>(null);
   const [problems, setProblems] = useState<CourseReadinessProblem[]>([]);

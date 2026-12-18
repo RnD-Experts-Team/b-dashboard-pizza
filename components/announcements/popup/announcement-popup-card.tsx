@@ -31,13 +31,14 @@ import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
+import { AnnouncementActionButton } from "../display/announcement-action";
 import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
 import { PollCard } from "../display/poll-card";
 import { ReactionsBar } from "../display/reactions-bar";
 import { CommentThread } from "../comments/comment-thread";
-import { typeMetaOf } from "../shared/type-meta";
+import { typeLabel, typeMetaOf } from "../shared/type-meta";
 
 /**
  * The announcement popup.
@@ -531,7 +532,7 @@ function PopupFrame({
           transition={{ duration: 0.2, delay: base }}
           className="text-xs font-medium text-muted-foreground"
         >
-          {t(meta.labelKey)}
+          {typeLabel(meta, t)}
         </motion.span>
 
         {item.is_pinned && (
@@ -737,48 +738,69 @@ function PopupFrame({
           </div>
 
           {preview ? (
-            <DialogClose asChild>
-              <Button type="button" variant="outline" size="sm">
-                {tPopup("close")}
-              </Button>
-            </DialogClose>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <DialogClose asChild>
+                <Button type="button" variant="outline" size="sm">
+                  {tPopup("close")}
+                </Button>
+              </DialogClose>
+              <AnnouncementActionButton announcement={item} preview />
+            </div>
           ) : (
-            <Button
-              type="button"
-              size="sm"
-              disabled={leaving}
-              // Locked: still focusable and clickable, so a press can show what is missing.
-              aria-disabled={lock.locked || undefined}
-              onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                if (lock.locked) {
-                  showWhatIsMissing();
-                  return;
-                }
-                event.currentTarget.blur();
-                onGotIt();
-              }}
-              className={cn(
-                "relative shrink-0 gap-1.5 overflow-hidden transition-opacity duration-300 motion-reduce:transition-none",
-                lock.locked && "cursor-not-allowed opacity-70",
-              )}
-            >
-              {/* The 10 seconds fill the button from the start edge. */}
-              {lock.locked && !reduceMotion && (
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-0 start-0 bg-primary-foreground/20 transition-[width] duration-300 ease-linear"
-                  style={{ width: `${lock.progress * 100}%` }}
-                />
-              )}
-              <span className="relative inline-flex items-center gap-1.5">
-                {leaving ? (
-                  <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
-                ) : (
-                  <Check aria-hidden />
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={item.action_url ? "outline" : "default"}
+                disabled={leaving}
+                // Locked: still focusable and clickable, so a press can show what is missing.
+                aria-disabled={lock.locked || undefined}
+                onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                  if (lock.locked) {
+                    showWhatIsMissing();
+                    return;
+                  }
+                  event.currentTarget.blur();
+                  onGotIt();
+                }}
+                className={cn(
+                  "relative shrink-0 gap-1.5 overflow-hidden transition-opacity duration-300 motion-reduce:transition-none",
+                  lock.locked && "cursor-not-allowed opacity-70",
                 )}
-                {tPopup("gotIt")}
-              </span>
-            </Button>
+              >
+                {/* The 10 seconds fill the button from the start edge. */}
+                {lock.locked && !reduceMotion && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 start-0 bg-primary-foreground/20 transition-[width] duration-300 ease-linear"
+                    style={{ width: `${lock.progress * 100}%` }}
+                  />
+                )}
+                <span className="relative inline-flex items-center gap-1.5">
+                  {leaving ? (
+                    <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+                  ) : (
+                    <Check aria-hidden />
+                  )}
+                  {tPopup("gotIt")}
+                </span>
+              </Button>
+              {/* The button the post carries: same lock as "Got it", then it counts as read and opens. */}
+              <AnnouncementActionButton
+                announcement={item}
+                disabled={leaving}
+                ariaDisabled={lock.locked}
+                className={cn(lock.locked && "cursor-not-allowed opacity-70")}
+                onPress={(open) => {
+                  if (lock.locked) {
+                    showWhatIsMissing();
+                    return;
+                  }
+                  onGotIt();
+                  open();
+                }}
+              />
+            </div>
           )}
         </div>
       </motion.div>

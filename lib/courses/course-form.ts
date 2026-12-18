@@ -1,4 +1,4 @@
-import type { UpdateCoursePayload } from "@/types/courses.types";
+import type { CourseType, UpdateCoursePayload } from "@/types/courses.types";
 
 /**
  * The course form (create and edit): limits from the guide, what a draft may
@@ -11,6 +11,8 @@ export const DESCRIPTION_MAX = 5000;
 export interface CourseDraft {
   title: string;
   description: string;
+  /** The picked type id; `null` = none. Left out = the form has no type field. */
+  courseTypeId?: number | null;
 }
 
 export type CourseFormErrors = Partial<Record<"title" | "description", "required" | "tooLong">>;
@@ -29,6 +31,7 @@ export interface CourseDraftSource {
   title: string;
   description: string | null;
   cover_url: string | null;
+  course_type?: CourseType | null;
 }
 
 /**
@@ -46,6 +49,9 @@ export function changedFields(
   if (title !== saved.title) payload.title = title;
   if (draft.description.trim() !== (saved.description ?? "").trim()) {
     payload.description = draft.description.trim();
+  }
+  if (draft.courseTypeId !== undefined && draft.courseTypeId !== (saved.course_type?.id ?? null)) {
+    payload.course_type_id = draft.courseTypeId;
   }
   if (cover.file) payload.cover = cover.file;
   else if (cover.remove && saved.cover_url) payload.remove_cover = true;

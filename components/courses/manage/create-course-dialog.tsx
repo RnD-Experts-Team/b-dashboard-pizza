@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FormError } from "@/components/workbooks/dialog-shell";
 import { CoverPicker, type CoverChoice } from "@/components/courses/shared/cover-picker";
+import { CourseTypeSelect } from "@/components/courses/shared/course-type-select";
 import { coursesService } from "@/lib/api/services/courses.service";
 import {
   DESCRIPTION_MAX,
@@ -45,12 +46,15 @@ const NO_COVER: CoverChoice = { file: null, remove: false };
  */
 export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCourseDialogProps) {
   const t = useTranslations("courses.create");
+  const tType = useTranslations("courses.types");
   const errorText = useCourseErrorText();
   const titleId = useId();
   const descriptionId = useId();
+  const typeId = useId();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [courseTypeId, setCourseTypeId] = useState<number | null>(null);
   const [cover, setCover] = useState<CoverChoice>(NO_COVER);
   const [errors, setErrors] = useState<CourseFormErrors>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -61,6 +65,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
     if (!open) return;
     setTitle("");
     setDescription("");
+    setCourseTypeId(null);
     setCover(NO_COVER);
     setErrors({});
     setServerErrors({});
@@ -82,6 +87,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
       const course = await coursesService.create({
         title: title.trim(),
         ...(description.trim() ? { description: description.trim() } : {}),
+        ...(courseTypeId ? { course_type_id: courseTypeId } : {}),
         ...(cover.file ? { cover: cover.file } : {}),
       });
       toast.success(t("created"));
@@ -92,7 +98,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
       if (err.code === "VALIDATION" && Object.keys(err.fieldErrors).length > 0) {
         setServerErrors(err.fieldErrors);
         // A message for a field this form doesn't have still has to be said somewhere.
-        const known = new Set(["title", "description", "cover"]);
+        const known = new Set(["title", "description", "cover", "course_type_id"]);
         const other = Object.entries(err.fieldErrors).find(([field]) => !known.has(field));
         if (other) setFormError(other[1]);
       } else {
@@ -154,6 +160,10 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
                 disabled={busy}
                 aria-invalid={Boolean(descriptionError)}
               />
+            </Field>
+
+            <Field label={tType("fieldLabel")} htmlFor={typeId} hint={tType("fieldHint")} error={serverErrors.course_type_id}>
+              <CourseTypeSelect id={typeId} value={courseTypeId} onChange={setCourseTypeId} disabled={busy} />
             </Field>
 
             <Field label={t("fieldCover")}>

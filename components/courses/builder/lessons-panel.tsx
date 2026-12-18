@@ -29,6 +29,7 @@ import {
   PlayCircle,
   Plus,
   RefreshCw,
+  RotateCw,
   Trash2,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -49,8 +50,10 @@ import { coursesService } from "@/lib/api/services/courses.service";
 import { parseCourseError } from "@/lib/courses/errors";
 import { formatBytes, formatDuration } from "@/lib/courses/format";
 import { moveItem, orderedLessonIds, sameOrder } from "@/lib/courses/reorder";
+import { isTranscoding } from "@/lib/courses/video-quality";
 import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
-import type { BuilderLesson, CourseDetail, CourseReadinessProblem } from "@/types/courses.types";
+import { useCoursesAccess } from "@/lib/hooks/use-courses-access";
+import type { AdminVideo, BuilderLesson, CourseDetail, CourseReadinessProblem } from "@/types/courses.types";
 import { useEverTrue } from "@/lib/hooks/use-ever-true";
 import { LessonVideoPlayer } from "./lesson-video-player";
 import { problemsForLesson, useProblemText } from "./readiness-problems";
@@ -159,6 +162,20 @@ export function LessonsPanel({ course, problems, onChanged, onReorder }: Lessons
   };
 
   const closeDialog = () => setDialog(null);
+
+  // Queue the lower qualities again, then read the course so the row shows the new state.
+  const retryTranscode = async (lesson: BuilderLesson) => {
+    try {
+      await coursesService.retryTranscode(course.id, lesson.id);
+    } catch (e) {
+      const err = parseCourseError(e);
+      toast.error(errorText(err));
+      if (err.code === "NOT_FOUND" || err.code === "COURSE_ARCHIVED") await onChanged();
+      return;
+    }
+    toast.success(t("transcode.retried"));
+    await onChanged();
+  };
   const refresh = () => void onChanged();
 
   const addButtons = canEdit && (
@@ -204,6 +221,7 @@ export function LessonsPanel({ course, problems, onChanged, onReorder }: Lessons
                       setDialog(lesson.type === "quiz" ? { kind: "editQuiz", lesson } : { kind: "settings", lesson })
                     }
                     onReplace={() => setDialog({ kind: "replace", lesson })}
+                    onRetryTranscode={() => retryTranscode(lesson)}
                     onRemove={() => setRemoving(lesson)}
                   />
                 ))}
@@ -287,7 +305,43 @@ interface LessonRowProps {
   onRefreshLink: () => Promise<unknown> | void;
   onEdit: () => void;
   onReplace: () => void;
+  /** Queue the video's lower qualities again; resolves once the course was re-read. */
+  onRetryTranscode: () => Promise<void>;
   onRemove: () => void;
+}
+
+/**
+ * Where the lower-quality copies of a video are: still being made (muted), ready (their
+ * labels), or failed (red; the reason and "Try again" sit in the row's details).
+ * Nothing for `none`, or when the video only has its original.
+ */
+function TranscodeChip({ video }: { video: AdminVideo }) {
+  const t = useTranslations("courses.builder.lessons.transcode");
+  const status = video.transcode_status;
+  if (isTranscoding(status)) {
+    return (
+      <Badge variant="outline" className="h-5 gap-1 px-1.5 text-[10px] font-medium text-muted-foreground">
+        <RefreshCw className="h-2.5 w-2.5 animate-spin" aria-hidden />
+        {t("preparing")}
+      </Badge>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium border-destructive/40 text-destructive">
+        {t("failedChip")}
+      </Badge>
+    );
+  }
+  const labels = (video.qualities ?? []).map((q) => q.label).filter(Boolean);
+  if (status === "completed" && labels.length > 1) {
+    return (
+      <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium tabular-nums text-muted-foreground" dir="ltr">
+        {labels.join(" · ")}
+      </Badge>
+    );
+  }
+  return null;
 }
 
 /** One labelled fact: small caption over the value. */
@@ -313,11 +367,14 @@ function LessonRow({
   onRefreshLink,
   onEdit,
   onReplace,
+  onRetryTranscode,
   onRemove,
 }: LessonRowProps) {
   const t = useTranslations("courses.builder.lessons");
   const locale = useLocale();
   const problemText = useProblemText();
+  const { canManage } = useCoursesAccess();
+  const [retrying, setRetrying] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: lesson.id, disabled: !canEdit || reorderDisabled });
 
@@ -366,6 +423,7 @@ function LessonRow({
           <Badge variant={lesson.is_required ? "secondary" : "outline"} className="h-5 px-1.5 text-[10px] font-medium">
             {t(lesson.is_required ? "required" : "optional")}
           </Badge>
+          {video && <TranscodeChip video={video} />}
         </div>
       </div>
 
@@ -399,6 +457,38 @@ function LessonRow({
 
           {(lesson.has_progress || lesson.has_attempts) && (
             <p className="text-[11px] text-muted-foreground">{t(lesson.has_progress ? "hasProgress" : "hasAttempts")}</p>
+          )}
+
+          {video?.transcode_status === "failed" && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+            >
+              <p className="min-w-0 break-words">
+                <span className="font-medium">{t("transcode.failedTitle")}</span>
+                {video.transcode_error ? <span dir="auto">{` ${video.transcode_error}`}</span> : null}
+              </p>
+              {canManage && canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 shrink-0"
+                  disabled={retrying}
+                  onClick={async () => {
+                    setRetrying(true);
+                    try {
+                      await onRetryTranscode();
+                    } finally {
+                      setRetrying(false);
+                    }
+                  }}
+                >
+                  <RotateCw className={cn("me-1.5 h-3 w-3", retrying && "animate-spin")} aria-hidden />
+                  {t("transcode.retry")}
+                </Button>
+              )}
+            </div>
           )}
 
           {problems.map((problem) => (

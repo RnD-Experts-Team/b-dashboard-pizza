@@ -36,9 +36,14 @@ import type {
 
 /** JSON, or multipart when a File is in the payload (booleans become "1"/"0"). */
 function body(payload: object): { data: object; timeout?: number } {
-  return payloadHasFiles(payload)
-    ? { data: buildNestedFormData(payload), timeout: COVER_UPLOAD_TIMEOUT_MS }
-    : { data: payload };
+  if (!payloadHasFiles(payload)) return { data: payload };
+  // A multipart body skips null, which would silently keep a type the form cleared:
+  // an empty string reaches Laravel as null.
+  const multipart =
+    "course_type_id" in payload && payload.course_type_id === null
+      ? { ...payload, course_type_id: "" }
+      : payload;
+  return { data: buildNestedFormData(multipart), timeout: COVER_UPLOAD_TIMEOUT_MS };
 }
 
 export const coursesService = {
@@ -124,6 +129,18 @@ export const coursesService = {
     );
   },
 
+  /** `POST courses/{id}/lessons/{lessonId}/transcode` → 202 with the lesson: queue the video's lower qualities again. */
+  async retryTranscode(courseId: number, lessonId: number): Promise<BuilderLesson> {
+    return withSecureStream(
+      unwrap(
+        await request<{ data: BuilderLesson }>({
+          method: "POST",
+          url: `${COURSES_BASE}/courses/${seg(courseId)}/lessons/${seg(lessonId)}/transcode`,
+        }),
+      ),
+    );
+  },
+
   /** `DELETE courses/{id}/lessons/{lessonId}` → 204. */
   async deleteLesson(courseId: number, lessonId: number): Promise<void> {
     await request<void>({
@@ -147,6 +164,8 @@ export const coursesService = {
   /**
    * `POST courses/{id}/assignments`. With `dry_run: true` nothing is written
    * (200): always preview first, then send the same body without it (201).
+   * `announce` (default true on the server) turns the targeted announcement and
+   * the bell notification on or off; it travels in the payload as is.
    */
   async assign(courseId: number, payload: AssignPayload): Promise<AssignResult> {
     return unwrap(

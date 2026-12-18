@@ -32,9 +32,15 @@ async function proxyFetch(
   url: string,
   init: RequestInit,
   timeoutMs: number = TOOLBOX_TIMEOUT_MS,
+  clientSignal?: AbortSignal,
 ): Promise<NextResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // The browser gave up (its own timeout, a closed tab): stop the upstream call too.
+  if (clientSignal) {
+    if (clientSignal.aborted) controller.abort();
+    else clientSignal.addEventListener("abort", () => controller.abort(), { once: true });
+  }
 
   try {
     const upstream = await fetch(url, { ...init, signal: controller.signal, cache: "no-store" });
@@ -106,21 +112,37 @@ export async function toolboxGet(request: NextRequest, path: string): Promise<Ne
   });
 }
 
+export interface ToolboxPostOptions {
+  /** Upstream timeout; defaults to `TOOLBOX_TIMEOUT_MS`. */
+  timeoutMs?: number;
+  /** Abort the upstream call when the browser aborts its request. */
+  forwardAbort?: boolean;
+}
+
 /** JSON POST passthrough. Every update in this API is a POST. */
-export async function toolboxPost(request: NextRequest, path: string): Promise<NextResponse> {
+export async function toolboxPost(
+  request: NextRequest,
+  path: string,
+  options: ToolboxPostOptions = {},
+): Promise<NextResponse> {
   const denied = requireAuthorization(request);
   if (denied) return denied;
 
   const body = await request.text();
-  return proxyFetch(`${TOOLBOX_BASE_URL}${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: authHeader(request),
-      Accept: "application/json",
-      "Content-Type": "application/json",
+  return proxyFetch(
+    `${TOOLBOX_BASE_URL}${path}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: authHeader(request),
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: body || "{}",
     },
-    body: body || "{}",
-  });
+    options.timeoutMs ?? TOOLBOX_TIMEOUT_MS,
+    options.forwardAbort ? request.signal : undefined,
+  );
 }
 
 /**

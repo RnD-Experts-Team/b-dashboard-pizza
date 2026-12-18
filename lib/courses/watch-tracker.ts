@@ -83,6 +83,14 @@ export class WatchTracker {
     this.pending = mergeSegments([...segments, ...this.pending]);
   }
 
+  /** What is unreported right now, without handing it over (an open stretch counts up to where it is). */
+  snapshot(): ProgressSegment[] {
+    const open = this.open;
+    const extra: ProgressSegment[] =
+      open && open.to - open.from >= MIN_SEGMENT ? [[open.from, open.to]] : [];
+    return mergeSegments([...this.pending, ...extra]);
+  }
+
   /** Forget everything (a new lesson). */
   reset(): void {
     this.open = null;
@@ -145,3 +153,85 @@ export function forwardSeekLimit(
 
 /** A video lesson counts as done at this share watched (the server's rule, system-wide; shown to the learner only). */
 export const COMPLETE_AT_PERCENT = 90;
+
+/* ── Sending safely: backoff, failure kinds, unsent work kept on the device ── */
+
+export const BACKOFF_BASE_MS = 5_000;
+export const BACKOFF_MAX_MS = 60_000;
+/** A server asking for longer than this is not obeyed beyond it. */
+export const RETRY_AFTER_CAP_MS = 120_000;
+
+/**
+ * How long to wait after the `failures`-th failure in a row: 5 s, 10, 20, 40,
+ * then 60 s, each randomised over its upper half (so a room of learners that
+ * lost the network together does not come back together, and nobody retries
+ * at once). A larger `Retry-After` wins.
+ */
+export function backoffDelayMs(
+  failures: number,
+  retryAfterSeconds: number | null = null,
+  random: () => number = Math.random,
+): number {
+  const step = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.max(0, failures - 1));
+  const jittered = Math.round(step * (0.5 + random() * 0.5));
+  const asked =
+    retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds)
+      ? Math.min(RETRY_AFTER_CAP_MS, retryAfterSeconds * 1000)
+      : 0;
+  return Math.max(jittered, asked);
+}
+
+/**
+ * What a failed report means:
+ *  - `stop`  nothing will change this visit (signed out, no access, lesson gone): stop reporting,
+ *  - `drop`  the server refused these stretches for good (422, a domain 409): do not resend them,
+ *  - `retry` the network, a timeout, 408/429 or a 5xx: keep them and try again after a backoff.
+ */
+export type FailureKind = "stop" | "drop" | "retry";
+
+export function classifyFailure(status: number | null, code?: string): FailureKind {
+  if (code === "NOT_AUTHENTICATED" || status === 401) return "stop";
+  if (status === 403 || status === 404) return "stop";
+  if (status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429) return "drop";
+  return "retry";
+}
+
+type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function progressStorageKey(userId: string | number, lessonId: number): string {
+  return `course-progress-unsent:${userId}:${lessonId}`;
+}
+
+/** Keep unsent stretches (and where the player was). Never throws: storage may be full or blocked. */
+export function saveUnsent(
+  storage: StorageLike | null,
+  key: string,
+  segments: ProgressSegment[],
+  position: number,
+): void {
+  if (!storage) return;
+  try {
+    if (segments.length === 0) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify({ v: 1, segments, position }));
+  } catch {
+    /* full or blocked: the progress of this visit is best effort then */
+  }
+}
+
+/** Unsent stretches saved earlier; anything malformed is ignored. */
+export function loadUnsent(storage: StorageLike | null, key: string): ProgressSegment[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return [];
+    const list = (JSON.parse(raw) as { segments?: unknown })?.segments;
+    if (!Array.isArray(list)) return [];
+    const pairs = list.filter(
+      (s): s is ProgressSegment =>
+        Array.isArray(s) && s.length === 2 && typeof s[0] === "number" && typeof s[1] === "number",
+    );
+    return mergeSegments(pairs);
+  } catch {
+    return [];
+  }
+}

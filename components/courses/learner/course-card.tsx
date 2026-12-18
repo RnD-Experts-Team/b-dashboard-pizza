@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { CourseCover } from "@/components/courses/shared/course-cover";
+import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
 import { ProgressBar } from "@/components/courses/shared/progress-bar";
 import { clampPercent, formatScore } from "@/lib/courses/format";
 import type { LearnerCourseItem } from "@/types/courses.types";
@@ -53,9 +54,12 @@ export function CourseRow({ item }: { item: LearnerCourseItem }) {
 
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="min-w-0 space-y-0.5">
-          <h3 dir="auto" className="font-heading truncate text-sm font-semibold leading-snug">
-            {course.title}
-          </h3>
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 dir="auto" className="font-heading min-w-0 truncate text-sm font-semibold leading-snug">
+              {course.title}
+            </h3>
+            <CourseTypeBadge type={course.course_type} />
+          </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <DueChip enrollment={enrollment} />
             <span className="text-xs tabular-nums text-muted-foreground">
@@ -93,9 +97,12 @@ export function CompletedRow({ item }: { item: LearnerCourseItem }) {
     >
       <CourseCover url={course.cover_url} size="sm" className={THUMB} />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <h3 dir="auto" className="font-heading truncate text-sm font-semibold">
-          {course.title}
-        </h3>
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 dir="auto" className="font-heading min-w-0 truncate text-sm font-semibold">
+            {course.title}
+          </h3>
+          <CourseTypeBadge type={course.course_type} />
+        </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
           <DueChip enrollment={enrollment} />
           <span className="text-xs tabular-nums text-muted-foreground">

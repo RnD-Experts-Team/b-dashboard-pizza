@@ -173,6 +173,12 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 - **`attachments`** on every announcement: `[{ id, name, mime_type, size_bytes, download_required, url }]` in display order (missing on old data = `[]`).
 - Create / update take `attachments` = the COMPLETE list in order; each item is `{ id, download_required }` (existing) or `{ path, name, download_required }` (new upload). On update, leaving the key out keeps the files; the app sends the full list whenever anything about them changed (`buildUpdatePayload`).
 
+### 1.4c Course announcements: action button, free-text types, targeting
+
+- **`action_label` / `action_url`** (both nullable): a primary button on the popup card, the feed post and the compact row. `action_url` is an app path without the locale (`/dashboard/courses/123`, opened with the router as `/${locale}${path}`) or an absolute `https://` address (new tab, `noopener`). Anything else is dropped when reading (`normalizeAction`, `lib/announcements/action.ts`). In the popup the button obeys the same lock as "Got it" (`require_reading`), then marks the post seen like "Got it" and navigates. The composer's "Button" section sends both or neither (link must start with `/` or `https://`).
+- **`type`** is free text; course announcements carry the course type's name ("Courses", "Meeting"...). Known types keep their translated label and icon; any other text is shown as it is with a neutral icon (`typeMetaOf`: graduation cap for course / training, clock for meeting, megaphone otherwise). The feed's type filter lists the known types plus the distinct types in the loaded feed (`typeKeyOf`, case-insensitive).
+- **`targeted`** (boolean): shown only to specific people; the feed marks it with a "For you" chip.
+
 ### 1.5 Errors (standard Laravel shapes)
 
 - **422** validation: `{ message, errors: { field: [msg] } }`.

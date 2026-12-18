@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Loader2, RotateCcw, UserCheck, UserPlus, Users } from "lucide-react";
+import { Eye, Loader2, Megaphone, RotateCcw, UserCheck, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +12,8 @@ interface PreviewCardProps {
   /** The form changed since `result` was made. */
   stale: boolean;
   loading: boolean;
+  /** "Send an announcement" is on: say what the people will get. */
+  announce: boolean;
 }
 
 function Stat({
@@ -46,7 +48,7 @@ function Stat({
  * When the form changes, the numbers stay but are marked out of date, because the
  * Assign button only follows a preview made for the inputs on screen.
  */
-export function PreviewCard({ result, stale, loading }: PreviewCardProps) {
+export function PreviewCard({ result, stale, loading, announce }: PreviewCardProps) {
   const t = useTranslations("courses.assign.preview");
 
   return (
@@ -80,6 +82,10 @@ export function PreviewCard({ result, stale, loading }: PreviewCardProps) {
           <Stat icon={UserPlus} value={result.new} label={t("new")} hint={t("newHint")} />
           <Stat icon={UserCheck} value={result.already} label={t("already")} hint={t("alreadyHint")} />
           <Stat icon={RotateCcw} value={result.reactivate} label={t("reactivate")} hint={t("reactivateHint")} />
+          <p className="flex items-start gap-2 px-1 pt-1 text-xs text-muted-foreground">
+            <Megaphone className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            {t(announce ? "announceOn" : "announceOff")}
+          </p>
         </div>
       )}
 

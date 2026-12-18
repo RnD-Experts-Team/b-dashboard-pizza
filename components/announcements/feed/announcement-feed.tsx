@@ -11,17 +11,18 @@ import { cn } from "@/lib/utils";
 import { DAY_BUCKETS, dayBucket } from "@/lib/announcements/status";
 import { matchesQuery } from "@/lib/announcements/text";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
-import { normalizeAnnouncementType } from "@/types/announcement.types";
+import { KNOWN_ANNOUNCEMENT_TYPES } from "@/types/announcement.types";
 import { selectUnreadCount, useAnnouncementStore } from "@/lib/store/announcement.store";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
+import { ALL_TYPES_FILTER, typeKeyOf, typeLabel, typeMetaOf } from "../shared/type-meta";
 import { AnnouncementPost } from "./announcement-post";
 import { AnnouncementPostCompact } from "./announcement-post-compact";
 import { ExpandableSlot } from "./expandable-slot";
 import {
   FeedSearch,
   TypeFilterSelect,
-  type TypeCounts,
   type TypeFilter,
+  type TypeOption,
 } from "./feed-filters";
 import { FeedSidePanel, type FeedFilter } from "./feed-side-panel";
 import { FeedTraySkeleton } from "./feed-skeleton";
@@ -55,8 +56,8 @@ export interface AnnouncementFeedProps {
  *
  * Only the first ten posts are drawn; more are added as the end of the list nears
  * (or with "Show more"), so a long feed does not render every picture at once.
- * Search looks at the title and the text; the type filter is General / Maintenance
- * / Urgent. All filters work on what was loaded.
+ * Search looks at the title and the text; the type filter lists General / Maintenance
+ * / Urgent plus any other type found in the feed. All filters work on what was loaded.
  *
  * A notification link (`?announcement=ID`) scrolls to that post once the list
  * has loaded and rings it for a moment; if the announcement is no longer
@@ -68,6 +69,7 @@ export function AnnouncementFeed({
   className,
 }: AnnouncementFeedProps) {
   const t = useTranslations("announcements.page");
+  const tRoot = useTranslations("announcements");
   const reduceMotion = useReducedMotion();
 
   const feed = useAnnouncementStore((s) => s.feed);
@@ -78,7 +80,7 @@ export function AnnouncementFeed({
 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(ALL_TYPES_FILTER);
   const [shown, setShown] = useState(PAGE_SIZE);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [highlightId, setHighlightId] = useState<number | null>(null);
@@ -117,16 +119,30 @@ export function AnnouncementFeed({
     if (ready.length > 0) void markSeen(ready.map((a) => a.id));
     if (waiting > 0) toast.info(t("markAllSkipped", { count: waiting }));
   };
-  const typeOf = (a: (typeof items)[number]) => normalizeAnnouncementType(a.type);
+  const typeOf = (a: (typeof items)[number]) => typeKeyOf(a.type);
   const filtered = items.filter(
     (a) =>
       (filter === "all" || !a.seen) &&
-      (typeFilter === "all" || typeOf(a) === typeFilter) &&
+      (typeFilter === ALL_TYPES_FILTER || typeOf(a) === typeFilter) &&
       matchesQuery(a, query),
   );
-  const typeCounts: TypeCounts = { all: items.length, general: 0, maintenance: 0, urgent: 0 };
-  for (const a of items) typeCounts[typeOf(a)] += 1;
-  const filtersActive = query.trim() !== "" || typeFilter !== "all";
+  // "All", the known types (always listed), then every other type found in the feed
+  // (a course type such as "Meeting"), in the order they first appear.
+  const typeOptions: TypeOption[] = [
+    { key: ALL_TYPES_FILTER, label: t("type.all"), count: items.length },
+    ...KNOWN_ANNOUNCEMENT_TYPES.map((key) => ({
+      key: key as string,
+      label: tRoot(`types.${key}`),
+      count: 0,
+    })),
+  ];
+  for (const a of items) {
+    const key = typeOf(a);
+    const option = typeOptions.find((o) => o.key === key);
+    if (option) option.count += 1;
+    else typeOptions.push({ key, label: typeLabel(typeMetaOf(a.type), tRoot), count: 1 });
+  }
+  const filtersActive = query.trim() !== "" || typeFilter !== ALL_TYPES_FILTER;
 
   for (const a of items) {
     if (!readAtLoad.current.has(a.id)) readAtLoad.current.set(a.id, a.seen === true);
@@ -154,7 +170,7 @@ export function AnnouncementFeed({
   const clearFilters = () => {
     setFilter("all");
     setQuery("");
-    setTypeFilter("all");
+    setTypeFilter(ALL_TYPES_FILTER);
   };
 
   const openPost = useCallback((id: number) => {
@@ -187,7 +203,7 @@ export function AnnouncementFeed({
       openPost(id);
       setFilter("all");
       setQuery("");
-      setTypeFilter("all");
+      setTypeFilter(ALL_TYPES_FILTER);
       setPendingFocus(id);
     },
     [openPost],
@@ -353,7 +369,7 @@ export function AnnouncementFeed({
           <TypeFilterSelect
             value={typeFilter}
             onChange={setTypeFilter}
-            counts={typeCounts}
+            options={typeOptions}
             className="w-36 shrink-0 sm:w-44"
           />
         </div>
@@ -504,7 +520,7 @@ export function AnnouncementFeed({
         onQueryChange={setQuery}
         typeFilter={typeFilter}
         onTypeChange={setTypeFilter}
-        typeCounts={typeCounts}
+        typeOptions={typeOptions}
         loading={loading}
         className="hidden @4xl/feed:block @4xl/feed:self-stretch"
       />

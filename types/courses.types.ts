@@ -49,11 +49,19 @@ export interface CourseCounts {
   overdue: number;
 }
 
+/** One entry of the HQ-kept course Type list (Meeting, Training, …). */
+export interface CourseType {
+  id: number;
+  name: string;
+}
+
 export interface Course {
   id: number;
   title: string;
   description: string | null;
   cover_url: string | null;
+  /** `null` = no type. A deleted type still shows its name on the courses that used it. */
+  course_type: CourseType | null;
   status: CourseStatus;
   status_label: string;
   /** Show ONLY these status buttons. */
@@ -68,6 +76,16 @@ export interface Course {
   counts?: CourseCounts;
 }
 
+/** One playable version of a lesson video. Ordered low → high; `high` is always there. */
+export interface VideoQuality {
+  key: "low" | "medium" | "high";
+  /** "360p", "480p", "720p" or "Original" (the server's own words). */
+  label: string;
+  stream_url: string;
+}
+
+export type TranscodeStatus = "none" | "pending" | "processing" | "downloading" | "completed" | "failed";
+
 export interface AdminVideo {
   id: number;
   file_name: string;
@@ -77,6 +95,11 @@ export interface AdminVideo {
   height: number | null;
   /** Signed preview link with no seek limit. Never build one by hand. */
   stream_url: string;
+  /** The playable levels (low/medium only once their file exists), low → high. */
+  qualities: VideoQuality[];
+  transcode_status: TranscodeStatus;
+  /** Why the last transcode failed; `null` otherwise. */
+  transcode_error: string | null;
 }
 
 export interface QuizOption {
@@ -148,6 +171,8 @@ export interface CourseListQuery {
   search?: string;
   /** Store code such as `03795-00001`: counts only that store's people. */
   store?: string;
+  /** Only courses of this type. */
+  course_type_id?: number;
   per_page?: number;
   page?: number;
 }
@@ -156,12 +181,15 @@ export interface CreateCoursePayload {
   title: string;
   description?: string;
   cover?: File;
+  course_type_id?: number;
 }
 
 export interface UpdateCoursePayload {
   title?: string;
   description?: string;
   cover?: File;
+  /** `null` clears the type; leaving it out keeps it. */
+  course_type_id?: number | null;
   /** Ignored by the server when `cover` is sent. */
   remove_cover?: boolean;
   /** Must be in `allowed_transitions`. */
@@ -286,6 +314,11 @@ export interface AssignPayload {
   user_ids?: number[];
   /** Preview: nothing is written (200). */
   dry_run?: boolean;
+  /**
+   * Send the targeted announcement (type = the course's type, with an "Open course"
+   * button) and the bell notification. Server default `true`; `false` sends nothing.
+   */
+  announce?: boolean;
 }
 
 export interface AssignResult {
@@ -477,6 +510,7 @@ export interface LearnerCourseRef {
   description: string | null;
   cover_url: string | null;
   lessons_count: number;
+  course_type?: CourseType | null;
 }
 
 export interface LearnerEnrollment {
@@ -507,6 +541,8 @@ export interface LearnerVideo {
   duration_seconds: number;
   /** Signed, valid 4 h, supports Range. Send NO bearer. */
   stream_url: string;
+  /** The playable levels, low → high; each link is signed like `stream_url`. */
+  qualities: VideoQuality[];
   stream_expires_at: string;
   resume_at: number;
   max_position: number;

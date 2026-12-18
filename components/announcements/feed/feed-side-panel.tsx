@@ -9,8 +9,8 @@ import { SidePanelSkeleton } from "./feed-skeleton";
 import {
   FeedSearch,
   TypeFilterList,
-  type TypeCounts,
   type TypeFilter,
+  type TypeOption,
 } from "./feed-filters";
 
 export type FeedFilter = "all" | "unread";
@@ -30,7 +30,7 @@ export interface FeedSidePanelProps {
   onQueryChange: (query: string) => void;
   typeFilter: TypeFilter;
   onTypeChange: (type: TypeFilter) => void;
-  typeCounts: TypeCounts;
+  typeOptions: readonly TypeOption[];
   /** The list is still loading: draw placeholders instead of empty zeros. */
   loading?: boolean;
   className?: string;
@@ -56,7 +56,7 @@ export function FeedSidePanel({
   onQueryChange,
   typeFilter,
   onTypeChange,
-  typeCounts,
+  typeOptions,
   loading = false,
   className,
 }: FeedSidePanelProps) {
@@ -141,7 +141,7 @@ export function FeedSidePanel({
             <h3 className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
               {t("type.label")}
             </h3>
-            <TypeFilterList value={typeFilter} onChange={onTypeChange} counts={typeCounts} />
+            <TypeFilterList value={typeFilter} onChange={onTypeChange} options={typeOptions} />
           </div>
         </section>
 

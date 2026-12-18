@@ -9636,7 +9636,9 @@
       "sentImage": "sent a picture",
       "openComments": "Open the comments",
       "moreComments": "+{count} more",
-      "voteFirst": "Vote in the poll first"
+      "voteFirst": "Vote in the poll first",
+      "forYou": "For you",
+      "open": "Open"
     },
     "arrival": {
       "label": "New announcement",
@@ -9783,7 +9785,8 @@
         "details": "Details",
         "poll": "Poll",
         "files": "Files",
-        "interactions": "Interactions"
+        "interactions": "Interactions",
+        "action": "Button"
       },
       "fields": {
         "title": "Title",
@@ -9810,14 +9813,21 @@
         "pinnedHint": "Keeps it at the top of the list.",
         "mentionHint": "Type @ to mention someone. They get a notification.",
         "pollHint": "Optional. One poll per post; readers vote in the feed.",
-        "interactionsHint": "What readers can do with this post."
+        "interactionsHint": "What readers can do with this post.",
+        "actionHint": "Optional. A button on the post that opens a page in the app or an https link.",
+        "actionLabel": "Button label",
+        "actionLabelPlaceholder": "e.g. Open the course",
+        "actionUrl": "Button link",
+        "actionUrlPlaceholder": "/dashboard/courses/12 or https://..."
       },
       "errors": {
         "titleRequired": "Enter a title.",
         "bodyRequired": "Write the message.",
         "windowInvalid": "The end is before the start. The server will refuse this.",
         "saveFailed": "Couldn't save the announcement",
-        "pollInvalid": "Fix the poll before saving."
+        "pollInvalid": "Fix the poll before saving.",
+        "actionPair": "Fill in both the button label and the link, or leave both empty.",
+        "actionUrl": "The link must start with / (a page in the app) or https://."
       },
       "actions": {
         "cancel": "Cancel",
@@ -10079,6 +10089,55 @@
   "courses": {
     "title": "Courses",
     "description": "Training courses: finish the ones assigned to you. HQ builds, assigns and follows them.",
+    "types": {
+      "title": "Course types",
+      "description": "The list courses are filed under (Meeting, Training, ...). A rename shows on every course that uses the type.",
+      "addPlaceholder": "New type, e.g. Meeting",
+      "addLabel": "New type name",
+      "add": "Add",
+      "addHint": "Up to {n} characters. Each name once.",
+      "errors": {
+        "empty": "Give the type a name.",
+        "tooLong": "Keep the name under {n} characters.",
+        "taken": "This type already exists."
+      },
+      "loading": "Loading types...",
+      "loadFailed": "Could not load the types.",
+      "retry": "Try again",
+      "emptyTitle": "No types yet",
+      "empty": "Add the first one above, then pick it on a course.",
+      "searchLabel": "Search types",
+      "searchPlaceholder": "Search types...",
+      "noMatch": "No type matches \"{q}\".",
+      "clearSearch": "Clear search",
+      "count": "{n, plural, one {# type} other {# types}}",
+      "shownOf": "{shown} of {n}",
+      "done": "Done",
+      "rename": "Rename",
+      "renameLabel": "Rename {name}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "deleteLabel": "Delete {name}",
+      "deleteTitle": "Delete",
+      "deleteAgainLabel": "Click again to delete {name}",
+      "deleteAgain": "Delete?",
+      "deleted": "\"{name}\" deleted.",
+      "deleteHint": "Courses that used it keep showing its name.",
+      "undo": "Undo",
+      "restored": "\"{name}\" is back.",
+      "added": "\"{name}\" added.",
+      "renamed": "Renamed to \"{name}\".",
+      "none": "No type",
+      "searchIn": "Search...",
+      "noMatches": "No matches",
+      "fieldLabel": "Type",
+      "fieldHint": "Optional. Meeting, Training and so on.",
+      "manage": "Manage types",
+      "all": "All types",
+      "filterLabel": "Type",
+      "column": "Type",
+      "noType": "No type"
+    },
     "tabs": {
       "learn": "My courses",
       "manage": "Manage",
@@ -10318,6 +10377,13 @@
           "confirm": "Delete lesson"
         },
         "deleted": "Lesson deleted.",
+        "transcode": {
+          "preparing": "Preparing 360p/480p/720p…",
+          "failedChip": "Quality versions failed",
+          "failedTitle": "The lower-quality versions could not be made.",
+          "retry": "Try again",
+          "retried": "Preparing the lower-quality versions again."
+        },
         "details": {
           "duration": "Duration",
           "size": "Size",
@@ -10628,8 +10694,15 @@
         "assign": "Assign",
         "assignTo": "{count, plural, one {Assign to # person} other {Assign to # people}}"
       },
+      "announce": {
+        "label": "Send an announcement",
+        "help": "Assigned people get an announcement with a button to open the course.",
+        "shownAs": "Shown as: {type}"
+      },
       "preview": {
         "title": "What this will do",
+        "announceOn": "An announcement and a notification go to the new and returning people.",
+        "announceOff": "Nothing is sent: the course just appears for them.",
         "empty": "Choose who and when, then press Preview.",
         "reaches": "{count, plural, one {person reached} other {people reached}}",
         "new": "New",
@@ -10648,6 +10721,7 @@
         "reactivated": "brought back",
         "already": "already had it",
         "notified": "New and returning people were notified.",
+        "notNotified": "No announcement or notification was sent.",
         "viewAssignments": "View assignments",
         "assignMore": "Assign to someone else"
       },
@@ -10834,6 +10908,14 @@
       "seek": "Seek",
       "seekValue": "{current} of {total}",
       "speed": "Playback speed",
+      "quality": {
+        "label": "Video quality",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "option": "{name} · {label}",
+        "lowered": "Switched to lower quality"
+      },
       "loading": "Loading the video",
       "failed": {
         "title": "The video couldn't be loaded",
