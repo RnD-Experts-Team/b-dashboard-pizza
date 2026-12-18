@@ -301,11 +301,14 @@ export function useLessonProgress({ lessonId, duration, onReply, onError }: Opti
   );
 
   /**
-   * The page is hidden or going away (or the lesson is closed inside the app).
-   * Always keeps the unsent work on the device; sends it only when that is safe:
-   * nothing in flight, not backing off, no recent success, still allowed to report.
+   * The page is going away (or the lesson is closed inside the app), or only hidden.
+   * Always keeps the unsent work on the device. Sends it only when actually leaving
+   * (`send`), and only when that is safe: nothing in flight, not backing off, no
+   * recent success, still allowed to report. Merely hiding the tab (Alt+Tab, another
+   * tab) never sends: the 30 s beat carries on, and a tab the browser later kills
+   * hands its saved work to the next visit.
    */
-  const flushOnLeave = useCallback(() => {
+  const flushOnLeave = useCallback((send: boolean) => {
     const wasPlaying = playing.current;
     tracker.close(wasPlaying ? lastPos.current : undefined);
     // Playing on (a hidden tab): a new stretch continues from here.
@@ -315,6 +318,7 @@ export function useLessonProgress({ lessonId, duration, onReply, onError }: Opti
     persist(flying.current);
 
     const canSend =
+      send &&
       alive.current &&
       unsent &&
       !stopped.current &&
@@ -330,9 +334,9 @@ export function useLessonProgress({ lessonId, duration, onReply, onError }: Opti
     stopped.current = false;
     // Progress that could not be sent last time goes out with the first report.
     tracker.restore(loadUnsent(storage(), storageKey()));
-    const onPageHide = () => flushOnLeave();
+    const onPageHide = () => flushOnLeave(true);
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") flushOnLeave();
+      if (document.visibilityState === "hidden") flushOnLeave(false);
       else if (playing.current && !interval.current && !stopped.current) {
         interval.current = setInterval(tick, REPORT_EVERY_MS);
       }
@@ -343,7 +347,7 @@ export function useLessonProgress({ lessonId, duration, onReply, onError }: Opti
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
       // Leaving the lesson inside the app: the same rules as a page leave.
-      flushOnLeave();
+      flushOnLeave(true);
       alive.current = false;
       stopInterval();
       if (seekTimer.current) clearTimeout(seekTimer.current);
