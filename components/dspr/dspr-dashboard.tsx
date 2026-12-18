@@ -7,6 +7,7 @@ import html2canvas from "html2canvas-pro";
 import { useWbrCard } from "@/lib/hooks/use-wbr-card";
 import { useManagerDashboard } from "@/lib/hooks/use-manager-dashboard";
 import { useHooksWbr } from "@/lib/hooks/use-hooks-wbr";
+import { useMoneyOwed } from "@/lib/hooks/use-money-owed";
 import {
   SalesChart,
   TopItemsList,
@@ -383,8 +384,10 @@ export function DsprDashboard({
     toApiDate(selectedDate),
   );
 
-  // Hooks WBR — complaints, feedbacks, money_owed for the week
+  // Hooks WBR — complaints and feedbacks for the week
   const hooksWbr = useHooksWbr(storeId, toApiDate(selectedDate));
+  // Money owed: the Perfect Day reports through Data (no longer hooks)
+  const moneyOwed = useMoneyOwed(storeId, toApiDate(selectedDate));
 
   // Format "last updated" time
   const lastUpdatedLabel = useMemo(() => {
@@ -1287,7 +1290,7 @@ export function DsprDashboard({
         </div>
 
         <div className="md:col-span-2 lg:col-span-1" data-screenshot-ignore="true">
-          <WbrMoneyOwedCard data={hooksWbr.data?.money_owed} isLoading={hooksWbr.isLoading} />
+          <WbrMoneyOwedCard data={moneyOwed.data} isLoading={moneyOwed.isLoading} />
         </div>
 
         <div>

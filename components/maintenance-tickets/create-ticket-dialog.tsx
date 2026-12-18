@@ -83,6 +83,20 @@ function makeRow(): IssueRow {
   };
 }
 
+/**
+ * The first issue row from a report: the description as written, and the catalog issue whose
+ * title matches the reported equipment (ignoring case), so a store ticket can be sent as is;
+ * without a match the person picks the issue.
+ */
+function prefilledRow(prefill: { title: string; description: string }, catalog: CatalogIssue[]): IssueRow {
+  const wanted = prefill.title.trim().toLowerCase();
+  const live = catalog.filter((issue) => !issue.deletedAt);
+  const match = wanted
+    ? (live.find((issue) => issue.title.trim().toLowerCase() === wanted) ?? live.find((issue) => issue.title.toLowerCase().includes(wanted)))
+    : undefined;
+  return { ...makeRow(), issueId: match?.id ?? null, otherTitle: prefill.title, description: prefill.description };
+}
+
 interface CreateTicketDialogProps {
   open: boolean;
   /** Pre-selected store. When empty (all-stores mode), a store selector is shown inside the dialog. */
@@ -92,6 +106,8 @@ interface CreateTicketDialogProps {
   stores?: OverviewStore[];
   onClose: () => void;
   onSuccess: () => void;
+  /** Fills the first issue row when the dialog opens (a Perfect Day "Equipment problem" report). */
+  prefill?: { title: string; description: string };
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -166,6 +182,7 @@ export function CreateTicketDialog({
   stores,
   onClose,
   onSuccess,
+  prefill,
 }: CreateTicketDialogProps) {
   const t = useTranslations("maintenanceTickets");
   const tv = useTranslations("maintenanceSystem");
@@ -240,6 +257,7 @@ export function CreateTicketDialog({
       setStoreSearch("");
       setStorePickerOpen(false);
       setLocalCatalogIssues(catalogIssues.filter((i) => !i.deletedAt));
+      if (prefill) setRows([prefilledRow(prefill, catalogIssues)]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

@@ -13,7 +13,7 @@ export interface UseHooksWbrResult {
 
 /**
  * Fetches GET /api/hooks/reports/wbr/{storeId}/{date} once and provides
- * complaints, feedbacks, and money_owed for the week.
+ * complaints and feedbacks for the week (money owed comes from Data: use-money-owed).
  */
 export function useHooksWbr(
   storeId: string | null,
@@ -49,7 +49,7 @@ export function useHooksWbr(
     } catch (err) {
       if (controller.signal.aborted) return;
       // A failed refresh of the same store keeps what's shown; a failed store
-      // SWITCH drops it, so the previous store's complaints / money owed never
+      // SWITCH drops it, so the previous store's complaints and feedbacks never
       // sit under the newly picked store (same rule as lib/store/dspr.store.ts).
       if (loadedForRef.current !== storeId) {
         setData(null);

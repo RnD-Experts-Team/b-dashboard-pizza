@@ -88,14 +88,11 @@
     "qaManagement": "QA Management",
     "highLevelMgmt": "High Level MGMT",
     "dataManagement": "Data Management",
-    "keys": "Keys",
     "maintenanceTickets": "Maintenance Tickets",
-    "dueKeys": "Manager Hub",
-    "employeeDebriefs": "Employee Debrief Notes",
+    "perfectDay": "Your Perfect Day",
     "exportImport": "Export / Import",
     "tags": "Tags",
     "goals": "Goals",
-    "employeeDebriefHistory": "Debrief History",
     "scheduling": "Scheduling",
     "skills": "Skills",
     "screenProject": "Screen Project",
@@ -125,6 +122,7 @@
     "maintenanceTrips": "Trips",
     "maintenancePayments": "Payments",
     "reportBuilder": "Report Builder",
+    "taskReview": "Task review",
     "courses": "Courses"
   },
   "breadcrumbs": {
@@ -146,9 +144,6 @@
     "entities-and-categories": "Entities & Categories",
     "camera-report": "Camera Report",
     "custom-reports": "Custom Reports",
-    "keys": "Keys",
-    "due-keys": "Due Keys",
-    "employee-debriefs": "Employee Debrief Notes",
     "export-import": "Export / Import",
     "goals": "Goals",
     "scheduling": "Scheduling",
@@ -187,6 +182,10 @@
     "report-builder": "Report Builder",
     "runs": "Runs",
     "new": "New",
+    "perfect-day": "Your Perfect Day",
+    "templates": "Setup",
+    "review": "Task review",
+    "supplier-schedules": "Supplier schedules",
     "courses": "Courses",
     "manage": "Manage",
     "reports": "Reports",
@@ -1417,60 +1416,6 @@
       "techniciansPageTitle": "Technicians have their own page",
       "techniciansPageBody": "Add and edit technicians, set the stores they cover, rate them, and see what they were paid and the work they did.",
       "techniciansPageOpen": "Open the Technicians page"
-    }
-  },
-  "keys": {
-    "title": "Keys",
-    "description": "View and manage engine keys across your stores.",
-    "refresh": "Refresh",
-    "refreshing": "Refreshing...",
-    "createKey": "Create Key",
-    "updateKey": "Update Key",
-    "showing": "Showing {from}-{to} of {total} key(s)",
-    "noKeys": "No keys found.",
-    "details": "Key Details",
-    "deactivate": "Deactivate",
-    "deactivateConfirm": "Are you sure you want to deactivate this key?",
-    "deactivated": "Key deactivated successfully.",
-    "created": "Key created successfully.",
-    "updated": "Key updated successfully.",
-    "columns": {
-      "id": "ID",
-      "label": "Label",
-      "dataType": "Data Type",
-      "status": "Status",
-      "storeRules": "Store Rules",
-      "createdAt": "Created At",
-      "actions": "Actions"
-    },
-    "form": {
-      "label": "Label",
-      "labelPlaceholder": "Enter key label",
-      "dataType": "Data Type",
-      "dataTypePlaceholder": "Select data type",
-      "isActive": "Active",
-      "frequencyType": "Frequency Type",
-      "frequencyTypePlaceholder": "Select frequency",
-      "interval": "Interval",
-      "startsAt": "Starts At",
-      "endsAt": "Ends At",
-      "storeId": "Store ID",
-      "storeIdPlaceholder": "Enter store ID",
-      "weekDays": "Week Days",
-      "monthDay": "Month Day",
-      "weekDay": "Week Day",
-      "weekOfMonth": "Week of Month",
-      "yearMonth": "Year Month",
-      "storeRules": "Store Rules",
-      "addStoreRule": "Add Store Rule",
-      "removeStoreRule": "Remove Store Rule",
-      "submit": "Submit",
-      "submitting": "Submitting...",
-      "backToKeys": "Back to Keys"
-    },
-    "status": {
-      "active": "Active",
-      "inactive": "Inactive"
     }
   },
   "qa": {
@@ -4561,7 +4506,7 @@
       "meeting": "Company",
       "other": "Other",
       "dough": "Dough",
-      "data": "Data entry",
+      "data": "Your Perfect Day",
       "inventory": "Inventory",
       "tasks": "Tasks",
       "reminders": "My reminders",
@@ -6101,252 +6046,6 @@
       "debrief": "Debrief button",
       "screenPreview": "Screen preview",
       "settingsMenu": "Settings menu"
-    }
-  },
-  "managerHub": {
-    "title": "Manager Hub",
-    "description": "Your cleaning tasks and debriefs for the store — what's done and what's still missing.",
-    "noStore": "No store selected",
-    "noStoreTitle": "Pick a store to get started",
-    "noStoreBody": "Choose a store in the sidebar to see its tasks and debriefs.",
-    "backToToday": "Back to today",
-    "refresh": "Refresh",
-    "updated": "Updated {time}",
-    "updating": "Updating…",
-    "viewingPastDay": "You're viewing another day. \"Missed this week\" counts the 7 days before it.",
-    "tabs": {
-      "overview": "Overview",
-      "tasks": "My Tasks",
-      "debriefs": "My Debriefs",
-      "employeeDebriefs": "Employee Debriefs"
-    },
-    "search": {
-      "clear": "Clear search"
-    },
-    "days": {
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "daysAgo": "{count, plural, one {# day ago} other {# days ago}}"
-    },
-    "errors": {
-      "retry": "Try again",
-      "refreshFailed": "Couldn't refresh — showing the last data loaded. {message}",
-      "partialFailed": "Part of this list didn't load. {message}",
-      "forbidden": {
-        "title": "No access",
-        "body": "Your account isn't allowed to see this for the selected store."
-      },
-      "auth": {
-        "title": "Signed out",
-        "body": "Your session has ended. Sign in again to continue."
-      },
-      "network": {
-        "title": "Can't reach the server",
-        "body": "Check your connection, then try again."
-      },
-      "timeout": {
-        "title": "The server took too long",
-        "body": "It didn't answer in time. Try again in a moment."
-      },
-      "server": {
-        "title": "The server had a problem",
-        "body": "Something went wrong on the server's side. Try again in a moment."
-      },
-      "notFound": {
-        "title": "Not found",
-        "body": "The server couldn't find this for the selected store."
-      },
-      "generic": {
-        "title": "Couldn't load this",
-        "body": "The server answered with an error."
-      }
-    },
-    "status": {
-      "filled": "Filled",
-      "missing": "Missing",
-      "missed": "Missed"
-    },
-    "kinds": {
-      "debrief": "Debrief",
-      "cleaning": "Cleaning task",
-      "employee": "Employee debrief"
-    },
-    "rows": {
-      "openDetail": "Open details for {label}",
-      "corrected": "This value was corrected",
-      "edit": "Edit",
-      "fill": "Fill",
-      "photoRequired": "Photo required",
-      "complete": "Complete"
-    },
-    "actions": {
-      "panelUnavailableTitle": "The debrief panel isn't available",
-      "panelUnavailableBody": "Your account can't add debriefs for this store, so this can't be opened from here."
-    },
-    "alert": {
-      "loadingLabel": "Checking what's left…",
-      "reportLabel": "Missing items",
-      "clearTitle": "All caught up",
-      "clearBodyToday": "Every debrief and cleaning task for today is done, and nothing was missed this week.",
-      "clearBodyDay": "Every debrief and cleaning task for {date} is done, and nothing was missed the week before.",
-      "clearBodyTodayDebriefs": "Every debrief for today is filled, and nothing was missed this week.",
-      "clearBodyDayDebriefs": "Every debrief for {date} is filled, and nothing was missed the week before.",
-      "pendingTitleToday": "{count, plural, one {# item still missing today} other {# items still missing today}}",
-      "pendingTitleDay": "{count, plural, one {# item still missing on {date}} other {# items still missing on {date}}}",
-      "pendingBody": "Fill them before the day closes.",
-      "pendingBodyBacklog": "Fill today's first, then catch up on the days you missed.",
-      "overdueBody": "Some cleaning tasks are already overdue — start with those.",
-      "backlogOnlyTitle": "{count, plural, one {Today is done — # item was missed this week} other {Today is done — # items were missed this week}}",
-      "backlogOnlyBody": "Those days were never completed. You can still fill them in.",
-      "chipDebriefs": "{count, plural, one {# debrief} other {# debriefs}}",
-      "chipTasks": "{count, plural, one {# cleaning task} other {# cleaning tasks}}",
-      "chipOverdue": "{count} overdue",
-      "chipMissed": "{count} missed this week",
-      "partial": "Some sections didn't load, so these counts may be incomplete.",
-      "start": "Start filling",
-      "reviewMissed": "Review missed",
-      "progressToday": "Done today",
-      "progressDay": "Done on {date}",
-      "progressCount": "{done} of {total}"
-    },
-    "kpis": {
-      "debriefs": "Debriefs filled",
-      "cleaning": "Cleaning done",
-      "missed": "Missed · 7 days",
-      "employeeDebriefs": "Employee debriefs · {days}d",
-      "noneDue": "Nothing due",
-      "missingCount": "{count} still missing",
-      "allFilled": "All filled",
-      "overdueCount": "{count} overdue",
-      "pendingCount": "{count} pending",
-      "allDone": "All done",
-      "nothingMissed": "Nothing missed",
-      "missedSplit": "{debriefs} debriefs · {tasks} tasks",
-      "missedDebriefs": "{count, plural, one {# debrief} other {# debriefs}}",
-      "employeeToday": "{count} written today"
-    },
-    "overview": {
-      "todayTitle": "Still to do today",
-      "dayTitle": "Still to do on {date}",
-      "todaySubtitle": "Debriefs and cleaning tasks — overdue first",
-      "fillAll": "Fill all",
-      "todayClearTitle": "Nothing left for today",
-      "dayClearTitle": "Nothing left for this day",
-      "todayClearBody": "Every debrief is filled and every cleaning task is done.",
-      "missedTitle": "Missed this week",
-      "missedSubtitle": "{from} – {to} · never completed",
-      "missedClearTitle": "Nothing missed",
-      "missedClearBody": "Every day in the last week was completed.",
-      "recentTitle": "Recent employee debriefs",
-      "recentSubtitle": "The latest notes written about employees",
-      "addDebrief": "Add debrief",
-      "seeAll": "See all",
-      "recentEmptyTitle": "No employee debriefs yet",
-      "recentEmptyBody": "Notes written about employees in this period will show up here."
-    },
-    "tasks": {
-      "noAccessTitle": "No access to the cleaning chart",
-      "noAccessBody": "Your account can't see cleaning tasks for this store.",
-      "todayTitle": "Today's tasks",
-      "dayTitle": "Tasks for {date}",
-      "todaySubtitle": "From the cleaning chart",
-      "filters": {
-        "all": "All",
-        "overdue": "Overdue",
-        "pending": "Pending",
-        "done": "Done"
-      },
-      "searchPlaceholder": "Search tasks…",
-      "openInPanel": "Open in panel",
-      "openChart": "Cleaning Chart",
-      "noneTitle": "No cleaning tasks due",
-      "noneBody": "Nothing on the cleaning chart is due for this day.",
-      "noMatchTitle": "No matches",
-      "noMatchBody": "Try a different search or filter.",
-      "missedTitle": "Missed in the last 7 days",
-      "missedSubtitle": "Periods that ended without being done",
-      "missedClearTitle": "Nothing missed",
-      "missedClearBody": "Every cleaning period in the last week was completed."
-    },
-    "debriefs": {
-      "todayTitle": "Today's debriefs",
-      "dayTitle": "Debriefs for {date}",
-      "todaySubtitle": "Values to fill for the store",
-      "filters": {
-        "all": "All",
-        "missing": "Missing",
-        "filled": "Filled"
-      },
-      "searchPlaceholder": "Search debriefs…",
-      "fillAllInPanel": "Fill all in panel",
-      "openInPanel": "Open in panel",
-      "allTags": "All tags",
-      "noneTitle": "No debriefs due",
-      "noneBody": "There's nothing to fill for this day.",
-      "noMatchTitle": "No matches",
-      "noMatchBody": "Try a different search, filter or tag.",
-      "missedTitle": "Missed in the last 7 days",
-      "missedSubtitle": "Days left unfilled",
-      "missedClearTitle": "Nothing missed",
-      "missedClearBody": "Every debrief in the last week was filled.",
-      "fillDay": "Fill this day"
-    },
-    "employeeDebriefs": {
-      "title": "Employee debriefs",
-      "subtitle": "{from} – {to} · {employees, plural, one {# employee} other {# employees}}",
-      "employee": "Employee",
-      "by": "by {name}",
-      "lastDays": "Last {count} days",
-      "searchPlaceholder": "Search employee, author or note…",
-      "history": "Employee history",
-      "add": "Add debrief",
-      "allTypes": "All types",
-      "noType": "No type",
-      "emptyTitle": "No employee debriefs",
-      "emptyBody": "Nothing was written about employees in the last {count} days.",
-      "noMatchTitle": "No matches",
-      "noMatchBody": "Try a different search or type."
-    },
-    "detail": {
-      "value": "Value",
-      "noValue": "No value has been filled for this day yet.",
-      "noValueMissed": "This day was never filled. You can still fill it in.",
-      "details": "Details",
-      "type": "Type",
-      "tags": "Tags",
-      "filledBy": "Filled by",
-      "filledAt": "Filled at",
-      "updatedAt": "Last updated",
-      "corrected": "Corrected",
-      "correctedBody": "Replaced an earlier value — it's kept in the history",
-      "note": "Note",
-      "attachments": "{count, plural, one {Attachment} other {Attachments (#)}}",
-      "description": "Description",
-      "frequency": "Frequency",
-      "period": "Period",
-      "photo": "Photo",
-      "photoRequired": "Required to complete",
-      "photoOptional": "Optional",
-      "doneBy": "Done by",
-      "doneAt": "Done at",
-      "completions": "Times completed",
-      "photos": "{count, plural, one {Proof} other {Proof (#)}}",
-      "noType": "No type",
-      "notes": "Notes",
-      "noNotes": "No notes were written.",
-      "employee": "Employee",
-      "author": "Written by",
-      "createdAt": "Written at",
-      "viewHistory": "Value history",
-      "openDayInPanel": "All of this day",
-      "fillInPanel": "Fill in panel",
-      "editInPanel": "Edit in panel",
-      "openInCleaningChart": "Open in Cleaning Chart",
-      "completeInPanel": "Complete in panel",
-      "undoInPanel": "Undo in panel",
-      "employeeHistory": "Employee history",
-      "addEmployeeDebrief": "Add a debrief",
-      "deadline": "Finish by"
     }
   },
   "skills": {
@@ -11263,5 +10962,2006 @@
       "confirm": "Mark absent",
       "retry": "Try again"
     }
+  },
+  "perfectDay": {
+    "title": "Your Perfect Day",
+    "description": "The day's tasks for your store: what is due now, what is next, and what is done.",
+    "noStore": "Pick a store to see its tasks.",
+    "day": {
+      "label": "Day",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "tomorrow": "Tomorrow",
+      "previous": "Previous day",
+      "next": "Next day",
+      "pick": "Pick a day",
+      "backToToday": "Back to today"
+    },
+    "tabs": {
+      "tasks": "Tasks",
+      "activity": "Activity",
+      "history": "History",
+      "approve": "To approve",
+      "approveCount": "To approve ({count})"
+    },
+    "showAll": "Show all {count}",
+    "showLess": "Show less",
+    "refreshing": "Refreshing",
+    "retry": "Try again",
+    "empty": "Nothing is scheduled for this day.",
+    "staleNotice": "Could not refresh. Showing the last list.",
+    "cleaning": {
+      "badge": "Cleaning",
+      "loadFailed": "Cleaning tasks could not be loaded",
+      "retry": "Retry",
+      "doneBy": "Done by {names}",
+      "undo": "Undo",
+      "undoTitle": "Undo this task?",
+      "undoBody": "{name} will be marked as not done for {date}.",
+      "undone": "{name} is open again.",
+      "undoFailed": "Could not undo this task. Try again.",
+      "cancel": "Cancel"
+    },
+    "duration": {
+      "minutes": "{n}m",
+      "hours": "{h}h",
+      "hoursMinutes": "{h}h {m}m",
+      "days": "{d}d"
+    },
+    "when": {
+      "dueIn": "due in {duration}",
+      "dueAgo": "due {duration} ago",
+      "lateBy": "late by {duration}",
+      "appearsAt": "from {time}",
+      "doneAt": "done {time}",
+      "dueAt": "due {time}",
+      "overdue": "overdue",
+      "skipped": "skipped",
+      "missed": "missed",
+      "cancelled": "cancelled"
+    },
+    "status": {
+      "upcoming": "Upcoming",
+      "open": "Open",
+      "soon": "Soon",
+      "due": "Due",
+      "late": "Late",
+      "done": "Done",
+      "skipped": "Skipped",
+      "missed": "Missed",
+      "cancelled": "Cancelled",
+      "waiting_approval": "Waiting",
+      "rejected": "Rejected"
+    },
+    "help": {
+      "images": "Help images"
+    },
+    "answer": {
+      "employeeName": "Employee name",
+      "loadingEmployees": "Loading employees...",
+      "pickEmployee": "Pick an employee",
+      "yes": "Yes",
+      "no": "No",
+      "confirm": "Confirm",
+      "confirmed": "Confirmed",
+      "pickStore": "Pick a store",
+      "today": "Today",
+      "noShifts": "No published shifts today or tomorrow.",
+      "pickShift": "Pick the shift",
+      "shiftById": "Shift #{id}"
+    },
+    "proof": {
+      "tooBig": "That file is larger than {mb} MB.",
+      "needScreens": "Open the Screens page to take a camera screenshot.",
+      "noTile": "This camera is not on screen. Open Screens and connect it.",
+      "noPicture": "This camera has no picture right now.",
+      "captureFailed": "The screenshot could not be taken. Try again.",
+      "attached": "Attached proof",
+      "saved": "Saved proof",
+      "new": "New proof",
+      "remove": "Remove",
+      "screenshot": "Screenshot",
+      "screenshotTile": "Screenshot {tile}",
+      "attachImage": "Attach image",
+      "hintTile": "Screenshot of the {tile} screen, or attach a photo.",
+      "hintAny": "Screenshot of a camera, or attach a photo.",
+      "tiles": {
+        "making": "Making",
+        "landing": "Landing",
+        "boh": "BOH",
+        "register": "Register"
+      },
+      "attachFile": "Attach file",
+      "attachedFiles": "Attached files",
+      "file": "File",
+      "upload": "Upload",
+      "pickCamera": "Which camera?"
+    },
+    "absence": {
+      "callOffTitle": "Record a call-off",
+      "noShowTitle": "Record a no call no show",
+      "callOffDescription": "{name} told you they can't come. This is recorded in the schedule.",
+      "noShowDescription": "{name} didn't come and didn't call. Choose how to record it in the schedule.",
+      "theEmployee": "The employee",
+      "reason": "Reason",
+      "loadingReasons": "Loading reasons...",
+      "pickReason": "Pick a reason",
+      "when": "When did they tell you?",
+      "note": "Note (optional)",
+      "confirm": "Record",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "recorded": "Recorded in the schedule",
+      "failed": "Could not record this in the schedule.",
+      "reasonsFailed": "Could not load the absence reasons.",
+      "answerSaved": "Your answer on the step is saved either way."
+    },
+    "step": {
+      "followUpCreated": "A follow-up task was created.",
+      "open": "Open",
+      "saveFailed": "Could not save this step.",
+      "needs": {
+        "answer": "Tick every item first",
+        "proof": "Add the proof first",
+        "screenshot": "Take a screenshot or attach an image first",
+        "note": "Add a note first"
+      },
+      "checkFailed": "This does not match the store's setting.",
+      "noteRequired": "This does not match. Add a note; it saves by itself.",
+      "notePlaceholder": "Note",
+      "note": "Note",
+      "addNote": "Add a note",
+      "saving": "Saving...",
+      "saved": "Saved",
+      "couldNotSave": "Couldn't save",
+      "retry": "Retry",
+      "photos": "{count, plural, one {# photo} other {# photos}}",
+      "videos": "{count, plural, one {# video} other {# videos}}",
+      "files": "{count, plural, one {# file} other {# files}}",
+      "meta": "{time} · {name}",
+      "items": {
+        "percent": "{percent}% of target",
+        "targetMissing": "Target missing",
+        "rows": "{count, plural, one {# row} other {# rows}}",
+        "flagged": "{count, plural, one {# flagged} other {# flagged}}"
+      }
+    },
+    "skip": {
+      "title": "Skip with reason",
+      "description": "Why is \"{name}\" being skipped?",
+      "placeholder": "Reason",
+      "reason": "Reason",
+      "cancel": "Cancel",
+      "confirm": "Skip task",
+      "failed": "Could not skip this task."
+    },
+    "cash": {
+      "cashSales": "Cash sales",
+      "overShort": "Over / short",
+      "registerFloat": "Register float",
+      "safeFund": "Safe fund",
+      "bank": "Bank",
+      "title": "Cash figures"
+    },
+    "detail": {
+      "done": "{name} is done.",
+      "failed": "Something went wrong. Try again.",
+      "notYet": "This task is not open yet.",
+      "skippedBecause": "Skipped: {reason}",
+      "doneBy": "Done by {name}",
+      "doneButton": "Mark done",
+      "stepsLeft": "{n, plural, one {# step left} other {# steps left}}",
+      "allSet": "All steps done",
+      "skip": "Skip",
+      "reopen": "Reopen",
+      "progress": "{done} of {total} steps",
+      "howTo": "How to",
+      "tag": {
+        "late": "Late {duration}",
+        "due": "Due {duration} ago",
+        "soon": "Due in {duration}",
+        "done": "Done {time}",
+        "doneLate": "Done {time} · {duration} late"
+      },
+      "timeline": {
+        "title": "Timeline of the task",
+        "appeared": "Appeared",
+        "due": "Due",
+        "late": "Late",
+        "now": "Now",
+        "done": "Done",
+        "skipped": "Skipped"
+      },
+      "lately": {
+        "title": "Lately at this store",
+        "dayLabel": "{day}: {mark}",
+        "mark": {
+          "onTime": "on time",
+          "late": "done late",
+          "missed": "missed",
+          "skipped": "skipped",
+          "open": "still open",
+          "none": "not scheduled",
+          "overdue": "still overdue"
+        },
+        "lateOrMissed": "{ran, plural, one {Late or missed the last day} other {Late or missed {bad} of the last # days}}",
+        "onTimeAll": "{ran, plural, one {On time the last day} other {On time the last # days}}",
+        "noHistory": "No earlier days with this task"
+      },
+      "answeredBy": "{name} at {time}",
+      "matches": "Matches",
+      "snooze": "Snooze",
+      "snoozed": "Snoozed for {minutes} min"
+    },
+    "reportIt": {
+      "button": "Something happened"
+    },
+    "history": {
+      "to": "to",
+      "retry": "Try again",
+      "loading": "Loading history",
+      "loadingTask": "Loading the task",
+      "taskGone": "This task isn't at this store, or you can't open it. Close it and pick a task from the list.",
+      "empty": "Nothing happened in these days",
+      "emptyHint": "Pick other days, or come back once the store has worked.",
+      "noMatch": "No task matches these filters.",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "status": "Status",
+        "all": "All",
+        "late": "Late",
+        "missed": "Missed",
+        "skipped": "Skipped",
+        "done": "Done",
+        "area": "Area",
+        "allAreas": "All areas",
+        "search": "Search tasks",
+        "searchPlaceholder": "Task, subject, person",
+        "clearSearch": "Clear search",
+        "removeTask": "Remove the filter: {name}"
+      },
+      "summary": {
+        "title": "How the days went",
+        "tiles": {
+          "onTime": "On time",
+          "doneLate": "Done late",
+          "missed": "Missed",
+          "skipped": "Skipped"
+        },
+        "points": "{n} pts",
+        "was": "was {value}",
+        "noBefore": "no days before",
+        "range": "{from} – {to}",
+        "versus": "vs {range}",
+        "byDay": "By day",
+        "legend": {
+          "onTime": "On time",
+          "doneLate": "Late",
+          "overdue": "Overdue",
+          "missed": "Missed",
+          "skipped": "Skipped",
+          "open": "Open"
+        },
+        "dayLabel": "{date}: {done} of {total} done"
+      },
+      "day": {
+        "done": "{done} of {total} done",
+        "late": "{count} late",
+        "missed": "{count} missed",
+        "skipped": "{count} skipped"
+      },
+      "row": {
+        "overdue": "Open · overdue",
+        "open": "Open",
+        "quoted": "“{text}”",
+        "late": "{duration} late"
+      },
+      "pane": {
+        "open": "Task",
+        "close": "Close",
+        "hint": "Click a task to see its steps, answers and proofs.",
+        "worstTitle": "Most often late or missed",
+        "worstNone": "Nothing was late or missed in these days.",
+        "worstHint": "Click one to narrow the list to it.",
+        "late": "{count} late",
+        "missed": "{count} missed"
+      }
+    },
+    "chip": {
+      "label": "Your Perfect Day",
+      "aria": "Your Perfect Day {counts} {next}",
+      "approvals": "{n} to approve",
+      "allDoneCount": "{done}/{total} · All done",
+      "late": "{n} late"
+    },
+    "panel": {
+      "title": "Your Perfect Day",
+      "close": "Close Your Perfect Day"
+    },
+    "alert": {
+      "title": "DUE: {name}",
+      "snoozeFailed": "Could not snooze this task.",
+      "lateTitle": "LATE: {name}"
+    },
+    "toast": {
+      "due": "{name} is due",
+      "late": "{name} is late",
+      "more": "+{count} more",
+      "doIt": "Do it",
+      "snooze": "Snooze {minutes} min",
+      "doneCount": "{name} done · {done} of {total}"
+    },
+    "approval": {
+      "needsOk": "Needs OK from {role}",
+      "typeNeedsOk": "{type} · Needs OK from {role}",
+      "send": "Send for approval",
+      "sentLine": "Sent {time} · waiting for {role}",
+      "waitingRole": "Waiting · {role}",
+      "approvedBy": "Approved by {name} · {time}",
+      "rejectedBy": "Rejected by {name} · {time}",
+      "rejectedLabel": "Rejected",
+      "reportAgain": "Report again",
+      "approve": "Approve",
+      "reject": "Reject",
+      "from": "{name} · {ago}",
+      "open": "Open",
+      "failed": "Could not save the decision.",
+      "sendFailed": "Could not send this report.",
+      "toast": {
+        "sent": "Sent for approval · {name}",
+        "approvedBy": "{name} approved by {user}",
+        "rejected": "{name} rejected: {reason}",
+        "approved": "Approved · {name}"
+      }
+    },
+    "reject": {
+      "title": "Reject this report?",
+      "description": "The manager sees your reason. Rejecting is final.",
+      "reason": "Reason",
+      "placeholder": "Reason",
+      "cancel": "Cancel",
+      "confirm": "Reject",
+      "failed": "Could not reject this report.",
+      "tooShort": "Write at least {min} characters.",
+      "tooLong": "Keep it under {max} characters."
+    },
+    "approvals": {
+      "error": "Couldn't load approvals.",
+      "retry": "Retry",
+      "empty": "Nothing waits on your OK.",
+      "storeHeading": "{store} · {name}",
+      "pick": "Pick a report to review."
+    },
+    "noTasksToday": "No tasks today",
+    "stepHistory": {
+      "title": "Step history",
+      "changed": "Changed {n}×",
+      "current": "Current",
+      "replaced": "Replaced",
+      "mistaken": "Marked mistaken",
+      "by": "{name} · {time}",
+      "noAnswer": "No answer",
+      "empty": "This step was never changed.",
+      "error": "Couldn't load the history.",
+      "retry": "Retry",
+      "close": "Close"
+    },
+    "employeeTasks": {
+      "title": "Notes & reports",
+      "empty": "No notes or reports about {name} yet.",
+      "error": "Couldn't load the notes and reports.",
+      "retry": "Retry",
+      "absence": "Absence",
+      "absenceRow": "{reason} · {date}",
+      "absenceNotRecorded": "Not recorded",
+      "absenceNotice": "called off {notice} ahead",
+      "absenceImported": "imported"
+    },
+    "floating": {
+      "title": "Your Perfect Day",
+      "open": "Open Your Perfect Day",
+      "close": "Close Your Perfect Day",
+      "store": "Store",
+      "noStore": "Pick a store",
+      "tabs": {
+        "tasks": "Your Perfect Day",
+        "notepad": "Notepad"
+      },
+      "badge": {
+        "alerts": "{n} due or late",
+        "approvals": "{n} waiting for approval"
+      }
+    },
+    "v1": {
+      "title": "Your Perfect Day",
+      "today": "Today",
+      "done": "Done",
+      "late": "Late",
+      "toApprove": "{n} to approve",
+      "more": "+{n} more",
+      "allDone": "All done today · {done} of {total}",
+      "error": "Couldn't load tasks",
+      "retry": "Retry",
+      "pickStore": "Pick a store",
+      "lateBy": "{duration} late",
+      "inTime": "in {duration}"
+    },
+    "happened": {
+      "title": "Something happened",
+      "hint": "Pick what happened. It opens as a task you can finish now or later.",
+      "close": "Close",
+      "back": "Back",
+      "search": "Search: pull, call off, fryer…",
+      "searchShort": "Search reports",
+      "searchLabel": "Search reports",
+      "recent": "Used recently at this store",
+      "areas": {
+        "cash": "Cash",
+        "people": "People",
+        "scheduling": "Scheduling",
+        "store": "Store",
+        "inventory": "Inventory",
+        "ordering": "Ordering",
+        "cleaning": "Cleaning",
+        "reporting": "Reporting"
+      },
+      "legend": "A stamp means it needs an OK from that role after you send it.",
+      "legendShort": "Needs an OK from that role.",
+      "none": "There are no reports to pick yet.",
+      "noMatch": "No report matches your search.",
+      "failed": "Could not create the report.",
+      "reported": "{name} reported",
+      "reportedHint": "Fill it in now or later.",
+      "reportedHintOk": "Fill it in, then send it for the OK from {role}.",
+      "undo": "Undo",
+      "undone": "{name} cancelled",
+      "undoFailed": "Could not cancel this report.",
+      "todayTitle": "Reported today at this store",
+      "todayMeta": "Stops double filing",
+      "waitingRole": "Waiting · {role}",
+      "rejectedBy": "Rejected · {name}",
+      "reportAgain": "Report again"
+    },
+    "board": {
+      "groups": {
+        "approve": "To approve",
+        "late": "Late",
+        "due": "Due now",
+        "next": "Next hour",
+        "later": "Later today",
+        "done": "Done",
+        "exceptions": "Exceptions"
+      },
+      "meta": {
+        "waiting": "waiting for you",
+        "oldest": "oldest {duration}",
+        "since": "since {time}",
+        "until": "until {time}",
+        "counts": {
+          "done": "{n} done",
+          "waiting": "{n} waiting",
+          "skipped": "{n} skipped",
+          "missed": "{n} missed",
+          "rejected": "{n} rejected",
+          "cancelled": "{n} cancelled"
+        },
+        "stays": "Stay until resolved"
+      },
+      "anytime": "Any time",
+      "hourTasks": "{count, plural, one {# task} other {# tasks}}",
+      "row": {
+        "report": "Report",
+        "steps": "{done} of {total} steps",
+        "stepCount": "{count, plural, one {# step} other {# steps}}",
+        "nobodyStarted": "nobody started",
+        "quoted": "“{text}”",
+        "rejectedReason": "Rejected: “{reason}”",
+        "exceptionsOpen": "{count, plural, one {# exception open} other {# exceptions open}}",
+        "owner": "owner {name}",
+        "slotsDone": "{done} of {total} checks done",
+        "slotsOverdue": "{count, plural, one {# overdue} other {# overdue}}"
+      },
+      "trail": {
+        "late": "{duration} late",
+        "dueAgo": "due {duration} ago",
+        "agoShort": "{duration} ago",
+        "in": "in {duration}",
+        "needsOk": "Needs your OK",
+        "needsOkShort": "Your OK",
+        "done": "Done",
+        "waiting": "Waiting · {role}",
+        "waitingShort": "Waiting",
+        "rejectedBy": "Rejected · {name}",
+        "rejectedShort": "Rejected",
+        "skippedBy": "Skipped · {name}",
+        "skippedShort": "Skipped",
+        "overdue": "overdue"
+      },
+      "bundle": {
+        "areas": "Cleaning · {count} areas",
+        "people": "{name} · {count} people",
+        "tasks": "{name} · {count} tasks",
+        "oldest": "oldest {duration} late",
+        "oldestShort": "oldest {duration}",
+        "progress": "{done} of {total}"
+      },
+      "search": {
+        "placeholder": "Search tasks, subjects, people",
+        "label": "Search the list",
+        "clear": "Clear search"
+      },
+      "area": {
+        "all": "All areas"
+      },
+      "stale": "Showing {time}. Couldn't refresh",
+      "noMatch": "No tasks match.",
+      "clearFilters": "Clear filters",
+      "allTasks": "All tasks",
+      "backToDay": "Back to the day",
+      "exceptionState": {
+        "open": "Open",
+        "following_up": "Following up",
+        "resolved": "Resolved",
+        "cancelled": "Cancelled"
+      }
+    },
+    "overview": {
+      "panelTitle": "How the day is going",
+      "asOf": "as of {time}",
+      "targetLine": "{name} · {when}",
+      "somethingHappened": "Something happened",
+      "open": {
+        "late": "Open the oldest late task",
+        "next": "Open the next task"
+      },
+      "when": {
+        "late": "{duration} late",
+        "due": "due {duration} ago",
+        "next": "in {duration}"
+      },
+      "headline": {
+        "late": "{count, plural, one {# task is late} other {# tasks are late}}",
+        "lateMostly": "{count, plural, one {# task is late} other {# tasks are late}}, mostly {area}",
+        "onTrack": "On track · nothing late",
+        "allDone": "All done for today",
+        "empty": "No tasks today"
+      },
+      "why": {
+        "behind": "{area} is furthest behind: <b>{late} of {total} late</b>.",
+        "oldest": "The oldest late task is <b>{name}, {age}</b>.",
+        "lastFinished": "Last finished {time}.",
+        "nextHour": "<b>{count}</b> more {count, plural, one {lands} other {land}} in the next hour.",
+        "next": "Next: <b>{name}</b> {when}.",
+        "hourCount": "{count, plural, one {# task} other {# tasks}} in the next hour.",
+        "allDone": "<b>{done} of {total}</b>",
+        "doneLate": "{count} done late",
+        "reports": "{count, plural, one {# report} other {# reports}}"
+      },
+      "legend": {
+        "done": "{count} done",
+        "late": "{count} late",
+        "due": "{count} due",
+        "stopped": "{count} skipped or rejected",
+        "approve": "{count} to approve",
+        "toCome": "{count} to come",
+        "ratio": "{done} / {total}"
+      },
+      "areas": {
+        "cash": "Cash",
+        "people": "People",
+        "scheduling": "Scheduling",
+        "store": "Store",
+        "inventory": "Inventory",
+        "ordering": "Ordering",
+        "cleaning": "Cleaning",
+        "reporting": "Reporting"
+      },
+      "areasCard": {
+        "title": "Areas",
+        "hint": "behind first · click to filter",
+        "empty": "Nothing planned for today"
+      },
+      "reason": {
+        "late": "{late} late",
+        "lateDue": "{late} late · {due} due",
+        "due": "{due} due",
+        "stopped": "{count} skipped",
+        "approve": "{count} to approve",
+        "from": "from {time}",
+        "done": "done"
+      },
+      "error": {
+        "title": "Couldn't load today's tasks",
+        "retry": "Retry"
+      },
+      "mini": {
+        "late": "{count} late",
+        "onTrack": "On track",
+        "allDone": "All done",
+        "empty": "No tasks today",
+        "nextHour": "· {count} in the next hour"
+      }
+    },
+    "log": {
+      "reported": {
+        "title": "Reported today",
+        "empty": "Nothing reported yet today"
+      },
+      "who": {
+        "title": "Who did what",
+        "hint": "most active first",
+        "empty": "Nobody has done anything yet today",
+        "untouched": "{total, plural, one {Nobody has touched the late task} other {Nobody has touched {count} of the {total} late tasks}}"
+      },
+      "rejectedBy": "Rejected by {name}:",
+      "rejected": "Rejected",
+      "reportAgain": "Report again",
+      "showAll": "Show all {count}",
+      "showLess": "Show less",
+      "count": {
+        "doneLate": "{count} done, {late} late",
+        "done": "{count} done",
+        "reports": "{count, plural, one {# report} other {# reports}}",
+        "skipped": "{count} skipped",
+        "rejected": "{count} rejected",
+        "approved": "{count} approved",
+        "steps": "{count, plural, one {# step} other {# steps}}"
+      },
+      "action": {
+        "done": "{name} {time}",
+        "doneLate": "{name} {time} ({duration} late)",
+        "report": "{name} {time}",
+        "skipped": "Skipped {name} {time}",
+        "rejected": "Rejected {name} {time}",
+        "approved": "Approved {name} {time}",
+        "step": "{name} step {n} {time}"
+      }
+    },
+    "items": {
+      "item": "Item",
+      "itemPlaceholder": "Item",
+      "unit": "Unit",
+      "value": "Quantity",
+      "expected": "Expected",
+      "resolved": "Resolved",
+      "note": "Note",
+      "notePlaceholder": "Note (optional)",
+      "whatPlaceholder": "What was wrong",
+      "remove": "Remove row",
+      "addRow": "Add row",
+      "flagged": "Flagged",
+      "flaggedCount": "{count, plural, one {# row flagged} other {# rows flagged}}"
+    },
+    "target": {
+      "target": "Target",
+      "actual": "Ready",
+      "checkedAt": "Checked at",
+      "needed": "{percent}% needed",
+      "pass": "Passed · {percent}% of the target at {time}",
+      "failShort": "Below the line · {percent}% at {time} · {short} short",
+      "failLate": "Does not pass · {percent}%, saved at {time}, after the due time",
+      "missing": "Target missing today: flagged, not counted as 0 and not a pass."
+    },
+    "slots": {
+      "title": "Today's checks",
+      "doneOf": "{done} of {total} done",
+      "staysOverdue": "A missed check stays overdue, even when a later one is done."
+    },
+    "exception": {
+      "from": "Raised by",
+      "owner": "Owner: {name}",
+      "noOwner": "No owner yet",
+      "openSource": "Open the task",
+      "state": {
+        "open": "Open",
+        "following_up": "Following up",
+        "resolved": "Resolved",
+        "cancelled": "Cancelled"
+      }
+    },
+    "ticket": {
+      "created": "Maintenance ticket opened."
+    }
+  },
+  "perfectDayAdmin": {
+    "navTitle": "Your Perfect Day setup",
+    "common": {
+      "actions": "Actions",
+      "cancel": "Cancel",
+      "clearFilters": "Clear filters",
+      "delete": "Delete",
+      "edit": "Edit",
+      "none": "-",
+      "refresh": "Refresh",
+      "retry": "Try again",
+      "save": "Save",
+      "saving": "Saving..."
+    },
+    "noAccess": {
+      "title": "You do not have access to this page",
+      "body": "Your Perfect Day setup is for head office only."
+    },
+    "errors": {
+      "notAuthenticated": "Your session has expired. Sign in again.",
+      "forbidden": "You do not have permission to do this.",
+      "notFound": "Not found.",
+      "validation": "Some values were not accepted.",
+      "busy": "The server is busy. Please try again in a moment.",
+      "timeout": "The server took too long to answer.",
+      "network": "Network error. Check your connection.",
+      "server": "Server error. Please try again later.",
+      "unknown": "Something went wrong."
+    },
+    "list": {
+      "title": "Your Perfect Day setup",
+      "description": "The task templates that replace data-entry keys: steps, triggers and the stores they run in.",
+      "new": "New template",
+      "moreMenu": "More",
+      "busyDaysLink": "Busy days",
+      "cashSettingsLink": "Cash settings",
+      "searchPlaceholder": "Search by name or slug",
+      "categoryFilter": "Category",
+      "allCategories": "All categories",
+      "statusFilter": "Status",
+      "status": {
+        "all": "All statuses",
+        "active": "Active",
+        "inactive": "Inactive",
+        "deleted": "Deleted"
+      },
+      "count": "{shown} of {total} templates",
+      "columns": {
+        "name": "Template",
+        "category": "Category",
+        "steps": "Steps",
+        "stores": "Stores",
+        "status": "Status"
+      },
+      "empty": "No templates yet. Create the first one.",
+      "emptyFiltered": "No template matches these filters.",
+      "restore": "Restore",
+      "restored": "\"{name}\" restored.",
+      "deleted": "\"{name}\" deleted.",
+      "deleteTitle": "Delete this template?",
+      "deleteBody": "\"{name}\" stops creating tasks. It stays in the list as Deleted and can be restored.",
+      "supplierSchedulesLink": "Supplier schedules"
+    },
+    "editor": {
+      "back": "Templates",
+      "newTitle": "New template",
+      "description": "Details, steps, triggers and help in one place. Save applies all of them.",
+      "saved": "Template saved.",
+      "fixFirst": "Fix these before saving:",
+      "hasProblems": "Has problems",
+      "tabs": {
+        "details": "Details",
+        "steps": "Steps",
+        "triggers": "Triggers",
+        "help": "Help",
+        "types": "Types"
+      }
+    },
+    "details": {
+      "name": "Name",
+      "slug": "Slug",
+      "slugHint": "Lower-case letters, digits, hyphens. Filled from the name until you edit it.",
+      "category": "Category",
+      "fillMode": "Tasks per store",
+      "description": "Description",
+      "tip": "Tip",
+      "tipHint": "Shown to the employee at the top of the task.",
+      "roles": "Does it",
+      "rolesHint": "Holders at the store see the task and get its due and late alerts.",
+      "rolesHintEach": "Each holder at the store gets a copy; at least one role is needed.",
+      "active": "Active",
+      "activeHint": "An inactive template creates no new tasks.",
+      "overseers": "Sees the results",
+      "overseersHint": "They read the answers in Task review, for their stores; they don't do the task.",
+      "overseersAll": "Anyone with “review all tasks” sees every task. Permissions are set on the <link>Roles page ›</link>",
+      "overseerWarning": "{role} can't open Task review yet: give it “view perfect day oversight” on the <link>Roles page ›</link>",
+      "icon": "Icon",
+      "iconDefault": "Category icon (default)",
+      "iconHint": "Shown next to the task and on its card in “Something happened”. Without one, the category's icon is used.",
+      "descriptionHint": "Required for reports: it is shown on the report's card in “Something happened”.",
+      "staysOpen": "Stays open",
+      "sectionAbout": "About",
+      "sectionWho": "Who",
+      "mode": {
+        "store_once": "One for the store",
+        "each_manager": "One per person",
+        "shift_owner": "Manager on shift (not yet)"
+      },
+      "modeHelp": {
+        "store_once": "Whoever is on does it once; it's done for everyone. For example: Lock the safe at closing.",
+        "each_manager": "Each holder of the roles below at the store gets their own copy. For example: Each manager reads the new cash policy.",
+        "shift_owner": "Meant for the manager on shift; until manager shifts exist it works like one for the store."
+      },
+      "shiftOwnerOff": "Manager on shift isn't available yet: Scheduling has no manager shifts.",
+      "staysOpenCheck": "until done",
+      "staysOpenOn": "Never marked missed: it stays overdue until someone finishes it. For problems that must be fixed.",
+      "staysOpenOff": "Off: missed 24 h after it's due, like a daily routine task."
+    },
+    "category": {
+      "cash": "Cash",
+      "people": "People",
+      "scheduling": "Scheduling",
+      "store": "Store",
+      "inventory": "Inventory",
+      "ordering": "Ordering",
+      "cleaning": "Cleaning",
+      "reporting": "Reporting"
+    },
+    "steps": {
+      "intro": "Steps run in this order. Use the arrows to reorder.",
+      "empty": "No steps yet.",
+      "add": "Add step",
+      "untitled": "Untitled step",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove step",
+      "title": "Title",
+      "slug": "Slug",
+      "slugHint": "Reports read the answer by this slug. Unique in the template.",
+      "tip": "Tip",
+      "answerType": "Answer",
+      "proofType": "Proof",
+      "proofMultiple": "Several files",
+      "cameraTile": "Camera tile",
+      "cameraTileNone": "Not set",
+      "checkType": "Check",
+      "checkNone": "No check",
+      "checkSetting": "Store setting",
+      "choices": "Choices",
+      "choiceLabel": "Choice label",
+      "choiceAction": "Action",
+      "followUp": "Follow-up task",
+      "followUpDue": "Due after (minutes)",
+      "followUpDuePlaceholder": "From the answer",
+      "addChoice": "Add choice",
+      "removeChoice": "Remove choice",
+      "checkPercent": "Percent needed",
+      "exceptionNone": "None",
+      "exceptionHint": "The task you pick opens at the store when a row is flagged or the check fails.",
+      "titleHelp": "An instruction the manager reads first.",
+      "tipHelp": "Optional. One line of how-to under the title.",
+      "required": "Required",
+      "requiredOn": "Required: the step can't be finished without it.",
+      "requiredOff": "Optional: it may be left empty.",
+      "whatMean": "What do these mean?",
+      "hideList": "Hide the list",
+      "colAnswer": "Answer",
+      "colManager": "What the manager does",
+      "colExample": "E.g.",
+      "example": "E.g. {text}",
+      "answerHelp": {
+        "none": {
+          "what": "The manager marks the step done.",
+          "eg": "Turn on the oven."
+        },
+        "boolean": {
+          "what": "The manager taps Yes or No.",
+          "eg": "Is the back door locked?"
+        },
+        "number": {
+          "what": "The manager types a whole number.",
+          "eg": "How many cheese cases?"
+        },
+        "money": {
+          "what": "The manager types an amount in dollars and cents.",
+          "eg": "Cash in the drawer: $50.00."
+        },
+        "decimal": {
+          "what": "The manager types a number with decimals.",
+          "eg": "Walk-in temperature: 38.5."
+        },
+        "text": {
+          "what": "The manager writes free text.",
+          "eg": "What happened with the delivery?"
+        },
+        "choice": {
+          "what": "The manager picks one answer from a list you write; an answer can start a task or an action.",
+          "eg": "Coming / Called off / No answer."
+        },
+        "employee": {
+          "what": "The manager picks one of the store's employees.",
+          "eg": "Who closed the store?"
+        },
+        "date": {
+          "what": "The manager picks a date.",
+          "eg": "Expiry date on the sauce."
+        },
+        "item_list": {
+          "what": "The manager counts several rows; each can be checked against what's expected.",
+          "eg": "Count each dough size."
+        },
+        "store": {
+          "what": "The manager picks another store.",
+          "eg": "Which store lent us dough?"
+        },
+        "shift": {
+          "what": "The manager picks one of the day's shifts in Scheduling.",
+          "eg": "Whose shift is the call-off for?"
+        }
+      },
+      "choicesHelp": "What an answer starts by itself. A call-off or no-show is written on the picked shift in Scheduling; a follow-up task opens for the same store.",
+      "then": "then",
+      "thenNone": "Nothing",
+      "thenFollowUp": "Open a follow-up task",
+      "thenFollowUpNoTemplates": "Open a follow-up task (no other template yet)",
+      "followUpPick": "Pick the task",
+      "dueIn": "due in",
+      "minutesShort": "min",
+      "proofHelp": {
+        "none": "The answer is enough.",
+        "camera": "A still from that store camera, taken when the step is saved (Screens view only).",
+        "photo": "Taken with the phone or uploaded.",
+        "video": "A short uploaded clip.",
+        "file": "Any document, e.g. a bank slip PDF.",
+        "camera_or_photo": "The store camera on the Screens view, a photo anywhere else."
+      },
+      "checkOnly": {
+        "numbers": "{label} (numbers only)",
+        "lists": "{label} (lists only)"
+      },
+      "checkAny": "Any answer is accepted.",
+      "checkUnsupported": "Checks work on numbers, money and lists only.",
+      "checkMark": "Check",
+      "percentSign": "%",
+      "exceptionFails": "if it fails, open",
+      "exceptionFlagged": "if a row is flagged or it fails, open",
+      "previewTitle": "What the manager sees",
+      "previewNote": "The store's own step card, read-only. Sample values.",
+      "sample": {
+        "text": "The delivery arrived 20 minutes late.",
+        "employee": "Maria Lopez",
+        "position": "Cashier",
+        "row1": "10 oz dough",
+        "row2": "18 oz dough",
+        "row3": "Sauce",
+        "row4": "Pepperoni",
+        "rowN": "Row {n}",
+        "choiceN": "Answer {n}"
+      }
+    },
+    "answerType": {
+      "none": "No answer (just done)",
+      "boolean": "Yes / No",
+      "number": "Number",
+      "money": "Money",
+      "decimal": "Decimal",
+      "text": "Text",
+      "choice": "Choice",
+      "employee": "Employee",
+      "date": "Date",
+      "item_list": "Item list",
+      "store": "Store",
+      "shift": "Shift"
+    },
+    "proofType": {
+      "none": "No proof",
+      "camera": "Live camera",
+      "photo": "Photo",
+      "video": "Video",
+      "file": "File",
+      "camera_or_photo": "Camera or photo"
+    },
+    "cameraTile": {
+      "making": "Making line",
+      "landing": "Landing",
+      "boh": "Back of house",
+      "register": "Register",
+      "any": "Any camera"
+    },
+    "checkType": {
+      "equals_setting": {
+        "label": "Equals a store setting",
+        "hint": "The answer must equal the store setting chosen here. If it does not, the employee must write a note."
+      },
+      "within_pos_tolerance": {
+        "label": "Within the POS tolerance",
+        "hint": "The answer must be within the store's over/short tolerance of the POS cash. If not, the employee must write a note."
+      },
+      "percent_of_target": {
+        "label": "Percent of the target",
+        "hint": "The list's total must reach this share of its target (the sum of the expected values), saved by the due time. A row without a target makes the target missing: never a pass."
+      }
+    },
+    "checkSetting": {
+      "register_float": "Register float",
+      "safe_fund": "Safe fund"
+    },
+    "choiceAction": {
+      "operations_call_off": "Record a call-off",
+      "operations_no_show": "Record a no call no show",
+      "maintenance_ticket": "Open a maintenance ticket"
+    },
+    "triggers": {
+      "intro": "A trigger says when a task appears, for which stores. Saved with the template.",
+      "empty": "No triggers yet: this template creates no tasks.",
+      "add": "Add trigger",
+      "rowTitle": "Trigger {n}",
+      "active": "Active",
+      "remove": "Remove trigger",
+      "appearBefore": "Appears before (minutes)",
+      "lateAfter": "Late after (minutes)",
+      "neverLate": "Never late",
+      "frequency": "Repeats",
+      "weekDays": "On these days",
+      "monthlyPattern": "Monthly on",
+      "patternDay": "A day of the month",
+      "patternNth": "A weekday of the month",
+      "monthDay": "Day of month (1-31)",
+      "nth": "Which",
+      "weekday": "Weekday",
+      "month": "Month",
+      "choose": "Choose",
+      "dueTime": "Due time",
+      "dueDayOffset": "Due day offset",
+      "dueZone": "Due time zone",
+      "busyDays": "Busy days",
+      "stores": "Stores",
+      "repeatMinutes": "Every (minutes)",
+      "repeatMinutesHint": "Minutes between checks, {min} to {max}.",
+      "orderSupplier": "Vendor name contains",
+      "orderSupplierPlaceholder": "Every vendor",
+      "orderSupplierHint": "Optional: only orders whose vendor name contains this text (any case).",
+      "cutoffSupplier": "Supplier",
+      "cutoffSupplierHint": "Each store's cutoff day and time come from its supplier schedules.",
+      "refused": "This trigger was not saved:",
+      "group": {
+        "schedule": "On a schedule",
+        "store": "When something happens at the store",
+        "data": "When data arrives",
+        "people": "Started by people"
+      },
+      "notAvailable": "(not available yet)",
+      "startsWith": "Starts with",
+      "showTypes": "What do these mean?",
+      "hideTypes": "Hide the list",
+      "needsLabel": "Needs:",
+      "egLabel": "E.g.",
+      "tableType": "Type",
+      "tableMakes": "Makes a task",
+      "tableNeeds": "Needs",
+      "types": {
+        "calendar": {
+          "when": "On the days you pick: every day, some weekdays, a day of the month.",
+          "needs": "nothing; works for every store.",
+          "eg": "Weekly cash audit, every Friday."
+        },
+        "deposit_day": {
+          "when": "Once a week, on each store's own deposit day.",
+          "needs": "the deposit weekday in Cash settings.",
+          "eg": "Take the deposit to the bank."
+        },
+        "interval": {
+          "when": "Again and again while the store is open, e.g. every 30 min.",
+          "needs": "the store's opening and closing hours.",
+          "eg": "HNR waste check every 30 min."
+        },
+        "store_open": {
+          "when": "Every day, at the store's opening time, or before or after it.",
+          "needs": "opening hours in Stores.",
+          "eg": "Count the till 30 min before opening."
+        },
+        "store_close": {
+          "when": "Every day, at the store's closing time, or before or after it.",
+          "needs": "closing hours in Stores.",
+          "eg": "Lock the safe at closing."
+        },
+        "shift_start": {
+          "when": "One task for every published shift in Scheduling, a set time before it starts.",
+          "needs": "published shifts with an employee on them; a call-off closes the task by itself.",
+          "eg": "Confirm the employee is coming, 2 h before."
+        },
+        "shift_end": {
+          "when": "One task for every published shift, when it ends or after.",
+          "needs": "published shifts with an employee on them.",
+          "eg": "Count the drawer 15 min after the shift."
+        },
+        "clock_out": {
+          "when": "Each time an employee clocks out.",
+          "needs": "clock-outs recorded in Scheduling.",
+          "eg": "Check the handover notes."
+        },
+        "birthday": {
+          "when": "On each employee's birthday, at their store.",
+          "needs": "the birth date in Hiring.",
+          "eg": "Wish the employee a happy birthday."
+        },
+        "pos_ready": {
+          "when": "Once a day, when yesterday's sales summary arrives from the gateway.",
+          "needs": "yesterday's daily summary; the task shows cash sales and over/short.",
+          "eg": "Explain yesterday's over/short."
+        },
+        "order_delivery": {
+          "when": "One task per order delivered today or tomorrow, due at closing.",
+          "needs": "orders in Inventory with a delivery date.",
+          "eg": "Receive the Sysco order."
+        },
+        "supplier_cutoff": {
+          "when": "Before each order cutoff in the store's supplier schedule.",
+          "needs": "a Pepsi (PepsiCo or G&J) or Blue Line schedule.",
+          "eg": "Place the Pepsi order 3 days before cutoff."
+        },
+        "report_it": {
+          "when": "Only when someone files it from the store screen; due right away.",
+          "needs": "nothing; pick the stores that can file it.",
+          "eg": "Employee called off."
+        },
+        "follow_up": {
+          "when": "When someone picks an answer in another task that points here.",
+          "needs": "an answer in another task set to open this one.",
+          "eg": "Answer \"No\" → Call the employee."
+        },
+        "sensor_out_of_range": {
+          "when": "Planned for later: it can be saved, but it makes no task yet.",
+          "needs": "a sensor connection, which does not exist yet.",
+          "eg": "Freezer too warm."
+        }
+      },
+      "every": "every",
+      "everyUnit": {
+        "daily": "{n, plural, one {day} other {days}}",
+        "weekly": "{n, plural, one {week} other {weeks}}",
+        "monthly": "{n, plural, one {month} other {months}}",
+        "yearly": "{n, plural, one {year} other {years}}"
+      },
+      "onDay": "on day",
+      "ofTheMonth": "of the month",
+      "repeatHelp": {
+        "daily": "\"Every 2 days\" counts from the day it runs from.",
+        "weekly": "Weeks run Tuesday to Monday; \"every 2 weeks\" counts from the week of the day it runs from.",
+        "monthlyDay": "A month without that day gets no task.",
+        "monthlyNth": "The first to fourth weekday of the month, or the last one.",
+        "yearly": "Once a year, on that month and day."
+      },
+      "due": "Due",
+      "dueDayOption": "{n, plural, =0 {Same day} =1 {Next day} other {# days later}}",
+      "at": "at",
+      "zoneStore": "store time",
+      "zoneDamascus": "Damascus time",
+      "zoneHelp": {
+        "store": "Store time: each store at its own clock time.",
+        "damascus": "Damascus time: one moment for all stores; US stores reach it the evening before, so Next day is usually right."
+      },
+      "dueTimeEmpty": "No time is set, so it is due at 23:59 store time.",
+      "extraOffset": "plus",
+      "extraOffsetHelp": "Minutes added on top of the due time (negative = earlier). Set 0 to remove them.",
+      "offsetMinutes": "How long before or after",
+      "beforeOrAfter": "Before or after",
+      "before": "before",
+      "after": "after",
+      "unitLabel": "Unit",
+      "unit": {
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days"
+      },
+      "event": {
+        "store_open": "the store opens",
+        "store_close": "the store closes",
+        "interval": "each check",
+        "shift_start": "the shift starts",
+        "shift_end": "the shift ends",
+        "clock_out": "the employee clocks out",
+        "pos_ready": "the data arrives",
+        "order_delivery": "closing on the delivery day",
+        "supplier_cutoff": "the order cutoff"
+      },
+      "offsetHelp": "On each store's own clock.",
+      "offsetEg": {
+        "store_open": "E.g. 30 min before: opens 10:30 AM → due 10:00 AM.",
+        "shift_start": "E.g. 2 h before: shift at 4:00 PM → due 2:00 PM.",
+        "other": "E.g. 15 min after: at 11:00 PM → due 11:15 PM."
+      },
+      "dueNow": {
+        "report_it": "Right away: it shows and is due the moment someone files it.",
+        "follow_up": "It shows when the answer is saved; its due time comes from the answer that opens it.",
+        "sensor_out_of_range": "Not connected yet: no task is made, so there is no time to set."
+      },
+      "shows": "Shows",
+      "showsStart": {
+        "day": "at the start of the store's day",
+        "event": "when it is due"
+      },
+      "showsBefore": {
+        "day": "a set time before the day starts",
+        "event": "a set time before it is due"
+      },
+      "showsSuffix": {
+        "day": "before the store's day starts",
+        "event": "before it is due"
+      },
+      "showsHelp": {
+        "day": {
+          "start": "When it appears on the store's list. Nobody sees it before.",
+          "before": "It appears this long before the store's day starts: use it to show a task the evening before."
+        },
+        "event": {
+          "start": "It appears the moment it is due.",
+          "before": "It appears on the store's list this long before it is due. Nobody sees it earlier."
+        }
+      },
+      "late": "Late",
+      "lateAfterOption": "after",
+      "lateSuffix": "after it is due",
+      "lateHelp": {
+        "after": "Late = red, a late alert, counted late in reports. Missed 24 hours after it is due.",
+        "never": "Stays \"due\" until done; missed 24 hours after it is due."
+      },
+      "checks": "Checks",
+      "checksUnit": "minutes while the store is open",
+      "storesHelp": "Each store gets its own task, on its own clock.",
+      "busyHelp": {
+        "any": "Busy days (holidays, game nights) make no difference.",
+        "only": "Only on dates in the Busy days list: an extra task for those days.",
+        "skip": "No task on dates in the Busy days list."
+      },
+      "runs": "Runs",
+      "runsFrom": "from",
+      "runsTo": "to",
+      "runsOpenEnded": "(empty = keeps going)"
+    },
+    "triggerType": {
+      "calendar": "On a schedule",
+      "store_open": "Store open",
+      "store_close": "Store close",
+      "shift_start": "Shift start",
+      "shift_end": "Shift end",
+      "clock_out": "Clock out",
+      "birthday": "Birthday",
+      "sensor_out_of_range": "Sensor out of range",
+      "pos_ready": "Gateway data ready",
+      "deposit_day": "Bank deposit day",
+      "follow_up": "Follow-up",
+      "report_it": "Something happened",
+      "interval": "Every few minutes",
+      "order_delivery": "Order delivery",
+      "supplier_cutoff": "Supplier order cutoff"
+    },
+    "frequency": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "busyMode": {
+      "any": "Any day",
+      "only": "Only on busy days",
+      "skip": "Skip busy days"
+    },
+    "dueZone": {
+      "store": "Store time zone",
+      "damascus": "Damascus time"
+    },
+    "weekday": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "weekdayShort": {
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat",
+      "7": "Sun"
+    },
+    "month": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "nth": {
+      "1": "First",
+      "2": "Second",
+      "3": "Third",
+      "4": "Fourth",
+      "last": "Last"
+    },
+    "stores": {
+      "placeholder": "Select stores...",
+      "all": "All stores",
+      "selected": "Selected stores: {count}",
+      "search": "Search stores...",
+      "selectMatching": "Select all matching ({count})",
+      "noMatch": "No stores match your search.",
+      "clear": "Clear selection",
+      "remove": "Remove {name}",
+      "more": "+{count} more"
+    },
+    "help": {
+      "intro": "Links and files that show employees how to do the task. Added and removed straight away; they do not wait for Save.",
+      "saveFirst": "Save the template first, then add help.",
+      "appliesTo": "Help for",
+      "wholeTemplate": "The whole template",
+      "unsavedSteps": "Steps not saved yet are not listed. Save to attach help to them.",
+      "empty": "No help added here yet.",
+      "remove": "Remove help",
+      "removeTitle": "Remove this help?",
+      "removeBody": "\"{label}\" is removed, and its uploaded file with it.",
+      "removed": "Help removed.",
+      "added": "Help added.",
+      "kind": "Type",
+      "label": "Label",
+      "url": "Link",
+      "urlOptional": "Link (optional)",
+      "file": "File",
+      "add": "Add help",
+      "uploading": "Uploading..."
+    },
+    "helpKind": {
+      "link": "Link",
+      "image": "Image",
+      "video": "Video",
+      "file": "File"
+    },
+    "validation": {
+      "nameRequired": "Enter a name.",
+      "slugRequired": "Enter a slug.",
+      "slugFormat": "The slug may use only lower-case letters, digits, hyphens and underscores.",
+      "rolesRequired": "Pick at least one role: this template creates one task per manager holding those roles.",
+      "stepsRequired": "Add at least one step.",
+      "stepTitleRequired": "Step {n}: enter a title.",
+      "stepSlugRequired": "Step {n}: enter a slug.",
+      "stepSlugFormat": "Step {n}: the slug may use only lower-case letters, digits, hyphens and underscores.",
+      "stepSlugDuplicate": "Step {n}: the slug \"{slug}\" is already used by another step.",
+      "choicesRequired": "Step {n}: add at least one choice.",
+      "choiceLabelRequired": "Step {n}: every choice needs a label.",
+      "checkSettingRequired": "Step {n}: pick the store setting the answer must equal.",
+      "triggerStores": "Trigger {n}: pick at least one store.",
+      "triggerStarts": "Trigger {n}: set a start date.",
+      "triggerEndsBeforeStarts": "Trigger {n}: the end date is before the start date.",
+      "triggerInterval": "Trigger {n}: the interval must be 1 or more.",
+      "triggerWeekDays": "Trigger {n}: pick at least one weekday.",
+      "triggerMonthDay": "Trigger {n}: the day of the month must be between 1 and 31.",
+      "triggerNthWeekday": "Trigger {n}: pick which weekday of the month.",
+      "triggerYearly": "Trigger {n}: pick the month and the day of the month.",
+      "typeLabelRequired": "Type {n} needs a label",
+      "typeDuplicate": "Two types are called “{label}”",
+      "typesAllOff": "Turn on at least one type, or remove them all",
+      "descriptionRequired": "Enter a description: reports show it on their card.",
+      "stepItemSourceRequired": "Step {n}: pick where the rows come from.",
+      "stepItemsRequired": "Step {n}: add at least one row.",
+      "stepItemLabelRequired": "Step {n}: every row needs a label.",
+      "stepSecondLabelRequired": "Step {n}: name the second column, or flag rows another way.",
+      "checkPercentRange": "Step {n}: the percent must be a whole number from {min} to {max}.",
+      "triggerRepeatMinutes": "Trigger {n}: the minutes between checks must be a whole number from {min} to {max}.",
+      "triggerSupplier": "Trigger {n}: pick the supplier."
+    },
+    "busy": {
+      "title": "Busy days",
+      "description": "Days when stores are busier than usual. A trigger can run only on them or skip them.",
+      "scope": "Stores",
+      "allStores": "All stores",
+      "date": "Date",
+      "label": "Label",
+      "labelPlaceholder": "For example: Holiday weekend",
+      "add": "Add busy day",
+      "added": "Busy day added.",
+      "removed": "Busy day removed.",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "count": "{count} busy days",
+      "empty": "No busy days this month.",
+      "deleteTitle": "Remove this busy day?",
+      "deleteBody": "\"{label}\" will no longer count as a busy day."
+    },
+    "cash": {
+      "title": "Cash settings",
+      "description": "Per store: the safe fund, register float and tolerance the cash tasks check against, and the bank deposit details.",
+      "searchPlaceholder": "Search stores",
+      "count": "{shown} of {total} stores",
+      "columns": {
+        "store": "Store",
+        "safeFund": "Safe fund",
+        "registerFloat": "Register float",
+        "tolerance": "Over/short tolerance",
+        "depositDay": "Deposit day",
+        "bank": "Bank",
+        "accountEnding": "Account ending"
+      },
+      "noDay": "No fixed day",
+      "saved": "{store} saved.",
+      "empty": "No stores match."
+    },
+    "types": {
+      "intro": "Types make the manager pick what kind of report this is. A type can need an OK.",
+      "labelPlaceholder": "For example: By a customer",
+      "needsOk": "Needs OK from",
+      "noOne": "no one",
+      "active": "Active",
+      "add": "Add type",
+      "empty": "No types. Managers report this without picking one.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "menu": "Type actions",
+      "usedBy": "Used by {n} reports. Turn it off instead.",
+      "approverWarning": "{role} can't approve yet: give it “approve reports” on the <link>Roles page ›</link>",
+      "anyOneDecides": "With several roles, any one of them can approve or reject; the first decision counts.",
+      "title": "Report types",
+      "type": "Type",
+      "addApprover": "Add",
+      "changeApprover": "Change",
+      "noOkNeeded": "None: no OK needed"
+    },
+    "itemList": {
+      "source": "Rows come from",
+      "flagRule": "Flag a row when",
+      "flagNone": "Never",
+      "valueLabel": "Value column",
+      "valueLabelPlaceholder": "Count",
+      "secondLabel": "Second column",
+      "secondLabelPlaceholder": "None",
+      "secondLabelHint": "Empty = one number column.",
+      "rows": "Rows",
+      "rowsEmpty": "No rows yet.",
+      "rowLabel": "Row label",
+      "rowUnit": "Unit",
+      "addRow": "Add row",
+      "removeRow": "Remove row",
+      "list": "List",
+      "columns": "Columns",
+      "sourceNone": "Pick where the rows come from.",
+      "flagNoneHint": "No row is flagged."
+    },
+    "itemSource": {
+      "fixed": {
+        "label": "Fixed rows",
+        "hint": "The rows typed below, in this order."
+      },
+      "free": {
+        "label": "Typed by the employee",
+        "hint": "The employee names each row while filling the task."
+      },
+      "dough_sauce": {
+        "label": "Dough & sauce",
+        "hint": "The store's active Dough & Sauce ingredients; expected = the projected usage."
+      },
+      "pressed_dough": {
+        "label": "Pressed dough",
+        "hint": "The dough ingredients only; expected = the projected usage."
+      },
+      "hnr_items": {
+        "label": "HNR+ items",
+        "hint": "The items of the store's latest HNR+ week."
+      }
+    },
+    "itemFlagRule": {
+      "below_expected": {
+        "label": "Below expected",
+        "hint": "The value is lower than the row's expected value."
+      },
+      "second_differs": {
+        "label": "The two numbers differ",
+        "hint": "The second column differs from the first and the row is not marked resolved."
+      },
+      "value_positive": {
+        "label": "Value above 0",
+        "hint": "Any value greater than 0 (for example waste or a shortage)."
+      },
+      "unresolved": {
+        "label": "Not resolved",
+        "hint": "The row is not marked resolved."
+      }
+    },
+    "cutoffSupplier": {
+      "pepsi": "Pepsi (PepsiCo or G&J)",
+      "blueline": "Blue Line"
+    },
+    "scheduleSupplier": {
+      "pepsico": "PepsiCo",
+      "gj": "G&J",
+      "blueline": "Blue Line"
+    },
+    "suppliers": {
+      "title": "Supplier schedules",
+      "description": "Per store: each supplier's order cutoff and delivery day. The supplier cutoff tasks are planned from these.",
+      "searchPlaceholder": "Search stores",
+      "count": "{shown} of {total} stores",
+      "columns": {
+        "store": "Store",
+        "schedules": "Schedules",
+        "supplier": "Supplier",
+        "cutoffDay": "Cutoff day",
+        "cutoffTime": "Cutoff time",
+        "deliveryDay": "Delivery day",
+        "nextCutoff": "Next cutoff (one-off)"
+      },
+      "noneSet": "None set",
+      "cutoffShort": "cutoff {day} {time}",
+      "deliveryShort": "delivery {day}",
+      "nextShort": "next {date}",
+      "editEmpty": "No suppliers. Add one, or save to clear the store.",
+      "noDelivery": "Not set",
+      "remove": "Remove supplier",
+      "add": "Add supplier",
+      "hint": "Times are in the store's time zone. A store has one Pepsi supplier: PepsiCo or G&J. A one-off next cutoff wins over the weekday until it has passed.",
+      "problems": {
+        "supplier": "Pick a supplier on every row.",
+        "cutoffDay": "Pick the cutoff day on every row.",
+        "cutoffTime": "Set the cutoff time on every row.",
+        "duplicate": "A supplier can be listed only once.",
+        "onePepsi": "A store has only one Pepsi supplier: PepsiCo or G&J."
+      },
+      "saved": "{store} saved.",
+      "empty": "No stores match."
+    },
+    "rolePicker": {
+      "add": "Add role",
+      "noneYet": "None yet",
+      "search": "Search roles",
+      "loading": "Loading roles...",
+      "noMatch": "No role matches.",
+      "chosen": "{count} chosen",
+      "remove": "Remove {role}",
+      "done": "Done"
+    },
+    "guide": {
+      "link": "How times work",
+      "title": "How times work",
+      "intro": "Every task has four moments: it <shows>shows</shows> on the list, it is <due>due</due>, it turns <late>late</late>, and finally it is <missed>missed</missed>. Due is worked out first; the other three hang off it.",
+      "rules": {
+        "day": {
+          "title": "The task's day is the store's date",
+          "body": "Each store counts days on its own clock. \"Every Friday\" means the store's Friday. Weeks run Tuesday to Monday."
+        },
+        "due": {
+          "title": "Due: move the day, then read the time on a clock",
+          "body": "First the date moves (Same day, Next day…). Then the due time is read on the clock you chose: the store's own, or Damascus. For store opens, shift starts and the like, due is the event's time plus or minus your minutes, on the store's clock."
+        },
+        "follow": {
+          "title": "Shows, late and missed follow due",
+          "body": "Shows: the start of the store's day, or a set time before due. Late: a set time after due, or never. Missed: 24 hours after due, unless the template stays open."
+        }
+      },
+      "clocks": {
+        "title": "Damascus vs. US store clocks",
+        "body": "Damascus is <b>8 hours ahead of New York</b> and <b>9 ahead of Chicago</b> in winter; <b>7 and 8</b> in summer, because US clocks change in March and November and Damascus's don't. So Damascus early morning is the US evening <b>of the day before</b>."
+      },
+      "setAs": "Set as:",
+      "result": "Result:",
+      "footnote": "Examples use a New York store in December (winter time). Purple times under a line are the same moments in Damascus.",
+      "clock": {
+        "am": "AM",
+        "pm": "PM",
+        "time": "{hour} {period}",
+        "dayTime": "{day} {time}"
+      },
+      "days": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
+      },
+      "marks": {
+        "shows": "Shows {time}",
+        "due": "Due {time}",
+        "late": "Late {time}",
+        "missed": "Missed {time}",
+        "event": "Shift starts {time}"
+      },
+      "examples": {
+        "friday": {
+          "title": "Every Friday, due 3:00 AM Damascus",
+          "setup": "Every Friday · Due Next day at 3:00 AM, Damascus time · Shows at the start of the store's day · Late after 60 minutes.",
+          "how": "The task's day is the store's Friday. Next day makes it Saturday; 3:00 AM Saturday in Damascus is 7:00 PM Friday in New York.",
+          "result": "Shows Fri 12:00 AM, due Fri 7:00 PM, late Fri 8:00 PM, missed Sat 7:00 PM (New York). In summer each is one hour later: due Fri 8:00 PM.",
+          "lines": {
+            "fridayToSunday": "New York store, Friday to Sunday"
+          }
+        },
+        "trap": {
+          "title": "The trap: Same day at 3:00 AM Damascus",
+          "setup": "Every Friday · Due Same day at 3:00 AM, Damascus time · Late after 60 minutes.",
+          "how": "Friday 3:00 AM in Damascus is Thursday 7:00 PM in New York, before the store's Friday has even started. The task would appear already late.",
+          "result": "Late the moment it shows. Use Next day (the first example), or store time. The editor warns you about this before you save.",
+          "lines": {
+            "thursdayToFriday": "New York store, Thursday noon to Friday noon"
+          }
+        },
+        "nine": {
+          "title": "Every day at 9:00 PM store time",
+          "setup": "Every day · Due Same day at 9:00 PM, store time · Late after 180 minutes.",
+          "how": "Store time follows each store's clock, so every store is due at its own 9:00 PM, whatever that is in Damascus.",
+          "result": "New York due 9:00 PM (5:00 AM Damascus), Chicago due 9:00 PM Chicago (6:00 AM Damascus). Late at midnight, each on its own clock.",
+          "lines": {
+            "newYork": "New York store, Friday",
+            "chicago": "Chicago store, Friday (its own clock)"
+          }
+        },
+        "shift": {
+          "title": "Two hours before each shift starts",
+          "setup": "Shift starts · Due 120 minutes before · Shows 60 minutes before it's due · Late after 30 minutes.",
+          "how": "One task per published shift. A shift at 4:00 PM makes the task due at 2:00 PM. If the shift moves, the task moves with it; if the employee calls off, the task closes by itself.",
+          "result": "Shift 4:00 PM: shows 1:00 PM, due 2:00 PM, late 2:30 PM, store time.",
+          "lines": {
+            "shiftFour": "New York store, a 4:00 PM shift"
+          }
+        }
+      }
+    },
+    "triggerPreview": {
+      "title": "What this trigger does",
+      "store": "Preview store",
+      "saveFirst": "Save the template once to see the preview.",
+      "pickStore": "Pick a store for this trigger to see its times.",
+      "finishFields": "Finish the fields of this trigger to see its times.",
+      "failed": "The preview could not be loaded: {message}",
+      "never": "never",
+      "noRows": "No times to list right now. When a trigger reads live data (Scheduling, Inventory, the gateway), its times appear once that data is there.",
+      "tableCaption": "The next times of this trigger at {store}",
+      "table": {
+        "day": "Task day",
+        "shows": "Shows",
+        "due": "Due",
+        "damascus": "Damascus",
+        "late": "Late"
+      },
+      "dependsOn": "Depends on:",
+      "allGood": "Nothing to check: the times line up.",
+      "warningsTitle": "Things to check",
+      "fix": "Fix:",
+      "timeline": {
+        "shows": "Shows {time}",
+        "due": "Due {time}",
+        "late": "Late {time}"
+      },
+      "warn": {
+        "no_timezone": {
+          "what": "{store} has no time zone.",
+          "why": "New York time is used for it.",
+          "fix": "set the store's time zone in Stores."
+        },
+        "store_not_in_trigger": {
+          "what": "{store} is not one of this trigger's stores.",
+          "why": "Nothing is made there.",
+          "fix": "pick that store under Stores, or preview another store."
+        },
+        "no_hours": {
+          "what": "{store} has no opening hours.",
+          "why": "This task is never made there.",
+          "fix": "set its hours in Stores."
+        },
+        "no_deposit_weekday": {
+          "what": "{store} has no bank deposit weekday.",
+          "why": "It gets no task from this trigger.",
+          "fix": "set it in Cash settings."
+        },
+        "no_supplier_schedule": {
+          "what": "{store} has no {family} schedule.",
+          "why": "It gets no task from this trigger.",
+          "fix": "add its order cutoff in Supplier schedules."
+        },
+        "inactive": {
+          "what": "This trigger is switched off.",
+          "why": "It makes nothing.",
+          "fix": "turn on Active."
+        },
+        "feed_unreachable": {
+          "what": "Live data could not be read.",
+          "why": "Scheduling did not answer, so no real examples are shown.",
+          "fix": "try again in a moment."
+        },
+        "born_late": {
+          "what": "Due before it shows.",
+          "why": "The task is due {due} store time, before it appears ({shows}); it would be late the moment anyone sees it. Saving is refused.",
+          "fix": "set Due to Next day, or use store time, or let it show earlier."
+        },
+        "nothing_ahead": {
+          "what": "Nothing is made at {store} soon.",
+          "why": "With these settings no task falls in the period the preview looks ahead.",
+          "fix": "check the days, the dates it runs and the busy days."
+        },
+        "form": {
+          "neverLate": {
+            "what": "It will never turn late.",
+            "why": "A task is missed 24 hours after it is due, before that much lateness is reached.",
+            "fix": "use less than 1,440 minutes, or turn on Stays open in Details."
+          },
+          "shortMonths": {
+            "what": "Some months have no day {day}.",
+            "why": "A month that is too short gets no task.",
+            "fix": "use day 28 or earlier."
+          },
+          "noWeekday": {
+            "what": "No day is picked.",
+            "why": "A weekly schedule with no day never makes a task.",
+            "fix": "pick at least one day."
+          },
+          "damascusClock": {
+            "what": "The store's clock moves; Damascus does not.",
+            "why": "Damascus keeps its clock all year, while US stores move theirs in March and November, so the due time falls an hour earlier or later at the store.",
+            "fix": "nothing, if the Damascus time is what matters; otherwise use store time."
+          }
+        }
+      },
+      "sentence": {
+        "daily": "{every, plural, one {Every day.} other {Every # days.}}",
+        "weekly": "{every, plural, one {Every {days}.} =2 {Every other week, on {days}.} other {Every # weeks, on {days}.}}",
+        "noDay": "No day is picked yet.",
+        "monthDay": "{every, plural, one {On day {day} of every month.} other {On day {day} of every # months.}}",
+        "monthNth": "{every, plural, one {On the {nth, select, 1 {first} 2 {second} 3 {third} 4 {fourth} other {last}} {weekday} of every month.} other {On the {nth, select, 1 {first} 2 {second} 3 {third} 4 {fourth} other {last}} {weekday} of every # months.}}",
+        "yearly": "{every, plural, one {Every year on {month} {day}.} other {Every # years on {month} {day}.}}",
+        "depositDay": "Every week, on the store's bank deposit day.",
+        "busy": {
+          "only": "Only on busy days.",
+          "skip": "Not on busy days."
+        },
+        "shows": "Shows {shows} store time.",
+        "due": "{zone, select, damascus {Due {dam} Damascus = {store} {city}.} other {Due {store} store time ({dam} Damascus).}}",
+        "late": "{kind, select, never {Never late; missed 24 hours after it is due.} now {Late as soon as it is due.} other {Late {span} after it is due.}}",
+        "lateAt": "Late {span} after it is due, at {at}.",
+        "event": {
+          "store_open": "{dir, select, at {Every day, when the store opens.} before {Every day, {span} before the store opens.} other {Every day, {span} after the store opens.}}",
+          "store_close": "{dir, select, at {Every day, when the store closes.} before {Every day, {span} before the store closes.} other {Every day, {span} after the store closes.}}",
+          "interval": "{dir, select, at {A check every {every} while the store is open.} before {A check every {every} while the store is open, each due {span} before its time.} other {A check every {every} while the store is open, each due {span} after its time.}}",
+          "shift_start": "{dir, select, at {One task for every published shift, when it starts.} before {One task for every published shift, {span} before it starts.} other {One task for every published shift, {span} after it starts.}}",
+          "shift_end": "{dir, select, at {One task for every published shift, when it ends.} before {One task for every published shift, {span} before it ends.} other {One task for every published shift, {span} after it ends.}}",
+          "clock_out": "{dir, select, at {One task each time an employee clocks out.} before {One task each time an employee clocks out, {span} before.} other {One task each time an employee clocks out, {span} after.}}",
+          "pos_ready": "{dir, select, at {Once a day, when yesterday's gateway data arrives.} before {Once a day, {span} before yesterday's gateway data arrives.} other {Once a day, {span} after yesterday's gateway data arrives.}}",
+          "order_delivery": "{dir, select, at {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due at closing on the delivery day.} before {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due {span} before closing on the delivery day.} other {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due {span} after closing on the delivery day.}}",
+          "supplier_cutoff": "{dir, select, at {One task at each {family} order cutoff of the store.} before {One task {span} before each {family} order cutoff of the store.} other {One task {span} after each {family} order cutoff of the store.}}",
+          "follow_up": "Made when someone picks an answer in another task that points here, for the same store and day.",
+          "report_it": "Made only when someone files it from the store screen. Due right away."
+        },
+        "birthday": "On each employee's birthday, at their store."
+      }
+    }
+  },
+  "perfectDayReview": {
+    "title": "Task review",
+    "description": "How the stores did on their tasks: what is overdue, was late, missed, skipped or turned down.",
+    "noAccess": "You don't have access to Task review.",
+    "filters": {
+      "period": "Period",
+      "stores": "Stores",
+      "tasks": "Tasks",
+      "allStores": "All ({n})",
+      "allTasks": "All",
+      "clear": "Clear",
+      "asOf": "as of {time}",
+      "asOfLive": "as of {time} · refreshes every minute"
+    },
+    "period": {
+      "today": "today",
+      "thisWeek": "this week",
+      "lastWeek": "last week",
+      "thisMonth": "this month",
+      "range": "in this range"
+    },
+    "tabs": {
+      "stores": "Stores",
+      "storesLook": "Stores · {n} need a look",
+      "tasks": "Tasks",
+      "people": "People"
+    },
+    "story": {
+      "soFar": "{period} so far",
+      "soFarShort": "so far",
+      "needLook": "{n, plural, one {# of {total} stores needs a look.} other {# of {total} stores need a look.}}",
+      "lead": {
+        "overdue": "{n, plural, one {# task is overdue and still open} other {# tasks are overdue and still open}}",
+        "late": "{n, plural, one {# task was done late} other {# tasks were done late}}",
+        "missed": "{n, plural, one {# task was missed} other {# tasks were missed}}",
+        "waiting": "{n, plural, one {# task is waiting for an OK} other {# tasks are waiting for an OK}}"
+      },
+      "then": {
+        "overdue": "{n, plural, one {# is overdue and still open} other {# are overdue and still open}}",
+        "late": "{n, plural, one {# was done late} other {# were done late}}",
+        "missed": "{n, plural, one {# was missed} other {# were missed}}",
+        "waiting": "{n, plural, one {# is waiting for an OK} other {# are waiting for an OK}}"
+      },
+      "joiner": "; ",
+      "end": ".",
+      "clear": "All {total, plural, one {# store is} other {# stores are}} on time {period}.",
+      "clearDetail": "{onTime} done on time · {overdue} overdue · {late} done late · {missed} missed.",
+      "worstLabel": "Worst:",
+      "worstOverdue": "{n} overdue",
+      "worstOldest": "oldest {since}",
+      "worstMissed": "{n} missed",
+      "worstLate": "{n} done late",
+      "worstBehind": "behind {n} of the last {total} days",
+      "patternLabel": "Pattern:",
+      "patternOverdue": "{task} is overdue at {stores, plural, one {# store} other {# stores}} ({n, plural, one {# task} other {# tasks}})",
+      "patternSlip": "{task} was late or missed at {stores, plural, one {# store} other {# stores}} ({n, plural, one {# time} other {# times}})",
+      "trendLabel": "Trend:",
+      "trendDown": "{percent}% on time {period}, {n, plural, one {# point} other {# points}} under {baseline}",
+      "trendUp": "{percent}% on time {period}, {n, plural, one {# point} other {# points}} over {baseline}",
+      "trendSame": "{percent}% on time {period}, same as {baseline}",
+      "trendNone": "{percent}% on time {period}",
+      "baselineWeek": "the last 7 days",
+      "baselinePrevious": "the previous period",
+      "open": "Open the worst store"
+    },
+    "kpi": {
+      "onTimeSoFar": "On time so far",
+      "onTime": "On time",
+      "overdue": "Overdue, still open",
+      "late": "Done late",
+      "missed": "Missed",
+      "vsPercent": "vs {percent}% over {baseline}",
+      "noBaseline": "nothing to compare with yet",
+      "atStores": "at {n, plural, one {# store} other {# stores}}",
+      "oldest": "oldest {when}",
+      "usual": "usual {n}",
+      "nothingOpen": "nothing is open past its late time",
+      "baselineWeek": "the last 7 days",
+      "baselinePrevious": "the previous period"
+    },
+    "quiet": {
+      "also": "Also:",
+      "skipped": "<b>{n}</b> skipped or rejected",
+      "waiting": "<b>{n}</b> waiting for an OK",
+      "onTime": "<b>{n}</b> done on time",
+      "toCome": "<b>{n}</b> still to come",
+      "formula": "On time = on time ÷ (on time + done late + overdue + missed)."
+    },
+    "legend": {
+      "cleaning": "Cleaning areas from the AuditApp walk are not counted here.",
+      "bars": "Bars:",
+      "onTime": "on time",
+      "late": "done late",
+      "overdue": "overdue",
+      "toCome": "still to come",
+      "days": "Days:",
+      "dayLate": "something late",
+      "dayBad": "missed or overdue",
+      "dayOk": "grey: all on time",
+      "today": "today ringed."
+    },
+    "table": {
+      "store": "Store",
+      "task": "Task",
+      "person": "Person",
+      "stores": "Stores",
+      "slips": "What slips",
+      "slipsAt": "Where it slips",
+      "overdue": "Overdue",
+      "late": "Late",
+      "other": "Other",
+      "days": "Last 7 days",
+      "storesAria": "Stores that need a look",
+      "tasksAria": "Tasks, worst first",
+      "peopleAria": "People, worst first"
+    },
+    "onTrack": {
+      "stores": "{n, plural, one {# store} other {# stores}} on track",
+      "tasks": "{n, plural, one {# task} other {# tasks}} on track",
+      "people": "{n, plural, one {# person} other {# people}} on track",
+      "detail": "nothing overdue, late or missed · {n, plural, one {# task} other {# tasks}} on time",
+      "show": "Show them",
+      "hide": "Hide them"
+    },
+    "row": {
+      "since": "since {when}",
+      "doneOf": "{done} of {total} done · {percent}% on time",
+      "doneOfNoRate": "{done} of {total} done",
+      "otherWaiting": "{n} waiting",
+      "otherSkipped": "{n} skipped",
+      "otherRejected": "{n} rejected",
+      "behind": "behind {n} of {total}",
+      "firstSlip": "first slip",
+      "moreChips": "+{n}",
+      "doneBy": "done {time} by {name}",
+      "lateBy": "{duration} late",
+      "overdue": "overdue {duration}",
+      "missed": "missed",
+      "skipped": "skipped",
+      "rejected": "rejected",
+      "waiting": "waiting for OK"
+    },
+    "mark": {
+      "behind": "Behind {n} of {total} days",
+      "bar": "{done} of {total} done"
+    },
+    "delta": {
+      "up": "Up {n} points against the previous period",
+      "down": "Down {n} points against the previous period",
+      "same": "Same as the previous period",
+      "points": "{n} pts",
+      "more": "{n} more than usual",
+      "fewer": "{n} fewer than usual"
+    },
+    "state": {
+      "refreshFailed": "Showing {time}. Couldn't refresh.",
+      "retry": "Retry"
+    },
+    "footnote": "Missed tasks that any manager could do count against the store, not a person.",
+    "sheet": {
+      "back": "Back",
+      "close": "Close"
+    },
+    "store": {
+      "kind": "Store",
+      "header": "{store} · {name}",
+      "onTimeOf": "{onTime} of {total} on time",
+      "doneOf": "{done} of {total} done",
+      "overdueCount": "{n} overdue",
+      "doneLate": "{n} done late",
+      "missedCount": "{n} missed",
+      "waitingCount": "{n} waiting",
+      "legend": {
+        "onTime": "{n} on time",
+        "late": "{n} done late",
+        "overdue": "{n} overdue",
+        "missed": "{n} missed",
+        "waiting": "{n} waiting",
+        "toCome": "{n} to come"
+      },
+      "last7": "Last 7 days",
+      "behindDays": "Behind {n} of {total} days",
+      "wrongByTask": "What is wrong, by task · worst first",
+      "finished": "Done on time · {n}",
+      "empty": "Nothing needs a look · {n} done on time",
+      "showAll": "Show all {count}",
+      "loadMore": "Load more",
+      "cleaningNotice": "Cleaning areas from the AuditApp walk are not counted here."
+    },
+    "group": {
+      "count": {
+        "overdue": "{n} overdue",
+        "missed": "{n} missed",
+        "late": "{n} done late",
+        "waiting": "{n} waiting",
+        "rejected": "{n} rejected",
+        "skipped": "{n} skipped"
+      },
+      "overdueFor": "overdue {duration}",
+      "dueSpan": "due {from} to {to}",
+      "pastDays": "late or missed {n} of the last {total} days",
+      "showMore": "Show {n} more",
+      "showFewer": "Show fewer"
+    },
+    "chip": {
+      "overdue": "Overdue {n}",
+      "late": "Late {n}",
+      "missed": "Missed {n}",
+      "skipped": "Skipped {n}",
+      "rejected": "Rejected {n}",
+      "waiting": "Waiting {n}",
+      "onTime": "On time {n}"
+    },
+    "person": {
+      "stores": "{stores}",
+      "summary": "{done} done · {overdue} overdue · {late} late · {missed} missed · {skipped} skipped · {rejected} rejected"
+    },
+    "task": {
+      "employeeProfile": "Employee profile ›",
+      "by": "by {name}"
+    },
+    "timeline": {
+      "appeared": "Appeared",
+      "due": "Due",
+      "late": "Late",
+      "done": "Done",
+      "missed": "Missed",
+      "skipped": "Skipped",
+      "rejected": "Rejected",
+      "waiting": "Waiting for OK",
+      "overdue": "Overdue now"
+    },
+    "error": "Couldn't load the review.",
+    "retry": "Retry",
+    "empty": "No tasks in this range for these stores."
   }
 }

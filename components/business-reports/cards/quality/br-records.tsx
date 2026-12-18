@@ -23,7 +23,7 @@ import {
   withPrev,
 } from "@/components/business-reports/cards/operations/br-shared";
 
-type RecordKey = "feedbacks" | "complaints" | "money_owed";
+type RecordKey = "feedbacks" | "complaints";
 
 const STORE_NUMBER_SEPARATOR = "-";
 const TOP_STORES = 10;

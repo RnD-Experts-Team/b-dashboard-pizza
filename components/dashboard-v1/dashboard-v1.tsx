@@ -8,6 +8,7 @@ import { useWbrCard } from "@/lib/hooks/use-wbr-card";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useManagerDashboard } from "@/lib/hooks/use-manager-dashboard";
 import { useHooksWbr } from "@/lib/hooks/use-hooks-wbr";
+import { useMoneyOwed } from "@/lib/hooks/use-money-owed";
 import { StoreGoals, DaySummaryStats } from "@/components/dspr";
 import { V1DashboardSkeleton } from "./v1-skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -70,7 +71,7 @@ import {
   V1SalesHistoryCard,
   // V1ChannelMixCard — merged into V1HourlyChannelsCard's "By Channel" tab.
   V1HourlyChannelsCard,
-  V1ManagerTasksCard,
+  V1PerfectDayCard,
   V1BootsOnTheGroundCard,
   V1StoreScoreCard,
   V1SalesGuestsChannelsCard,
@@ -217,12 +218,15 @@ export function DashboardV1({
       (storeNumericId !== null && (s.storePermissions[String(storeNumericId)]?.has("view complaints") ?? false)),
   );
   const hooksWbr = useHooksWbr(storeId, toApiDate(selectedDate));
+  // Money owed: the Perfect Day reports through Data (no longer hooks).
+  const moneyOwed = useMoneyOwed(storeId, toApiDate(selectedDate));
 
   const handleRefreshAll = useCallback(() => {
     refetch(toApiDate(selectedDate));
     managerDashboard.refetch();
     hooksWbr.refetch();
-  }, [refetch, selectedDate, managerDashboard, hooksWbr]);
+    moneyOwed.refetch();
+  }, [refetch, selectedDate, managerDashboard, hooksWbr, moneyOwed]);
 
   const lastUpdatedLabel = useMemo(() => {
     if (!lastFetchedAt) return null;
@@ -701,7 +705,7 @@ export function DashboardV1({
           span={1}
         />
         */}
-        {/* Top priority: where Manager Tasks used to be. */}
+        {/* Top priority: Boots on the Ground, Sales/Guests/Channels, then Perfect Day. */}
         <V1BootsOnTheGroundCard stores={storeId ? [storeId] : []} day={toApiDate(selectedDate)} span={1} />
         <V1SalesGuestsChannelsCard
           customers={wbrData?.["customer-count-and-sales"]}
@@ -709,7 +713,7 @@ export function DashboardV1({
           isLoading={isLoading}
           span={1}
         />
-        <V1ManagerTasksCard span={1} />
+        <V1PerfectDayCard span={1} />
         <V1HourlyChannelsCard
           hourly={day.hourly_sales_and_channels}
           weekly={day.hourly_sales_and_channels_week_to_date_avg}
@@ -800,7 +804,7 @@ export function DashboardV1({
           isLoading={isLoading}
           span={1}
         />
-        <V1MoneyOwedCard data={hooksWbr.data?.money_owed} isLoading={hooksWbr.isLoading} span={2} />
+        <V1MoneyOwedCard data={moneyOwed.data} isLoading={moneyOwed.isLoading} forbidden={moneyOwed.forbidden} span={2} />
       </V1Section>
 
       {/* ── Quality & Voice of Customer ──────────────────────────────────── */}

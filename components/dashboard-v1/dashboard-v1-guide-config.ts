@@ -131,7 +131,7 @@ export const DASHBOARD_V1_GUIDE_STEPS: GuideStep[] = [
       "Sales Trend charts the week with labor overlaid day by day",
       "Store Score covers the scorecard ranking, goal metrics and upselling score",
       "Boots on the Ground shows Screen Project presence and talking time, yours and your partners', per station",
-      "Sales, Guests & Channels compares sales, guests, phone and in-store by week, period, quarter and YTD; Manager Tasks sits beside it",
+      "Sales, Guests & Channels compares sales, guests, phone and in-store by week, period, quarter and YTD; Your Perfect Day (today's tasks and what waits for approval) sits beside it",
       "Hourly Sales has a “By Channel” tab for the daily channel mix",
       "Orders vs Sales, weekly Channel Sales and Sales History fill out the section",
     ],

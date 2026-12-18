@@ -4,13 +4,13 @@ import { useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import type { Notification } from "@/types/notification.types";
 import { useNotificationStore } from "@/lib/store/notification.store";
-import { useDebriefActionStore } from "@/lib/store/debrief-action.store";
 import { useHiringActionStore } from "@/lib/store/hiring-action.store";
 import { useCleaningActionStore } from "@/lib/store/cleaning-action.store";
 import {
   getAnnouncementNotificationHref,
   getCalendarNotificationHref,
   getCourseNotificationHref,
+  getPerfectDayNotificationHref,
   getReportNotificationHref,
 } from "@/lib/notifications/notification-routing";
 import {
@@ -18,13 +18,12 @@ import {
   maintenanceTicketHref,
   parseBreakActionDate,
   parseCleaningActionUrl,
-  parseDebriefActionUrl,
   parseHiringActionUrl,
   parseTicketActionUrl,
 } from "@/lib/notifications/notification-actions";
 
 /**
- * Opens what a notification is about — the debrief panel on its key, the
+ * Opens what a notification is about — the Perfect Day task, the
  * announcement, the ticket, the Calendar day… — and marks it read. One place
  * for the list rows in the bell drawer and the toast stack, so a click does
  * the same thing wherever it happens.
@@ -36,7 +35,6 @@ export function useOpenNotification() {
   const params = useParams();
   const locale = (params?.locale as string) || "en";
   const markAsRead = useNotificationStore((s) => s.markAsRead);
-  const openDebriefKey = useDebriefActionStore((s) => s.openDebriefKey);
   const openHiringRequest = useHiringActionStore((s) => s.openHiringRequest);
   const openCleaningEvaluation = useCleaningActionStore((s) => s.openCleaningEvaluation);
 
@@ -56,11 +54,6 @@ export function useOpenNotification() {
         case "course":
           router.push(getCourseNotificationHref(locale, notification));
           break;
-        case "debrief": {
-          const parsed = parseDebriefActionUrl(notification.action_url ?? "");
-          if (parsed) openDebriefKey(parsed.keyId, parsed.date, parsed.storeId);
-          break;
-        }
         case "hiring": {
           const parsed = parseHiringActionUrl(notification.action_url ?? "");
           if (parsed) openHiringRequest(parsed.tab, parsed.requestId, parsed.storeNumber);
@@ -91,6 +84,9 @@ export function useOpenNotification() {
           );
           break;
         }
+        case "perfectDay":
+          router.push(getPerfectDayNotificationHref(locale, notification));
+          break;
         case "ticket": {
           const parsed = parseTicketActionUrl(notification.action_url);
           router.push(
@@ -103,7 +99,7 @@ export function useOpenNotification() {
       }
       return true;
     },
-    [router, locale, markAsRead, openDebriefKey, openHiringRequest, openCleaningEvaluation]
+    [router, locale, markAsRead, openHiringRequest, openCleaningEvaluation]
   );
 
   return { open };

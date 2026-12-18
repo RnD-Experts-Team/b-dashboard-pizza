@@ -10,6 +10,7 @@ import type { SalesHistory } from "@/types/dashboard-report.types";
 import type {
   BusinessReportsParams,
   DebriefsSection,
+  MoneyOwedSection,
   LaborReport,
   MenuSection,
   OperationsSection,
@@ -141,6 +142,9 @@ export const businessReportsService = {
   getQuality: (p: BusinessReportsParams, s?: AbortSignal) => postSection<QualitySection>("quality", p, s),
   getDebriefs: (p: BusinessReportsParams, s?: AbortSignal) =>
     postSection<DebriefsSection>("debriefs", p, s),
+  /** The Perfect Day "Money owed" reports, with their approval. */
+  getMoneyOwed: (p: BusinessReportsParams, s?: AbortSignal) =>
+    postSection<MoneyOwedSection>("money-owed", p, s),
   /** All-time weekly sales of the stores (the range is ignored, as on V1). */
   getSalesHistory: (p: BusinessReportsParams, s?: AbortSignal) =>
     postSection<SalesHistory>("sales-history", p, s),

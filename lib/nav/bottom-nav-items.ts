@@ -40,6 +40,8 @@ import {
   Route,
   FileSpreadsheet,
   GraduationCap,
+  ListChecks,
+  ScanSearch,
   Clapperboard,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -270,22 +272,27 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
 
   // Data Management
   {
-    id: "keys",
-    href: (locale) => `/${locale}/dashboard/keys`,
-    icon: Key,
-    titleKey: "keys",
+    id: "perfectDay",
+    href: (locale) => `/${locale}/dashboard/perfect-day`,
+    icon: ListChecks,
+    titleKey: "perfectDay",
+    // Or an approver without data entry here (Upper MGMT, Schedule Specialist): the approvals rule.
     requirements: (storeId) => [
-      { service: "Data", method: "GET", path: "/engine/keys", storeId },
+      { service: "Data", method: "GET", path: "/engine/stores/{store_id}/tasks", storeId },
+      { service: "Data", method: "GET", path: "/engine/approvals", storeId },
     ],
+    exact: true,
     groupKey: "dataManagement",
   },
   {
-    id: "dueKeys",
-    href: (locale) => `/${locale}/dashboard/due-keys`,
-    icon: Database,
-    titleKey: "dueKeys",
+    id: "taskReview",
+    href: (locale) => `/${locale}/dashboard/perfect-day/review`,
+    icon: ScanSearch,
+    titleKey: "taskReview",
+    // The selected store's scoped probe, or the unscoped `/all` twin (review all tasks).
     requirements: (storeId) => [
-      { service: "Data", method: "GET", path: "/engine/stores/{store_id}", storeId },
+      { service: "Data", method: "GET", path: "/engine/oversight", storeId },
+      { service: "Data", method: "GET", path: "/engine/oversight/all" },
     ],
     groupKey: "dataManagement",
   },

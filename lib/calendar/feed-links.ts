@@ -32,10 +32,10 @@ function dashboardPath(ev: CalendarEvent): string | null {
     case "dough_plan":
     case "dough_judgement":
       return "/dashboard/dough-sauce";
-    // The Manager Hub tracks what's due per day (`?date=`).
+    // Perfect Day shows the store's tasks for a day (`?date=`).
     case "entry_day_summary":
     case "entry_due":
-      return `/dashboard/due-keys?date=${day}`;
+      return `/dashboard/perfect-day?date=${day}`;
     case "weekly_goal":
       return "/dashboard/goals";
     case "shift_day":

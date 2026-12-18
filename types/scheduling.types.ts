@@ -727,3 +727,24 @@ export interface CallOffBody {
   /** When they told us, ISO. Now when left out. */
   called_off_at?: string;
 }
+
+/** One row of `GET /v1/stores/{store}/employees/{employeeId}/absences`, newest first. */
+export interface EmployeeAbsence {
+  actual_shift_id: string;
+  /** Null for an absence with no planned shift behind it. */
+  assignment_id: string | null;
+  /** Store-local shift date, YYYY-MM-DD. */
+  shift_date: string;
+  starts_at_utc: string;
+  ends_at_utc: string;
+  /** Null for an absence recorded before reasons existed. */
+  absence_reason: { id: string; name: string } | null;
+  /** Null for a no call no show. */
+  called_off_at: string | null;
+  notice_minutes: number | null;
+  note: string | null;
+  /** Set when the absence came from an old Data debrief. */
+  imported_debrief_id: number | null;
+  /** Null for an imported debrief. */
+  recorded_by: { id: string; name: string } | null;
+}

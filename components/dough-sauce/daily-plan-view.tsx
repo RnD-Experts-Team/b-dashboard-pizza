@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 import { StorePicker, type StoreOption } from "@/components/cleaning";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
-import { useDebriefActionStore } from "@/lib/store/debrief-action.store";
+import { usePerfectDayPanelStore } from "@/lib/store/perfect-day-panel.store";
 import { doughSauceService, DoughSauceError } from "@/lib/api/services/dough-sauce.service";
 import { useIngredients, useStoreDailyPlan, useWeekdayHistory, type WeekdayHistory } from "@/lib/hooks/use-dough-sauce";
 import { gapOf, plannedQty, targetQty, variance } from "@/lib/dough-sauce/formulas";
@@ -107,7 +107,7 @@ export interface DailyFocus {
 export function DailyPlanView({ focus }: { focus?: DailyFocus | null }) {
   const t = useTranslations("doughSauce.daily");
   const tc = useTranslations("doughSauce.common");
-  const openDebriefPanel = useDebriefActionStore((s) => s.openDebriefPanel);
+  const openPerfectDayPanel = usePerfectDayPanelStore((s) => s.open);
   const systemLabel = useSystemLabel();
   const day = useDayFormatter();
   const dateTime = useDateTimeFormatter();
@@ -137,16 +137,16 @@ export function DailyPlanView({ focus }: { focus?: DailyFocus | null }) {
     mapReady
   );
 
-  // The morning count is answered in the Debrief panel, which bumps `revision` after every write. Without this the
-  // plan keeps the answer it loaded before the panel was filled and still says "Not counted yet".
-  const debriefRevision = useDebriefActionStore((s) => s.revision);
-  const seenRevision = useRef(debriefRevision);
+  // The morning count is answered by a Perfect Day task in the floating panel, which bumps `revision` after every write.
+  // Without this the plan keeps the answer it loaded before the task was filled and still says "Not counted yet".
+  const panelRevision = usePerfectDayPanelStore((s) => s.revision);
+  const seenRevision = useRef(panelRevision);
   useEffect(() => {
     // Not while the buffers are being edited — reloading would throw those edits away; it runs once editing ends.
-    if (seenRevision.current === debriefRevision || editing) return;
-    seenRevision.current = debriefRevision;
+    if (seenRevision.current === panelRevision || editing) return;
+    seenRevision.current = panelRevision;
     reload();
-  }, [debriefRevision, editing, reload]);
+  }, [panelRevision, editing, reload]);
 
   // The 4 same weekdays before this day and their average — a reference only; the base itself is this day's own sales.
   const { history } = useWeekdayHistory(store?.code ?? null, date);
@@ -542,14 +542,14 @@ export function DailyPlanView({ focus }: { focus?: DailyFocus | null }) {
                       </ul>
                     </details>
                   </div>
-                  {/* The answer is given in the Debrief, not typed here: this opens it on this store and day. A day
+                  {/* The answer is given in the store's Perfect Day tasks, not typed here: this opens them on this store. A day
                       that hasn't started has no morning count to enter yet. */}
                   {store && date <= today && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => openDebriefPanel("debrief", { date, storeId: store.code })}
+                      onClick={() => openPerfectDayPanel("tasks", { storeId: store.code })}
                     >
                       <Pencil className="me-1.5 h-3.5 w-3.5" />
                       {t("enterMorning")}

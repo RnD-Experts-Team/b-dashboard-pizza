@@ -46,7 +46,7 @@ import {
   Ruler,
   Link2,
   LogOut,
-  UserSearch,
+  ScanSearch,
   Sparkles,
   CookingPot,
   Coffee,
@@ -57,6 +57,7 @@ import {
   Route,
   FileSpreadsheet,
   GraduationCap,
+  ListChecks,
   Clapperboard,
 } from "lucide-react";
 import {
@@ -270,6 +271,7 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
   const locale = (params?.locale as string) || "en";
   const isRtl = locale === "ar";
   const t = useTranslations("nav");
+  const tPerfectDay = useTranslations("perfectDayAdmin");
   const { toggleSidebar } = useUIStore();
   const { canAccessRoute, hasPermission, overviewStores, isSuperAdmin, user } =
     useAuthStore();
@@ -623,20 +625,36 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     label: t("dataManagement"),
     icon: Database,
     items: [
+      // Perfect Day setup (head only). Probed with NO storeId: the rule's store scope is "none".
       {
-        title: t("keys"),
-        href: `/${locale}/dashboard/keys`,
-        icon: Key,
+        title: tPerfectDay("navTitle"),
+        href: `/${locale}/dashboard/perfect-day/templates`,
+        icon: ClipboardList,
         requirements: [
-          { service: "Data", method: "GET", path: "/engine/keys", storeId: effectiveStoreId },
+          { service: "Data", method: "GET", path: "/engine/task-templates" },
         ],
       },
       {
-        title: t("dueKeys"),
-        href: `/${locale}/dashboard/due-keys`,
-        icon: Database,
+        // Store Manager Perfect Day: the day's tasks (pizzasys rule `GET /engine/stores/**`, data entry).
+        title: t("perfectDay"),
+        href: `/${locale}/dashboard/perfect-day`,
+        icon: ListChecks,
+        // `exact`: the Task review and setup pages below sit under this path.
+        exact: true,
+        // Or an approver without data entry (Upper MGMT, Schedule Specialist): the approvals rule, per store.
         requirements: [
-          { service: "Data", method: "GET", path: "/engine/stores/{store_id}", storeId: effectiveStoreId },
+          { service: "Data", method: "GET", path: "/engine/stores/{store_id}/tasks", storeId: effectiveStoreId },
+          ...(overviewStores ?? []).map((s) => ({ service: "Data", method: "GET", path: "/engine/approvals", storeId: s.id })),
+        ],
+      },
+      {
+        // Overseers: one scoped probe per store (Data `GET /engine/oversight`) or the unscoped `/all` twin (review all tasks).
+        title: t("taskReview"),
+        href: `/${locale}/dashboard/perfect-day/review`,
+        icon: ScanSearch,
+        requirements: [
+          ...(overviewStores ?? []).map((s) => ({ service: "Data", method: "GET", path: "/engine/oversight", storeId: s.id })),
+          { service: "Data", method: "GET", path: "/engine/oversight/all" },
         ],
       },
       {
@@ -678,14 +696,6 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
             },
           ]
         : []),
-      // {
-      //   title: t("employeeDebriefHistory"),
-      //   href: `/${locale}/dashboard/employee-debrief-history`,
-      //   icon: UserSearch,
-      //   requirements: [
-      //     { service: "Data", method: "GET", path: "/stores/*/employee-debriefs/employee/*", storeId: effectiveStoreId },
-      //   ],
-      // },
     ],
   };
 

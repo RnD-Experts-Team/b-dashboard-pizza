@@ -1,0 +1,451 @@
+[
+ {
+  "id": "friday",
+  "tone": "good",
+  "lines": [
+   {
+    "id": "fridayToSunday",
+    "spans": [
+     {
+      "from": 0,
+      "to": 39.6,
+      "kind": "shows"
+     },
+     {
+      "from": 39.6,
+      "to": 41.7,
+      "kind": "due"
+     },
+     {
+      "from": 41.7,
+      "to": 89.6,
+      "kind": "late"
+     }
+    ],
+    "marks": [
+     {
+      "percent": 0.5,
+      "kind": "shows",
+      "at": {
+       "hour": 0,
+       "minute": 0
+      },
+      "above": false
+     },
+     {
+      "percent": 39.6,
+      "kind": "due",
+      "at": {
+       "hour": 19,
+       "minute": 0
+      },
+      "above": true
+     },
+     {
+      "percent": 41.7,
+      "kind": "late",
+      "at": {
+       "hour": 20,
+       "minute": 0
+      },
+      "above": false
+     },
+     {
+      "percent": 89.6,
+      "kind": "missed",
+      "at": {
+       "hour": 19,
+       "minute": 0,
+       "day": "sat"
+      },
+      "above": true
+     }
+    ],
+    "ticks": [
+     {
+      "hour": 0,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 12,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 0,
+      "minute": 0,
+      "day": "sat"
+     },
+     {
+      "hour": 12,
+      "minute": 0,
+      "day": "sat"
+     },
+     {
+      "hour": 0,
+      "minute": 0,
+      "day": "sun"
+     }
+    ],
+    "damascusTicks": [
+     {
+      "hour": 8,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 20,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 8,
+      "minute": 0,
+      "day": "sat"
+     },
+     {
+      "hour": 20,
+      "minute": 0,
+      "day": "sat"
+     },
+     {
+      "hour": 8,
+      "minute": 0,
+      "day": "sun"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "trap",
+  "tone": "bad",
+  "lines": [
+   {
+    "id": "thursdayToFriday",
+    "spans": [
+     {
+      "from": 29.2,
+      "to": 33.3,
+      "kind": "due"
+     },
+     {
+      "from": 33.3,
+      "to": 100,
+      "kind": "late"
+     }
+    ],
+    "marks": [
+     {
+      "percent": 29.2,
+      "kind": "due",
+      "at": {
+       "hour": 19,
+       "minute": 0,
+       "day": "thu"
+      },
+      "above": true
+     },
+     {
+      "percent": 33.3,
+      "kind": "late",
+      "at": {
+       "hour": 20,
+       "minute": 0
+      },
+      "above": false
+     },
+     {
+      "percent": 50,
+      "kind": "shows",
+      "at": {
+       "hour": 0,
+       "minute": 0,
+       "day": "fri"
+      },
+      "above": true
+     }
+    ],
+    "ticks": [
+     {
+      "hour": 12,
+      "minute": 0,
+      "day": "thu"
+     },
+     {
+      "hour": 18,
+      "minute": 0,
+      "day": "thu"
+     },
+     {
+      "hour": 0,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 6,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 12,
+      "minute": 0,
+      "day": "fri"
+     }
+    ],
+    "damascusTicks": [
+     {
+      "hour": 20,
+      "minute": 0,
+      "day": "thu"
+     },
+     {
+      "hour": 2,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 8,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 14,
+      "minute": 0,
+      "day": "fri"
+     },
+     {
+      "hour": 20,
+      "minute": 0,
+      "day": "fri"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "nine",
+  "tone": "good",
+  "lines": [
+   {
+    "id": "newYork",
+    "spans": [
+     {
+      "from": 0,
+      "to": 87.5,
+      "kind": "shows"
+     },
+     {
+      "from": 87.5,
+      "to": 100,
+      "kind": "due"
+     }
+    ],
+    "marks": [
+     {
+      "percent": 0.5,
+      "kind": "shows",
+      "at": {
+       "hour": 0,
+       "minute": 0
+      },
+      "above": false
+     },
+     {
+      "percent": 87.5,
+      "kind": "due",
+      "at": {
+       "hour": 21,
+       "minute": 0
+      },
+      "above": true
+     },
+     {
+      "percent": 99.5,
+      "kind": "late",
+      "at": {
+       "hour": 24,
+       "minute": 0
+      },
+      "above": false
+     }
+    ],
+    "ticks": [
+     {
+      "hour": 0,
+      "minute": 0
+     },
+     {
+      "hour": 6,
+      "minute": 0
+     },
+     {
+      "hour": 12,
+      "minute": 0
+     },
+     {
+      "hour": 18,
+      "minute": 0
+     },
+     {
+      "hour": 24,
+      "minute": 0
+     }
+    ]
+   },
+   {
+    "id": "chicago",
+    "spans": [
+     {
+      "from": 0,
+      "to": 87.5,
+      "kind": "shows"
+     },
+     {
+      "from": 87.5,
+      "to": 100,
+      "kind": "due"
+     }
+    ],
+    "marks": [
+     {
+      "percent": 0.5,
+      "kind": "shows",
+      "at": {
+       "hour": 0,
+       "minute": 0
+      },
+      "above": false
+     },
+     {
+      "percent": 87.5,
+      "kind": "due",
+      "at": {
+       "hour": 21,
+       "minute": 0
+      },
+      "above": true
+     },
+     {
+      "percent": 99.5,
+      "kind": "late",
+      "at": {
+       "hour": 24,
+       "minute": 0
+      },
+      "above": false
+     }
+    ],
+    "ticks": [
+     {
+      "hour": 0,
+      "minute": 0
+     },
+     {
+      "hour": 6,
+      "minute": 0
+     },
+     {
+      "hour": 12,
+      "minute": 0
+     },
+     {
+      "hour": 18,
+      "minute": 0
+     },
+     {
+      "hour": 24,
+      "minute": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "shift",
+  "tone": "event",
+  "lines": [
+   {
+    "id": "shiftFour",
+    "spans": [
+     {
+      "from": 16.7,
+      "to": 33.3,
+      "kind": "shows"
+     },
+     {
+      "from": 33.3,
+      "to": 41.7,
+      "kind": "due"
+     },
+     {
+      "from": 41.7,
+      "to": 66.7,
+      "kind": "late"
+     }
+    ],
+    "marks": [
+     {
+      "percent": 16.7,
+      "kind": "shows",
+      "at": {
+       "hour": 13,
+       "minute": 0
+      },
+      "above": false
+     },
+     {
+      "percent": 33.3,
+      "kind": "due",
+      "at": {
+       "hour": 14,
+       "minute": 0
+      },
+      "above": true
+     },
+     {
+      "percent": 41.7,
+      "kind": "late",
+      "at": {
+       "hour": 14,
+       "minute": 30
+      },
+      "above": false
+     },
+     {
+      "percent": 66.7,
+      "kind": "event",
+      "at": {
+       "hour": 16,
+       "minute": 0
+      },
+      "above": true
+     }
+    ],
+    "ticks": [
+     {
+      "hour": 12,
+      "minute": 0
+     },
+     {
+      "hour": 13,
+      "minute": 30
+     },
+     {
+      "hour": 15,
+      "minute": 0
+     },
+     {
+      "hour": 16,
+      "minute": 30
+     },
+     {
+      "hour": 18,
+      "minute": 0
+     }
+    ]
+   }
+  ]
+ }
+]

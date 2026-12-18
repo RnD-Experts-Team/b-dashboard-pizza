@@ -16,7 +16,7 @@ const M: V1Span = 2;
 const L: V1Span = 4;
 
 const V1_LAYOUT: { category: CategoryKey; spans: V1Span[] }[] = [
-  // Weekly Sales, Store Score, Manager Tasks, Customer & Sales, Phone, Hourly, Orders vs Sales, Channel Sales, Sales History
+  // Weekly Sales, Store Score, Perfect Day, Customer & Sales, Phone, Hourly, Orders vs Sales, Channel Sales, Sales History
   { category: "sales", spans: [M, S, S, S, S, M, M, M, L] },
   // Portal, HNR, Labor, Go-To, Portal & HNR Weekly, Non-Negotiable, HNR+
   { category: "operations", spans: [S, S, S, S, M, M, L] },

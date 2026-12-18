@@ -88,14 +88,11 @@
     "qaManagement": "إدارة الجودة",
     "highLevelMgmt": "الإدارة العليا",
     "dataManagement": "إدارة البيانات",
-    "keys": "المفاتيح",
     "maintenanceTickets": "تذاكر الصيانة",
-    "dueKeys": "مركز المدير",
-    "employeeDebriefs": "ملاحظات إحاطة الموظفين",
+    "perfectDay": "يومك المثالي",
     "exportImport": "تصدير / استيراد",
     "tags": "العلامات",
     "goals": "الأهداف",
-    "employeeDebriefHistory": "سجل الإحاطات",
     "scheduling": "الجدولة",
     "skills": "المهارات",
     "screenProject": "مشروع الشاشة",
@@ -125,6 +122,7 @@
     "maintenanceTrips": "الرحلات",
     "maintenancePayments": "المدفوعات",
     "reportBuilder": "منشئ التقارير",
+    "taskReview": "مراجعة المهام",
     "courses": "الدورات"
   },
   "breadcrumbs": {
@@ -146,9 +144,6 @@
     "entities-and-categories": "الكيانات والفئات",
     "camera-report": "تقرير الكاميرا",
     "custom-reports": "التقارير المخصصة",
-    "keys": "المفاتيح",
-    "due-keys": "المفاتيح المستحقة",
-    "employee-debriefs": "ملاحظات إحاطة الموظفين",
     "export-import": "تصدير / استيراد",
     "goals": "الأهداف",
     "scheduling": "الجدولة",
@@ -187,6 +182,10 @@
     "report-builder": "منشئ التقارير",
     "runs": "عمليات التشغيل",
     "new": "جديد",
+    "perfect-day": "يومك المثالي",
+    "templates": "الإعداد",
+    "review": "مراجعة المهام",
+    "supplier-schedules": "جداول المورّدين",
     "courses": "الدورات",
     "manage": "الإدارة",
     "reports": "التقارير",
@@ -1417,60 +1416,6 @@
       "techniciansPageTitle": "للفنيين صفحة خاصة بهم",
       "techniciansPageBody": "أضف الفنيين وعدّلهم، وحدد المتاجر التي يغطونها، وقيّمهم، واطّلع على ما دُفع لهم والعمل الذي أنجزوه.",
       "techniciansPageOpen": "افتح صفحة الفنيين"
-    }
-  },
-  "keys": {
-    "title": "المفاتيح",
-    "description": "عرض وإدارة مفاتيح المحرك عبر فروعك.",
-    "refresh": "تحديث",
-    "refreshing": "جارٍ التحديث...",
-    "createKey": "إنشاء مفتاح",
-    "updateKey": "تعديل مفتاح",
-    "showing": "عرض {from}-{to} من {total} مفتاح",
-    "noKeys": "لا توجد مفاتيح.",
-    "details": "تفاصيل المفتاح",
-    "deactivate": "تعطيل",
-    "deactivateConfirm": "هل أنت متأكد أنك تريد تعطيل هذا المفتاح؟",
-    "deactivated": "تم تعطيل المفتاح بنجاح.",
-    "created": "تم إنشاء المفتاح بنجاح.",
-    "updated": "تم تعديل المفتاح بنجاح.",
-    "columns": {
-      "id": "المعرف",
-      "label": "التسمية",
-      "dataType": "نوع البيانات",
-      "status": "الحالة",
-      "storeRules": "قواعد الفرع",
-      "createdAt": "تاريخ الإنشاء",
-      "actions": "الإجراءات"
-    },
-    "form": {
-      "label": "التسمية",
-      "labelPlaceholder": "أدخل تسمية المفتاح",
-      "dataType": "نوع البيانات",
-      "dataTypePlaceholder": "اختر نوع البيانات",
-      "isActive": "نشط",
-      "frequencyType": "نوع التكرار",
-      "frequencyTypePlaceholder": "اختر التكرار",
-      "interval": "الفاصل",
-      "startsAt": "يبدأ في",
-      "endsAt": "ينتهي في",
-      "storeId": "معرف الفرع",
-      "storeIdPlaceholder": "أدخل معرف الفرع",
-      "weekDays": "أيام الأسبوع",
-      "monthDay": "يوم الشهر",
-      "weekDay": "يوم الأسبوع",
-      "weekOfMonth": "أسبوع الشهر",
-      "yearMonth": "شهر السنة",
-      "storeRules": "قواعد الفرع",
-      "addStoreRule": "إضافة قاعدة فرع",
-      "removeStoreRule": "إزالة قاعدة فرع",
-      "submit": "إرسال",
-      "submitting": "جارٍ الإرسال...",
-      "backToKeys": "العودة إلى المفاتيح"
-    },
-    "status": {
-      "active": "نشط",
-      "inactive": "غير نشط"
     }
   },
   "qa": {
@@ -3001,8 +2946,8 @@
       "descriptionPlaceholder": "ما الذي يجب إنجازه بالتحديد؟",
       "link": "رابط مرجعي",
       "linkPlaceholder": "https://",
-      "linkHint": "يُقبل الرابط الذي يبدأ بـ http://\u200e أو https://\u200e فقط — صفحة إجراءات تشغيل أو فيديو شرح.",
-      "linkInvalid": "يجب أن يبدأ الرابط بـ http://\u200e أو https://\u200e",
+      "linkHint": "يُقبل الرابط الذي يبدأ بـ http://‎ أو https://‎ فقط — صفحة إجراءات تشغيل أو فيديو شرح.",
+      "linkInvalid": "يجب أن يبدأ الرابط بـ http://‎ أو https://‎",
       "linkTooLong": "الرابط طويل جدًا (2048 حرفًا كحد أقصى).",
       "weight": "الوزن (0–100)",
       "weightPlaceholder": "اختياري",
@@ -4560,7 +4505,7 @@
       "meeting": "الشركة",
       "other": "أخرى",
       "dough": "العجين",
-      "data": "إدخال البيانات",
+      "data": "يومك المثالي",
       "inventory": "الجرد",
       "tasks": "المهام",
       "reminders": "تذكيراتي",
@@ -6100,252 +6045,6 @@
       "debrief": "زر الإحاطة",
       "screenPreview": "معاينة الشاشة",
       "settingsMenu": "قائمة الإعدادات"
-    }
-  },
-  "managerHub": {
-    "title": "مركز المدير",
-    "description": "مهام التنظيف والتقارير الخاصة بالمتجر — ما تم إنجازه وما لا يزال ناقصًا.",
-    "noStore": "لم يتم اختيار متجر",
-    "noStoreTitle": "اختر متجرًا للبدء",
-    "noStoreBody": "اختر متجرًا من الشريط الجانبي لعرض مهامه وتقاريره.",
-    "backToToday": "العودة إلى اليوم",
-    "refresh": "تحديث",
-    "updated": "آخر تحديث {time}",
-    "updating": "جارٍ التحديث…",
-    "viewingPastDay": "أنت تعرض يومًا آخر. قسم \"الفائت هذا الأسبوع\" يحسب الأيام السبعة التي تسبقه.",
-    "tabs": {
-      "overview": "نظرة عامة",
-      "tasks": "مهامي",
-      "debriefs": "تقاريري",
-      "employeeDebriefs": "تقارير الموظفين"
-    },
-    "search": {
-      "clear": "مسح البحث"
-    },
-    "days": {
-      "today": "اليوم",
-      "yesterday": "أمس",
-      "daysAgo": "{count, plural, one {قبل يوم واحد} other {قبل # أيام}}"
-    },
-    "errors": {
-      "retry": "حاول مرة أخرى",
-      "refreshFailed": "تعذّر التحديث — تُعرض آخر بيانات تم تحميلها. {message}",
-      "partialFailed": "لم يُحمَّل جزء من هذه القائمة. {message}",
-      "forbidden": {
-        "title": "لا توجد صلاحية",
-        "body": "حسابك غير مسموح له برؤية هذا للمتجر المحدد."
-      },
-      "auth": {
-        "title": "تم تسجيل الخروج",
-        "body": "انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة."
-      },
-      "network": {
-        "title": "تعذّر الوصول إلى الخادم",
-        "body": "تحقّق من اتصالك ثم حاول مرة أخرى."
-      },
-      "timeout": {
-        "title": "استغرق الخادم وقتًا طويلًا",
-        "body": "لم يستجب في الوقت المحدد. حاول مرة أخرى بعد قليل."
-      },
-      "server": {
-        "title": "حدثت مشكلة في الخادم",
-        "body": "حدث خطأ من جهة الخادم. حاول مرة أخرى بعد قليل."
-      },
-      "notFound": {
-        "title": "غير موجود",
-        "body": "لم يجد الخادم هذا للمتجر المحدد."
-      },
-      "generic": {
-        "title": "تعذّر تحميل هذا",
-        "body": "ردّ الخادم برسالة خطأ."
-      }
-    },
-    "status": {
-      "filled": "مُعبّأ",
-      "missing": "ناقص",
-      "missed": "فائت"
-    },
-    "kinds": {
-      "debrief": "تقرير",
-      "cleaning": "مهمة تنظيف",
-      "employee": "تقرير موظف"
-    },
-    "rows": {
-      "openDetail": "فتح تفاصيل {label}",
-      "corrected": "تم تصحيح هذه القيمة",
-      "edit": "تعديل",
-      "fill": "تعبئة",
-      "photoRequired": "الصورة مطلوبة",
-      "complete": "إنجاز"
-    },
-    "actions": {
-      "panelUnavailableTitle": "لوحة التقارير غير متاحة",
-      "panelUnavailableBody": "لا يستطيع حسابك إضافة تقارير لهذا المتجر، لذلك لا يمكن فتح هذا من هنا."
-    },
-    "alert": {
-      "loadingLabel": "جارٍ التحقق مما تبقّى…",
-      "reportLabel": "العناصر الناقصة",
-      "clearTitle": "كل شيء مكتمل",
-      "clearBodyToday": "تم إنجاز كل التقارير ومهام التنظيف لليوم، ولم يفُت شيء هذا الأسبوع.",
-      "clearBodyDay": "تم إنجاز كل التقارير ومهام التنظيف ليوم {date}، ولم يفُت شيء في الأسبوع الذي قبله.",
-      "clearBodyTodayDebriefs": "تمت تعبئة كل تقارير اليوم، ولم يفُت شيء هذا الأسبوع.",
-      "clearBodyDayDebriefs": "تمت تعبئة كل تقارير يوم {date}، ولم يفُت شيء في الأسبوع الذي قبله.",
-      "pendingTitleToday": "{count, plural, one {عنصر واحد لا يزال ناقصًا اليوم} other {# عناصر لا تزال ناقصة اليوم}}",
-      "pendingTitleDay": "{count, plural, one {عنصر واحد لا يزال ناقصًا في {date}} other {# عناصر لا تزال ناقصة في {date}}}",
-      "pendingBody": "أكملها قبل نهاية اليوم.",
-      "pendingBodyBacklog": "أكمل عناصر اليوم أولًا، ثم استدرك الأيام الفائتة.",
-      "overdueBody": "بعض مهام التنظيف متأخرة بالفعل — ابدأ بها.",
-      "backlogOnlyTitle": "{count, plural, one {اكتمل اليوم — فات عنصر واحد هذا الأسبوع} other {اكتمل اليوم — فاتت # عناصر هذا الأسبوع}}",
-      "backlogOnlyBody": "لم تُكمَل تلك الأيام أبدًا. لا يزال بإمكانك تعبئتها.",
-      "chipDebriefs": "{count, plural, one {تقرير واحد} other {# تقارير}}",
-      "chipTasks": "{count, plural, one {مهمة تنظيف واحدة} other {# مهام تنظيف}}",
-      "chipOverdue": "{count} متأخرة",
-      "chipMissed": "{count} فائتة هذا الأسبوع",
-      "partial": "لم تُحمَّل بعض الأقسام، لذا قد تكون هذه الأعداد غير مكتملة.",
-      "start": "ابدأ التعبئة",
-      "reviewMissed": "مراجعة الفائت",
-      "progressToday": "المنجز اليوم",
-      "progressDay": "المنجز في {date}",
-      "progressCount": "{done} من {total}"
-    },
-    "kpis": {
-      "debriefs": "التقارير المعبّأة",
-      "cleaning": "التنظيف المنجز",
-      "missed": "الفائت · 7 أيام",
-      "employeeDebriefs": "تقارير الموظفين · {days} يوم",
-      "noneDue": "لا شيء مستحق",
-      "missingCount": "{count} لا تزال ناقصة",
-      "allFilled": "الكل معبّأ",
-      "overdueCount": "{count} متأخرة",
-      "pendingCount": "{count} قيد الانتظار",
-      "allDone": "الكل منجز",
-      "nothingMissed": "لا شيء فائت",
-      "missedSplit": "{debriefs} تقارير · {tasks} مهام",
-      "missedDebriefs": "{count, plural, one {تقرير واحد} other {# تقارير}}",
-      "employeeToday": "{count} مكتوبة اليوم"
-    },
-    "overview": {
-      "todayTitle": "المتبقي لليوم",
-      "dayTitle": "المتبقي ليوم {date}",
-      "todaySubtitle": "التقارير ومهام التنظيف — المتأخر أولًا",
-      "fillAll": "تعبئة الكل",
-      "todayClearTitle": "لم يتبقَّ شيء لليوم",
-      "dayClearTitle": "لم يتبقَّ شيء لهذا اليوم",
-      "todayClearBody": "كل التقارير معبّأة وكل مهام التنظيف منجزة.",
-      "missedTitle": "الفائت هذا الأسبوع",
-      "missedSubtitle": "{from} – {to} · لم يُكمَل",
-      "missedClearTitle": "لا شيء فائت",
-      "missedClearBody": "اكتمل كل يوم في الأسبوع الماضي.",
-      "recentTitle": "أحدث تقارير الموظفين",
-      "recentSubtitle": "آخر الملاحظات المكتوبة عن الموظفين",
-      "addDebrief": "إضافة تقرير",
-      "seeAll": "عرض الكل",
-      "recentEmptyTitle": "لا توجد تقارير موظفين بعد",
-      "recentEmptyBody": "ستظهر هنا الملاحظات المكتوبة عن الموظفين في هذه الفترة."
-    },
-    "tasks": {
-      "noAccessTitle": "لا توجد صلاحية لمخطط التنظيف",
-      "noAccessBody": "لا يستطيع حسابك رؤية مهام التنظيف لهذا المتجر.",
-      "todayTitle": "مهام اليوم",
-      "dayTitle": "مهام يوم {date}",
-      "todaySubtitle": "من مخطط التنظيف",
-      "filters": {
-        "all": "الكل",
-        "overdue": "متأخرة",
-        "pending": "قيد الانتظار",
-        "done": "منجزة"
-      },
-      "searchPlaceholder": "ابحث في المهام…",
-      "openInPanel": "فتح في اللوحة",
-      "openChart": "مخطط التنظيف",
-      "noneTitle": "لا توجد مهام تنظيف مستحقة",
-      "noneBody": "لا شيء في مخطط التنظيف مستحق لهذا اليوم.",
-      "noMatchTitle": "لا توجد نتائج",
-      "noMatchBody": "جرّب بحثًا أو فلترًا مختلفًا.",
-      "missedTitle": "الفائت في آخر 7 أيام",
-      "missedSubtitle": "فترات انتهت دون إنجاز",
-      "missedClearTitle": "لا شيء فائت",
-      "missedClearBody": "اكتملت كل فترات التنظيف في الأسبوع الماضي."
-    },
-    "debriefs": {
-      "todayTitle": "تقارير اليوم",
-      "dayTitle": "تقارير يوم {date}",
-      "todaySubtitle": "قيم يجب تعبئتها للمتجر",
-      "filters": {
-        "all": "الكل",
-        "missing": "ناقصة",
-        "filled": "معبّأة"
-      },
-      "searchPlaceholder": "ابحث في التقارير…",
-      "fillAllInPanel": "تعبئة الكل في اللوحة",
-      "openInPanel": "فتح في اللوحة",
-      "allTags": "كل الوسوم",
-      "noneTitle": "لا توجد تقارير مستحقة",
-      "noneBody": "لا يوجد ما يجب تعبئته لهذا اليوم.",
-      "noMatchTitle": "لا توجد نتائج",
-      "noMatchBody": "جرّب بحثًا أو فلترًا أو وسمًا مختلفًا.",
-      "missedTitle": "الفائت في آخر 7 أيام",
-      "missedSubtitle": "أيام لم تُعبّأ",
-      "missedClearTitle": "لا شيء فائت",
-      "missedClearBody": "تمت تعبئة كل تقرير في الأسبوع الماضي.",
-      "fillDay": "تعبئة هذا اليوم"
-    },
-    "employeeDebriefs": {
-      "title": "تقارير الموظفين",
-      "subtitle": "{from} – {to} · {employees, plural, one {موظف واحد} other {# موظفين}}",
-      "employee": "موظف",
-      "by": "بواسطة {name}",
-      "lastDays": "آخر {count} يوم",
-      "searchPlaceholder": "ابحث بالموظف أو الكاتب أو الملاحظة…",
-      "history": "سجل الموظف",
-      "add": "إضافة تقرير",
-      "allTypes": "كل الأنواع",
-      "noType": "بدون نوع",
-      "emptyTitle": "لا توجد تقارير موظفين",
-      "emptyBody": "لم يُكتب شيء عن الموظفين في آخر {count} يوم.",
-      "noMatchTitle": "لا توجد نتائج",
-      "noMatchBody": "جرّب بحثًا أو نوعًا مختلفًا."
-    },
-    "detail": {
-      "value": "القيمة",
-      "noValue": "لم تُعبّأ قيمة لهذا اليوم بعد.",
-      "noValueMissed": "لم يُعبّأ هذا اليوم أبدًا. لا يزال بإمكانك تعبئته.",
-      "details": "التفاصيل",
-      "type": "النوع",
-      "tags": "الوسوم",
-      "filledBy": "عبّأه",
-      "filledAt": "وقت التعبئة",
-      "updatedAt": "آخر تحديث",
-      "corrected": "مُصحَّح",
-      "correctedBody": "استبدل قيمة سابقة — وهي محفوظة في السجل",
-      "note": "ملاحظة",
-      "attachments": "{count, plural, one {مرفق} other {المرفقات (#)}}",
-      "description": "الوصف",
-      "frequency": "التكرار",
-      "period": "الفترة",
-      "photo": "الصورة",
-      "photoRequired": "مطلوبة للإنجاز",
-      "photoOptional": "اختيارية",
-      "doneBy": "أنجزها",
-      "doneAt": "وقت الإنجاز",
-      "completions": "عدد مرات الإنجاز",
-      "photos": "{count, plural, one {إثبات} other {الإثباتات (#)}}",
-      "noType": "بدون نوع",
-      "notes": "الملاحظات",
-      "noNotes": "لم تُكتب ملاحظات.",
-      "employee": "الموظف",
-      "author": "كتبه",
-      "createdAt": "وقت الكتابة",
-      "viewHistory": "سجل القيمة",
-      "openDayInPanel": "كل هذا اليوم",
-      "fillInPanel": "تعبئة في اللوحة",
-      "editInPanel": "تعديل في اللوحة",
-      "openInCleaningChart": "فتح في مخطط التنظيف",
-      "completeInPanel": "إنجاز في اللوحة",
-      "undoInPanel": "تراجع في اللوحة",
-      "employeeHistory": "سجل الموظف",
-      "addEmployeeDebrief": "إضافة تقرير",
-      "deadline": "الموعد النهائي"
     }
   },
   "skills": {
@@ -11262,5 +10961,2006 @@
       "confirm": "تسجيل الغياب",
       "retry": "حاول مرة أخرى"
     }
+  },
+  "perfectDay": {
+    "title": "يومك المثالي",
+    "description": "مهام يوم متجرك: ما يجب إنجازه الآن، وما هو التالي، وما تم إنجازه.",
+    "noStore": "اختر متجراً لعرض مهامه.",
+    "day": {
+      "label": "اليوم",
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "tomorrow": "غداً",
+      "previous": "اليوم السابق",
+      "next": "اليوم التالي",
+      "pick": "اختر يوماً",
+      "backToToday": "العودة إلى اليوم"
+    },
+    "tabs": {
+      "tasks": "المهام",
+      "activity": "النشاط",
+      "history": "السجل",
+      "approve": "بانتظار الموافقة",
+      "approveCount": "بانتظار الموافقة ({count})"
+    },
+    "showAll": "عرض الكل ({count})",
+    "showLess": "عرض أقل",
+    "refreshing": "جارٍ التحديث",
+    "retry": "حاول مرة أخرى",
+    "empty": "لا توجد مهام مجدولة لهذا اليوم.",
+    "staleNotice": "تعذر التحديث. تُعرض آخر قائمة.",
+    "cleaning": {
+      "badge": "تنظيف",
+      "loadFailed": "تعذّر تحميل مهام التنظيف",
+      "retry": "إعادة المحاولة",
+      "doneBy": "أنجزها {names}",
+      "undo": "تراجع",
+      "undoTitle": "التراجع عن هذه المهمة؟",
+      "undoBody": "ستُعتبر {name} غير منجزة بتاريخ {date}.",
+      "undone": "{name} عادت مفتوحة.",
+      "undoFailed": "تعذّر التراجع عن هذه المهمة. حاول مرة أخرى.",
+      "cancel": "إلغاء"
+    },
+    "duration": {
+      "minutes": "{n} د",
+      "hours": "{h} س",
+      "hoursMinutes": "{h} س {m} د",
+      "days": "{d} ي"
+    },
+    "when": {
+      "dueIn": "بعد {duration}",
+      "dueAgo": "مستحقة منذ {duration}",
+      "lateBy": "متأخرة {duration}",
+      "appearsAt": "من {time}",
+      "doneAt": "أُنجزت {time}",
+      "dueAt": "الموعد {time}",
+      "overdue": "متأخرة",
+      "skipped": "تم التخطي",
+      "missed": "فائتة",
+      "cancelled": "ملغاة"
+    },
+    "status": {
+      "upcoming": "قادمة",
+      "open": "مفتوحة",
+      "soon": "قريباً",
+      "due": "مستحقة",
+      "late": "متأخرة",
+      "done": "منجزة",
+      "skipped": "تم تخطيها",
+      "missed": "فائتة",
+      "cancelled": "ملغاة",
+      "waiting_approval": "بالانتظار",
+      "rejected": "مرفوضة"
+    },
+    "help": {
+      "images": "صور المساعدة"
+    },
+    "answer": {
+      "employeeName": "اسم الموظف",
+      "loadingEmployees": "جارٍ تحميل الموظفين...",
+      "pickEmployee": "اختر موظفاً",
+      "yes": "نعم",
+      "no": "لا",
+      "confirm": "تأكيد",
+      "confirmed": "تم التأكيد",
+      "pickStore": "اختر متجرًا",
+      "today": "اليوم",
+      "noShifts": "لا توجد ورديات منشورة اليوم أو غدًا.",
+      "pickShift": "اختر الوردية",
+      "shiftById": "الوردية رقم {id}"
+    },
+    "proof": {
+      "tooBig": "حجم هذا الملف أكبر من {mb} ميغابايت.",
+      "needScreens": "افتح صفحة الشاشات لالتقاط لقطة من الكاميرا.",
+      "noTile": "هذه الكاميرا غير معروضة. افتح الشاشات وقم بتوصيلها.",
+      "noPicture": "لا توجد صورة من هذه الكاميرا حالياً.",
+      "captureFailed": "تعذر التقاط اللقطة. حاول مرة أخرى.",
+      "attached": "الإثبات المرفق",
+      "saved": "إثبات محفوظ",
+      "new": "إثبات جديد",
+      "remove": "إزالة",
+      "screenshot": "لقطة شاشة",
+      "screenshotTile": "لقطة شاشة {tile}",
+      "attachImage": "إرفاق صورة",
+      "hintTile": "لقطة من شاشة {tile}، أو أرفق صورة.",
+      "hintAny": "لقطة من إحدى الكاميرات، أو أرفق صورة.",
+      "tiles": {
+        "making": "التحضير",
+        "landing": "الاستلام",
+        "boh": "الخلفية",
+        "register": "الصندوق"
+      },
+      "attachFile": "إرفاق ملف",
+      "attachedFiles": "الملفات المرفقة",
+      "file": "ملف",
+      "upload": "رفع",
+      "pickCamera": "أي كاميرا؟"
+    },
+    "absence": {
+      "callOffTitle": "تسجيل اعتذار عن الدوام",
+      "noShowTitle": "تسجيل غياب دون إبلاغ",
+      "callOffDescription": "أبلغك {name} أنه لن يحضر. سيُسجَّل ذلك في الجدول.",
+      "noShowDescription": "لم يحضر {name} ولم يتصل. اختر طريقة تسجيله في الجدول.",
+      "theEmployee": "الموظف",
+      "reason": "السبب",
+      "loadingReasons": "جارٍ تحميل الأسباب...",
+      "pickReason": "اختر السبب",
+      "when": "متى أبلغك؟",
+      "note": "ملاحظة (اختياري)",
+      "confirm": "تسجيل",
+      "retry": "إعادة المحاولة",
+      "cancel": "إلغاء",
+      "recorded": "تم التسجيل في الجدول",
+      "failed": "تعذّر تسجيل ذلك في الجدول.",
+      "reasonsFailed": "تعذّر تحميل أسباب الغياب.",
+      "answerSaved": "إجابتك على الخطوة محفوظة في كل الأحوال."
+    },
+    "step": {
+      "followUpCreated": "تم إنشاء مهمة متابعة.",
+      "open": "فتح",
+      "saveFailed": "تعذر حفظ هذه الخطوة.",
+      "needs": {
+        "answer": "علّم كل بند أولاً",
+        "proof": "أضف الإثبات أولاً",
+        "screenshot": "التقط لقطة أو أرفق صورة أولاً",
+        "note": "أضف ملاحظة أولاً"
+      },
+      "checkFailed": "هذا لا يطابق إعداد المتجر.",
+      "noteRequired": "هذا لا يطابق. أضف ملاحظة وسيتم حفظها تلقائياً.",
+      "notePlaceholder": "ملاحظة",
+      "note": "ملاحظة",
+      "addNote": "إضافة ملاحظة",
+      "saving": "جارٍ الحفظ...",
+      "saved": "تم الحفظ",
+      "couldNotSave": "تعذر الحفظ",
+      "retry": "إعادة المحاولة",
+      "photos": "{count, plural, one {صورة واحدة} two {صورتان} few {# صور} other {# صورة}}",
+      "videos": "{count, plural, one {فيديو واحد} two {فيديوهان} few {# فيديوهات} other {# فيديو}}",
+      "files": "{count, plural, one {ملف واحد} two {ملفان} few {# ملفات} other {# ملف}}",
+      "meta": "{time} · {name}",
+      "items": {
+        "percent": "{percent}% من الهدف",
+        "targetMissing": "الهدف غير متوفر",
+        "rows": "{count, plural, one {سطر واحد} other {# أسطر}}",
+        "flagged": "{count, plural, one {واحد مُعلَّم} other {# مُعلَّمة}}"
+      }
+    },
+    "skip": {
+      "title": "تخطي مع سبب",
+      "description": "لماذا يتم تخطي \"{name}\"؟",
+      "placeholder": "السبب",
+      "reason": "السبب",
+      "cancel": "إلغاء",
+      "confirm": "تخطي المهمة",
+      "failed": "تعذر تخطي هذه المهمة."
+    },
+    "cash": {
+      "cashSales": "مبيعات نقدية",
+      "overShort": "الزيادة / النقص",
+      "registerFloat": "رصيد الصندوق",
+      "safeFund": "رصيد الخزنة",
+      "bank": "البنك",
+      "title": "أرقام النقد"
+    },
+    "detail": {
+      "done": "تم إنجاز {name}.",
+      "failed": "حدث خطأ. حاول مرة أخرى.",
+      "notYet": "هذه المهمة لم تُفتح بعد.",
+      "skippedBecause": "تم التخطي: {reason}",
+      "doneBy": "أنجزها {name}",
+      "doneButton": "إنهاء المهمة",
+      "stepsLeft": "{n, plural, one {خطوة واحدة متبقية} other {# خطوات متبقية}}",
+      "allSet": "اكتملت كل الخطوات",
+      "skip": "تخطي",
+      "reopen": "إعادة فتح",
+      "progress": "{done} من {total} خطوات",
+      "howTo": "كيف",
+      "tag": {
+        "late": "متأخرة {duration}",
+        "due": "مستحقة منذ {duration}",
+        "soon": "مستحقة بعد {duration}",
+        "done": "أُنجزت {time}",
+        "doneLate": "أُنجزت {time} · متأخرة {duration}"
+      },
+      "timeline": {
+        "title": "الخط الزمني للمهمة",
+        "appeared": "ظهرت",
+        "due": "الموعد",
+        "late": "تأخرت",
+        "now": "الآن",
+        "done": "أُنجزت",
+        "skipped": "تم التخطي"
+      },
+      "lately": {
+        "title": "مؤخراً في هذا المتجر",
+        "dayLabel": "{day}: {mark}",
+        "mark": {
+          "onTime": "في الموعد",
+          "late": "أُنجزت متأخرة",
+          "missed": "فائتة",
+          "skipped": "تم تخطيها",
+          "open": "ما زالت مفتوحة",
+          "none": "غير مجدولة",
+          "overdue": "متأخرة ولم تُنجز بعد"
+        },
+        "lateOrMissed": "{ran, plural, one {تأخرت أو فاتت في آخر يوم} two {تأخرت أو فاتت {bad} من آخر يومين} few {تأخرت أو فاتت {bad} من آخر # أيام} other {تأخرت أو فاتت {bad} من آخر # يوماً}}",
+        "onTimeAll": "{ran, plural, one {في الموعد في آخر يوم} two {في الموعد في آخر يومين} few {في الموعد في آخر # أيام} other {في الموعد في آخر # يوماً}}",
+        "noHistory": "لا أيام سابقة لهذه المهمة"
+      },
+      "answeredBy": "{name} في {time}",
+      "matches": "مطابق",
+      "snooze": "تأجيل",
+      "snoozed": "تم التأجيل {minutes} د"
+    },
+    "reportIt": {
+      "button": "حدث شيء ما"
+    },
+    "history": {
+      "to": "إلى",
+      "retry": "حاول مرة أخرى",
+      "loading": "جارٍ تحميل السجل",
+      "loadingTask": "جارٍ تحميل المهمة",
+      "taskGone": "هذه المهمة ليست في هذا المتجر، أو لا يمكنك فتحها. أغلقها واختر مهمة من القائمة.",
+      "empty": "لم يحدث شيء في هذه الأيام",
+      "emptyHint": "اختر أيامًا أخرى، أو عُد بعد أن يعمل المتجر.",
+      "noMatch": "لا توجد مهمة تطابق هذه المرشحات.",
+      "clearFilters": "مسح المرشحات",
+      "filters": {
+        "status": "الحالة",
+        "all": "الكل",
+        "late": "متأخرة",
+        "missed": "فائتة",
+        "skipped": "متخطاة",
+        "done": "منجزة",
+        "area": "المجال",
+        "allAreas": "كل المجالات",
+        "search": "البحث في المهام",
+        "searchPlaceholder": "مهمة، موضوع، شخص",
+        "clearSearch": "مسح البحث",
+        "removeTask": "إزالة التصفية: {name}"
+      },
+      "summary": {
+        "title": "كيف سارت الأيام",
+        "tiles": {
+          "onTime": "في الوقت",
+          "doneLate": "أُنجزت متأخرة",
+          "missed": "فائتة",
+          "skipped": "متخطاة"
+        },
+        "points": "{n} نقطة",
+        "was": "كانت {value}",
+        "noBefore": "لا أيام قبلها",
+        "range": "{from} – {to}",
+        "versus": "مقابل {range}",
+        "byDay": "حسب اليوم",
+        "legend": {
+          "onTime": "في الوقت",
+          "doneLate": "متأخرة",
+          "overdue": "متأخرة مفتوحة",
+          "missed": "فائتة",
+          "skipped": "متخطاة",
+          "open": "مفتوحة"
+        },
+        "dayLabel": "{date}: أُنجز {done} من {total}"
+      },
+      "day": {
+        "done": "أُنجز {done} من {total}",
+        "late": "{count} متأخرة",
+        "missed": "{count} فائتة",
+        "skipped": "{count} متخطاة"
+      },
+      "row": {
+        "overdue": "مفتوحة · متأخرة",
+        "open": "مفتوحة",
+        "quoted": "«{text}»",
+        "late": "متأخرة {duration}"
+      },
+      "pane": {
+        "open": "المهمة",
+        "close": "إغلاق",
+        "hint": "اضغط على مهمة لترى خطواتها وإجاباتها وإثباتاتها.",
+        "worstTitle": "الأكثر تأخرًا أو فوتًا",
+        "worstNone": "لم تتأخر أو تفُت أي مهمة في هذه الأيام.",
+        "worstHint": "اضغط على واحدة لتقتصر القائمة عليها.",
+        "late": "{count} متأخرة",
+        "missed": "{count} فائتة"
+      }
+    },
+    "chip": {
+      "label": "يومك المثالي",
+      "aria": "يومك المثالي {counts} {next}",
+      "approvals": "{n} بانتظار الموافقة",
+      "allDoneCount": "{done}/{total} · تم الكل",
+      "late": "{n} متأخرة"
+    },
+    "panel": {
+      "title": "يومك المثالي",
+      "close": "إغلاق يومك المثالي"
+    },
+    "alert": {
+      "title": "مستحقة: {name}",
+      "snoozeFailed": "تعذر تأجيل هذه المهمة.",
+      "lateTitle": "متأخرة: {name}"
+    },
+    "toast": {
+      "due": "{name} مستحقة",
+      "late": "{name} متأخرة",
+      "more": "+{count} أخرى",
+      "doIt": "نفّذها",
+      "snooze": "أجّل {minutes} د",
+      "doneCount": "تم إنجاز {name} · {done} من {total}"
+    },
+    "approval": {
+      "needsOk": "تحتاج موافقة {role}",
+      "typeNeedsOk": "{type} · تحتاج موافقة {role}",
+      "send": "إرسال للموافقة",
+      "sentLine": "أُرسلت {time} · بانتظار {role}",
+      "waitingRole": "بالانتظار · {role}",
+      "approvedBy": "وافق عليها {name} · {time}",
+      "rejectedBy": "رفضها {name} · {time}",
+      "rejectedLabel": "مرفوضة",
+      "reportAgain": "إبلاغ مرة أخرى",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "from": "{name} · {ago}",
+      "open": "فتح",
+      "failed": "تعذر حفظ القرار.",
+      "sendFailed": "تعذر إرسال هذا البلاغ.",
+      "toast": {
+        "sent": "أُرسلت للموافقة · {name}",
+        "approvedBy": "وافق {user} على {name}",
+        "rejected": "تم رفض {name}: {reason}",
+        "approved": "تمت الموافقة · {name}"
+      }
+    },
+    "reject": {
+      "title": "رفض هذا البلاغ؟",
+      "description": "سيرى المدير السبب الذي تكتبه. الرفض نهائي.",
+      "reason": "السبب",
+      "placeholder": "السبب",
+      "cancel": "إلغاء",
+      "confirm": "رفض",
+      "failed": "تعذر رفض هذا البلاغ.",
+      "tooShort": "اكتب {min} أحرف على الأقل.",
+      "tooLong": "اجعله أقل من {max} حرف."
+    },
+    "approvals": {
+      "error": "تعذر تحميل الموافقات.",
+      "retry": "إعادة المحاولة",
+      "empty": "لا شيء ينتظر موافقتك.",
+      "storeHeading": "{store} · {name}",
+      "pick": "اختر بلاغاً لمراجعته."
+    },
+    "noTasksToday": "لا توجد مهام اليوم",
+    "stepHistory": {
+      "title": "سجل الخطوة",
+      "changed": "تغيّرت {n}×",
+      "current": "الحالية",
+      "replaced": "تم استبدالها",
+      "mistaken": "وُسمت بأنها خطأ",
+      "by": "{name} · {time}",
+      "noAnswer": "بلا إجابة",
+      "empty": "لم تتغير هذه الخطوة أبداً.",
+      "error": "تعذر تحميل السجل.",
+      "retry": "إعادة المحاولة",
+      "close": "إغلاق"
+    },
+    "employeeTasks": {
+      "title": "الملاحظات والبلاغات",
+      "empty": "لا توجد ملاحظات أو بلاغات عن {name} بعد.",
+      "error": "تعذر تحميل الملاحظات والبلاغات.",
+      "retry": "إعادة المحاولة",
+      "absence": "غياب",
+      "absenceRow": "{reason} · {date}",
+      "absenceNotRecorded": "غير مسجّل",
+      "absenceNotice": "أُبلغ بالغياب قبل {notice}",
+      "absenceImported": "مستورد"
+    },
+    "floating": {
+      "title": "يومك المثالي",
+      "open": "فتح يومك المثالي",
+      "close": "إغلاق يومك المثالي",
+      "store": "الفرع",
+      "noStore": "اختر فرعاً",
+      "tabs": {
+        "tasks": "يومك المثالي",
+        "notepad": "المفكرة"
+      },
+      "badge": {
+        "alerts": "{n} مستحقة أو متأخرة",
+        "approvals": "{n} بانتظار الموافقة"
+      }
+    },
+    "v1": {
+      "title": "يومك المثالي",
+      "today": "اليوم",
+      "done": "منجزة",
+      "late": "متأخرة",
+      "toApprove": "{n} بانتظار الموافقة",
+      "more": "+{n} أخرى",
+      "allDone": "أُنجز كل شيء اليوم · {done} من {total}",
+      "error": "تعذر تحميل المهام",
+      "retry": "إعادة المحاولة",
+      "pickStore": "اختر فرعاً",
+      "lateBy": "متأخرة {duration}",
+      "inTime": "بعد {duration}"
+    },
+    "happened": {
+      "title": "حدث شيء",
+      "hint": "اختر ما حدث. يُفتح كمهمة يمكنك إنهاؤها الآن أو لاحقاً.",
+      "close": "إغلاق",
+      "back": "رجوع",
+      "search": "ابحث: سحب نقدي، إجازة، قلاية…",
+      "searchShort": "ابحث في البلاغات",
+      "searchLabel": "ابحث في البلاغات",
+      "recent": "استُخدم مؤخراً في هذا المتجر",
+      "areas": {
+        "cash": "النقد",
+        "people": "الموظفون",
+        "scheduling": "الجدولة",
+        "store": "المتجر",
+        "inventory": "المخزون",
+        "ordering": "الطلبات",
+        "cleaning": "التنظيف",
+        "reporting": "التقارير"
+      },
+      "legend": "الختم يعني أن البلاغ يحتاج إلى موافقة من هذا الدور بعد إرساله.",
+      "legendShort": "يحتاج موافقة من هذا الدور.",
+      "none": "لا توجد بلاغات للاختيار بعد.",
+      "noMatch": "لا يوجد بلاغ يطابق بحثك.",
+      "failed": "تعذّر إنشاء البلاغ.",
+      "reported": "تم الإبلاغ: {name}",
+      "reportedHint": "عبّئه الآن أو لاحقاً.",
+      "reportedHintOk": "عبّئه ثم أرسله لينال موافقة {role}.",
+      "undo": "تراجع",
+      "undone": "أُلغي البلاغ: {name}",
+      "undoFailed": "تعذّر إلغاء هذا البلاغ.",
+      "todayTitle": "بلاغات اليوم في هذا المتجر",
+      "todayMeta": "لتجنّب التسجيل المكرر",
+      "waitingRole": "بانتظار · {role}",
+      "rejectedBy": "مرفوض · {name}",
+      "reportAgain": "أبلغ مجدداً"
+    },
+    "board": {
+      "groups": {
+        "approve": "بانتظار الموافقة",
+        "late": "متأخرة",
+        "due": "مستحقة الآن",
+        "next": "الساعة القادمة",
+        "later": "لاحقاً اليوم",
+        "done": "منجزة",
+        "exceptions": "الاستثناءات"
+      },
+      "meta": {
+        "waiting": "بانتظارك",
+        "oldest": "الأقدم {duration}",
+        "since": "منذ {time}",
+        "until": "حتى {time}",
+        "counts": {
+          "done": "{n} منجزة",
+          "waiting": "{n} بالانتظار",
+          "skipped": "{n} تم تخطيها",
+          "missed": "{n} فائتة",
+          "rejected": "{n} مرفوضة",
+          "cancelled": "{n} ملغاة"
+        },
+        "stays": "تبقى حتى تُعالج"
+      },
+      "anytime": "في أي وقت",
+      "hourTasks": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}}",
+      "row": {
+        "report": "بلاغ",
+        "steps": "{done} من {total} خطوات",
+        "stepCount": "{count, plural, one {خطوة واحدة} two {خطوتان} few {# خطوات} many {# خطوة} other {# خطوة}}",
+        "nobodyStarted": "لم يبدأ أحد",
+        "quoted": "“{text}”",
+        "rejectedReason": "مرفوضة: “{reason}”",
+        "exceptionsOpen": "{count, plural, one {استثناء واحد مفتوح} other {# استثناءات مفتوحة}}",
+        "owner": "المسؤول {name}",
+        "slotsDone": "{done} من {total} فحوصات منجزة",
+        "slotsOverdue": "{count, plural, one {واحد متأخر} other {# متأخرة}}"
+      },
+      "trail": {
+        "late": "متأخرة {duration}",
+        "dueAgo": "مستحقة منذ {duration}",
+        "agoShort": "منذ {duration}",
+        "in": "بعد {duration}",
+        "needsOk": "تحتاج موافقتك",
+        "needsOkShort": "موافقتك",
+        "done": "منجزة",
+        "waiting": "بالانتظار · {role}",
+        "waitingShort": "بالانتظار",
+        "rejectedBy": "مرفوضة · {name}",
+        "rejectedShort": "مرفوضة",
+        "skippedBy": "تخطّاها · {name}",
+        "skippedShort": "تم تخطيها",
+        "overdue": "متأخرة"
+      },
+      "bundle": {
+        "areas": "التنظيف · {count} مناطق",
+        "people": "{name} · {count} أشخاص",
+        "tasks": "{name} · {count} مهام",
+        "oldest": "الأقدم متأخرة {duration}",
+        "oldestShort": "الأقدم {duration}",
+        "progress": "{done} من {total}"
+      },
+      "search": {
+        "placeholder": "ابحث في المهام والأشخاص",
+        "label": "البحث في القائمة",
+        "clear": "مسح البحث"
+      },
+      "area": {
+        "all": "كل المناطق"
+      },
+      "stale": "المعروض في {time}. تعذّر التحديث",
+      "noMatch": "لا توجد مهام مطابقة.",
+      "clearFilters": "مسح التصفية",
+      "allTasks": "كل المهام",
+      "backToDay": "العودة إلى اليوم",
+      "exceptionState": {
+        "open": "مفتوح",
+        "following_up": "قيد المتابعة",
+        "resolved": "تمت المعالجة",
+        "cancelled": "ملغى"
+      }
+    },
+    "overview": {
+      "panelTitle": "كيف يسير اليوم",
+      "asOf": "حتى {time}",
+      "targetLine": "{name} · {when}",
+      "somethingHappened": "حدث شيء ما",
+      "open": {
+        "late": "افتح أقدم مهمة متأخرة",
+        "next": "افتح المهمة التالية"
+      },
+      "when": {
+        "late": "متأخرة {duration}",
+        "due": "مستحقة منذ {duration}",
+        "next": "بعد {duration}"
+      },
+      "headline": {
+        "late": "{count, plural, one {مهمة واحدة متأخرة} two {مهمتان متأخرتان} few {# مهام متأخرة} other {# مهمة متأخرة}}",
+        "lateMostly": "{count, plural, one {مهمة واحدة متأخرة} two {مهمتان متأخرتان} few {# مهام متأخرة} other {# مهمة متأخرة}}، معظمها في {area}",
+        "onTrack": "في الموعد · لا شيء متأخر",
+        "allDone": "اكتمل كل شيء لليوم",
+        "empty": "لا مهام اليوم"
+      },
+      "why": {
+        "behind": "الأكثر تأخراً هو «{area}»: <b>{late} من {total} متأخرة</b>.",
+        "oldest": "أقدم مهمة متأخرة: <b>{name}، {age}</b>.",
+        "lastFinished": "آخر إنجاز {time}.",
+        "nextHour": "{count, plural, one {تحين <b>مهمة</b> أخرى} two {تحين <b>مهمتان</b> أخريان} few {تحين <b>#</b> مهام أخرى} other {تحين <b>#</b> مهمة أخرى}} خلال الساعة القادمة.",
+        "next": "التالية: <b>{name}</b> {when}.",
+        "hourCount": "{count, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} other {# مهمة}} خلال الساعة القادمة.",
+        "allDone": "<b>{done} من {total}</b>",
+        "doneLate": "{count} أُنجزت متأخرة",
+        "reports": "{count, plural, one {بلاغ واحد} two {بلاغان} few {# بلاغات} other {# بلاغاً}}"
+      },
+      "legend": {
+        "done": "{count} منجزة",
+        "late": "{count} متأخرة",
+        "due": "{count} مستحقة",
+        "stopped": "{count} متخطاة أو مرفوضة",
+        "approve": "{count} بانتظار الموافقة",
+        "toCome": "{count} قادمة",
+        "ratio": "{done} / {total}"
+      },
+      "areas": {
+        "cash": "النقد",
+        "people": "الموظفون",
+        "scheduling": "الجدولة",
+        "store": "المتجر",
+        "inventory": "المخزون",
+        "ordering": "الطلبات",
+        "cleaning": "التنظيف",
+        "reporting": "التقارير"
+      },
+      "areasCard": {
+        "title": "المجالات",
+        "hint": "الأكثر تأخراً أولاً · اضغط للتصفية",
+        "empty": "لا شيء مخطط لليوم"
+      },
+      "reason": {
+        "late": "{late} متأخرة",
+        "lateDue": "{late} متأخرة · {due} مستحقة",
+        "due": "{due} مستحقة",
+        "stopped": "{count} متخطاة",
+        "approve": "{count} بانتظار الموافقة",
+        "from": "من {time}",
+        "done": "منجز"
+      },
+      "error": {
+        "title": "تعذر تحميل مهام اليوم",
+        "retry": "إعادة المحاولة"
+      },
+      "mini": {
+        "late": "{count} متأخرة",
+        "onTrack": "في الموعد",
+        "allDone": "اكتمل كل شيء",
+        "empty": "لا مهام اليوم",
+        "nextHour": "· {count} في الساعة القادمة"
+      }
+    },
+    "log": {
+      "reported": {
+        "title": "بلاغات اليوم",
+        "empty": "لا بلاغات اليوم حتى الآن"
+      },
+      "who": {
+        "title": "من فعل ماذا",
+        "hint": "الأكثر نشاطاً أولاً",
+        "empty": "لم يُنجز أحد شيئاً اليوم بعد",
+        "untouched": "{total, plural, one {لم يلمس أحد المهمة المتأخرة} two {لم يلمس أحد المهمتين المتأخرتين} few {لم يلمس أحد {count} من {total} مهام متأخرة} other {لم يلمس أحد {count} من {total} مهمة متأخرة}}"
+      },
+      "rejectedBy": "رفضها {name}:",
+      "rejected": "مرفوضة",
+      "reportAgain": "إبلاغ مرة أخرى",
+      "showAll": "عرض الكل ({count})",
+      "showLess": "عرض أقل",
+      "count": {
+        "doneLate": "{count} منجزة، {late} متأخرة",
+        "done": "{count} منجزة",
+        "reports": "{count, plural, one {بلاغ} two {بلاغان} few {# بلاغات} other {# بلاغاً}}",
+        "skipped": "{count} تخطّاها",
+        "rejected": "{count} رفضها",
+        "approved": "{count} وافق عليها",
+        "steps": "{count, plural, one {خطوة} two {خطوتان} few {# خطوات} other {# خطوة}}"
+      },
+      "action": {
+        "done": "{name} {time}",
+        "doneLate": "{name} {time} (متأخرة {duration})",
+        "report": "{name} {time}",
+        "skipped": "تخطّى {name} {time}",
+        "rejected": "رفض {name} {time}",
+        "approved": "وافق على {name} {time}",
+        "step": "{name} الخطوة {n} {time}"
+      }
+    },
+    "items": {
+      "item": "الصنف",
+      "itemPlaceholder": "الصنف",
+      "unit": "الوحدة",
+      "value": "الكمية",
+      "expected": "المتوقع",
+      "resolved": "تمت المعالجة",
+      "note": "ملاحظة",
+      "notePlaceholder": "ملاحظة (اختيارية)",
+      "whatPlaceholder": "ما الخطأ",
+      "remove": "حذف السطر",
+      "addRow": "إضافة سطر",
+      "flagged": "مُعلَّم",
+      "flaggedCount": "{count, plural, one {سطر واحد مُعلَّم} other {# أسطر مُعلَّمة}}"
+    },
+    "target": {
+      "target": "الهدف",
+      "actual": "الجاهز",
+      "checkedAt": "وقت التحقق",
+      "needed": "المطلوب {percent}%",
+      "pass": "ناجح · {percent}% من الهدف عند {time}",
+      "failShort": "تحت الخط · {percent}% عند {time} · ينقص {short}",
+      "failLate": "غير ناجح · {percent}%، حُفظ عند {time} بعد وقت الاستحقاق",
+      "missing": "الهدف غير متوفر اليوم: مُعلَّم، ولا يُحسب صفرًا ولا نجاحًا."
+    },
+    "slots": {
+      "title": "فحوصات اليوم",
+      "doneOf": "{done} من {total} منجزة",
+      "staysOverdue": "الفحص الفائت يبقى متأخرًا حتى لو أُنجز فحص لاحق."
+    },
+    "exception": {
+      "from": "سببه",
+      "owner": "المسؤول: {name}",
+      "noOwner": "لا مسؤول بعد",
+      "openSource": "فتح المهمة",
+      "state": {
+        "open": "مفتوح",
+        "following_up": "قيد المتابعة",
+        "resolved": "تمت المعالجة",
+        "cancelled": "ملغى"
+      }
+    },
+    "ticket": {
+      "created": "فُتحت تذكرة صيانة."
+    }
+  },
+  "perfectDayAdmin": {
+    "navTitle": "إعداد يومك المثالي",
+    "common": {
+      "actions": "إجراءات",
+      "cancel": "إلغاء",
+      "clearFilters": "مسح التصفية",
+      "delete": "حذف",
+      "edit": "تعديل",
+      "none": "-",
+      "refresh": "تحديث",
+      "retry": "حاول مرة أخرى",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ..."
+    },
+    "noAccess": {
+      "title": "ليس لديك صلاحية الوصول إلى هذه الصفحة",
+      "body": "إعداد يومك المثالي مخصص للإدارة العامة فقط."
+    },
+    "errors": {
+      "notAuthenticated": "انتهت جلستك. سجّل الدخول مرة أخرى.",
+      "forbidden": "ليس لديك صلاحية للقيام بذلك.",
+      "notFound": "غير موجود.",
+      "validation": "لم يتم قبول بعض القيم.",
+      "busy": "الخادم مشغول. حاول مرة أخرى بعد قليل.",
+      "timeout": "استغرق الخادم وقتًا طويلًا للرد.",
+      "network": "خطأ في الشبكة. تحقق من اتصالك.",
+      "server": "خطأ في الخادم. حاول لاحقًا.",
+      "unknown": "حدث خطأ ما."
+    },
+    "list": {
+      "title": "إعداد يومك المثالي",
+      "description": "قوالب المهام التي تحل محل مفاتيح إدخال البيانات: الخطوات والمشغّلات والمتاجر التي تعمل فيها.",
+      "new": "قالب جديد",
+      "moreMenu": "المزيد",
+      "busyDaysLink": "الأيام المزدحمة",
+      "cashSettingsLink": "إعدادات النقد",
+      "searchPlaceholder": "ابحث بالاسم أو المعرّف",
+      "categoryFilter": "الفئة",
+      "allCategories": "كل الفئات",
+      "statusFilter": "الحالة",
+      "status": {
+        "all": "كل الحالات",
+        "active": "نشط",
+        "inactive": "غير نشط",
+        "deleted": "محذوف"
+      },
+      "count": "{shown} من {total} قالب",
+      "columns": {
+        "name": "القالب",
+        "category": "الفئة",
+        "steps": "الخطوات",
+        "stores": "المتاجر",
+        "status": "الحالة"
+      },
+      "empty": "لا توجد قوالب بعد. أنشئ أول قالب.",
+      "emptyFiltered": "لا يوجد قالب يطابق هذه المرشحات.",
+      "restore": "استعادة",
+      "restored": "تمت استعادة \"{name}\".",
+      "deleted": "تم حذف \"{name}\".",
+      "deleteTitle": "حذف هذا القالب؟",
+      "deleteBody": "سيتوقف \"{name}\" عن إنشاء المهام. يبقى في القائمة كمحذوف ويمكن استعادته.",
+      "supplierSchedulesLink": "جداول المورّدين"
+    },
+    "editor": {
+      "back": "القوالب",
+      "newTitle": "قالب جديد",
+      "description": "التفاصيل والخطوات والمشغّلات والمساعدة في مكان واحد. الحفظ يطبّقها جميعًا.",
+      "saved": "تم حفظ القالب.",
+      "fixFirst": "صحّح ما يلي قبل الحفظ:",
+      "hasProblems": "يحتوي على مشاكل",
+      "tabs": {
+        "details": "التفاصيل",
+        "steps": "الخطوات",
+        "triggers": "المشغّلات",
+        "help": "المساعدة",
+        "types": "الأنواع"
+      }
+    },
+    "details": {
+      "name": "الاسم",
+      "slug": "المعرّف",
+      "slugHint": "أحرف إنجليزية صغيرة وأرقام وشرطات. يُملأ من الاسم إلى أن تعدّله.",
+      "category": "الفئة",
+      "fillMode": "المهام لكل متجر",
+      "description": "الوصف",
+      "tip": "نصيحة",
+      "tipHint": "تظهر للموظف في أعلى المهمة.",
+      "roles": "ينفّذها",
+      "rolesHint": "أصحاب هذه الأدوار في المتجر يرون المهمة ويصلهم تنبيه الاستحقاق والتأخير.",
+      "rolesHintEach": "كل صاحب دور في المتجر تصله نسخة؛ ويلزم دور واحد على الأقل.",
+      "active": "نشط",
+      "activeHint": "القالب غير النشط لا ينشئ مهام جديدة.",
+      "overseers": "يرى النتائج",
+      "overseersHint": "يقرؤون الإجابات في مراجعة المهام لمتاجرهم؛ ولا ينفّذون المهمة.",
+      "overseersAll": "كل من يملك «مراجعة كل المهام» يرى كل المهام. تُضبط الصلاحيات في <link>صفحة الأدوار ›</link>",
+      "overseerWarning": "{role} لا يستطيع فتح مراجعة المهام بعد: امنحه «عرض إشراف اليوم المثالي» في <link>صفحة الأدوار ›</link>",
+      "icon": "الأيقونة",
+      "iconDefault": "أيقونة الفئة (الافتراضية)",
+      "iconHint": "تظهر بجانب المهمة وعلى بطاقتها في «حدث شيء». بدونها تُستخدم أيقونة الفئة.",
+      "descriptionHint": "مطلوب للبلاغات: يظهر على بطاقة البلاغ في «حدث شيء».",
+      "staysOpen": "تبقى مفتوحة",
+      "sectionAbout": "نبذة",
+      "sectionWho": "من",
+      "mode": {
+        "store_once": "واحدة للمتجر",
+        "each_manager": "واحدة لكل شخص",
+        "shift_owner": "المدير المناوب (غير متاح بعد)"
+      },
+      "modeHelp": {
+        "store_once": "من يكون في الدوام ينفّذها مرة واحدة وتُعدّ منجزة للجميع. مثال: إقفال الخزنة عند الإغلاق.",
+        "each_manager": "كل من يحمل الأدوار أدناه في المتجر تصله نسخته الخاصة. مثال: يقرأ كل مدير سياسة النقد الجديدة.",
+        "shift_owner": "مخصصة للمدير المناوب؛ وإلى أن تتوفر ورديات المدراء تعمل كمهمة واحدة للمتجر."
+      },
+      "shiftOwnerOff": "خيار المدير المناوب غير متاح بعد: لا توجد ورديات للمدراء في الجدولة.",
+      "staysOpenCheck": "حتى تُنجز",
+      "staysOpenOn": "لا تُعلَّم فائتة أبدًا: تبقى متأخرة حتى ينجزها أحد. للمشكلات التي يجب إصلاحها.",
+      "staysOpenOff": "متوقفة: تُعلَّم فائتة بعد 24 ساعة من استحقاقها، مثل مهام الروتين اليومي."
+    },
+    "category": {
+      "cash": "النقد",
+      "people": "الأفراد",
+      "scheduling": "الجدولة",
+      "store": "المتجر",
+      "inventory": "المخزون",
+      "ordering": "الطلبات",
+      "cleaning": "التنظيف",
+      "reporting": "التقارير"
+    },
+    "steps": {
+      "intro": "تُنفَّذ الخطوات بهذا الترتيب. استخدم الأسهم لإعادة الترتيب.",
+      "empty": "لا توجد خطوات بعد.",
+      "add": "إضافة خطوة",
+      "untitled": "خطوة بلا عنوان",
+      "moveUp": "تحريك للأعلى",
+      "moveDown": "تحريك للأسفل",
+      "remove": "إزالة الخطوة",
+      "title": "العنوان",
+      "slug": "المعرّف",
+      "slugHint": "تقرأ التقارير الإجابة بهذا المعرّف. يجب أن يكون فريدًا في القالب.",
+      "tip": "نصيحة",
+      "answerType": "الإجابة",
+      "proofType": "الإثبات",
+      "proofMultiple": "ملفات متعددة",
+      "cameraTile": "كاميرا المراقبة",
+      "cameraTileNone": "غير محدد",
+      "checkType": "التحقق",
+      "checkNone": "بدون تحقق",
+      "checkSetting": "إعداد المتجر",
+      "choices": "الخيارات",
+      "choiceLabel": "نص الخيار",
+      "choiceAction": "الإجراء",
+      "followUp": "مهمة المتابعة",
+      "followUpDue": "تُستحق بعد (دقائق)",
+      "followUpDuePlaceholder": "من وقت الإجابة",
+      "addChoice": "إضافة خيار",
+      "removeChoice": "إزالة الخيار",
+      "checkPercent": "النسبة المطلوبة",
+      "exceptionNone": "لا شيء",
+      "exceptionHint": "تُفتح المهمة التي تختارها في المتجر عند وسم بند أو فشل الفحص.",
+      "titleHelp": "تعليمة يقرؤها المدير أولاً.",
+      "tipHelp": "اختياري. سطر واحد يشرح طريقة التنفيذ تحت العنوان.",
+      "required": "مطلوب",
+      "requiredOn": "مطلوب: لا يمكن إنهاء الخطوة بدونه.",
+      "requiredOff": "اختياري: يمكن تركه فارغًا.",
+      "whatMean": "ماذا تعني هذه الخيارات؟",
+      "hideList": "إخفاء القائمة",
+      "colAnswer": "نوع الإجابة",
+      "colManager": "ما يفعله المدير",
+      "colExample": "مثال",
+      "example": "مثال: {text}",
+      "answerHelp": {
+        "none": {
+          "what": "يضع المدير علامة إنجاز على الخطوة.",
+          "eg": "شغّل الفرن."
+        },
+        "boolean": {
+          "what": "يضغط المدير على نعم أو لا.",
+          "eg": "هل الباب الخلفي مقفل؟"
+        },
+        "number": {
+          "what": "يكتب المدير عددًا صحيحًا.",
+          "eg": "كم علبة جبن لدينا؟"
+        },
+        "money": {
+          "what": "يكتب المدير مبلغًا بالدولار والسنت.",
+          "eg": "النقد في الدرج: 50.00 دولارًا."
+        },
+        "decimal": {
+          "what": "يكتب المدير رقمًا بكسور عشرية.",
+          "eg": "حرارة غرفة التبريد: 38.5."
+        },
+        "text": {
+          "what": "يكتب المدير نصًا حرًا.",
+          "eg": "ماذا حدث مع التوصيل؟"
+        },
+        "choice": {
+          "what": "يختار المدير إجابة واحدة من قائمة تكتبها أنت، ويمكن أن تبدأ الإجابة مهمة أو إجراءً.",
+          "eg": "قادم / اعتذر / لا يرد."
+        },
+        "employee": {
+          "what": "يختار المدير أحد موظفي المتجر.",
+          "eg": "من أغلق المتجر؟"
+        },
+        "date": {
+          "what": "يختار المدير تاريخًا.",
+          "eg": "تاريخ انتهاء صلاحية الصلصة."
+        },
+        "item_list": {
+          "what": "يعدّ المدير عدة بنود، ويمكن فحص كل بند مقابل المتوقع.",
+          "eg": "عدّ كل حجم من العجين."
+        },
+        "store": {
+          "what": "يختار المدير متجرًا آخر.",
+          "eg": "أي متجر أعارنا العجين؟"
+        },
+        "shift": {
+          "what": "يختار المدير إحدى مناوبات اليوم في الجدولة.",
+          "eg": "لمن مناوبة الاعتذار؟"
+        }
+      },
+      "choicesHelp": "ما تبدؤه كل إجابة تلقائيًا. يُسجَّل الاعتذار أو عدم الحضور على المناوبة المختارة في الجدولة، وتُفتح مهمة المتابعة للمتجر نفسه.",
+      "then": "ثم",
+      "thenNone": "لا شيء",
+      "thenFollowUp": "فتح مهمة متابعة",
+      "thenFollowUpNoTemplates": "فتح مهمة متابعة (لا يوجد قالب آخر بعد)",
+      "followUpPick": "اختر المهمة",
+      "dueIn": "تستحق خلال",
+      "minutesShort": "دقيقة",
+      "proofHelp": {
+        "none": "الإجابة تكفي.",
+        "camera": "لقطة من كاميرا المتجر تُلتقط عند حفظ الخطوة (في عرض الشاشات فقط).",
+        "photo": "تُلتقط بالهاتف أو تُرفع من الجهاز.",
+        "video": "مقطع قصير يُرفع.",
+        "file": "أي مستند، مثل ملف PDF لإيصال البنك.",
+        "camera_or_photo": "كاميرا المتجر في عرض الشاشات، وصورة في أي مكان آخر."
+      },
+      "checkOnly": {
+        "numbers": "{label} (للأرقام فقط)",
+        "lists": "{label} (للقوائم فقط)"
+      },
+      "checkAny": "تُقبل أي إجابة.",
+      "checkUnsupported": "الفحوص تعمل على الأعداد والمبالغ والقوائم فقط.",
+      "checkMark": "فحص",
+      "percentSign": "%",
+      "exceptionFails": "إن فشل الفحص، افتح",
+      "exceptionFlagged": "إن وُسم بند أو فشل الفحص، افتح",
+      "previewTitle": "ما يراه المدير",
+      "previewNote": "بطاقة الخطوة الأصلية في المتجر، للعرض فقط. القيم أمثلة.",
+      "sample": {
+        "text": "وصل التوصيل متأخرًا 20 دقيقة.",
+        "employee": "ماريا لوبيز",
+        "position": "أمين صندوق",
+        "row1": "عجين 10 أونصات",
+        "row2": "عجين 18 أونصة",
+        "row3": "صلصة",
+        "row4": "بيبروني",
+        "rowN": "البند {n}",
+        "choiceN": "الإجابة {n}"
+      }
+    },
+    "answerType": {
+      "none": "بلا إجابة (إنجاز فقط)",
+      "boolean": "نعم / لا",
+      "number": "رقم",
+      "money": "مبلغ",
+      "decimal": "رقم عشري",
+      "text": "نص",
+      "choice": "اختيار",
+      "employee": "موظف",
+      "date": "تاريخ",
+      "item_list": "قائمة عناصر",
+      "store": "متجر",
+      "shift": "وردية"
+    },
+    "proofType": {
+      "none": "بلا إثبات",
+      "camera": "كاميرا مباشرة",
+      "photo": "صورة",
+      "video": "فيديو",
+      "file": "ملف",
+      "camera_or_photo": "كاميرا أو صورة"
+    },
+    "cameraTile": {
+      "making": "خط التحضير",
+      "landing": "منطقة التسليم",
+      "boh": "الخلفية",
+      "register": "الصندوق",
+      "any": "أي كاميرا"
+    },
+    "checkType": {
+      "equals_setting": {
+        "label": "يساوي إعدادًا في المتجر",
+        "hint": "يجب أن تساوي الإجابة إعداد المتجر المختار هنا. وإلا فعلى الموظف كتابة ملاحظة."
+      },
+      "within_pos_tolerance": {
+        "label": "ضمن هامش نقاط البيع",
+        "hint": "يجب أن تكون الإجابة ضمن هامش الزيادة/النقص للمتجر مقارنة بنقد نقاط البيع. وإلا فعلى الموظف كتابة ملاحظة."
+      },
+      "percent_of_target": {
+        "label": "نسبة من الهدف",
+        "hint": "يجب أن يبلغ مجموع القائمة هذه النسبة من هدفها (مجموع القيم المتوقعة)، وأن يُحفظ قبل موعد الاستحقاق. الصف بلا هدف يجعل الهدف مفقودًا: لا يُعدّ نجاحًا أبدًا."
+      }
+    },
+    "checkSetting": {
+      "register_float": "رصيد الصندوق",
+      "safe_fund": "رصيد الخزنة"
+    },
+    "choiceAction": {
+      "operations_call_off": "تسجيل اعتذار عن الدوام",
+      "operations_no_show": "تسجيل غياب دون إبلاغ",
+      "maintenance_ticket": "فتح تذكرة صيانة"
+    },
+    "triggers": {
+      "intro": "يحدد المشغّل متى تظهر المهمة ولأي متاجر. يُحفظ مع القالب.",
+      "empty": "لا توجد مشغّلات بعد: هذا القالب لا ينشئ مهام.",
+      "add": "إضافة مشغّل",
+      "rowTitle": "المشغّل {n}",
+      "active": "نشط",
+      "remove": "إزالة المشغّل",
+      "appearBefore": "تظهر قبل (دقائق)",
+      "lateAfter": "متأخرة بعد (دقائق)",
+      "neverLate": "لا تتأخر أبدًا",
+      "frequency": "التكرار",
+      "weekDays": "في هذه الأيام",
+      "monthlyPattern": "شهريًا في",
+      "patternDay": "يوم من الشهر",
+      "patternNth": "يوم أسبوع من الشهر",
+      "monthDay": "يوم الشهر (1-31)",
+      "nth": "أي",
+      "weekday": "اليوم",
+      "month": "الشهر",
+      "choose": "اختر",
+      "dueTime": "وقت الاستحقاق",
+      "dueDayOffset": "إزاحة يوم الاستحقاق",
+      "dueZone": "المنطقة الزمنية للاستحقاق",
+      "busyDays": "الأيام المزدحمة",
+      "stores": "المتاجر",
+      "repeatMinutes": "كل (دقائق)",
+      "repeatMinutesHint": "الدقائق بين كل فحص والآخر، من {min} إلى {max}.",
+      "orderSupplier": "اسم المورّد يحتوي على",
+      "orderSupplierPlaceholder": "كل المورّدين",
+      "orderSupplierHint": "اختياري: فقط الطلبيات التي يحتوي اسم مورّدها على هذا النص (بأي حالة أحرف).",
+      "cutoffSupplier": "المورّد",
+      "cutoffSupplierHint": "يوم ووقت الإغلاق لكل متجر يأتيان من جداول مورّديه.",
+      "refused": "لم يُحفظ هذا المشغّل:",
+      "group": {
+        "schedule": "وفق جدول",
+        "store": "عندما يحدث شيء في المتجر",
+        "data": "عندما تصل بيانات",
+        "people": "يبدؤها الأشخاص"
+      },
+      "notAvailable": "(غير متاح بعد)",
+      "startsWith": "تبدأ عندما",
+      "showTypes": "ماذا تعني هذه؟",
+      "hideTypes": "إخفاء القائمة",
+      "needsLabel": "تحتاج إلى:",
+      "egLabel": "مثال:",
+      "tableType": "النوع",
+      "tableMakes": "متى تُنشأ مهمة",
+      "tableNeeds": "تحتاج إلى",
+      "types": {
+        "calendar": {
+          "when": "في الأيام التي تختارها: كل يوم، أو بعض أيام الأسبوع، أو يوم من الشهر.",
+          "needs": "لا شيء؛ تعمل لكل المتاجر.",
+          "eg": "تدقيق النقد الأسبوعي، كل جمعة."
+        },
+        "deposit_day": {
+          "when": "مرة في الأسبوع، في يوم الإيداع الخاص بكل متجر.",
+          "needs": "يوم الإيداع في إعدادات النقد.",
+          "eg": "نقل الإيداع إلى البنك."
+        },
+        "interval": {
+          "when": "بشكل متكرر طوال فترة فتح المتجر، مثلًا كل 30 دقيقة.",
+          "needs": "ساعات فتح المتجر وإغلاقه.",
+          "eg": "فحص هدر HNR كل 30 دقيقة."
+        },
+        "store_open": {
+          "when": "كل يوم، عند وقت فتح المتجر أو قبله أو بعده.",
+          "needs": "ساعات الفتح في المتاجر.",
+          "eg": "عدّ الصندوق قبل الفتح بـ 30 دقيقة."
+        },
+        "store_close": {
+          "when": "كل يوم، عند وقت إغلاق المتجر أو قبله أو بعده.",
+          "needs": "ساعات الإغلاق في المتاجر.",
+          "eg": "إقفال الخزنة عند الإغلاق."
+        },
+        "shift_start": {
+          "when": "مهمة لكل وردية منشورة في الجدولة، قبل بدايتها بوقت تحدده.",
+          "needs": "ورديات منشورة عليها موظف؛ وإذا اعتذر الموظف تُغلق المهمة تلقائيًا.",
+          "eg": "تأكيد حضور الموظف، قبل ساعتين."
+        },
+        "shift_end": {
+          "when": "مهمة لكل وردية منشورة، عند انتهائها أو بعدها.",
+          "needs": "ورديات منشورة عليها موظف.",
+          "eg": "عدّ الدرج بعد الوردية بـ 15 دقيقة."
+        },
+        "clock_out": {
+          "when": "في كل مرة يسجّل فيها موظف انصرافه.",
+          "needs": "سجلات الانصراف في الجدولة.",
+          "eg": "مراجعة ملاحظات التسليم."
+        },
+        "birthday": {
+          "when": "في عيد ميلاد كل موظف، في متجره.",
+          "needs": "تاريخ الميلاد في التوظيف.",
+          "eg": "تهنئة الموظف بعيد ميلاده."
+        },
+        "pos_ready": {
+          "when": "مرة في اليوم، عند وصول ملخص مبيعات أمس من البوابة.",
+          "needs": "ملخص أمس اليومي؛ تعرض المهمة المبيعات النقدية والزيادة أو النقص.",
+          "eg": "شرح زيادة أو نقص الصندوق أمس."
+        },
+        "order_delivery": {
+          "when": "مهمة لكل طلبية تُسلَّم اليوم أو غدًا، مستحقة عند الإغلاق.",
+          "needs": "الطلبيات في المخزون التي لها تاريخ تسليم.",
+          "eg": "استلام طلبية Sysco."
+        },
+        "supplier_cutoff": {
+          "when": "قبل كل موعد إغلاق طلبات في جدول مورّد المتجر.",
+          "needs": "جدول Pepsi (PepsiCo أو G&J) أو Blue Line.",
+          "eg": "إرسال طلبية Pepsi قبل الإغلاق بـ 3 أيام."
+        },
+        "report_it": {
+          "when": "فقط عندما يرفعها أحد من شاشة المتجر؛ وتُستحق فورًا.",
+          "needs": "لا شيء؛ اختر المتاجر التي يمكنها رفعها.",
+          "eg": "اعتذر موظف عن الحضور."
+        },
+        "follow_up": {
+          "when": "عندما يختار أحدهم إجابة في مهمة أخرى تشير إلى هذه.",
+          "needs": "إجابة في مهمة أخرى مضبوطة لتفتح هذه المهمة.",
+          "eg": "الإجابة «لا» ← الاتصال بالموظف."
+        },
+        "sensor_out_of_range": {
+          "when": "مخطط لوقت لاحق: يمكن حفظه لكنه لا ينشئ مهام بعد.",
+          "needs": "اتصال بحساس، وهو غير موجود بعد.",
+          "eg": "الفريزر دافئ أكثر من اللازم."
+        }
+      },
+      "every": "كل",
+      "everyUnit": {
+        "daily": "{n, plural, =1 {يوم} few {أيام} many {يومًا} other {يوم}}",
+        "weekly": "{n, plural, =1 {أسبوع} few {أسابيع} many {أسبوعًا} other {أسبوع}}",
+        "monthly": "{n, plural, =1 {شهر} few {أشهر} many {شهرًا} other {شهر}}",
+        "yearly": "{n, plural, =1 {سنة} few {سنوات} many {سنة} other {سنة}}"
+      },
+      "onDay": "في اليوم",
+      "ofTheMonth": "من الشهر",
+      "repeatHelp": {
+        "daily": "«كل يومين» يُحسب من اليوم الذي يبدأ منه التشغيل.",
+        "weekly": "تمتد الأسابيع من الثلاثاء إلى الاثنين؛ و«كل أسبوعين» يُحسب من أسبوع اليوم الذي يبدأ منه التشغيل.",
+        "monthlyDay": "الشهر الذي لا يحتوي هذا اليوم لا تُنشأ فيه مهمة.",
+        "monthlyNth": "من الأول إلى الرابع من أيام الأسبوع في الشهر، أو الأخير.",
+        "yearly": "مرة في السنة، في هذا الشهر واليوم."
+      },
+      "due": "الاستحقاق",
+      "dueDayOption": "{n, plural, =0 {اليوم نفسه} =1 {اليوم التالي} =2 {بعد يومين} few {بعد # أيام} many {بعد # يومًا} other {بعد # يوم}}",
+      "at": "عند",
+      "zoneStore": "توقيت المتجر",
+      "zoneDamascus": "توقيت دمشق",
+      "zoneHelp": {
+        "store": "توقيت المتجر: كل متجر وفق ساعته.",
+        "damascus": "توقيت دمشق: لحظة واحدة لكل المتاجر؛ تصلها المتاجر الأمريكية مساء اليوم السابق، لذا يناسب غالبًا «اليوم التالي»."
+      },
+      "dueTimeEmpty": "لم يُحدَّد وقت، فيُستحق عند 23:59 بتوقيت المتجر.",
+      "extraOffset": "يُضاف",
+      "extraOffsetHelp": "دقائق تُضاف إلى وقت الاستحقاق (السالب = أبكر). اجعلها 0 لإزالتها.",
+      "offsetMinutes": "المدة قبل الحدث أو بعده",
+      "beforeOrAfter": "قبل أو بعد",
+      "before": "قبل",
+      "after": "بعد",
+      "unitLabel": "الوحدة",
+      "unit": {
+        "minutes": "دقائق",
+        "hours": "ساعات",
+        "days": "أيام"
+      },
+      "event": {
+        "store_open": "فتح المتجر",
+        "store_close": "إغلاق المتجر",
+        "interval": "كل فحص",
+        "shift_start": "بداية الوردية",
+        "shift_end": "نهاية الوردية",
+        "clock_out": "انصراف الموظف",
+        "pos_ready": "وصول البيانات",
+        "order_delivery": "الإغلاق في يوم التسليم",
+        "supplier_cutoff": "موعد إغلاق الطلبات"
+      },
+      "offsetHelp": "بحسب ساعة كل متجر.",
+      "offsetEg": {
+        "store_open": "مثال: قبل 30 دقيقة: يفتح 10:30 ص ← يُستحق 10:00 ص.",
+        "shift_start": "مثال: قبل ساعتين: وردية 4:00 م ← يُستحق 2:00 م.",
+        "other": "مثال: بعد 15 دقيقة: عند 11:00 م ← يُستحق 11:15 م."
+      },
+      "dueNow": {
+        "report_it": "فورًا: تظهر وتُستحق لحظة يرفعها أحد.",
+        "follow_up": "تظهر عند حفظ الإجابة؛ ويأتي وقت استحقاقها من الإجابة التي تفتحها.",
+        "sensor_out_of_range": "غير متصل بعد: لا تُنشأ مهمة، فلا يوجد وقت يُضبط."
+      },
+      "shows": "تظهر",
+      "showsStart": {
+        "day": "عند بداية يوم المتجر",
+        "event": "عند استحقاقها"
+      },
+      "showsBefore": {
+        "day": "قبل بداية اليوم بوقت محدد",
+        "event": "قبل استحقاقها بوقت محدد"
+      },
+      "showsSuffix": {
+        "day": "قبل بداية يوم المتجر",
+        "event": "قبل استحقاقها"
+      },
+      "showsHelp": {
+        "day": {
+          "start": "متى تظهر في قائمة المتجر. لا يراها أحد قبل ذلك.",
+          "before": "تظهر قبل بداية يوم المتجر بهذه المدة: استعملها لإظهار مهمة مساء اليوم السابق."
+        },
+        "event": {
+          "start": "تظهر لحظة استحقاقها.",
+          "before": "تظهر في قائمة المتجر قبل استحقاقها بهذه المدة. ولا يراها أحد قبل ذلك."
+        }
+      },
+      "late": "التأخر",
+      "lateAfterOption": "بعد",
+      "lateSuffix": "من وقت استحقاقها",
+      "lateHelp": {
+        "after": "التأخر = لون أحمر وتنبيه تأخر، وتُحتسب متأخرة في التقارير. وتُعدّ فائتة بعد 24 ساعة من استحقاقها.",
+        "never": "تبقى «مستحقة» حتى تُنجز؛ وتُعدّ فائتة بعد 24 ساعة من استحقاقها."
+      },
+      "checks": "الفحوصات",
+      "checksUnit": "دقيقة طوال فترة فتح المتجر",
+      "storesHelp": "كل متجر تُنشأ له مهمته الخاصة، وفق ساعته.",
+      "busyHelp": {
+        "any": "الأيام المزدحمة (العطل، ليالي المباريات) لا تغيّر شيئًا.",
+        "only": "فقط في التواريخ الموجودة في قائمة الأيام المزدحمة: مهمة إضافية لتلك الأيام.",
+        "skip": "لا مهمة في التواريخ الموجودة في قائمة الأيام المزدحمة."
+      },
+      "runs": "التشغيل",
+      "runsFrom": "من",
+      "runsTo": "إلى",
+      "runsOpenEnded": "(فارغ = يستمر)"
+    },
+    "triggerType": {
+      "calendar": "وفق جدول",
+      "store_open": "فتح المتجر",
+      "store_close": "إغلاق المتجر",
+      "shift_start": "بداية الوردية",
+      "shift_end": "نهاية الوردية",
+      "clock_out": "تسجيل الانصراف",
+      "birthday": "عيد ميلاد",
+      "sensor_out_of_range": "قراءة حساس خارج النطاق",
+      "pos_ready": "بيانات البوابة جاهزة",
+      "deposit_day": "يوم الإيداع البنكي",
+      "follow_up": "متابعة",
+      "report_it": "حدث شيء ما",
+      "interval": "كل بضع دقائق",
+      "order_delivery": "تسليم طلبية",
+      "supplier_cutoff": "موعد إغلاق طلبات المورّد"
+    },
+    "frequency": {
+      "daily": "يوميًا",
+      "weekly": "أسبوعيًا",
+      "monthly": "شهريًا",
+      "yearly": "سنويًا"
+    },
+    "busyMode": {
+      "any": "أي يوم",
+      "only": "في الأيام المزدحمة فقط",
+      "skip": "تخطي الأيام المزدحمة"
+    },
+    "dueZone": {
+      "store": "المنطقة الزمنية للمتجر",
+      "damascus": "توقيت دمشق"
+    },
+    "weekday": {
+      "1": "الاثنين",
+      "2": "الثلاثاء",
+      "3": "الأربعاء",
+      "4": "الخميس",
+      "5": "الجمعة",
+      "6": "السبت",
+      "7": "الأحد"
+    },
+    "weekdayShort": {
+      "1": "اثنين",
+      "2": "ثلاثاء",
+      "3": "أربعاء",
+      "4": "خميس",
+      "5": "جمعة",
+      "6": "سبت",
+      "7": "أحد"
+    },
+    "month": {
+      "1": "كانون الثاني",
+      "2": "شباط",
+      "3": "آذار",
+      "4": "نيسان",
+      "5": "أيار",
+      "6": "حزيران",
+      "7": "تموز",
+      "8": "آب",
+      "9": "أيلول",
+      "10": "تشرين الأول",
+      "11": "تشرين الثاني",
+      "12": "كانون الأول"
+    },
+    "nth": {
+      "1": "الأول",
+      "2": "الثاني",
+      "3": "الثالث",
+      "4": "الرابع",
+      "last": "الأخير"
+    },
+    "stores": {
+      "placeholder": "اختر المتاجر...",
+      "all": "كل المتاجر",
+      "selected": "المتاجر المحددة: {count}",
+      "search": "ابحث عن متجر...",
+      "selectMatching": "تحديد كل المطابق ({count})",
+      "noMatch": "لا توجد متاجر تطابق بحثك.",
+      "clear": "مسح التحديد",
+      "remove": "إزالة {name}",
+      "more": "+{count} أخرى"
+    },
+    "help": {
+      "intro": "روابط وملفات تُظهر للموظفين كيفية تنفيذ المهمة. تُضاف وتُحذف فورًا دون انتظار الحفظ.",
+      "saveFirst": "احفظ القالب أولًا ثم أضف المساعدة.",
+      "appliesTo": "المساعدة لـ",
+      "wholeTemplate": "القالب بأكمله",
+      "unsavedSteps": "الخطوات غير المحفوظة غير ظاهرة هنا. احفظ لإرفاق مساعدة بها.",
+      "empty": "لم تُضف مساعدة هنا بعد.",
+      "remove": "إزالة المساعدة",
+      "removeTitle": "إزالة هذه المساعدة؟",
+      "removeBody": "ستُزال \"{label}\" ومعها الملف المرفوع.",
+      "removed": "تمت إزالة المساعدة.",
+      "added": "تمت إضافة المساعدة.",
+      "kind": "النوع",
+      "label": "العنوان",
+      "url": "الرابط",
+      "urlOptional": "الرابط (اختياري)",
+      "file": "الملف",
+      "add": "إضافة مساعدة",
+      "uploading": "جارٍ الرفع..."
+    },
+    "helpKind": {
+      "link": "رابط",
+      "image": "صورة",
+      "video": "فيديو",
+      "file": "ملف"
+    },
+    "validation": {
+      "nameRequired": "أدخل الاسم.",
+      "slugRequired": "أدخل المعرّف.",
+      "slugFormat": "يمكن أن يتضمن المعرّف أحرفًا إنجليزية صغيرة وأرقامًا وشرطات وشرطات سفلية فقط.",
+      "rolesRequired": "اختر دورًا واحدًا على الأقل: ينشئ هذا القالب مهمة لكل مدير يحمل هذه الأدوار.",
+      "stepsRequired": "أضف خطوة واحدة على الأقل.",
+      "stepTitleRequired": "الخطوة {n}: أدخل العنوان.",
+      "stepSlugRequired": "الخطوة {n}: أدخل المعرّف.",
+      "stepSlugFormat": "الخطوة {n}: يمكن أن يتضمن المعرّف أحرفًا إنجليزية صغيرة وأرقامًا وشرطات وشرطات سفلية فقط.",
+      "stepSlugDuplicate": "الخطوة {n}: المعرّف \"{slug}\" مستخدم في خطوة أخرى.",
+      "choicesRequired": "الخطوة {n}: أضف خيارًا واحدًا على الأقل.",
+      "choiceLabelRequired": "الخطوة {n}: يحتاج كل خيار إلى نص.",
+      "checkSettingRequired": "الخطوة {n}: اختر إعداد المتجر الذي يجب أن تساويه الإجابة.",
+      "triggerStores": "المشغّل {n}: اختر متجرًا واحدًا على الأقل.",
+      "triggerStarts": "المشغّل {n}: حدّد تاريخ البداية.",
+      "triggerEndsBeforeStarts": "المشغّل {n}: تاريخ النهاية قبل تاريخ البداية.",
+      "triggerInterval": "المشغّل {n}: يجب أن تكون الفترة 1 أو أكثر.",
+      "triggerWeekDays": "المشغّل {n}: اختر يوم أسبوع واحدًا على الأقل.",
+      "triggerMonthDay": "المشغّل {n}: يجب أن يكون يوم الشهر بين 1 و31.",
+      "triggerNthWeekday": "المشغّل {n}: اختر أي يوم أسبوع من الشهر.",
+      "triggerYearly": "المشغّل {n}: اختر الشهر ويوم الشهر.",
+      "typeLabelRequired": "النوع {n} يحتاج إلى تسمية",
+      "typeDuplicate": "نوعان باسم «{label}»",
+      "typesAllOff": "فعّل نوعاً واحداً على الأقل، أو أزل الأنواع كلها",
+      "descriptionRequired": "أدخل وصفاً: تعرضه البلاغات على بطاقتها.",
+      "stepItemSourceRequired": "الخطوة {n}: اختر مصدر الصفوف.",
+      "stepItemsRequired": "الخطوة {n}: أضف صفًا واحدًا على الأقل.",
+      "stepItemLabelRequired": "الخطوة {n}: كل صف يحتاج إلى اسم.",
+      "stepSecondLabelRequired": "الخطوة {n}: سمِّ العمود الثاني، أو اختر طريقة أخرى لتعليم الصفوف.",
+      "checkPercentRange": "الخطوة {n}: يجب أن تكون النسبة عددًا صحيحًا من {min} إلى {max}.",
+      "triggerRepeatMinutes": "المُشغِّل {n}: يجب أن تكون الدقائق بين الفحوصات عددًا صحيحًا من {min} إلى {max}.",
+      "triggerSupplier": "المُشغِّل {n}: اختر المورّد."
+    },
+    "busy": {
+      "title": "الأيام المزدحمة",
+      "description": "الأيام التي تكون فيها المتاجر أكثر ازدحامًا من المعتاد. يمكن للمشغّل أن يعمل فيها فقط أو يتخطاها.",
+      "scope": "المتاجر",
+      "allStores": "كل المتاجر",
+      "date": "التاريخ",
+      "label": "العنوان",
+      "labelPlaceholder": "مثال: عطلة نهاية الأسبوع",
+      "add": "إضافة يوم مزدحم",
+      "added": "تمت إضافة اليوم المزدحم.",
+      "removed": "تمت إزالة اليوم المزدحم.",
+      "previousMonth": "الشهر السابق",
+      "nextMonth": "الشهر التالي",
+      "count": "{count} يوم مزدحم",
+      "empty": "لا توجد أيام مزدحمة في هذا الشهر.",
+      "deleteTitle": "إزالة هذا اليوم المزدحم؟",
+      "deleteBody": "لن يُحسب \"{label}\" كيوم مزدحم بعد الآن."
+    },
+    "cash": {
+      "title": "إعدادات النقد",
+      "description": "لكل متجر: رصيد الخزنة ورصيد الصندوق والهامش التي تتحقق منها مهام النقد، وتفاصيل الإيداع المصرفي.",
+      "searchPlaceholder": "ابحث عن متجر",
+      "count": "{shown} من {total} متجر",
+      "columns": {
+        "store": "المتجر",
+        "safeFund": "رصيد الخزنة",
+        "registerFloat": "رصيد الصندوق",
+        "tolerance": "هامش الزيادة/النقص",
+        "depositDay": "يوم الإيداع",
+        "bank": "المصرف",
+        "accountEnding": "آخر أرقام الحساب"
+      },
+      "noDay": "بلا يوم محدد",
+      "saved": "تم حفظ {store}.",
+      "empty": "لا توجد متاجر مطابقة."
+    },
+    "types": {
+      "intro": "الأنواع تجعل المدير يختار نوع البلاغ. وقد يحتاج النوع إلى موافقة.",
+      "labelPlaceholder": "مثال: من زبون",
+      "needsOk": "يحتاج موافقة",
+      "noOne": "لا أحد",
+      "active": "نشط",
+      "add": "إضافة نوع",
+      "empty": "لا توجد أنواع. يبلّغ المديرون عن هذا دون اختيار نوع.",
+      "moveUp": "تحريك للأعلى",
+      "moveDown": "تحريك للأسفل",
+      "remove": "إزالة",
+      "menu": "إجراءات النوع",
+      "usedBy": "مستخدم في {n} بلاغات. عطّله بدلاً من ذلك.",
+      "approverWarning": "{role} لا يستطيع الموافقة بعد: امنحه «الموافقة على البلاغات» في <link>صفحة الأدوار ›</link>",
+      "anyOneDecides": "عند اختيار عدة أدوار، يكفي أن يوافق أو يرفض أيٌّ منها؛ والقرار الأول هو المعتمد.",
+      "title": "أنواع البلاغات",
+      "type": "النوع",
+      "addApprover": "إضافة",
+      "changeApprover": "تغيير",
+      "noOkNeeded": "لا شيء: لا حاجة إلى موافقة"
+    },
+    "itemList": {
+      "source": "مصدر الصفوف",
+      "flagRule": "تعليم الصف عندما",
+      "flagNone": "أبدًا",
+      "valueLabel": "عمود القيمة",
+      "valueLabelPlaceholder": "العدد",
+      "secondLabel": "العمود الثاني",
+      "secondLabelPlaceholder": "لا يوجد",
+      "secondLabelHint": "فارغ = عمود أرقام واحد.",
+      "rows": "الصفوف",
+      "rowsEmpty": "لا توجد صفوف بعد.",
+      "rowLabel": "اسم الصف",
+      "rowUnit": "الوحدة",
+      "addRow": "إضافة صف",
+      "removeRow": "حذف الصف",
+      "list": "القائمة",
+      "columns": "الأعمدة",
+      "sourceNone": "اختر مصدر البنود.",
+      "flagNoneHint": "لا يُوسم أي بند."
+    },
+    "itemSource": {
+      "fixed": {
+        "label": "صفوف ثابتة",
+        "hint": "الصفوف المكتوبة أدناه، بهذا الترتيب."
+      },
+      "free": {
+        "label": "يكتبها الموظف",
+        "hint": "يسمّي الموظف كل صف أثناء تعبئة المهمة."
+      },
+      "dough_sauce": {
+        "label": "العجين والصلصة",
+        "hint": "مكونات العجين والصلصة الفعّالة في المتجر؛ المتوقع = الاستهلاك المتوقع."
+      },
+      "pressed_dough": {
+        "label": "العجين المضغوط",
+        "hint": "مكونات العجين فقط؛ المتوقع = الاستهلاك المتوقع."
+      },
+      "hnr_items": {
+        "label": "عناصر HNR+",
+        "hint": "عناصر آخر أسبوع HNR+ للمتجر."
+      }
+    },
+    "itemFlagRule": {
+      "below_expected": {
+        "label": "أقل من المتوقع",
+        "hint": "القيمة أقل من القيمة المتوقعة للصف."
+      },
+      "second_differs": {
+        "label": "الرقمان مختلفان",
+        "hint": "العمود الثاني يختلف عن الأول ولم يُعلَّم الصف كمحلول."
+      },
+      "value_positive": {
+        "label": "قيمة أكبر من 0",
+        "hint": "أي قيمة أكبر من 0 (مثل الهدر أو النقص)."
+      },
+      "unresolved": {
+        "label": "غير محلول",
+        "hint": "لم يُعلَّم الصف كمحلول."
+      }
+    },
+    "cutoffSupplier": {
+      "pepsi": "Pepsi (PepsiCo أو G&J)",
+      "blueline": "Blue Line"
+    },
+    "scheduleSupplier": {
+      "pepsico": "PepsiCo",
+      "gj": "G&J",
+      "blueline": "Blue Line"
+    },
+    "suppliers": {
+      "title": "جداول المورّدين",
+      "description": "لكل متجر: موعد إغلاق الطلبات ويوم التسليم لكل مورّد. تُخطَّط منها مهام إغلاق طلبات المورّد.",
+      "searchPlaceholder": "ابحث عن المتاجر",
+      "count": "{shown} من {total} متجر",
+      "columns": {
+        "store": "المتجر",
+        "schedules": "الجداول",
+        "supplier": "المورّد",
+        "cutoffDay": "يوم الإغلاق",
+        "cutoffTime": "وقت الإغلاق",
+        "deliveryDay": "يوم التسليم",
+        "nextCutoff": "الإغلاق القادم (لمرة واحدة)"
+      },
+      "noneSet": "غير محدد",
+      "cutoffShort": "إغلاق {day} {time}",
+      "deliveryShort": "تسليم {day}",
+      "nextShort": "القادم {date}",
+      "editEmpty": "لا يوجد مورّدون. أضف واحدًا، أو احفظ لمسح جداول المتجر.",
+      "noDelivery": "غير محدد",
+      "remove": "حذف المورّد",
+      "add": "إضافة مورّد",
+      "hint": "الأوقات بتوقيت المتجر. للمتجر مورّد Pepsi واحد فقط: PepsiCo أو G&J. موعد الإغلاق القادم لمرة واحدة يتقدّم على يوم الأسبوع حتى يمضي.",
+      "problems": {
+        "supplier": "اختر مورّدًا في كل صف.",
+        "cutoffDay": "اختر يوم الإغلاق في كل صف.",
+        "cutoffTime": "حدّد وقت الإغلاق في كل صف.",
+        "duplicate": "لا يمكن إدراج المورّد أكثر من مرة.",
+        "onePepsi": "للمتجر مورّد Pepsi واحد فقط: PepsiCo أو G&J."
+      },
+      "saved": "تم حفظ {store}.",
+      "empty": "لا توجد متاجر مطابقة."
+    },
+    "rolePicker": {
+      "add": "إضافة دور",
+      "noneYet": "لا شيء بعد",
+      "search": "ابحث في الأدوار",
+      "loading": "جارٍ تحميل الأدوار...",
+      "noMatch": "لا يوجد دور مطابق.",
+      "chosen": "تم اختيار {count}",
+      "remove": "إزالة {role}",
+      "done": "تم"
+    },
+    "guide": {
+      "link": "كيف تعمل الأوقات",
+      "title": "كيف تعمل الأوقات",
+      "intro": "لكل مهمة أربع لحظات: <shows>تظهر</shows> في القائمة، ثم <due>يحين موعدها</due>، ثم <late>تتأخر</late>، وأخيرًا <missed>تفوت</missed>. يُحسب موعد الاستحقاق أولًا، وتتبعه اللحظات الثلاث الأخرى.",
+      "rules": {
+        "day": {
+          "title": "يوم المهمة هو تاريخ المتجر",
+          "body": "يحسب كل متجر الأيام وفق ساعته. «كل جمعة» تعني جمعة المتجر. تمتد الأسابيع من الثلاثاء إلى الاثنين."
+        },
+        "due": {
+          "title": "الاستحقاق: انقل اليوم ثم اقرأ الوقت على ساعة",
+          "body": "ينتقل التاريخ أولًا (اليوم نفسه، اليوم التالي…). ثم يُقرأ وقت الاستحقاق على الساعة التي اخترتها: ساعة المتجر نفسه أو توقيت دمشق. أما في فتح المتجر وبدء المناوبات ونحوها فيكون الاستحقاق وقت الحدث زائدًا أو ناقصًا الدقائق التي تحددها، بحسب ساعة المتجر."
+        },
+        "follow": {
+          "title": "الظهور والتأخر والفوات تتبع الاستحقاق",
+          "body": "الظهور: بداية يوم المتجر أو قبل الاستحقاق بمدة محددة. التأخر: بعد الاستحقاق بمدة محددة أو لا يحدث أبدًا. الفوات: بعد 24 ساعة من الاستحقاق ما لم يبقَ القالب مفتوحًا."
+        }
+      },
+      "clocks": {
+        "title": "توقيت دمشق مقابل ساعات المتاجر الأمريكية",
+        "body": "يسبق توقيت دمشق <b>نيويورك بـ 8 ساعات</b> و<b>شيكاغو بـ 9</b> في الشتاء، و<b>بـ 7 و8</b> في الصيف، لأن الساعات الأمريكية تتغير في مارس ونوفمبر وساعة دمشق لا تتغير. لذلك فإن الصباح الباكر في دمشق هو مساء <b>اليوم السابق</b> في أمريكا."
+      },
+      "setAs": "الإعداد:",
+      "result": "النتيجة:",
+      "footnote": "الأمثلة لمتجر في نيويورك في ديسمبر (التوقيت الشتوي). الأوقات البنفسجية تحت كل خط هي اللحظات نفسها بتوقيت دمشق.",
+      "clock": {
+        "am": "ص",
+        "pm": "م",
+        "time": "{hour} {period}",
+        "dayTime": "{day} {time}"
+      },
+      "days": {
+        "sun": "الأحد",
+        "mon": "الاثنين",
+        "tue": "الثلاثاء",
+        "wed": "الأربعاء",
+        "thu": "الخميس",
+        "fri": "الجمعة",
+        "sat": "السبت"
+      },
+      "marks": {
+        "shows": "تظهر {time}",
+        "due": "تستحق {time}",
+        "late": "تتأخر {time}",
+        "missed": "تفوت {time}",
+        "event": "تبدأ المناوبة {time}"
+      },
+      "examples": {
+        "friday": {
+          "title": "كل جمعة، الاستحقاق 3:00 ص بتوقيت دمشق",
+          "setup": "كل جمعة · الاستحقاق في اليوم التالي الساعة 3:00 ص بتوقيت دمشق · تظهر في بداية يوم المتجر · تتأخر بعد 60 دقيقة.",
+          "how": "يوم المهمة هو جمعة المتجر. «اليوم التالي» يجعله السبت، والساعة 3:00 ص يوم السبت في دمشق هي 7:00 م يوم الجمعة في نيويورك.",
+          "result": "تظهر الجمعة 12:00 ص، ويحين استحقاقها الجمعة 7:00 م، وتتأخر الجمعة 8:00 م، وتفوت السبت 7:00 م (بتوقيت نيويورك). في الصيف يتأخر كل موعد ساعة واحدة: الاستحقاق الجمعة 8:00 م.",
+          "lines": {
+            "fridayToSunday": "متجر نيويورك، من الجمعة إلى الأحد"
+          }
+        },
+        "trap": {
+          "title": "الفخ: اليوم نفسه الساعة 3:00 ص بتوقيت دمشق",
+          "setup": "كل جمعة · الاستحقاق في اليوم نفسه الساعة 3:00 ص بتوقيت دمشق · تتأخر بعد 60 دقيقة.",
+          "how": "الساعة 3:00 ص يوم الجمعة في دمشق هي 7:00 م يوم الخميس في نيويورك، أي قبل أن يبدأ يوم الجمعة في المتجر أصلًا. ستظهر المهمة وهي متأخرة بالفعل.",
+          "result": "تكون متأخرة لحظة ظهورها. استخدم «اليوم التالي» (المثال الأول) أو توقيت المتجر. ينبّهك المحرر إلى هذا قبل الحفظ.",
+          "lines": {
+            "thursdayToFriday": "متجر نيويورك، من ظهر الخميس إلى ظهر الجمعة"
+          }
+        },
+        "nine": {
+          "title": "كل يوم الساعة 9:00 م بتوقيت المتجر",
+          "setup": "كل يوم · الاستحقاق في اليوم نفسه الساعة 9:00 م بتوقيت المتجر · تتأخر بعد 180 دقيقة.",
+          "how": "يتبع توقيت المتجر ساعة كل متجر، فيحين الاستحقاق في كل متجر عند الساعة 9:00 م بتوقيته، أيًّا كان ذلك في دمشق.",
+          "result": "نيويورك: الاستحقاق 9:00 م (5:00 ص بتوقيت دمشق)، وشيكاغو: 9:00 م بتوقيت شيكاغو (6:00 ص بتوقيت دمشق). تتأخر عند منتصف الليل، كلٌّ على ساعته.",
+          "lines": {
+            "newYork": "متجر نيويورك، الجمعة",
+            "chicago": "متجر شيكاغو، الجمعة (بساعته الخاصة)"
+          }
+        },
+        "shift": {
+          "title": "قبل بدء كل مناوبة بساعتين",
+          "setup": "بدء المناوبة · الاستحقاق قبله بـ 120 دقيقة · تظهر قبل استحقاقها بـ 60 دقيقة · تتأخر بعد 30 دقيقة.",
+          "how": "مهمة واحدة لكل مناوبة منشورة. مناوبة تبدأ 4:00 م تجعل المهمة مستحقة 2:00 م. إذا تغيّر موعد المناوبة تغيّر موعد المهمة معه، وإذا اعتذر الموظف عن الحضور أُغلقت المهمة تلقائيًا.",
+          "result": "مناوبة 4:00 م: تظهر المهمة 1:00 م، ويحين استحقاقها 2:00 م، وتتأخر 2:30 م، بتوقيت المتجر.",
+          "lines": {
+            "shiftFour": "متجر نيويورك، مناوبة 4:00 م"
+          }
+        }
+      }
+    },
+    "triggerPreview": {
+      "title": "ماذا يفعل هذا المشغّل",
+      "store": "متجر المعاينة",
+      "saveFirst": "احفظ القالب مرة واحدة لترى المعاينة.",
+      "pickStore": "اختر متجرًا لهذا المشغّل لترى أوقاته.",
+      "finishFields": "أكمل حقول هذا المشغّل لترى أوقاته.",
+      "failed": "تعذّر تحميل المعاينة: {message}",
+      "never": "أبدًا",
+      "noRows": "لا توجد أوقات لعرضها الآن. عندما يقرأ المشغّل بيانات حيّة (الجدولة، المخزون، البوابة)، تظهر أوقاته حين تتوفر تلك البيانات.",
+      "tableCaption": "الأوقات القادمة لهذا المشغّل في {store}",
+      "table": {
+        "day": "يوم المهمة",
+        "shows": "تظهر",
+        "due": "الاستحقاق",
+        "damascus": "دمشق",
+        "late": "التأخر"
+      },
+      "dependsOn": "يعتمد على:",
+      "allGood": "لا شيء يستدعي المراجعة: الأوقات متسقة.",
+      "warningsTitle": "أمور للمراجعة",
+      "fix": "الحل:",
+      "timeline": {
+        "shows": "تظهر {time}",
+        "due": "الاستحقاق {time}",
+        "late": "التأخر {time}"
+      },
+      "warn": {
+        "no_timezone": {
+          "what": "المتجر {store} بلا منطقة زمنية.",
+          "why": "يُستخدم له توقيت نيويورك.",
+          "fix": "اضبط المنطقة الزمنية للمتجر في المتاجر."
+        },
+        "store_not_in_trigger": {
+          "what": "المتجر {store} ليس من متاجر هذا المشغّل.",
+          "why": "لا تُنشأ فيه أي مهمة.",
+          "fix": "اختره ضمن المتاجر، أو عاين متجرًا آخر."
+        },
+        "no_hours": {
+          "what": "المتجر {store} بلا ساعات عمل.",
+          "why": "لا تُنشأ هذه المهمة فيه أبدًا.",
+          "fix": "اضبط ساعاته في المتاجر."
+        },
+        "no_deposit_weekday": {
+          "what": "المتجر {store} بلا يوم إيداع بنكي.",
+          "why": "لا يحصل على مهمة من هذا المشغّل.",
+          "fix": "اضبطه في إعدادات النقد."
+        },
+        "no_supplier_schedule": {
+          "what": "المتجر {store} بلا جدول لمورّد {family}.",
+          "why": "لا يحصل على مهمة من هذا المشغّل.",
+          "fix": "أضف موعد إغلاق الطلبات في جداول المورّدين."
+        },
+        "inactive": {
+          "what": "هذا المشغّل متوقف.",
+          "why": "لا ينشئ أي مهمة.",
+          "fix": "فعّل «نشط»."
+        },
+        "feed_unreachable": {
+          "what": "تعذّرت قراءة البيانات الحيّة.",
+          "why": "لم تستجب الجدولة، فلا تظهر أمثلة حقيقية.",
+          "fix": "حاول مرة أخرى بعد قليل."
+        },
+        "born_late": {
+          "what": "الاستحقاق قبل الظهور.",
+          "why": "تُستحق المهمة {due} بتوقيت المتجر، قبل ظهورها ({shows})؛ فتكون متأخرة لحظة يراها أي شخص. ويُرفض الحفظ.",
+          "fix": "اجعل الاستحقاق «اليوم التالي»، أو استعمل توقيت المتجر، أو اجعلها تظهر أبكر."
+        },
+        "nothing_ahead": {
+          "what": "لن تُنشأ مهمة في {store} قريبًا.",
+          "why": "بهذه الإعدادات لا تقع أي مهمة في الفترة التي تنظر إليها المعاينة.",
+          "fix": "راجع الأيام وتواريخ التشغيل والأيام المزدحمة."
+        },
+        "form": {
+          "neverLate": {
+            "what": "لن تصبح المهمة متأخرة أبدًا.",
+            "why": "تُعدّ المهمة فائتة بعد 24 ساعة من استحقاقها، قبل بلوغ هذه المدة من التأخر.",
+            "fix": "استعمل أقل من 1440 دقيقة، أو فعّل «تبقى مفتوحة» في التفاصيل."
+          },
+          "shortMonths": {
+            "what": "بعض الأشهر لا تحتوي اليوم {day}.",
+            "why": "الشهر الأقصر من ذلك لا تُنشأ فيه مهمة.",
+            "fix": "استعمل اليوم 28 أو ما قبله."
+          },
+          "noWeekday": {
+            "what": "لم يُختر أي يوم.",
+            "why": "الجدول الأسبوعي بلا أيام لا ينشئ مهمة أبدًا.",
+            "fix": "اختر يومًا واحدًا على الأقل."
+          },
+          "damascusClock": {
+            "what": "ساعة المتجر تتغير أما ساعة دمشق فلا.",
+            "why": "تحافظ دمشق على ساعتها طوال العام، بينما تغيّر المتاجر الأمريكية ساعتها في آذار وتشرين الثاني، فيقع الاستحقاق قبل ساعة أو بعد ساعة في المتجر.",
+            "fix": "لا شيء، إن كان توقيت دمشق هو المهم؛ وإلا فاستعمل توقيت المتجر."
+          }
+        }
+      },
+      "sentence": {
+        "daily": "{every, plural, =1 {كل يوم.} =2 {كل يومين.} few {كل # أيام.} many {كل # يومًا.} other {كل # يوم.}}",
+        "weekly": "{every, plural, =1 {كل أسبوع، في أيام {days}.} =2 {كل أسبوعين، في أيام {days}.} few {كل # أسابيع، في أيام {days}.} many {كل # أسبوعًا، في أيام {days}.} other {كل # أسبوع، في أيام {days}.}}",
+        "noDay": "لم يُختر أي يوم بعد.",
+        "monthDay": "{every, plural, =1 {في اليوم {day} من كل شهر.} =2 {في اليوم {day} من كل شهرين.} few {في اليوم {day} من كل # أشهر.} many {في اليوم {day} من كل # شهرًا.} other {في اليوم {day} من كل # شهر.}}",
+        "monthNth": "{every, plural, =1 {في {nth, select, 1 {أول} 2 {ثاني} 3 {ثالث} 4 {رابع} other {آخر}} {weekday} من كل شهر.} =2 {في {nth, select, 1 {أول} 2 {ثاني} 3 {ثالث} 4 {رابع} other {آخر}} {weekday} من كل شهرين.} few {في {nth, select, 1 {أول} 2 {ثاني} 3 {ثالث} 4 {رابع} other {آخر}} {weekday} من كل # أشهر.} many {في {nth, select, 1 {أول} 2 {ثاني} 3 {ثالث} 4 {رابع} other {آخر}} {weekday} من كل # شهرًا.} other {في {nth, select, 1 {أول} 2 {ثاني} 3 {ثالث} 4 {رابع} other {آخر}} {weekday} من كل # شهر.}}",
+        "yearly": "{every, plural, =1 {كل سنة في {day} {month}.} =2 {كل سنتين في {day} {month}.} few {كل # سنوات في {day} {month}.} many {كل # سنة في {day} {month}.} other {كل # سنة في {day} {month}.}}",
+        "depositDay": "كل أسبوع، في يوم الإيداع البنكي للمتجر.",
+        "busy": {
+          "only": "في الأيام المزدحمة فقط.",
+          "skip": "ليس في الأيام المزدحمة."
+        },
+        "shows": "تظهر {shows} بتوقيت المتجر.",
+        "due": "{zone, select, damascus {الاستحقاق {dam} بتوقيت دمشق = {store} في {city}.} other {الاستحقاق {store} بتوقيت المتجر ({dam} بتوقيت دمشق).}}",
+        "late": "{kind, select, never {لا تتأخر أبدًا؛ وتُعدّ فائتة بعد 24 ساعة من استحقاقها.} now {تتأخر فور استحقاقها.} other {تتأخر بعد {span} من استحقاقها.}}",
+        "lateAt": "تتأخر بعد {span} من استحقاقها، عند {at}.",
+        "event": {
+          "store_open": "{dir, select, at {كل يوم، عند فتح المتجر.} before {كل يوم، قبل فتح المتجر بـ {span}.} other {كل يوم، بعد فتح المتجر بـ {span}.}}",
+          "store_close": "{dir, select, at {كل يوم، عند إغلاق المتجر.} before {كل يوم، قبل إغلاق المتجر بـ {span}.} other {كل يوم، بعد إغلاق المتجر بـ {span}.}}",
+          "interval": "{dir, select, at {فحص كل {every} طوال فترة فتح المتجر.} before {فحص كل {every} طوال فترة فتح المتجر، ويُستحق كل فحص قبل موعده بـ {span}.} other {فحص كل {every} طوال فترة فتح المتجر، ويُستحق كل فحص بعد موعده بـ {span}.}}",
+          "shift_start": "{dir, select, at {مهمة لكل وردية منشورة، عند بدايتها.} before {مهمة لكل وردية منشورة، قبل بدايتها بـ {span}.} other {مهمة لكل وردية منشورة، بعد بدايتها بـ {span}.}}",
+          "shift_end": "{dir, select, at {مهمة لكل وردية منشورة، عند انتهائها.} before {مهمة لكل وردية منشورة، قبل انتهائها بـ {span}.} other {مهمة لكل وردية منشورة، بعد انتهائها بـ {span}.}}",
+          "clock_out": "{dir, select, at {مهمة في كل مرة يسجّل فيها موظف انصرافه.} before {مهمة في كل مرة يسجّل فيها موظف انصرافه، قبله بـ {span}.} other {مهمة في كل مرة يسجّل فيها موظف انصرافه، بعده بـ {span}.}}",
+          "pos_ready": "{dir, select, at {مرة في اليوم، عند وصول بيانات البوابة لأمس.} before {مرة في اليوم، قبل وصول بيانات البوابة لأمس بـ {span}.} other {مرة في اليوم، بعد وصول بيانات البوابة لأمس بـ {span}.}}",
+          "order_delivery": "{dir, select, at {مهمة لكل طلبية تُسلَّم إلى المتجر{hasVendor, select, yes { (فقط {vendor})} other {}}، تُستحق عند الإغلاق في يوم التسليم.} before {مهمة لكل طلبية تُسلَّم إلى المتجر{hasVendor, select, yes { (فقط {vendor})} other {}}، تُستحق قبل الإغلاق في يوم التسليم بـ {span}.} other {مهمة لكل طلبية تُسلَّم إلى المتجر{hasVendor, select, yes { (فقط {vendor})} other {}}، تُستحق بعد الإغلاق في يوم التسليم بـ {span}.}}",
+          "supplier_cutoff": "{dir, select, at {مهمة عند كل موعد إغلاق طلبات {family} للمتجر.} before {مهمة قبل كل موعد إغلاق طلبات {family} للمتجر بـ {span}.} other {مهمة بعد كل موعد إغلاق طلبات {family} للمتجر بـ {span}.}}",
+          "follow_up": "تُنشأ عندما يختار أحدهم إجابة في مهمة أخرى تشير إلى هذه، لنفس المتجر واليوم.",
+          "report_it": "تُنشأ فقط عندما يرفعها أحد من شاشة المتجر. وتُستحق فورًا."
+        },
+        "birthday": "في يوم ميلاد كل موظف، في متجره."
+      }
+    }
+  },
+  "perfectDayReview": {
+    "title": "مراجعة المهام",
+    "description": "كيف أنجزت الفروع مهامها: ما هو متأخر وما أُنجز متأخرًا وما فات وما تم تخطيه وما رُفض.",
+    "noAccess": "ليس لديك صلاحية الوصول إلى مراجعة المهام.",
+    "filters": {
+      "period": "الفترة",
+      "stores": "الفروع",
+      "tasks": "المهام",
+      "allStores": "الكل ({n})",
+      "allTasks": "الكل",
+      "clear": "مسح",
+      "asOf": "حتى {time}",
+      "asOfLive": "حتى {time} · يتجدد كل دقيقة"
+    },
+    "period": {
+      "today": "اليوم",
+      "thisWeek": "هذا الأسبوع",
+      "lastWeek": "الأسبوع الماضي",
+      "thisMonth": "هذا الشهر",
+      "range": "في هذه الفترة"
+    },
+    "tabs": {
+      "stores": "الفروع",
+      "storesLook": "الفروع · {n} تحتاج نظرة",
+      "tasks": "المهام",
+      "people": "الأشخاص"
+    },
+    "story": {
+      "soFar": "{period} حتى الآن",
+      "soFarShort": "حتى الآن",
+      "needLook": "{n, plural, one {فرع واحد من أصل {total} يحتاج إلى نظرة.} two {فرعان من أصل {total} يحتاجان إلى نظرة.} few {# فروع من أصل {total} تحتاج إلى نظرة.} many {# فرعًا من أصل {total} يحتاج إلى نظرة.} other {# فرع من أصل {total} يحتاج إلى نظرة.}}",
+      "lead": {
+        "overdue": "{n, plural, one {مهمة واحدة متأخرة ولا تزال مفتوحة} two {مهمتان متأخرتان ولا تزالان مفتوحتين} few {# مهام متأخرة ولا تزال مفتوحة} many {# مهمة متأخرة ولا تزال مفتوحة} other {# مهمة متأخرة ولا تزال مفتوحة}}",
+        "late": "{n, plural, one {أُنجزت مهمة واحدة متأخرة} two {أُنجزت مهمتان متأخرتين} few {أُنجزت # مهام متأخرة} many {أُنجزت # مهمة متأخرة} other {أُنجزت # مهمة متأخرة}}",
+        "missed": "{n, plural, one {فاتت مهمة واحدة} two {فاتت مهمتان} few {فاتت # مهام} many {فاتت # مهمة} other {فاتت # مهمة}}",
+        "waiting": "{n, plural, one {مهمة واحدة بانتظار الموافقة} two {مهمتان بانتظار الموافقة} few {# مهام بانتظار الموافقة} many {# مهمة بانتظار الموافقة} other {# مهمة بانتظار الموافقة}}"
+      },
+      "then": {
+        "overdue": "{n} متأخرة ولا تزال مفتوحة",
+        "late": "{n} أُنجزت متأخرة",
+        "missed": "{n} فائتة",
+        "waiting": "{n} بانتظار الموافقة"
+      },
+      "joiner": "؛ ",
+      "end": ".",
+      "clear": "جميع الفروع ({total}) في الوقت {period}.",
+      "clearDetail": "{onTime} أُنجزت في الوقت · {overdue} متأخرة · {late} أُنجزت متأخرة · {missed} فائتة.",
+      "worstLabel": "الأسوأ:",
+      "worstOverdue": "{n} متأخرة",
+      "worstOldest": "الأقدم {since}",
+      "worstMissed": "{n} فائتة",
+      "worstLate": "{n} أُنجزت متأخرة",
+      "worstBehind": "متأخر في {n} من آخر {total} أيام",
+      "patternLabel": "النمط:",
+      "patternOverdue": "{task} متأخرة في {stores, plural, one {فرع واحد} two {فرعين} few {# فروع} many {# فرعًا} other {# فرع}} ({n, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}})",
+      "patternSlip": "{task} متأخرة أو فائتة في {stores, plural, one {فرع واحد} two {فرعين} few {# فروع} many {# فرعًا} other {# فرع}} ({n, plural, one {مرة واحدة} two {مرتان} few {# مرات} many {# مرة} other {# مرة}})",
+      "trendLabel": "الاتجاه:",
+      "trendDown": "{percent}% في الوقت {period}، أقل بمقدار {n, plural, one {نقطة واحدة} two {نقطتين} few {# نقاط} many {# نقطة} other {# نقطة}} من {baseline}",
+      "trendUp": "{percent}% في الوقت {period}، أعلى بمقدار {n, plural, one {نقطة واحدة} two {نقطتين} few {# نقاط} many {# نقطة} other {# نقطة}} من {baseline}",
+      "trendSame": "{percent}% في الوقت {period}، مثل {baseline}",
+      "trendNone": "{percent}% في الوقت {period}",
+      "baselineWeek": "آخر 7 أيام",
+      "baselinePrevious": "الفترة السابقة",
+      "open": "افتح أسوأ فرع"
+    },
+    "kpi": {
+      "onTimeSoFar": "في الوقت حتى الآن",
+      "onTime": "في الوقت",
+      "overdue": "متأخرة ولا تزال مفتوحة",
+      "late": "أُنجزت متأخرة",
+      "missed": "فائتة",
+      "vsPercent": "مقابل {percent}% خلال {baseline}",
+      "noBaseline": "لا توجد فترة للمقارنة بعد",
+      "atStores": "في {n, plural, one {فرع واحد} two {فرعين} few {# فروع} many {# فرعًا} other {# فرع}}",
+      "oldest": "الأقدم {when}",
+      "usual": "المعتاد {n}",
+      "nothingOpen": "لا شيء مفتوح بعد وقت التأخر",
+      "baselineWeek": "آخر 7 أيام",
+      "baselinePrevious": "الفترة السابقة"
+    },
+    "quiet": {
+      "also": "أيضًا:",
+      "skipped": "<b>{n}</b> تم تخطيها أو رُفضت",
+      "waiting": "<b>{n}</b> بانتظار الموافقة",
+      "onTime": "<b>{n}</b> أُنجزت في الوقت",
+      "toCome": "<b>{n}</b> لم يحن وقتها بعد",
+      "formula": "في الوقت = في الوقت ÷ (في الوقت + أُنجزت متأخرة + متأخرة + فائتة)."
+    },
+    "legend": {
+      "cleaning": "مناطق التنظيف من جولة AuditApp لا تُحتسب هنا.",
+      "bars": "الأشرطة:",
+      "onTime": "في الوقت",
+      "late": "أُنجزت متأخرة",
+      "overdue": "متأخرة",
+      "toCome": "لم يحن وقتها",
+      "days": "الأيام:",
+      "dayLate": "شيء أُنجز متأخرًا",
+      "dayBad": "فائتة أو متأخرة",
+      "dayOk": "رمادي: كله في الوقت",
+      "today": "اليوم محاط بإطار."
+    },
+    "table": {
+      "store": "الفرع",
+      "task": "المهمة",
+      "person": "الشخص",
+      "stores": "الفروع",
+      "slips": "ما يتعثر",
+      "slipsAt": "أين يتعثر",
+      "overdue": "متأخرة",
+      "late": "بعد الوقت",
+      "other": "أخرى",
+      "days": "آخر 7 أيام",
+      "storesAria": "الفروع التي تحتاج نظرة",
+      "tasksAria": "المهام، الأسوأ أولًا",
+      "peopleAria": "الأشخاص، الأسوأ أولًا"
+    },
+    "onTrack": {
+      "stores": "{n, plural, one {فرع واحد} two {فرعان} few {# فروع} many {# فرعًا} other {# فرع}} على المسار",
+      "tasks": "{n, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}} على المسار",
+      "people": "{n, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}} على المسار",
+      "detail": "لا شيء متأخر أو فائت · {n, plural, one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}} في الوقت",
+      "show": "عرضها",
+      "hide": "إخفاؤها"
+    },
+    "row": {
+      "since": "منذ {when}",
+      "doneOf": "{done} من {total} منجزة · {percent}% في الوقت",
+      "doneOfNoRate": "{done} من {total} منجزة",
+      "otherWaiting": "{n} بالانتظار",
+      "otherSkipped": "{n} تم تخطيها",
+      "otherRejected": "{n} مرفوضة",
+      "behind": "متأخر في {n} من {total}",
+      "firstSlip": "أول تعثر",
+      "moreChips": "+{n}",
+      "doneBy": "أُنجزت {time} بواسطة {name}",
+      "lateBy": "متأخرة {duration}",
+      "overdue": "متأخرة منذ {duration}",
+      "missed": "فائتة",
+      "skipped": "تم تخطيها",
+      "rejected": "مرفوضة",
+      "waiting": "بانتظار الموافقة"
+    },
+    "mark": {
+      "behind": "متأخر في {n} من {total} أيام",
+      "bar": "{done} من {total} منجزة"
+    },
+    "delta": {
+      "up": "ارتفاع {n} نقاط عن الفترة السابقة",
+      "down": "انخفاض {n} نقاط عن الفترة السابقة",
+      "same": "مثل الفترة السابقة",
+      "points": "{n} نقطة",
+      "more": "{n} أكثر من المعتاد",
+      "fewer": "{n} أقل من المعتاد"
+    },
+    "state": {
+      "refreshFailed": "المعروض حتى {time}. تعذر التحديث.",
+      "retry": "إعادة المحاولة"
+    },
+    "footnote": "المهام الفائتة التي كان يمكن لأي مدير تنفيذها تُحسب على الفرع لا على شخص.",
+    "sheet": {
+      "back": "رجوع",
+      "close": "إغلاق"
+    },
+    "store": {
+      "kind": "الفرع",
+      "header": "{store} · {name}",
+      "onTimeOf": "{onTime} من {total} في الوقت",
+      "doneOf": "{done} من {total} منجزة",
+      "overdueCount": "{n} متأخرة",
+      "doneLate": "{n} أُنجزت متأخرة",
+      "missedCount": "{n} فائتة",
+      "waitingCount": "{n} بالانتظار",
+      "legend": {
+        "onTime": "{n} في الوقت",
+        "late": "{n} أُنجزت متأخرة",
+        "overdue": "{n} متأخرة",
+        "missed": "{n} فائتة",
+        "waiting": "{n} بالانتظار",
+        "toCome": "{n} لم يحن وقتها"
+      },
+      "last7": "آخر 7 أيام",
+      "behindDays": "متأخر في {n} من {total} أيام",
+      "wrongByTask": "ما الخطأ، حسب المهمة · الأسوأ أولًا",
+      "finished": "أُنجزت في الوقت · {n}",
+      "empty": "لا شيء يحتاج نظرة · {n} أُنجزت في الوقت",
+      "showAll": "عرض الكل ({count})",
+      "loadMore": "عرض المزيد",
+      "cleaningNotice": "مناطق التنظيف من جولة AuditApp لا تُحتسب هنا."
+    },
+    "group": {
+      "count": {
+        "overdue": "{n} متأخرة",
+        "missed": "{n} فائتة",
+        "late": "{n} أُنجزت متأخرة",
+        "waiting": "{n} بالانتظار",
+        "rejected": "{n} مرفوضة",
+        "skipped": "{n} تم تخطيها"
+      },
+      "overdueFor": "متأخرة منذ {duration}",
+      "dueSpan": "الموعد من {from} إلى {to}",
+      "pastDays": "متأخرة أو فائتة في {n} من آخر {total} أيام",
+      "showMore": "عرض {n} أخرى",
+      "showFewer": "عرض أقل"
+    },
+    "chip": {
+      "overdue": "متأخرة {n}",
+      "late": "أُنجزت متأخرة {n}",
+      "missed": "فائتة {n}",
+      "skipped": "تم تخطيها {n}",
+      "rejected": "مرفوضة {n}",
+      "waiting": "بالانتظار {n}",
+      "onTime": "في الوقت {n}"
+    },
+    "person": {
+      "stores": "{stores}",
+      "summary": "{done} منجزة · {overdue} متأخرة · {late} أُنجزت متأخرة · {missed} فائتة · {skipped} تم تخطيها · {rejected} مرفوضة"
+    },
+    "task": {
+      "employeeProfile": "ملف الموظف ›",
+      "by": "بواسطة {name}"
+    },
+    "timeline": {
+      "appeared": "ظهرت",
+      "due": "الموعد",
+      "late": "تأخرت",
+      "done": "أُنجزت",
+      "missed": "فائتة",
+      "skipped": "تم تخطيها",
+      "rejected": "رُفضت",
+      "waiting": "بانتظار الموافقة",
+      "overdue": "متأخرة الآن"
+    },
+    "error": "تعذر تحميل المراجعة.",
+    "retry": "إعادة المحاولة",
+    "empty": "لا توجد مهام في هذه الفترة لهذه الفروع."
   }
 }

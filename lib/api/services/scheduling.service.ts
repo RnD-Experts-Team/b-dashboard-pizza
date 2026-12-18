@@ -1,5 +1,11 @@
 import axios from "axios";
-import type { AbsenceReason, CallOffBody, ScheduleMode, SchedulingInsights } from "@/types/scheduling.types";
+import type {
+  AbsenceReason,
+  CallOffBody,
+  EmployeeAbsence,
+  ScheduleMode,
+  SchedulingInsights,
+} from "@/types/scheduling.types";
 import type {
   EmployeeSkillRating,
   EmployeeSkills,
@@ -699,6 +705,23 @@ export const schedulingService = {
       `${base(storeId)}/employees/${encodeURIComponent(employeeId)}/skills/${encodeURIComponent(skillId)}`,
       { headers: buildHeaders(), timeout: TIMEOUT_MS },
     );
+  },
+
+  /**
+   * Every absence the employee has at this store (store NUMBER), newest first.
+   * 404 when the employee is not at the store, 403 when the viewer may not read it.
+   */
+  async getEmployeeAbsences(
+    storeId: string,
+    employeeId: string,
+    range?: { from?: string; to?: string },
+    signal?: AbortSignal,
+  ): Promise<EmployeeAbsence[]> {
+    const { data } = await axios.get<DataEnvelope<EmployeeAbsence[]>>(
+      `${base(storeId)}/employees/${encodeURIComponent(employeeId)}/absences`,
+      { headers: buildHeaders(), timeout: TIMEOUT_MS, params: range, signal },
+    );
+    return data.data;
   },
 
   /**

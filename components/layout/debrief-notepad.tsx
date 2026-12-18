@@ -78,8 +78,8 @@ export function DebriefNotepad() {
     };
   }, [text, hydrated]);
 
-  // Flush on unmount — the whole panel disappears on /due-keys routes and when
-  // permissions change, which would otherwise drop the last <600ms of typing.
+  // Flush on unmount — the notepad lives in the floating Perfect Day panel, which closes, switches tab or
+  // disappears (Screens and Perfect Day routes, permissions change); that would otherwise drop the last <600ms of typing.
   useEffect(() => {
     return () => {
       if (flashTimer.current) clearTimeout(flashTimer.current);
