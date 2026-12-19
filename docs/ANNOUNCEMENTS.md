@@ -173,6 +173,12 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 - **`attachments`** on every announcement: `[{ id, name, mime_type, size_bytes, download_required, url }]` in display order (missing on old data = `[]`).
 - Create / update take `attachments` = the COMPLETE list in order; each item is `{ id, download_required }` (existing) or `{ path, name, download_required }` (new upload). On update, leaving the key out keeps the files; the app sends the full list whenever anything about them changed (`buildUpdatePayload`).
 
+### 1.4c Course announcements: action button, free-text types, targeting
+
+- **`action_label` / `action_url`** (both nullable): a primary button on the popup card, the feed post and the compact row. `action_url` is an app path without the locale (`/dashboard/courses/123`, opened with the router as `/${locale}${path}`) or an absolute `https://` address (new tab, `noopener`). Anything else is dropped when reading (`normalizeAction`, `lib/announcements/action.ts`). In the popup the button obeys the same lock as "Got it" (`require_reading`), then marks the post seen like "Got it" and navigates. The composer's "Button" section sends both or neither (link must start with `/` or `https://`).
+- **`type`** is free text; course announcements carry the course type's name ("Courses", "Meeting"...). Known types keep their translated label and icon; any other text is shown as it is with a neutral icon (`typeMetaOf`: graduation cap for course / training, clock for meeting, megaphone otherwise). The feed's type filter lists the known types plus the distinct types in the loaded feed (`typeKeyOf`, case-insensitive).
+- **`targeted`** (boolean): shown only to specific people; the feed marks it with a "For you" chip.
+
 ### 1.5 Errors (standard Laravel shapes)
 
 - **422** validation: `{ message, errors: { field: [msg] } }`.
@@ -233,7 +239,9 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 4. Every attachment with `download_required` has been clicked (opened) in this popup (`requiredAttachmentIds`; a file with no usable link never counts). The attachments list shows a "Required" tag, and a check once opened, only while the lock is on.
 5. The card has been on screen for 10 s of visible time.
 
-None of this applies when the post has `settings.require_reading` off, nor to people who can write announcements.
+None of this applies when the post has `settings.require_reading` off, nor to people who can write announcements, nor to targeted posts (`targeted: true`: course / meeting announcements; decided on the client by `readingRulesApply` in `lib/announcements/reading-rules.ts`, whatever their `require_reading` says).
+
+**New announcements for people already in the dashboard (`lib/announcements/arrival.ts`).** Only the first dashboard load of a page session (per user) opens the popup directly. After that, an announcement (realtime `announcement.created` / `announcement.updated`, targeted ones included) first shows the arrival notice (`arrival/announcement-arrival-notice.tsx`) from the moment it arrives: a countdown of 5 min plus up to 1 min of spread, a bar and "Open now"; several arriving together share one card, one countdown and a "+N more". Nothing counts down to an opening while the tab is hidden, and a late return gets at least 10 s of notice. Notifications missed while the socket was down are caught up from the unseen list (`catchUp` in `lib/store/announcement-arrival.store.ts`) when the dashboard shell mounts again, when the socket reconnects and when the tab comes back after 5 min or more hidden; they get the same notice. Marking one read in the tab takes it off the notice.
 
 The button stays focusable (`aria-disabled`); a press while locked scrolls to what is missing. A fill grows over the 10 s, and one hint line says what it waits for; screen readers hear the reason once, not every second. The admin's Preview is never locked.
 

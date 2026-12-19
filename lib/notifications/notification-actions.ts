@@ -15,6 +15,7 @@ import { isReportNotification } from "@/lib/notifications/notification-routing";
 export type NotificationFamily =
   | "announcement"
   | "calendar"
+  | "course"
   | "debrief"
   | "hiring"
   | "employee"
@@ -32,6 +33,7 @@ export function getNotificationFamily(notification: Notification): NotificationF
   const type = notification.type;
   if (type.startsWith("announcement")) return "announcement";
   if (type.startsWith("calendar_")) return "calendar";
+  if (type.startsWith("course_")) return "course";
   if (type.startsWith("data_entry_key")) return "debrief";
   if (
     type.startsWith("hiring_request") ||
@@ -60,6 +62,7 @@ export const NOTIFICATION_FAMILY_LABEL: Record<NotificationFamily, string> = {
   maintenance: "Maintenance ticket",
   report: "Report Builder",
   calendar: "Calendar",
+  course: "Courses",
   cleaning: "Cleaning Chart",
 };
 
