@@ -14,17 +14,17 @@ import { BrLaborTrend } from "@/components/business-reports/cards/people/br-labo
 import { BrPaySummary } from "@/components/business-reports/cards/people/br-pay-summary";
 import { BrBirthdays } from "@/components/business-reports/cards/people/br-birthdays";
 import { BrRoster } from "@/components/business-reports/cards/people/br-roster";
-import { BrDebriefs } from "@/components/business-reports/cards/people/br-debriefs";
+import { BrRatings } from "@/components/business-reports/cards/people/br-ratings";
 import { BrSkillsCoverage } from "@/components/business-reports/cards/people/br-skills-coverage";
 
 /* ──────────────────────────────────────────────────────────────────────────
  *  People & Labor — the Labor report (Hiring), the skills ratings
- *  (Operations, a snapshot) and the debriefs (Data) for every loaded store
+ *  (Operations, a snapshot) and the shift ratings (Data) for every loaded store
  *  over the range. Each source loads on its own.
  *
  *  Rows: Labor Summary | Headcount · Tenure (2) · Pay (the taller row) |
  *  Turnover · Labor & Performance | Overtime · Weekly Trend | Roster |
- *  Skills · Debriefs | Birthdays.
+ *  Skills · Shift ratings | Birthdays.
  * ────────────────────────────────────────────────────────────────────────── */
 
 /** The spans of the labor cards below, in order (skeletons match them). */
@@ -33,14 +33,15 @@ const HALF: V1Span = 2;
 const QUARTER: V1Span = 1;
 const LABOR_SPANS: V1Span[] = [FULL, QUARTER, HALF, QUARTER, HALF, HALF, HALF, HALF, FULL];
 const SKILLS_SPANS: V1Span[] = [HALF];
-const DEBRIEF_SPANS: V1Span[] = [FULL];
+const RATINGS_SPANS: V1Span[] = [FULL];
 const LABOR_TAIL_SPANS: V1Span[] = [HALF];
 
 export function PeopleSection() {
   const { rangeLabel } = useReport();
   const labor = useSection("labor");
   const skills = useSection("skills");
-  const debriefs = useSection("debriefs");
+  // The Data service's "debriefs" section carries the shift `ratings` (contract §3).
+  const ratings = useSection("debriefs");
 
   return (
     <V1Section category="people" weekLabel={rangeLabel} gridClassName="gap-[7px]">
@@ -62,8 +63,8 @@ export function PeopleSection() {
       <SectionSlot state={skills} spans={SKILLS_SPANS} label="Employee skills">
         {(data) => <BrSkillsCoverage data={data} />}
       </SectionSlot>
-      <SectionSlot state={debriefs} spans={DEBRIEF_SPANS} label="Debriefs">
-        {(data) => <BrDebriefs data={data} />}
+      <SectionSlot state={ratings} spans={RATINGS_SPANS} label="Shift ratings">
+        {(data) => <BrRatings data={data} />}
       </SectionSlot>
       {/* A failed labor load is already reported by the first labor slot. */}
       {!labor.error && (

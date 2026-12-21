@@ -20,6 +20,7 @@ import { ActivityTab } from "./activity-tab";
 import { ApprovalsTab, useApprovalStores } from "./approvals-tab";
 import { DayNav } from "./day-nav";
 import { HistoryTab } from "./history-tab";
+import { LeaveTaskButton, LeaveTaskDialog, useAfterLeaveWrite } from "./leave-task";
 import { SomethingHappenedDialog } from "./something-happened/something-happened";
 import { TaskBoard } from "./task-board";
 
@@ -116,6 +117,8 @@ function PerfectDayScreen() {
 
   const [reportDialog, setReportDialog] = useState<ReportDialogState>({ open: false, focusTemplateId: null });
   const openReport = useCallback((task?: TaskInstance) => setReportDialog({ open: true, focusTemplateId: task?.template.id ?? null }), []);
+  const [leaving, setLeaving] = useState(false);
+  const afterLeaveWrite = useAfterLeaveWrite(tasks.refetch);
 
   const openFromActivity = useCallback((id: number) => setParam({ tab: null, task: String(id) }), [setParam]);
 
@@ -143,6 +146,7 @@ function PerfectDayScreen() {
               <ReportIcon className="size-3.5" aria-hidden="true" />
               {tReport("button")}
             </Button>
+            <LeaveTaskButton placement="page" onClick={() => setLeaving(true)} />
           </>
         )}
       </PageHeader>
@@ -208,6 +212,7 @@ function PerfectDayScreen() {
           onCreated={(task) => setParam({ task: String(task.id) })}
         />
       )}
+      {store && <LeaveTaskDialog open={leaving} onOpenChange={setLeaving} store={store} onChanged={afterLeaveWrite} />}
     </div>
   );
 }

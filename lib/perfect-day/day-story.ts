@@ -4,6 +4,7 @@ import { MS_PER_MINUTE, NEXT_HOUR_MINUTES, REPORT_SOURCE_TYPE } from "./constant
 import { minutesSince, minutesUntil, shortName } from "./row-facts";
 import { displayStatus, timeMs } from "./status";
 import { clockTime } from "./when";
+import { taskName } from "./task-name";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  The story of a day, told from the day's TaskInstance list alone: the      */
@@ -272,7 +273,7 @@ export function buildDayStory(tasks: readonly TaskInstance[], nowMs: number, cle
 const wordsOf = (name: string): string[] => name.split(NAME_SEPARATOR).filter(Boolean);
 
 /** "Confirm the employee is coming · Elena Lopez": the template's name, then who it is about. */
-export const taskLabel = (task: TaskInstance): string => [task.template.name, task.subject_name].filter(Boolean).join(" · ");
+export const taskLabel = (task: TaskInstance): string => [taskName(task), task.subject_name].filter(Boolean).join(" · ");
 
 /** "AP": the first letter of the first and the last word, whatever the script. */
 export function initialsOf(name: string): string {
@@ -397,7 +398,7 @@ const eventOf = (
   user,
   action: {
     kind,
-    taskName: task.template.name,
+    taskName: taskName(task),
     time: atMs === null ? "" : clockOfMs(atMs),
     atMs: atMs ?? 0,
     lateMinutes: extra.lateMinutes ?? null,

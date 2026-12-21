@@ -22,6 +22,7 @@ import { OverflowText } from "./overflow-text";
 import { StatusIcon } from "./status-badge";
 import { TaskDetail } from "./task-detail";
 import { AreaTile } from "./area-tile";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /** The range endpoint wants a first day: before anything was ever filed. */
 const HISTORY_FROM = "2015-01-01";
@@ -132,7 +133,7 @@ function TaskBody({ task }: { task: TaskInstance }) {
 function Row({ task, withStore, onOpen }: { task: TaskInstance; withStore: boolean; onOpen: () => void }) {
   const tStatus = useTranslations("perfectDay.status");
   const Category = CATEGORY_ICON[task.template.category];
-  const name = task.report_type ? `${task.template.name} · ${task.report_type.label}` : task.template.name;
+  const name = task.report_type ? `${task.template.name} · ${task.report_type.label}` : taskName(task);
   const note = task.note?.trim() || task.skip_reason || "";
   const date = formatDateOnly(task.business_date);
   return (
@@ -263,7 +264,7 @@ export function EmployeeTasksTab({ employeeId, employeeName, stores }: EmployeeT
       <Sheet open={openTask !== null} onOpenChange={(open) => !open && setOpenTask(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>{openTask ? openTask.template.name : t("employeeTasks.title")}</SheetTitle>
+            <SheetTitle>{openTask ? taskName(openTask) : t("employeeTasks.title")}</SheetTitle>
             <SheetDescription className="sr-only">{employeeName}</SheetDescription>
           </SheetHeader>
           {openTask && <TaskBody key={openTask.id} task={openTask} />}

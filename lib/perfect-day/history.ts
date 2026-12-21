@@ -3,6 +3,7 @@ import { MINUTES_PER_DAY, MS_PER_MINUTE } from "./constants";
 import { addDaysIso } from "./dates";
 import { lateSinceMs, minutesSince } from "./row-facts";
 import { displayStatus, timeMs } from "./status";
+import { taskName } from "./task-name";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  History tab, pure logic: what happened to each task of a range, the       */
@@ -269,7 +270,7 @@ export const hasFilters = (filters: HistoryFilters): boolean =>
 /** The text a search looks in: task, subject, report type and every person on the task. */
 function searchText(task: TaskInstance): string {
   const people = [task.completed_by, task.skipped_by, task.created_by, task.approval?.decided_by].map((person) => person?.name);
-  return [task.template.name, task.subject_name, task.report_type?.label, ...people].filter(Boolean).join(" ").toLocaleLowerCase();
+  return [taskName(task), task.details, task.left_by?.name, task.left_for?.name, task.subject_name, task.report_type?.label, ...people].filter(Boolean).join(" ").toLocaleLowerCase();
 }
 
 /** Everything but the status chip: the chips show how many tasks each would keep. */

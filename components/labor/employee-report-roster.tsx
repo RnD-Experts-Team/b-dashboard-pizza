@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   ArrowUpDown,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -11,6 +10,7 @@ import {
   Search,
   Users,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,14 +22,22 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { V1Empty, V1_TBL, V1_TD, V1_TH, V1_NUM } from "@/components/dashboard-v1/v1-ui";
+import { RatingStars, formatRatingAverage } from "@/components/shared/rating-stars";
 import { cn } from "@/lib/utils";
 import type { EmployeeReportEmployee } from "@/types/employee-report.types";
+import type { EmployeeRatingSummary } from "@/types/ratings.types";
 import { LaborCard } from "./labor-chart";
-import { fmtNumber } from "./labor-format";
+import { DASH, fmtNumber } from "./labor-format";
 import { NEUTRAL_BADGE } from "./labor-badges";
 import { useTableSort } from "./use-table-sort";
 
-type SortKey = "name" | "active" | "debriefs";
+type SortKey = "name" | "active" | "average" | "count";
+
+/** An employee of the roster with their rating summary for the week, when they have one. */
+interface RosterRow {
+  employee: EmployeeReportEmployee;
+  rating: EmployeeRatingSummary | undefined;
+}
 
 const ALL = "__all__";
 const PAGE_SIZE = 25;
@@ -48,7 +56,7 @@ function SortHeader({
   numeric?: boolean;
 }) {
   return (
-    <th className={cn(V1_TH, numeric && "text-right")}>
+    <th className={cn(V1_TH, numeric && "text-end")}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}
@@ -64,108 +72,97 @@ function SortHeader({
   );
 }
 
-function EmployeeRow({ employee, colSpan }: { employee: EmployeeReportEmployee; colSpan: number }) {
-  const [open, setOpen] = useState(false);
-  const debriefs = employee.debriefs_this_week;
-
+function PageButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <>
-      <tr className="cursor-pointer hover:bg-muted/40" onClick={() => setOpen((o) => !o)}>
-        <td className={cn(V1_TD, "font-medium")}>
-          <span className="flex items-center gap-1.5">
-            <ChevronDown
-              className={cn(
-                "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
-                open && "rotate-180",
-              )}
-            />
-            <span className="truncate">{employee.name}</span>
-          </span>
-        </td>
-        <td className={V1_TD}>
-          <Badge className={cn("h-4 px-1 text-[9px] capitalize", NEUTRAL_BADGE)}>
-            {employee.active ? "Active" : "Inactive"}
-          </Badge>
-        </td>
-        <td className={cn(V1_TD, V1_NUM, "font-semibold")}>
-          {fmtNumber(debriefs.total_count)}
-        </td>
-      </tr>
-
-      {open && (
-        <tr>
-          <td colSpan={colSpan} className="border-b border-border/40 bg-muted/20 px-3 py-2">
-            {debriefs.by_type.every((e) => e.count === 0) ? (
-              <p className="text-[11px] text-muted-foreground">
-                No debriefs recorded for this employee this week
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-3">
-                {debriefs.by_type.map((e) => (
-                  <div
-                    key={e.type?.id ?? "untyped"}
-                    className="flex items-center justify-between gap-2 border-b border-border/30 py-0.5"
-                  >
-                    <span className="min-w-0 truncate text-[10px] text-muted-foreground">
-                      {e.type?.label ?? "Untyped"}
-                    </span>
-                    <span className="shrink-0 text-[10px] font-semibold tabular-nums">
-                      {fmtNumber(e.count)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </td>
-        </tr>
-      )}
-    </>
+    <Button variant="outline" size="icon" className="h-6 w-6" onClick={onClick} disabled={disabled}>
+      <span className="sr-only">{label}</span>
+      {children}
+    </Button>
   );
 }
 
+function RosterTableRow({ row }: { row: RosterRow }) {
+  const t = useTranslations("shiftRatings.labor.roster");
+  const { employee, rating } = row;
+
+  return (
+    <tr>
+      <td className={cn(V1_TD, "font-medium")}>
+        <span className="block truncate">{employee.name}</span>
+      </td>
+      <td className={V1_TD}>
+        <Badge className={cn("h-4 px-1 text-[9px] capitalize", NEUTRAL_BADGE)}>
+          {employee.active ? t("active") : t("inactive")}
+        </Badge>
+      </td>
+      <td className={V1_TD}>
+        {rating?.average == null ? (
+          DASH
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            <RatingStars value={rating.average} size="sm" />
+            <span className="font-semibold tabular-nums">{formatRatingAverage(rating.average)}</span>
+          </span>
+        )}
+      </td>
+      <td className={cn(V1_TD, V1_NUM)}>{rating ? fmtNumber(rating.count) : DASH}</td>
+    </tr>
+  );
+}
+
+/** Every employee on the roster with their average shift rating for the week (— when not rated). */
 export function EmployeeReportRoster({
   employees,
+  ratings,
 }: {
   employees: EmployeeReportEmployee[];
+  ratings: EmployeeRatingSummary[];
 }) {
+  const t = useTranslations("shiftRatings.labor.roster");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<string>(ALL);
   const [page, setPage] = useState(1);
 
-  const filtered = useMemo(() => {
+  const rows = useMemo<RosterRow[]>(() => {
+    const byEmployee = new Map(ratings.map((r) => [r.employee_id, r]));
     const q = query.trim().toLowerCase();
-    return employees.filter((e) => {
-      if (q && !e.name.toLowerCase().includes(q)) return false;
-      if (status === "active" && !e.active) return false;
-      if (status === "inactive" && e.active) return false;
-      return true;
-    });
-  }, [employees, query, status]);
+    return employees
+      .filter((e) => !q || e.name.toLowerCase().includes(q))
+      .filter((e) => status === ALL || (status === "active") === e.active)
+      .map((employee) => ({ employee, rating: byEmployee.get(employee.employee_id) }));
+  }, [employees, ratings, query, status]);
 
-  const { sorted, sortKey, toggleSort } = useTableSort<EmployeeReportEmployee, SortKey>(
-    filtered,
+  const { sorted, sortKey, toggleSort } = useTableSort<RosterRow, SortKey>(
+    rows,
     {
-      name: (e) => e.name,
-      active: (e) => (e.active ? 1 : 0),
-      debriefs: (e) => e.debriefs_this_week.total_count,
+      name: (r) => r.employee.name,
+      active: (r) => (r.employee.active ? 1 : 0),
+      average: (r) => r.rating?.average,
+      count: (r) => r.rating?.count,
     },
     "name",
     "asc",
   );
 
-  // Client-side pagination — this endpoint returns the full roster in one
-  // response, so paging happens after filter+sort rather than as a request param.
+  // Client-side pagination — this endpoint returns the full roster in one response.
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  const resetToFirstPage = () => setPage(1);
-
-  const COL_COUNT = 3;
+  const firstRow = (currentPage - 1) * PAGE_SIZE;
+  const paginated = sorted.slice(firstRow, firstRow + PAGE_SIZE);
 
   return (
     <LaborCard
-      title="Employee Debrief Roster"
+      title={t("title")}
       icon={Users}
       action={
         employees.length > 0 ? (
@@ -174,16 +171,16 @@ export function EmployeeReportRoster({
               value={status}
               onValueChange={(v) => {
                 setStatus(v);
-                resetToFirstPage();
+                setPage(1);
               }}
             >
-              <SelectTrigger size="sm" className="w-[110px]">
+              <SelectTrigger size="sm" className="w-[130px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
-                <SelectItem value={ALL}>All statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value={ALL}>{t("allStatuses")}</SelectItem>
+                <SelectItem value="active">{t("active")}</SelectItem>
+                <SelectItem value="inactive">{t("inactive")}</SelectItem>
               </SelectContent>
             </Select>
             <div className="relative">
@@ -192,9 +189,9 @@ export function EmployeeReportRoster({
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
-                  resetToFirstPage();
+                  setPage(1);
                 }}
-                placeholder="Search name…"
+                placeholder={t("search")}
                 className="h-7 w-40 ps-7 text-xs"
               />
             </div>
@@ -203,30 +200,23 @@ export function EmployeeReportRoster({
       }
     >
       {employees.length === 0 ? (
-        <V1Empty icon={Users}>No employees for this store this week</V1Empty>
+        <V1Empty icon={Users}>{t("empty")}</V1Empty>
       ) : sorted.length === 0 ? (
-        <p className="py-4 text-center text-[11px] text-muted-foreground">
-          No employees match the current filters
-        </p>
+        <p className="py-4 text-center text-[11px] text-muted-foreground">{t("noMatch")}</p>
       ) : (
         <div className="overflow-x-auto contain-layout rounded-md border border-border/50">
           <table className={cn(V1_TBL, "min-w-[420px]")}>
             <thead>
               <tr>
-                <SortHeader label="Employee" sortKey="name" activeKey={sortKey} onSort={toggleSort} />
-                <SortHeader label="Status" sortKey="active" activeKey={sortKey} onSort={toggleSort} />
-                <SortHeader
-                  label="Debriefs"
-                  sortKey="debriefs"
-                  activeKey={sortKey}
-                  onSort={toggleSort}
-                  numeric
-                />
+                <SortHeader label={t("employee")} sortKey="name" activeKey={sortKey} onSort={toggleSort} />
+                <SortHeader label={t("status")} sortKey="active" activeKey={sortKey} onSort={toggleSort} />
+                <SortHeader label={t("average")} sortKey="average" activeKey={sortKey} onSort={toggleSort} />
+                <SortHeader label={t("ratings")} sortKey="count" activeKey={sortKey} onSort={toggleSort} numeric />
               </tr>
             </thead>
             <tbody>
-              {paginated.map((e) => (
-                <EmployeeRow key={e.employee_id} employee={e} colSpan={COL_COUNT} />
+              {paginated.map((row) => (
+                <RosterTableRow key={row.employee.employee_id} row={row} />
               ))}
             </tbody>
           </table>
@@ -236,56 +226,24 @@ export function EmployeeReportRoster({
       {sorted.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-muted-foreground">
-            Showing {(currentPage - 1) * PAGE_SIZE + 1}–
-            {Math.min(currentPage * PAGE_SIZE, sorted.length)} of {sorted.length} · click a
-            row for the type breakdown
+            {t("showing", { from: firstRow + 1, to: Math.min(firstRow + PAGE_SIZE, sorted.length), total: sorted.length })}
           </p>
 
           {totalPages > 1 && (
             <div className="flex items-center gap-1">
-              <span className="me-1 text-[10px] text-muted-foreground">
-                Page {currentPage} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => setPage(1)}
-                disabled={currentPage <= 1}
-              >
-                <span className="sr-only">First page</span>
-                <ChevronsLeft className="h-3 w-3" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage <= 1}
-              >
-                <span className="sr-only">Previous page</span>
-                <ChevronLeft className="h-3 w-3" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage >= totalPages}
-              >
-                <span className="sr-only">Next page</span>
-                <ChevronRight className="h-3 w-3" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-6 w-6"
-                onClick={() => setPage(totalPages)}
-                disabled={currentPage >= totalPages}
-              >
-                <span className="sr-only">Last page</span>
-                <ChevronsRight className="h-3 w-3" />
-              </Button>
+              <span className="me-1 text-[10px] text-muted-foreground">{t("page", { page: currentPage, pages: totalPages })}</span>
+              <PageButton label={t("firstPage")} onClick={() => setPage(1)} disabled={currentPage <= 1}>
+                <ChevronsLeft className="h-3 w-3 rtl:rotate-180" />
+              </PageButton>
+              <PageButton label={t("previousPage")} onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage <= 1}>
+                <ChevronLeft className="h-3 w-3 rtl:rotate-180" />
+              </PageButton>
+              <PageButton label={t("nextPage")} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage >= totalPages}>
+                <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+              </PageButton>
+              <PageButton label={t("lastPage")} onClick={() => setPage(totalPages)} disabled={currentPage >= totalPages}>
+                <ChevronsRight className="h-3 w-3 rtl:rotate-180" />
+              </PageButton>
             </div>
           )}
         </div>
