@@ -289,7 +289,20 @@ export interface EmployeeV1Record {
       updated_at: string | null;
     };
   } | null;
+  /** Current status: highest effective_date, then highest id. */
+  latest_status?: {
+    id: number;
+    status: EmployeeStatusValue;
+    effective_date: string;
+    notes: string | null;
+    store?: { id: number; store_number: string } | null;
+  } | null;
+  /** The status before the current one (null if there is only one). */
+  previous_status?: EmployeeStatusValue | null;
+  previous_status_date?: string | null;
 }
+
+export type EmployeeStatusValue = "hired" | "rehired" | "resigned" | "terminated";
 
 export interface EmployeesV1PaginatedResponse {
   current_page: number;
