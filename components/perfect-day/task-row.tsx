@@ -13,6 +13,7 @@ import { dueKey, type CleaningGroupedTask, type GroupedTask } from "@/lib/perfec
 import { displayStatus, isFinished, timeMs } from "@/lib/perfect-day/status";
 import { clockTime } from "@/lib/perfect-day/when";
 import { tallySlots } from "@/lib/perfect-day/slots";
+import { isLeftTask, taskName } from "@/lib/perfect-day/task-name";
 import { cn } from "@/lib/utils";
 import type { DisplayStatus, TaskCategory, TaskInstance } from "@/types/perfect-day.types";
 import { AreaTile } from "./area-tile";
@@ -220,10 +221,18 @@ function progressPart(task: TaskInstance, status: DisplayStatus, w: Words): stri
   return status === "late" || status === "due" ? w.t("row.nobodyStarted") : w.t("row.stepCount", { count: total });
 }
 
+/** A task someone left: "Left by Sam · For Ali" (or "For the store"); null for every other task. */
+function leftPart(task: TaskInstance, w: Words): string | null {
+  if (!isLeftTask(task)) return null;
+  const by = w.t("row.leftBy", { name: shortName(task.left_by?.name) });
+  const forWho = task.left_for ? w.t("row.leftFor", { name: shortName(task.left_for.name) }) : w.t("row.leftForStore");
+  return joinParts([by, forWho]);
+}
+
 function taskLine2(task: TaskInstance, status: DisplayStatus, o: FactOptions, w: Words): string {
   const report = task.source_type === REPORT_SOURCE_TYPE;
   const subject = o.member ? "" : (task.subject_name ?? "");
-  const lead = report ? reportPart(task, w) : (w.limitCheck(task.limit_check) || subject);
+  const lead = report ? reportPart(task, w) : (w.limitCheck(task.limit_check) || (leftPart(task, w) ?? subject));
   const note = report && task.note ? w.t("row.quoted", { text: task.note }) : "";
   const byStatus: Partial<Record<DisplayStatus, () => string>> = {
     done: () => joinParts([lead, report ? note : shortName(task.completed_by?.name)]),
@@ -292,7 +301,7 @@ function finishedTrail(task: TaskInstance, status: DisplayStatus, narrow: boolea
 
 function taskFacts(task: TaskInstance, status: DisplayStatus, nowMs: number, o: FactOptions, w: Words): Facts {
   const report = task.source_type === REPORT_SOURCE_TYPE;
-  const title = joinParts(report ? [task.template.name, task.report_type?.label, task.subject_name] : [task.template.name]);
+  const title = joinParts(report ? [task.template.name, task.report_type?.label, task.subject_name] : [taskName(task)]);
   const name = o.member && task.subject_name ? task.subject_name : title;
   const needsOk: Pick<Facts, "main" | "side"> = { main: { tone: "strong", icon: STATUS_ICON.waiting_approval, text: w.t(o.narrow ? "trail.needsOkShort" : "trail.needsOk") }, side: null };
   const open: Pick<Facts, "main" | "side"> = { main: openTrail(task, status, nowMs, o.narrow, w), side: null };

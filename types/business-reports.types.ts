@@ -19,6 +19,7 @@ import type { AnalyticsSummary } from "@/types/maintenance-analytics.types";
 import type { MaintenanceFinances } from "@/types/maintenance-system";
 import type { StoreSkillsOverview } from "@/types/skills.types";
 import type { SalesHistory } from "@/types/dashboard-report.types";
+import type { BusinessRatings } from "@/types/ratings.types";
 
 /* ══════════════════════════════════════════════════════════════════════
  *  Request
@@ -486,50 +487,15 @@ export interface QualitySection {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- *  debriefs
+ *  debriefs — the Data service's people section. The old debrief numbers
+ *  (counts by type, events, employees) still come in the same JSON, but
+ *  nothing reads them any more: the card shows the shift `ratings`.
  * ══════════════════════════════════════════════════════════════════════ */
-
-export interface DebriefType {
-  id: number | null;
-  slug: string;
-  label: string;
-}
-
-export interface DebriefTypeCount {
-  type: DebriefType;
-  count: number;
-}
 
 export interface DebriefsSection {
   meta: ReportMeta;
-  debrief_types: DebriefType[];
-  summary: {
-    active_employees: number;
-    inactive_employees: number;
-    total_debriefs: number;
-    most_common_type: DebriefType | null;
-    avg_weekly_debriefs: number | null;
-  };
-  by_type: DebriefTypeCount[];
-  weeks: Array<{ week_start: string; week_end: string; total_count: number; by_type: DebriefTypeCount[] }>;
-  by_store: Record<string, { active_employees: number; total_count: number; by_type: DebriefTypeCount[] }>;
-  events: Array<{
-    debrief_id: number;
-    employee_id: number | null;
-    employee_name: string | null;
-    type: DebriefType | null;
-    date: string;
-    note: string | null;
-    author: string | null;
-    store: string;
-  }>;
-  employees: Array<{
-    employee_id: number;
-    name: string;
-    store: string;
-    active: boolean;
-    debriefs: { total_count: number; by_type: DebriefTypeCount[] };
-  }>;
+  /** Shift ratings: the total, per store and by business week (contract §3). Missing until Data sends it. */
+  ratings?: BusinessRatings;
 }
 
 /* ══════════════════════════════════════════════════════════════════════

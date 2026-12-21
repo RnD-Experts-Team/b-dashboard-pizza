@@ -4,11 +4,13 @@ import type { ReactNode } from "react";
 import { UserRound, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { CATEGORY_ICON, templateIcon } from "@/lib/perfect-day/icons";
+import { taskName } from "@/lib/perfect-day/task-name";
 import { TONES, areaColors } from "@/lib/perfect-day/palette";
 import { cn } from "@/lib/utils";
 import type { DisplayStatus, TaskCategory, TaskInstance } from "@/types/perfect-day.types";
 import { AreaTile } from "../area-tile";
 import { LatelyAtStore } from "./lately-at-store";
+import { LeftNote } from "./left-note";
 import { LimitCheckLine } from "./limit-check-line";
 import { StatusTag, statusTone, type Tone } from "./status-tag";
 import { TaskTimeline } from "./task-timeline";
@@ -110,7 +112,7 @@ export function TaskHeader({ task, status, now, steps, narrow = false }: TaskHea
       area={task.template.category}
       icon={templateIcon(task.template.icon) ?? CATEGORY_ICON[task.template.category]}
       kicker={kicker}
-      title={task.template.name}
+      title={taskName(task)}
       subject={task.subject_name}
       facts={
         <>
@@ -120,6 +122,7 @@ export function TaskHeader({ task, status, now, steps, narrow = false }: TaskHea
         </>
       }
     >
+      <LeftNote task={task} />
       <LimitCheckLine task={task} />
       <div className="border-t border-border/60 bg-muted/20 px-3 py-2">
         <TaskTimeline task={task} now={now} />

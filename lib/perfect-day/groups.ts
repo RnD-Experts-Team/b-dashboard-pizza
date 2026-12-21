@@ -3,6 +3,7 @@ import { BUNDLE_MIN_MEMBERS, GROUP_ROW_LIMIT, MS_PER_MINUTE, NEXT_HOUR_MINUTES }
 import { minutesSince, lateSinceMs } from "./row-facts";
 import { dueKey, sortByDue, sortNewestFirst, type GroupedTask } from "./sort";
 import { isFinished, timeMs } from "./status";
+import { isLeftTask, taskName } from "./task-name";
 import { clockTime } from "./when";
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -85,6 +86,8 @@ const clockOfMs = (ms: number): string => clockTime(new Date(ms).toISOString());
 /** The key rows share to fold together, or null when the group never bundles. */
 function bundleKeyOf(item: GroupedTask, key: BoardGroupKey): string | null {
   if (!BUNDLED.includes(key)) return null;
+  // A task someone left is its own thing (its own title): it never folds with others left the same way.
+  if (item.kind === "task" && isLeftTask(item.task)) return null;
   return key === "later" ? `${templateKeyOf(item)}|${hourOfMs(dueKey(item))}` : templateKeyOf(item);
 }
 
@@ -211,7 +214,10 @@ function searchTextOf(item: GroupedTask): string {
   const { task } = item;
   const answerers = (task.steps ?? []).map((step) => step.result?.user?.name);
   return [
-    task.template.name,
+    taskName(task),
+    task.details,
+    task.left_by?.name,
+    task.left_for?.name,
     task.report_type?.label,
     task.subject_name,
     task.completed_by?.name,

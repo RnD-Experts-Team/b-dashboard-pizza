@@ -31,6 +31,7 @@ import { StepHistoryDialog } from "./step-history-dialog";
 import { useDurationText } from "./use-when-text";
 import { OverflowText } from "./overflow-text";
 import { TONES } from "@/lib/perfect-day/palette";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_CONFLICT = 409;
@@ -263,9 +264,9 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
       await settleSaves();
       await tasks.complete(task);
       playSfx("success");
-      if (sendsForApproval) toast.success(tApproval("toast.sent", { name: task.template.name }));
+      if (sendsForApproval) toast.success(tApproval("toast.sent", { name: taskName(task) }));
       else if (onDone) onDone(task);
-      else toast.success(t("done", { name: task.template.name }));
+      else toast.success(t("done", { name: taskName(task) }));
     } catch (err) {
       if (err instanceof PerfectDayError && err.status === HTTP_UNPROCESSABLE && err.missing.length > 0) {
         setRefused(err.missing);
@@ -313,7 +314,7 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
     setError(null);
     try {
       await decide.approve();
-      toast.success(tApproval("toast.approved", { name: task.template.name }));
+      toast.success(tApproval("toast.approved", { name: taskName(task) }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : tApproval("failed"));
     } finally {
@@ -416,6 +417,7 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
               onToggle={() => setOpenId(open === step.id ? null : step.id)}
               refused={refusedByStep.get(step.id) ?? null}
               employees={employees}
+              subjectName={task.subject_name}
               onSave={saveStep}
               onStepComplete={advance}
               registerFlush={registerFlush}
@@ -530,7 +532,7 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
         onOpenChange={setSkipOpen}
         copy={{
           title: tSkip("title"),
-          description: tSkip("description", { name: task.template.name }),
+          description: tSkip("description", { name: taskName(task) }),
           reason: tSkip("reason"),
           placeholder: tSkip("placeholder"),
           cancel: tSkip("cancel"),

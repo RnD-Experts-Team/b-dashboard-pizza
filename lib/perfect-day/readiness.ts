@@ -19,6 +19,7 @@ const ANSWERED: Record<AnswerType, (result: StepResult) => boolean> = {
   date: (r) => hasText(r.value_date),
   store: (r) => hasText(r.value_text),
   shift: (r) => hasText(r.value_text),
+  rating: (r) => r.value_number !== null && r.value_number !== undefined,
   // A list is answered once every row it asks for has a value; a free list needs one row. The server has the last word.
   item_list: (r) => (r.items ?? []).length > 0 && (r.items ?? []).every((item) => item.value !== null && item.value !== undefined && item.value !== ""),
 };

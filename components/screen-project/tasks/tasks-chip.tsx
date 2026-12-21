@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { ProgressRing } from "./progress-ring";
 import { useScreenTasksUiStore } from "./tasks-ui.store";
 import { useScreenStoreTasks } from "./use-task-store";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /** The chip's look (always over the dark bar): calm until a task is soon (sky), due (amber wash) or late (rose wash, softly pulsing). */
 type ChipLook = ChipTone | "late";
@@ -54,7 +55,7 @@ export function TasksChip({ storeNumber }: { storeNumber: string }) {
   if (!allowed) return null;
 
   const allDone = story.total > 0 && story.done === story.total;
-  const next = summary.next && summary.nextStatus ? `${summary.next.template.name} ${whenText(whenInfo(summary.next, summary.nextStatus, tasks.nowMs))}` : null;
+  const next = summary.next && summary.nextStatus ? `${taskName(summary.next)} ${whenText(whenInfo(summary.next, summary.nextStatus, tasks.nowMs))}` : null;
   const loading = tasks.updatedAt === null;
   const counts = loading ? "…" : `${story.done}/${story.total}`;
   const late = loading ? 0 : story.counts.late;

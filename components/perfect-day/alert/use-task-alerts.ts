@@ -7,6 +7,7 @@ import { ALERT_BEEPS, ALERT_BEEP_GAP_MS, ALERT_REPEAT_MS, TITLE_FLASH_MS } from 
 import { displayStatus, timeMs } from "@/lib/perfect-day/status";
 import { ringingTasks } from "@/lib/perfect-day/summary";
 import type { TaskInstance } from "@/types/perfect-day.types";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /** Three beeps through the app's sound system (gated by its feature flag, mute and unlock). */
 function beep(): void {
@@ -84,5 +85,5 @@ export function useTaskAlerts(ringing: TaskInstance[], active: boolean, nowMs: n
     });
   }, [ringing]);
 
-  useTitleFlash(lead?.template.name ?? null, lead !== null && displayStatus(lead, nowMs) === "late");
+  useTitleFlash(lead ? taskName(lead) : null, lead !== null && displayStatus(lead, nowMs) === "late");
 }

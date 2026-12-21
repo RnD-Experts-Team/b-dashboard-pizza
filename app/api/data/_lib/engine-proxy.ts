@@ -95,6 +95,9 @@ export const ENGINE = {
     `/engine/stores/${seg(store)}/tasks/${seg(id)}/${action}`,
   stepHistory: (store: string, id: string, step: string) =>
     `/engine/stores/${seg(store)}/tasks/${seg(id)}/steps/${seg(step)}/history`,
+  // "Leave a task": the handovers the caller left (list, create) and one of them (edit, withdraw).
+  handovers: (store: string) => `/engine/stores/${seg(store)}/handovers`,
+  handover: (store: string, id: string) => `/engine/stores/${seg(store)}/handovers/${seg(id)}`,
   // Approvals and Task review (oversight). `all` = the store-less twin for "review all tasks".
   approvals: () => "/engine/approvals",
   oversight: () => "/engine/oversight",
@@ -102,6 +105,7 @@ export const ENGINE = {
   oversightAll: () => "/engine/oversight/all",
   oversightAllTasks: () => "/engine/oversight/all/tasks",
   cashSettings: (store: string) => `/engine/stores/${seg(store)}/cash-settings`,
+  employeeRatings: (store: string, employee: string) => `/engine/stores/${seg(store)}/employees/${seg(employee)}/ratings`,
   // Head side. Ids are numeric (see invalidId); the store number is a segment.
   templates: () => "/engine/task-templates",
   template: (id: string) => `/engine/task-templates/${seg(id)}`,

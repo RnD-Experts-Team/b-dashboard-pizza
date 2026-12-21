@@ -21,9 +21,11 @@ import { AreaChips, BoardToolbar } from "./board-toolbar";
 import { CleaningDetail } from "./cleaning-detail";
 import { DayOverviewMini } from "./overview/day-overview";
 import { DayPanel } from "./overview/day-panel";
+import { LeaveTaskView, useAfterLeaveWrite } from "./leave-task";
 import { SomethingHappenedView } from "./something-happened/something-happened";
 import { TaskDetail } from "./task-detail";
 import { TaskGroup } from "./task-group";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /** Where the open task sits side by side with the list (Tailwind `lg`). */
 const SPLIT_QUERY = "(min-width: 1024px)";
@@ -168,6 +170,8 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<TaskCategory | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const afterLeaveWrite = useAfterLeaveWrite(tasks.refetch);
   const now = useMemo(() => new Date(nowMs), [nowMs]);
 
   const cleaningItems = cleaning.items;
@@ -207,7 +211,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
     const current = latest.current;
     const row = current.list.find((item) => item.id === task.id);
     const counted = !!row && countsAsDone(displayStatus(row, current.nowMs));
-    toast.success(t("toast.doneCount", { name: task.template.name, done: current.summary.done + (counted ? 0 : 1), total: current.summary.total }));
+    toast.success(t("toast.doneCount", { name: taskName(task), done: current.summary.done + (counted ? 0 : 1), total: current.summary.total }));
   };
   // A callback ref: the pane mounts only after the first load, and the fit must start then.
   const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
@@ -260,6 +264,10 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
     onOpenTask: (id: number) => onSelect(id),
     cleaning: cleaningDay,
   };
+
+  if (stacked && leaving && store) {
+    return <LeaveTaskView store={store} onChanged={afterLeaveWrite} onBack={() => setLeaving(false)} />;
+  }
 
   if (stacked && reporting) {
     return (
@@ -379,7 +387,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
           </div>
         )}
         <div className={cn("space-y-3", selected && "hidden")}>
-          <DayOverviewMini {...overview} onSomethingHappened={openReport} />
+          <DayOverviewMini {...overview} onSomethingHappened={openReport} onLeaveTask={store ? () => setLeaving(true) : undefined} />
           <AreaChips areas={behind} active={area} onChange={setArea} />
           {staleNotice}
           {cleaningNotice}

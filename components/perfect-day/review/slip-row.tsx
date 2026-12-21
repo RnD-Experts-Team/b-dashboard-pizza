@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { OversightTask } from "@/types/perfect-day-review.types";
 import { AreaTile } from "../area-tile";
 import { TONE_TEXT, type Tone } from "./kit";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  One task of a review list: [due time] [area icon] [name / what happened]  */
@@ -48,8 +49,8 @@ export function SlipRow({ task, asOfMs, showStore = false, showTemplate = false,
     other: { detail: "", trail: "" },
   };
   const { detail, trail } = parts[outcome];
-  const own = task.subject_name ?? task.report_type?.label ?? task.template.name;
-  const name = showTemplate ? [task.template.name, task.report_type?.label, task.subject_name].filter(Boolean).join(" · ") : own;
+  const own = task.subject_name ?? task.report_type?.label ?? taskName(task);
+  const name = showTemplate ? [taskName(task), task.report_type?.label, task.subject_name].filter(Boolean).join(" · ") : own;
   const second = [showStore ? task.store_id : "", detail].filter(Boolean).join(" · ");
 
   return (

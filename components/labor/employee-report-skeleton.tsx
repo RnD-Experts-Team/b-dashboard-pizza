@@ -26,9 +26,10 @@ export function EmployeeReportSkeleton() {
         ))}
       </div>
 
-      <SectionSkeleton height={120} />
-      <SectionSkeleton height={200} />
-      <SectionSkeleton height={220} />
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <SectionSkeleton height={220} />
+        <SectionSkeleton height={220} />
+      </div>
       <SectionSkeleton height={220} />
     </div>
   );

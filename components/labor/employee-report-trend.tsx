@@ -1,132 +1,65 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { format, parseISO } from "date-fns";
+import { useMemo } from "react";
 import { TrendingUp } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useTranslations } from "next-intl";
 import { V1Empty } from "@/components/dashboard-v1/v1-ui";
-import type { ApexOptions } from "apexcharts";
-import type { EmployeeDebriefType } from "@/types/employee-debrief.types";
-import type {
-  EmployeeReportTrend,
-  EmployeeReportTrendWeek,
-} from "@/types/employee-report.types";
-import {
-  LaborCard,
-  PEOPLE,
-  ReactApexChart,
-  buildTooltipCustom,
-  useChartBase,
-} from "./labor-chart";
-import { fmtNumber } from "./labor-format";
+import { formatRatingAverage, MAX_STARS } from "@/components/shared/rating-stars";
 import { formatDateOnly } from "@/lib/utils/date-display";
+import type { ApexOptions } from "apexcharts";
+import type { RatingTrendWeek } from "@/types/ratings.types";
+import { LaborCard, PEOPLE, ReactApexChart, buildTooltipCustom, useChartBase } from "./labor-chart";
 
-const TOTAL_KEY = "total";
-const UNTYPED_KEY = "untyped";
-
-function metricKeyForType(type: EmployeeDebriefType | null): string {
-  return type === null ? UNTYPED_KEY : `type-${type.id}`;
-}
-
-function valueForWeek(week: EmployeeReportTrendWeek, metricKey: string): number | null {
-  if (metricKey === TOTAL_KEY) return week.total_count;
-  const entry = week.by_type.find((e) => metricKeyForType(e.type) === metricKey);
-  return entry?.count ?? null;
-}
+const CHART_HEIGHT = 220;
+const LINE_WIDTH = 2.5;
+const MARKER_SIZE = 4;
+const MARKER_HOVER_SIZE = 6;
+const MIN_RATING = 1;
+/** One tick per star, 1 to 5. */
+const Y_TICKS = MAX_STARS - MIN_RATING;
+const LABEL_FONT = "10px";
 
 /**
- * Metric picker is built from the live `debrief_types` catalog (plus Total
- * and the always-present Untyped bucket) — never a hardcoded list of slugs,
- * so a new debrief type shows up here with zero code changes.
+ * Weekly average shift rating over the trailing weeks (oldest first); a week
+ * with no ratings is a gap in the line, never a zero.
  */
-export function EmployeeReportTrendChart({
-  trend,
-  debriefTypes,
-}: {
-  trend: EmployeeReportTrend;
-  debriefTypes: EmployeeDebriefType[];
-}) {
+export function EmployeeReportTrendChart({ trend }: { trend: RatingTrendWeek[] }) {
+  const t = useTranslations("shiftRatings.labor.trend");
   const { base, isDark } = useChartBase();
-  const [metricKey, setMetricKey] = useState<string>(TOTAL_KEY);
-
-  const metricOptions = useMemo(
-    () => [
-      { key: TOTAL_KEY, label: "Total" },
-      ...debriefTypes.map((t) => ({ key: metricKeyForType(t), label: t.label })),
-      { key: UNTYPED_KEY, label: "Untyped" },
-    ],
-    [debriefTypes],
-  );
-
-  const weeks = trend.weeks;
-  const metricLabel = metricOptions.find((o) => o.key === metricKey)?.label ?? "Total";
+  const hasData = trend.some((week) => week.average !== null);
 
   const options: ApexOptions = useMemo(
     () => ({
       ...base,
       chart: { ...base.chart, type: "line" },
       colors: [PEOPLE.chartColors[0]],
-      stroke: { curve: "smooth", width: 2.5 },
-      markers: { size: 4, strokeWidth: 2, hover: { size: 6 } },
-      xaxis: {
-        ...base.xaxis,
-        categories: weeks.map((w) => formatDateOnly(w.week_start, "MMM d")),
-      },
+      stroke: { curve: "smooth", width: LINE_WIDTH },
+      markers: { size: MARKER_SIZE, strokeWidth: 2, hover: { size: MARKER_HOVER_SIZE } },
+      xaxis: { ...base.xaxis, categories: trend.map((week) => formatDateOnly(week.week_start, "MMM d")) },
       yaxis: {
-        ...base.yaxis,
-        labels: { style: { fontSize: "10px" }, formatter: (v: number) => fmtNumber(v) },
+        min: MIN_RATING,
+        max: MAX_STARS,
+        tickAmount: Y_TICKS,
+        labels: { style: { fontSize: LABEL_FONT }, formatter: (v: number) => formatRatingAverage(v) },
       },
-      tooltip: {
-        custom: buildTooltipCustom({ isDark, formatValue: (v) => fmtNumber(v) }),
-      },
+      tooltip: { custom: buildTooltipCustom({ isDark, formatValue: formatRatingAverage }) },
     }),
-    [base, isDark, weeks],
+    [base, isDark, trend],
   );
 
   const series = useMemo(
-    () => [
-      {
-        name: metricLabel,
-        // Apex renders `null` as a gap — right for "no data that week".
-        data: weeks.map((w) => valueForWeek(w, metricKey)),
-      },
-    ],
-    [weeks, metricKey, metricLabel],
+    () => [{ name: t("series"), data: trend.map((week) => week.average) }],
+    [trend, t],
   );
 
   return (
-    <LaborCard
-      title="Debrief Trend"
-      icon={TrendingUp}
-      action={
-        weeks.length > 0 ? (
-          <Select value={metricKey} onValueChange={setMetricKey}>
-            <SelectTrigger size="sm" className="w-[170px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {metricOptions.map((o) => (
-                <SelectItem key={o.key} value={o.key}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : undefined
-      }
-    >
-      {weeks.length === 0 ? (
-        <V1Empty icon={TrendingUp}>No trailing week data</V1Empty>
-      ) : (
+    <LaborCard title={t("title")} icon={TrendingUp}>
+      {hasData ? (
         <div className="employee-report-trend-chart h-[220px] overflow-hidden">
-          <ReactApexChart options={options} series={series} type="line" height={220} />
+          <ReactApexChart options={options} series={series} type="line" height={CHART_HEIGHT} />
         </div>
+      ) : (
+        <V1Empty icon={TrendingUp}>{t("empty")}</V1Empty>
       )}
 
       {/* Same fix as labor-trend.tsx — ApexCharts sets its own inline fill on
