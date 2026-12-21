@@ -3,6 +3,9 @@ import type {
   ApprovalTask,
   ApprovalsResponse,
   CashSettings,
+  HandoverInput,
+  HandoverPatch,
+  HandoversResponse,
   MissingItem,
   PerfectDayErrorCode,
   ReportInput,
@@ -145,6 +148,18 @@ function toError(err: unknown): PerfectDayError {
 const storeBase = (store: string) => `/api/data/stores/${encodeURIComponent(store)}`;
 const taskBase = (store: string, id: number) => `${storeBase(store)}/tasks/${id}`;
 
+/** "Leave a task" as multipart: the optional fields are left out, the pictures travel as `files[]`. */
+function buildHandoverForm(input: HandoverInput): FormData {
+  const form = new FormData();
+  form.append("title", input.title);
+  if (input.details) form.append("details", input.details);
+  form.append("appears_at", input.appears_at);
+  if (input.due_at) form.append("due_at", input.due_at);
+  if (input.for_user_id != null) form.append("for_user_id", String(input.for_user_id));
+  (input.files ?? []).forEach((file) => form.append("files[]", file, file.name));
+  return form;
+}
+
 /** A boolean answer travels as "1" / "0"; numbers and text as they are. */
 function valueField(value: NonNullable<StepSaveInput["value"]>): string {
   if (typeof value === "boolean") return value ? "1" : "0";
@@ -282,6 +297,34 @@ export const perfectDayService = {
         { headers: headers(), timeout: WRITE_TIMEOUT_MS },
       ),
     );
+  },
+
+  /** "Leave a task": what the caller left (open, upcoming first), the store's next times and its managers. */
+  listHandovers(store: string, signal?: AbortSignal): Promise<HandoversResponse> {
+    return run(() =>
+      axios.get<HandoversResponse>(`${storeBase(store)}/handovers`, { headers: headers(), timeout: READ_TIMEOUT_MS, signal, params: { mine: 1 } }),
+    );
+  },
+
+  /** Multipart (one optional picture). 422 carries the field errors. */
+  leaveTask(store: string, input: HandoverInput): Promise<TaskInstance> {
+    const withFiles = (input.files ?? []).length > 0;
+    return run(() =>
+      axios.post<TaskInstance>(`${storeBase(store)}/handovers`, buildHandoverForm(input), {
+        headers: headers(),
+        timeout: withFiles ? UPLOAD_TIMEOUT_MS : WRITE_TIMEOUT_MS,
+      }),
+    );
+  },
+
+  /** Only the person who left it, only while it is open. */
+  updateHandover(store: string, id: number, patch: HandoverPatch): Promise<TaskInstance> {
+    return run(() => axios.patch<TaskInstance>(`${storeBase(store)}/handovers/${id}`, patch, { headers: headers(), timeout: WRITE_TIMEOUT_MS }));
+  },
+
+  /** Cancels the task ("Withdrawn by <name>"); same rule as `updateHandover`. */
+  async withdrawHandover(store: string, id: number): Promise<void> {
+    await run(() => axios.delete<unknown>(`${storeBase(store)}/handovers/${id}`, { headers: headers(), timeout: WRITE_TIMEOUT_MS }));
   },
 
   /** The pending approvals the caller may decide, across these stores (store NUMBERS), oldest first. */

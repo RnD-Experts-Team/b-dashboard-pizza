@@ -7,6 +7,7 @@ import { SNOOZE_MINUTES } from "@/lib/perfect-day/constants";
 import { STATUS_ICON } from "@/lib/perfect-day/icons";
 import { cn } from "@/lib/utils";
 import type { TaskInstance } from "@/types/perfect-day.types";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /** Where the toast is drawn: over the Screens video (always dark), or over a dashboard page (follows the theme). */
 export type AlertSurface = "overlay" | "page";
@@ -57,7 +58,7 @@ export function AlertToast({ lead, late, extra, surface, onDoIt, onSnooze }: Ale
         <Icon className="size-3.5" aria-hidden="true" />
       </span>
       <p className="min-w-0 text-xs">
-        <span className="font-semibold">{t(late ? "toast.late" : "toast.due", { name: lead.template.name })}</span>
+        <span className="font-semibold">{t(late ? "toast.late" : "toast.due", { name: taskName(lead) })}</span>
         {extra > 0 && <span className="ms-1 text-muted-foreground">{t("toast.more", { count: extra })}</span>}
       </p>
       <div className="flex shrink-0 gap-1.5">

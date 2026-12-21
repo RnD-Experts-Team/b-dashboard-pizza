@@ -10,6 +10,7 @@ import { buildDayStory, type DayStory } from "@/lib/perfect-day/day-story";
 import { ACTION_ICON } from "@/lib/perfect-day/icons";
 import { cn } from "@/lib/utils";
 import type { TaskCategory, TaskInstance } from "@/types/perfect-day.types";
+import { LeaveTaskButton } from "../leave-task/leave-task-button";
 import { SegmentBar } from "./day-bar";
 import { BORDER_CLASS, type OverviewState } from "./right-now";
 import { TONES } from "@/lib/perfect-day/palette";
@@ -50,10 +51,12 @@ function useMiniHeadline(story: DayStory): { text: string; alert: boolean } {
 export interface DayOverviewMiniProps extends DayOverviewProps {
   /** Opens "Something happened". */
   onSomethingHappened: () => void;
+  /** Opens "Leave a task"; the button is left out when there is no store to leave it at. */
+  onLeaveTask?: () => void;
 }
 
 /** The small card on top of the Screens panel: counts, the bar, the one button, and "Something happened". */
-export function DayOverviewMini({ tasks, now, state, onRetry, onOpenTask, onSomethingHappened, cleaning }: DayOverviewMiniProps) {
+export function DayOverviewMini({ tasks, now, state, onRetry, onOpenTask, onSomethingHappened, onLeaveTask, cleaning }: DayOverviewMiniProps) {
   const t = useTranslations("perfectDay.overview");
   const story = useDayStory(tasks, now, cleaning);
   const headline = useMiniHeadline(story);
@@ -99,10 +102,13 @@ export function DayOverviewMini({ tasks, now, state, onRetry, onOpenTask, onSome
             {t(alertLate ? "open.late" : "open.next")}
           </Button>
         )}
-        <Button type="button" size="xs" variant="outline" className="ms-auto" onClick={onSomethingHappened}>
-          <ReportIcon aria-hidden="true" />
-          {t("somethingHappened")}
-        </Button>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <Button type="button" size="xs" variant="outline" onClick={onSomethingHappened}>
+            <ReportIcon aria-hidden="true" />
+            {t("somethingHappened")}
+          </Button>
+          {onLeaveTask && <LeaveTaskButton placement="panel" onClick={onLeaveTask} />}
+        </div>
       </div>
     </div>
   );

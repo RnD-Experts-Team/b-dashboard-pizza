@@ -4,6 +4,8 @@ import type { AnswerType, Step } from "@/types/perfect-day.types";
 export type AnswerSummary =
   | { kind: "boolean"; yes: boolean }
   | { kind: "money" | "number"; value: number }
+  /** 1..5 stars. */
+  | { kind: "rating"; value: number }
   | { kind: "text"; text: string }
   | { kind: "choice"; label: string }
   | { kind: "employee"; id: number | null; name: string }
@@ -38,7 +40,7 @@ export function summarizeStep(step: Step): StepSummary | null {
   if (!result) return null;
 
   const proofs = result.proofs.length > 0 ? { count: result.proofs.length, unit: unitOf(result.proofs.map((p) => p.kind)) } : null;
-  const numberAnswer = (kind: "money" | "number"): AnswerSummary | null => {
+  const numberAnswer = (kind: "money" | "number" | "rating"): AnswerSummary | null => {
     const value = Number(result.value_number);
     return result.value_number !== null && result.value_number !== undefined && Number.isFinite(value) ? { kind, value } : null;
   };
@@ -60,6 +62,7 @@ export function summarizeStep(step: Step): StepSummary | null {
     date: () => (result.value_date ? { kind: "date", date: result.value_date } : null),
     store: () => (result.value_text ? { kind: "store", store: result.value_text } : null),
     shift: () => (result.value_text ? { kind: "shift", assignmentId: result.value_text } : null),
+    rating: () => numberAnswer("rating"),
     item_list: () => {
       const items = result.items ?? [];
       if (items.length === 0) return null;

@@ -58,6 +58,7 @@ export function useSummaryText(step: Step, employees: EmployeeList): string {
     boolean: (a) => (a.yes ? tAnswer("yes") : tAnswer("no")),
     money: (a) => (Number.isInteger(a.value) ? money.format(a.value) : moneyCents.format(a.value)),
     number: (a) => plain.format(a.value),
+    rating: (a) => tAnswer("rating.summary", { value: a.value }),
     text: (a) => a.text,
     choice: (a) => a.label,
     employee: (a) => (a.id === null ? a.name : (employees.options.find((o) => o.value === a.id)?.label ?? "")),
@@ -123,6 +124,8 @@ interface StepCardProps {
   /** What the server said this step still needs, after a refused "Done". */
   refused: MissingItem["needs"] | null;
   employees: EmployeeList;
+  /** Who the task is about: a rating step names them ("How was Sam's shift?" is written generically in setup). */
+  subjectName?: string | null;
   onSave: (stepId: number, input: StepSaveInput) => Promise<StepSaveResponse>;
   /** This card's save made the step complete: the task moves on to the next one. */
   onStepComplete: (stepId: number, steps: Step[]) => void;
@@ -147,6 +150,7 @@ export function StepCard({
   onToggle,
   refused,
   employees,
+  subjectName,
   onSave,
   onStepComplete,
   registerFlush,
@@ -318,6 +322,7 @@ export function StepCard({
                 onConfirm={confirm}
                 saved={saved}
                 employees={employees}
+                subjectName={subjectName}
                 invalid={!isValueValid(step, draft.value) || !itemsValid(draft.items)}
                 disabled={readOnly}
               />

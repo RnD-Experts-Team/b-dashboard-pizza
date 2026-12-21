@@ -12,6 +12,7 @@ import { OverflowText } from "../overflow-text";
 import { useDurationText } from "../use-when-text";
 import { TONES } from "@/lib/perfect-day/palette";
 import { AreaTile } from "../area-tile";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  The History row: the SAME anatomy as the shared TaskRow (due time, area   */
@@ -129,7 +130,7 @@ export function HistoryRow({ item, areaName, selected, onSelect }: HistoryRowPro
       <span className={cn("text-[11.5px] tabular-nums", TONE_CLASS[TIME_TONE[outcome] ?? "muted"])}>{clockTime(task.due_at)}</span>
       <Glyph icon={icon} area={task.template.category} />
       <span className="min-w-0">
-        <span className="block break-words text-[12.5px] font-medium leading-snug">{task.template.name}</span>
+        <span className="block break-words text-[12.5px] font-medium leading-snug">{taskName(task)}</span>
         <OverflowText className="mt-px block truncate text-[11px] leading-snug text-muted-foreground" fullText={line2}>
           {line2}
         </OverflowText>

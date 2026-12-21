@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmployeeTasksTab } from "@/components/perfect-day/employee-tasks-tab";
 import { EmployeeSkillsPanel } from "@/components/skills/employee-skills-panel";
+import { EmployeeRatingsSection } from "@/components/shared/employee-ratings-section";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
 import {
@@ -372,6 +373,9 @@ function EmployeeProfileContent() {
           </CardContent>
         </Card>
       )}
+
+      {/* ── Shift ratings and notes (Data engine); hides itself on a 403 ── */}
+      <EmployeeRatingsSection storeId={storeId} employeeId={employeeIdNum} />
 
       {/* ── Tabs ── */}
       <Tabs defaultValue="operational">

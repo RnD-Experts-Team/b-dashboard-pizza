@@ -48,7 +48,9 @@ export type AnswerType =
   | "date"
   | "item_list"
   | "store"
-  | "shift";
+  | "shift"
+  /** A whole number 1..5, in `value_number`; drawn as 5 stars. */
+  | "rating";
 
 export type ProofType = "none" | "camera" | "photo" | "video" | "file" | "camera_or_photo";
 
@@ -317,8 +319,51 @@ export interface TaskInstance {
   open_exceptions?: number;
   /** Set on a "Resolve the exception" task: what it came from. */
   exception?: ExceptionInfo | null;
+  /** A task left by a manager ("Leave a task"): its own title, shown instead of the template's name. */
+  title?: string | null;
+  /** The words the person who left it wrote. */
+  details?: string | null;
+  /** Who left it; null for every other task. */
+  left_by?: { id: number; name: string } | null;
+  /** The one manager it was left for; null = the whole store. */
+  left_for?: { id: number; name: string } | null;
+  /** The pictures left with it (same shape as `template.help`); [] for other tasks. */
+  files?: Help[];
   /** Left out of the range (history) answer. */
   steps?: Step[];
+}
+
+/** `POST /engine/stores/{store}/handovers` (multipart; `files[]` are pictures). */
+export interface HandoverInput {
+  title: string;
+  details?: string;
+  /** ISO, not more than 5 minutes in the past. */
+  appears_at: string;
+  /** ISO; the end of that store day when left out. */
+  due_at?: string;
+  /** One manager at the store; the whole store when left out. */
+  for_user_id?: number | null;
+  files?: File[];
+}
+
+/** `PATCH /engine/stores/{store}/handovers/{instance}`: only the person who left it, while it is open. */
+export type HandoverPatch = Partial<Omit<HandoverInput, "files">>;
+
+/** The store's next times, in UTC; all null when the store has no hours or time zone set. */
+export interface HandoverStoreTimes {
+  timezone: string | null;
+  now: string;
+  next_opening: string | null;
+  tonight_close: string | null;
+  tomorrow_opening: string | null;
+}
+
+/** `GET /engine/stores/{store}/handovers?mine=1`: what the caller left (open, upcoming first), the store's times and its managers. */
+export interface HandoversResponse {
+  handovers: TaskInstance[];
+  store: HandoverStoreTimes;
+  /** The users who hold a role at the store, the caller included. */
+  managers: { id: number; name: string }[];
 }
 
 /** Open (nothing answered), following up (answered "not resolved"), resolved (done), or cancelled (nothing wrong any more). */

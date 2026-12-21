@@ -34,6 +34,7 @@ export const ANSWER_TYPES = [
   "item_list",
   "store",
   "shift",
+  "rating",
 ] as const;
 export type AnswerType = (typeof ANSWER_TYPES)[number];
 
