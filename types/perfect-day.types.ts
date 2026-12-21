@@ -317,8 +317,23 @@ export interface TaskInstance {
   open_exceptions?: number;
   /** Set on a "Resolve the exception" task: what it came from. */
   exception?: ExceptionInfo | null;
+  /** Set on a task made by a `pos_limit` trigger: yesterday's number and the limit it missed. */
+  limit_check?: LimitCheck | null;
   /** Left out of the range (history) answer. */
   steps?: Step[];
+}
+
+/** Yesterday's number that missed its limit (contract: YESTERDAY-LIMITS-CONTRACT.md §1). */
+export interface LimitCheck {
+  metric: string;
+  /** English; the dashboard words the metric keys it knows. */
+  label: string;
+  unit: "money" | "percent" | "count";
+  /** The day the number is about (yesterday when the task was made), YYYY-MM-DD. */
+  business_date: string;
+  value: number | string;
+  comparison: "above" | "below" | "either_way";
+  limit: number | string;
 }
 
 /** Open (nothing answered), following up (answered "not resolved"), resolved (done), or cancelled (nothing wrong any more). */

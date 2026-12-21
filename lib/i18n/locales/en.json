@@ -11661,6 +11661,32 @@
     },
     "ticket": {
       "created": "Maintenance ticket opened."
+    },
+    "limit": {
+      "metric": {
+        "over_short": "Over/short",
+        "waste_cost": "Waste",
+        "waste_percent": "Waste % of sales",
+        "cancelled_orders": "Cancelled orders",
+        "refunded_orders": "Refunded orders",
+        "portal_on_time_rate": "Portal on time"
+      },
+      "help": {
+        "over_short": "Cash over or short at the end of the day, in dollars.",
+        "waste_cost": "What the food thrown away cost, in dollars.",
+        "waste_percent": "The waste's cost as a percent of the day's net sales.",
+        "cancelled_orders": "How many orders were cancelled.",
+        "refunded_orders": "How many orders were refunded.",
+        "portal_on_time_rate": "The share of portal orders ready on time."
+      },
+      "condition": {
+        "above": "{metric} is above {limit}",
+        "below": "{metric} is below {limit}",
+        "either_way": "{metric} is beyond {limit}"
+      },
+      "miss": "{metric} {value} · limit {limit}",
+      "detail": "{metric}: {value}.",
+      "detailLimit": "A task is made when {condition}. Numbers of {day}."
     }
   },
   "perfectDayAdmin": {
@@ -12098,6 +12124,11 @@
           "when": "Planned for later: it can be saved, but it makes no task yet.",
           "needs": "a sensor connection, which does not exist yet.",
           "eg": "Freezer too warm."
+        },
+        "pos_limit": {
+          "when": "Once a day, when yesterday's numbers arrive, and only if the number you pick missed its limit.",
+          "needs": "yesterday's daily summary (and the waste list, for waste); the task shows the number and its limit.",
+          "eg": "Waste above $40 yesterday: find out why."
         }
       },
       "every": "every",
@@ -12147,7 +12178,8 @@
         "clock_out": "the employee clocks out",
         "pos_ready": "the data arrives",
         "order_delivery": "closing on the delivery day",
-        "supplier_cutoff": "the order cutoff"
+        "supplier_cutoff": "the order cutoff",
+        "pos_limit": "the data arrives"
       },
       "offsetHelp": "On each store's own clock.",
       "offsetEg": {
@@ -12201,7 +12233,23 @@
       "runs": "Runs",
       "runsFrom": "from",
       "runsTo": "to",
-      "runsOpenEnded": "(empty = keeps going)"
+      "runsOpenEnded": "(empty = keeps going)",
+      "limit": {
+        "label": "Limit",
+        "metric": "Number to check",
+        "comparison": "How to compare",
+        "value": "Limit",
+        "loading": "Loading the numbers…",
+        "pickMetric": "Pick a number",
+        "loadFailed": "The list of numbers could not load. Reload the page to try again.",
+        "help": "Pick one of yesterday's numbers and the limit it should stay inside. No task is made on a day inside the limit.",
+        "example": "A task only when {condition}.",
+        "comparisons": {
+          "above": "Above",
+          "below": "Below",
+          "either_way": "Either way (±)"
+        }
+      }
     },
     "triggerType": {
       "calendar": "On a schedule",
@@ -12218,7 +12266,8 @@
       "report_it": "Something happened",
       "interval": "Every few minutes",
       "order_delivery": "Order delivery",
-      "supplier_cutoff": "Supplier order cutoff"
+      "supplier_cutoff": "Supplier order cutoff",
+      "pos_limit": "Yesterday's number missed its limit"
     },
     "frequency": {
       "daily": "Daily",
@@ -12342,7 +12391,11 @@
       "stepSecondLabelRequired": "Step {n}: name the second column, or flag rows another way.",
       "checkPercentRange": "Step {n}: the percent must be a whole number from {min} to {max}.",
       "triggerRepeatMinutes": "Trigger {n}: the minutes between checks must be a whole number from {min} to {max}.",
-      "triggerSupplier": "Trigger {n}: pick the supplier."
+      "triggerSupplier": "Trigger {n}: pick the supplier.",
+      "triggerMetric": "Trigger {n}: pick the number to check.",
+      "triggerLimit": "Trigger {n}: enter the limit.",
+      "triggerLimitEitherWay": "Trigger {n}: an either-way limit can't be below 0.",
+      "triggerLimitTwice": "Trigger {n}: store {store} already has a limit for this number in trigger {first}."
     },
     "busy": {
       "title": "Busy days",
@@ -12722,9 +12775,18 @@
           "order_delivery": "{dir, select, at {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due at closing on the delivery day.} before {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due {span} before closing on the delivery day.} other {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due {span} after closing on the delivery day.}}",
           "supplier_cutoff": "{dir, select, at {One task at each {family} order cutoff of the store.} before {One task {span} before each {family} order cutoff of the store.} other {One task {span} after each {family} order cutoff of the store.}}",
           "follow_up": "Made when someone picks an answer in another task that points here, for the same store and day.",
-          "report_it": "Made only when someone files it from the store screen. Due right away."
+          "report_it": "Made only when someone files it from the store screen. Due right away.",
+          "pos_limit": "{dir, select, at {Every morning, when yesterday's numbers arrive.} before {Every morning, {span} before yesterday's numbers arrive.} other {Every morning, {span} after yesterday's numbers arrive.}}"
         },
-        "birthday": "On each employee's birthday, at their store."
+        "birthday": "On each employee's birthday, at their store.",
+        "limit": "A task only if {condition}."
+      },
+      "limitHistory": {
+        "title": "Last 7 days at {store}",
+        "summary": "{count, plural, =0 {no task} one {# task} other {# tasks}} in {days} days",
+        "noData": "No data",
+        "wouldMake": "Would make a task",
+        "inside": "Inside the limit"
       }
     }
   },

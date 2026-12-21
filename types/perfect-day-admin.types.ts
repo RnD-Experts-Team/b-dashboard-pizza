@@ -74,6 +74,7 @@ export const TRIGGER_TYPES = [
   "birthday",
   "sensor_out_of_range",
   "pos_ready",
+  "pos_limit",
   "deposit_day",
   "interval",
   "order_delivery",
@@ -86,6 +87,25 @@ export type TriggerType = (typeof TRIGGER_TYPES)[number];
 /** The supplier family a `supplier_cutoff` trigger follows (pepsi = a store's PepsiCo or G&J schedule). */
 export const CUTOFF_SUPPLIERS = ["pepsi", "blueline"] as const;
 export type CutoffSupplier = (typeof CUTOFF_SUPPLIERS)[number];
+
+/** How a `pos_limit` trigger reads its limit: `either_way` = the number's size, plus or minus (over/short beyond ±$5). */
+export const LIMIT_COMPARISONS = ["above", "below", "either_way"] as const;
+export type LimitComparison = (typeof LIMIT_COMPARISONS)[number];
+
+/** How a metric's number reads: dollars, a percent (0..100) or a count. */
+export const METRIC_UNITS = ["money", "percent", "count"] as const;
+export type MetricUnit = (typeof METRIC_UNITS)[number];
+
+/** One of yesterday's numbers a `pos_limit` trigger can check (`GET /engine/trigger-metrics`). */
+export interface TriggerMetric {
+  key: string;
+  /** English; the editor words the keys it knows and falls back to this. */
+  label: string;
+  unit: MetricUnit;
+  description: string | null;
+  /** What picking it fills in while the limit is still empty. */
+  suggested: { comparison: LimitComparison; limit: Decimal } | null;
+}
 
 export const FREQUENCY_TYPES = ["daily", "weekly", "monthly", "yearly"] as const;
 export type TriggerFrequency = (typeof FREQUENCY_TYPES)[number];
@@ -263,6 +283,10 @@ export interface TaskTrigger {
   repeat_minutes: number | null;
   /** supplier_cutoff: pepsi | blueline; order_delivery: an optional vendor-name filter; null otherwise. */
   supplier: string | null;
+  /** pos_limit only: the metric key (`TriggerMetric.key`), how it is compared and the limit; null for every other type. */
+  metric?: string | null;
+  comparison?: LimitComparison | null;
+  limit_value?: Decimal | null;
   busy_days: BusyMode;
   /** YYYY-MM-DD */
   starts_at: string;
@@ -384,6 +408,8 @@ export interface TriggerPreview {
   depends_on: { source: string; examples: string[] } | null;
   occurrences: TriggerPreviewOccurrence[];
   warnings: TriggerPreviewWarning[];
+  /** pos_limit only: the last 7 days at the preview store, newest first, and whether each would have made a task. */
+  limit_history?: Array<{ business_date: string; value: Decimal | null; missed: boolean }>;
 }
 
 /** Body of the preview: one trigger as the editor holds it, and the store to read it at. */

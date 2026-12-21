@@ -12,7 +12,7 @@ export type TypeGroupKey = "schedule" | "store" | "data" | "people";
 export const TYPE_GROUPS: ReadonlyArray<{ key: TypeGroupKey; types: readonly TriggerType[] }> = [
   { key: "schedule", types: ["calendar", "deposit_day", "interval"] },
   { key: "store", types: ["store_open", "store_close", "shift_start", "shift_end", "clock_out", "birthday"] },
-  { key: "data", types: ["pos_ready", "order_delivery", "supplier_cutoff"] },
+  { key: "data", types: ["pos_ready", "pos_limit", "order_delivery", "supplier_cutoff"] },
   { key: "people", types: ["report_it", "follow_up"] },
 ];
 

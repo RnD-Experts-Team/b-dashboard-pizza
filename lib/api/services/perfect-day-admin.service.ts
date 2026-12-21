@@ -18,12 +18,15 @@ import type {
   TriggerPreview,
   TriggerPreviewOccurrence,
   TriggerPreviewRequest,
+  TriggerMetric,
   PreviewInstant,
   HelpKind,
 } from "@/types/perfect-day-admin.types";
 import {
   ITEM_FLAG_RULES,
   ITEM_SOURCES,
+  LIMIT_COMPARISONS,
+  METRIC_UNITS,
   SCHEDULE_SUPPLIERS,
   TEMPLATE_ICONS,
   type ItemFlagRule,
@@ -333,6 +336,9 @@ function toTrigger(raw: Raw): TaskTrigger {
     due_zone: (text(raw.due_zone) || "store") as TaskTrigger["due_zone"],
     repeat_minutes: numOrNull(raw.repeat_minutes),
     supplier: textOrNull(raw.supplier),
+    metric: textOrNull(raw.metric),
+    comparison: oneOf(LIMIT_COMPARISONS, raw.comparison),
+    limit_value: numOrNull(raw.limit_value),
     busy_days: (text(raw.busy_days) || "any") as TaskTrigger["busy_days"],
     starts_at: dateOnly(raw.starts_at),
     ends_at: dateOnly(raw.ends_at) || null,
@@ -499,6 +505,14 @@ export const perfectDayAdminService = {
     return rows(data).map((r) => toCash(r));
   },
 
+  /* Yesterday's numbers a pos_limit trigger can check */
+
+  async listTriggerMetrics(): Promise<TriggerMetric[]> {
+    const data = await call<unknown>("get", "/trigger-metrics");
+    const metrics = isObj(data) && Array.isArray(data.metrics) ? data.metrics : rows(data);
+    return metrics.filter(isObj).flatMap(toMetric);
+  },
+
   /* Supplier schedules (order cutoffs and delivery days) */
 
   async listSupplierSchedules(): Promise<SupplierSchedule[]> {
@@ -553,5 +567,27 @@ function toPreview(raw: Raw): TriggerPreview {
     depends_on: depends ? { source: text(depends.source), examples: Array.isArray(depends.examples) ? depends.examples.map(text).filter(Boolean) : [] } : null,
     occurrences: (Array.isArray(raw.occurrences) ? raw.occurrences.filter(isObj) : []).flatMap(toOccurrence),
     warnings: (Array.isArray(raw.warnings) ? raw.warnings.filter(isObj) : []).map((w) => ({ code: text(w.code), message: text(w.message) })),
+    limit_history: Array.isArray(raw.limit_history)
+      ? raw.limit_history.filter(isObj).map((d) => ({ business_date: dateOnly(d.business_date), value: numOrNull(d.value), missed: bool(d.missed) }))
+      : undefined,
   };
+}
+
+/** One metric of the catalog; [] when its unit is not one the editor can show (never guessed). */
+function toMetric(raw: Raw): TriggerMetric[] {
+  const unit = oneOf(METRIC_UNITS, raw.unit);
+  const key = text(raw.key);
+  if (!unit || !key) return [];
+  const suggested = isObj(raw.suggested) ? raw.suggested : null;
+  const comparison = suggested ? oneOf(LIMIT_COMPARISONS, suggested.comparison) : null;
+  const limit = suggested ? numOrNull(suggested.limit) : null;
+  return [
+    {
+      key,
+      label: text(raw.label) || key,
+      unit,
+      description: textOrNull(raw.description),
+      suggested: comparison && limit !== null ? { comparison, limit } : null,
+    },
+  ];
 }

@@ -39,6 +39,8 @@ interface Context {
   zone: string;
   locale: string;
   t: Translate;
+  /** pos_limit: the condition already worded ("A task only if Over/short is beyond ±$5.00."); null for other types. */
+  limit?: string | null;
 }
 
 const P = "triggerPreview.sentence";
@@ -126,5 +128,6 @@ export function buildSentence(ctx: Context): string | null {
   const when = whenSentence(ctx);
   if (when === null) return null;
   const busy = ctx.row.busy_days === "any" ? [] : [ctx.t(`${P}.busy.${ctx.row.busy_days}`)];
-  return [when, ...busy, ...dueSentence(ctx), lateSentence(ctx)].join(" ");
+  const limit = ctx.limit ? [ctx.limit] : [];
+  return [when, ...limit, ...busy, ...dueSentence(ctx), lateSentence(ctx)].join(" ");
 }
