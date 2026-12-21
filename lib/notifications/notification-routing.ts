@@ -104,15 +104,22 @@ function positiveId(raw: unknown): number | null {
  * page, scrolled to that announcement's post when the notification carries its
  * id (`data.announcement_id`, read by the page as `?announcement=`). A mention
  * in a comment (`announcement.comment.mention`) also carries `data.comment_id`:
- * the post's comments open on that comment (`&comment=`). A missing or
- * malformed id opens the plain page. Only ids (digits) ever reach the URL.
+ * the post's comments open on that comment (`&comment=`). A reply
+ * (`announcement.comment.reply`, or a mention in a reply) also carries
+ * `data.parent_id`: the comments open on the parent and its replies on the
+ * reply (`&comment=PARENT&reply=ID`). A missing or malformed id opens the
+ * plain page. Only ids (digits) ever reach the URL.
  */
 export function getAnnouncementNotificationHref(locale: string, notification: Notification): string {
   const base = `/${locale}/dashboard/announcements`;
   const id = positiveId(notification.data?.announcement_id);
   if (id === null) return base;
   const comment = positiveId(notification.data?.comment_id);
-  return comment !== null ? `${base}?announcement=${id}&comment=${comment}` : `${base}?announcement=${id}`;
+  if (comment === null) return `${base}?announcement=${id}`;
+  const parent = positiveId(notification.data?.parent_id);
+  return parent !== null
+    ? `${base}?announcement=${id}&comment=${parent}&reply=${comment}`
+    : `${base}?announcement=${id}&comment=${comment}`;
 }
 
 /** The day a Calendar notification is about ("YYYY-MM-DD"): a `date` / `due_date` field, else the first ISO date in its text. */

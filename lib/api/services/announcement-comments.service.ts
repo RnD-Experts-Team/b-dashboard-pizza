@@ -36,6 +36,7 @@ function buildHeaders() {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 export const COMMENTS_PAGE_SIZE = 10;
+export const REPLIES_PAGE_SIZE = 5;
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Service                                                                 */
@@ -66,7 +67,30 @@ export const announcementCommentsService = {
   },
 
   /**
+   * One page of a comment's replies, oldest first.
+   * GET /api/announcements/:id/comments/:commentId/replies?page=&per_page=
+   */
+  async listReplies(
+    announcementId: number,
+    commentId: number,
+    { page = 1, perPage = REPLIES_PAGE_SIZE }: { page?: number; perPage?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<PageResult<AnnouncementComment>> {
+    const { data } = await axios.get<unknown>(
+      `/api/announcements/${announcementId}/comments/${commentId}/replies`,
+      {
+        headers: buildHeaders(),
+        params: { page, per_page: perPage },
+        timeout: REQUEST_TIMEOUT_MS,
+        signal,
+      },
+    );
+    return normalizePage(data, normalizeComment, { page, perPage });
+  },
+
+  /**
    * Post a comment: text, an image or GIF, or both (at least one).
+   * With `parent_id` it is a reply to that comment.
    * POST /api/announcements/:id/comments
    */
   async create(
@@ -92,6 +116,19 @@ export const announcementCommentsService = {
     signal?: AbortSignal,
   ): Promise<void> {
     await axios.delete(`/api/announcements/${announcementId}/comments/${commentId}`, {
+      headers: buildHeaders(),
+      timeout: REQUEST_TIMEOUT_MS,
+      signal,
+    });
+  },
+
+  /**
+   * Delete anyone's comment (and its replies), as a moderator. Only people
+   * pizzasys allows on this route (super admin); others get 403.
+   * DELETE /api/announcements/admin/comments/:commentId
+   */
+  async removeAsModerator(commentId: number, signal?: AbortSignal): Promise<void> {
+    await axios.delete(`/api/announcements/admin/comments/${commentId}`, {
       headers: buildHeaders(),
       timeout: REQUEST_TIMEOUT_MS,
       signal,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Reply, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,22 +20,38 @@ export interface CommentItemProps {
   comment: AnnouncementComment;
   /** Whether the viewer wrote it (compared as strings: ids arrive as numbers or strings). */
   isMine: boolean;
+  /**
+   * The viewer may delete other people's comments (a super admin: pizzasys
+   * allows them the admin delete route). Their own comments need no permission.
+   */
+  canModerate?: boolean;
+  /** Shows a Reply button. Left out: no replying here (comments are turned off). */
+  onReply?: () => void;
+  /** A reply under a comment: a smaller avatar. */
+  nested?: boolean;
   /** false: the post's author turned likes off. */
   likesEnabled?: boolean;
   onToggleLike: (commentId: number) => void;
-  /** Optimistic: the store hides the comment at once and puts it back if the server refuses. */
-  onDelete: (commentId: number) => void;
+  /**
+   * Optimistic: the store hides the comment at once and puts it back if the
+   * server refuses. `asModerator`: someone else's comment, the admin route.
+   */
+  onDelete: (commentId: number, options: { asModerator: boolean }) => void;
   className?: string;
 }
 
 /**
- * One comment. Plain text only, with URLs turned into links as React nodes
- * (never HTML), kept inside the bubble with `break-words`. Delete shows on the
- * viewer's own comments and asks for a second click.
+ * One comment, or one reply. Plain text only, with URLs turned into links as
+ * React nodes (never HTML), kept inside the bubble with `break-words`. Delete
+ * shows on the viewer's own comments, and on everyone's for a moderator, and
+ * asks for a second click (saying when its replies go too).
  */
 export function CommentItem({
   comment,
   isMine,
+  canModerate = false,
+  onReply,
+  nested = false,
   likesEnabled = true,
   onToggleLike,
   onDelete,
@@ -45,11 +61,24 @@ export function CommentItem({
   const [confirming, setConfirming] = useState(false);
 
   const name = comment.user?.name?.trim() || t("unknownUser");
+  const canDelete = isMine || canModerate;
+  const asModerator = !isMine;
+  const confirmText = asModerator
+    ? t(comment.replies_count > 0 ? "deleteOthersWithRepliesConfirm" : "deleteOthersConfirm", {
+        name,
+        count: comment.replies_count,
+      })
+    : comment.replies_count > 0
+      ? t("deleteWithRepliesConfirm", { count: comment.replies_count })
+      : t("deleteConfirm");
 
   return (
     <div data-slot="comment-item" className={cn("flex min-w-0 gap-2.5", className)}>
       <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground"
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground",
+          nested ? "size-6 text-[10px]" : "size-8 text-[11px]",
+        )}
         aria-hidden
       >
         {initialsOf(comment.user?.name)}
@@ -98,14 +127,28 @@ export function CommentItem({
             />
           )}
 
-          {isMine &&
+          {onReply && (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              className="h-7 text-muted-foreground"
+              onClick={onReply}
+              aria-label={t("replyTo", { name })}
+            >
+              <Reply className="rtl:-scale-x-100" aria-hidden />
+              {t("reply")}
+            </Button>
+          )}
+
+          {canDelete &&
             (confirming ? (
               <span
                 role="group"
-                aria-label={t("deleteConfirm")}
+                aria-label={confirmText}
                 className="inline-flex flex-wrap items-center gap-1 text-xs"
               >
-                <span className="text-muted-foreground">{t("deleteConfirm")}</span>
+                <span className="text-muted-foreground">{confirmText}</span>
                 <Button
                   type="button"
                   size="xs"
@@ -113,7 +156,7 @@ export function CommentItem({
                   className="text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
                   onClick={() => {
                     setConfirming(false);
-                    onDelete(comment.id);
+                    onDelete(comment.id, { asModerator });
                   }}
                 >
                   {t("delete")}
@@ -135,6 +178,7 @@ export function CommentItem({
                 variant="ghost"
                 className="h-7 text-muted-foreground"
                 onClick={() => setConfirming(true)}
+                aria-label={asModerator ? t("deleteAsAdmin", { name }) : undefined}
               >
                 <Trash2 aria-hidden />
                 {t("delete")}

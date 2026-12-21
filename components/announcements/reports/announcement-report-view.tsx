@@ -434,6 +434,9 @@ export function AnnouncementReportView({ id }: { id: number }) {
                 {report.announcement.is_active ? t("active") : t("inactive")}
               </span>
               <span>{t("posted", { date: dateTime(report.announcement.created_at) })}</span>
+              {report.announcement.author && (
+                <span>{t("postedBy", { name: report.announcement.author.name })}</span>
+              )}
             </p>
           )}
         </div>

@@ -52,6 +52,10 @@ function AnnouncementsPageInner() {
   const rawCommentId = searchParams.get("comment");
   const deepLinkCommentId =
     deepLinkId !== null && rawCommentId && /^\d+$/.test(rawCommentId) ? Number(rawCommentId) : null;
+  // A reply: `comment` is its parent, `reply` the reply itself.
+  const rawReplyId = searchParams.get("reply");
+  const deepLinkReplyId =
+    deepLinkCommentId !== null && rawReplyId && /^\d+$/.test(rawReplyId) ? Number(rawReplyId) : null;
 
   const changeView = useCallback(
     (next: View) => {
@@ -60,6 +64,7 @@ function AnnouncementsPageInner() {
       else params.delete("view");
       params.delete("announcement");
       params.delete("comment");
+      params.delete("reply");
       const query = params.toString();
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
@@ -103,7 +108,11 @@ function AnnouncementsPageInner() {
       </PageHeader>
 
       <TabsContent value="user">
-        <AnnouncementFeed deepLinkId={deepLinkId} deepLinkCommentId={deepLinkCommentId} />
+        <AnnouncementFeed
+          deepLinkId={deepLinkId}
+          deepLinkCommentId={deepLinkCommentId}
+          deepLinkReplyId={deepLinkReplyId}
+        />
       </TabsContent>
 
       {canAdmin && (

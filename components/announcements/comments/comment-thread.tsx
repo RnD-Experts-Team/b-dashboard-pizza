@@ -14,11 +14,19 @@ import {
 } from "@/lib/store/announcement-comments.store";
 import {
   DEFAULT_ANNOUNCEMENT_SETTINGS,
+  type AnnouncementComment,
   type AnnouncementSettings,
 } from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
 import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
+import { CommentReplies, type ReplyTarget } from "./comment-replies";
+
+/**
+ * Deleting other people's comments: allowed by pizzasys for this route (a super
+ * admin). The id is a sample; the rule matches any comment id.
+ */
+const MODERATE_ROUTE = { service: "Notifications", method: "DELETE", path: "/announcements/admin/comments/1" } as const;
 
 export interface CommentThreadProps {
   announcementId: number;
@@ -29,6 +37,11 @@ export interface CommentThreadProps {
    * (a few at most), scroll it into view and ring it once.
    */
   focusCommentId?: number | null;
+  /**
+   * With `focusCommentId` (then the reply's parent comment): open that
+   * comment's replies on this reply (a reply / mention-in-a-reply notification).
+   */
+  focusReplyId?: number | null;
   /**
    * A height cap for the LIST (a Tailwind class such as `max-h-[40dvh]`); it
    * scrolls inside while the composer stays in reach. The popup uses it.
@@ -71,6 +84,7 @@ export function CommentThread({
   announcementId,
   settings = DEFAULT_ANNOUNCEMENT_SETTINGS,
   focusCommentId = null,
+  focusReplyId = null,
   listClassName,
   hideHeader = false,
   autoFocusComposer = false,
@@ -86,7 +100,9 @@ export function CommentThread({
   const remove = useAnnouncementCommentsStore((s) => s.remove);
   const toggleLike = useAnnouncementCommentsStore((s) => s.toggleLike);
   const meId = useAuthStore((s) => s.user?.id);
+  const canModerate = useAuthStore((s) => s.canAccessRoute(MODERATE_ROUTE));
   const listRef = useRef<HTMLDivElement>(null);
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
 
   // After you post, the list scrolls to the end so your new comment is in view.
   // (Two frames: the comment has to be drawn before the end can be measured.)
@@ -121,7 +137,8 @@ export function CommentThread({
     if (status !== "success" || thread.loadingMore) return;
     if (items.some((c) => c.id === focusCommentId)) {
       focusDone.current = focusCommentId;
-      setRingId(focusCommentId);
+      // A reply link rings the reply itself (CommentReplies), not its comment.
+      if (focusReplyId === null) setRingId(focusCommentId);
       requestAnimationFrame(() =>
         listRef.current
           ?.querySelector<HTMLElement>(`[data-comment-id="${focusCommentId}"]`)
@@ -136,7 +153,7 @@ export function CommentThread({
     }
     focusDone.current = focusCommentId;
     setFocusMissing(true);
-  }, [focusCommentId, status, items, thread.page, thread.lastPage, thread.loadingMore, loadMore, announcementId, reduceMotion]);
+  }, [focusCommentId, focusReplyId, status, items, thread.page, thread.lastPage, thread.loadingMore, loadMore, announcementId, reduceMotion]);
 
   useEffect(() => {
     if (ringId === null) return;
@@ -145,10 +162,14 @@ export function CommentThread({
   }, [ringId]);
   const remaining = Math.max(0, total - items.length);
   const canLoadMore = status === "success" && thread.page < thread.lastPage;
-  const isMine = (userId: number | string | undefined, authorId: number | string | undefined) =>
+  const isMine = (comment: AnnouncementComment) =>
     meId !== undefined &&
     meId !== null &&
-    (String(userId) === String(meId) || String(authorId) === String(meId));
+    (String(comment.user_id) === String(meId) || String(comment.user?.id) === String(meId));
+  const closeReply = useCallback(() => setReplyTarget(null), []);
+  const replyFocusSettled = useCallback((found: boolean) => {
+    if (!found) setFocusMissing(true);
+  }, []);
 
   const count = new Intl.NumberFormat(locale).format(total);
 
@@ -214,9 +235,32 @@ export function CommentThread({
                   <CommentItem
                     comment={comment}
                     likesEnabled={settings.likes_enabled}
-                    isMine={isMine(comment.user_id, comment.user?.id)}
+                    isMine={isMine(comment)}
+                    canModerate={canModerate}
+                    onReply={
+                      settings.comments_enabled
+                        ? () =>
+                            setReplyTarget({
+                              parentId: comment.id,
+                              name: comment.user?.name ?? "",
+                              mention: null,
+                            })
+                        : undefined
+                    }
                     onToggleLike={(id) => toggleLike(announcementId, id)}
-                    onDelete={(id) => void remove(announcementId, id)}
+                    onDelete={(id, options) => void remove(announcementId, id, options)}
+                  />
+                  <CommentReplies
+                    announcementId={announcementId}
+                    parent={comment}
+                    settings={settings}
+                    isMine={isMine}
+                    canModerate={canModerate}
+                    replyTarget={replyTarget?.parentId === comment.id ? replyTarget : null}
+                    onReply={setReplyTarget}
+                    onCloseReply={closeReply}
+                    focusReplyId={comment.id === focusCommentId ? focusReplyId : null}
+                    onFocusSettled={replyFocusSettled}
                   />
                 </motion.li>
               ))}

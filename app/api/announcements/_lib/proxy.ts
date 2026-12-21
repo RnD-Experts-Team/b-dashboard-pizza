@@ -64,6 +64,10 @@ export const CHUNK_TIMEOUT_MS = 15 * 60_000;
 export const COMMENT_UPSTREAM = (commentId: string): string =>
   `/announcements/announcement/comments/${encodeURIComponent(commentId)}`;
 
+/** Deletes anyone's comment. pizzasys decides who may (a super admin rule); the backend checks no role. */
+export const ADMIN_COMMENT_UPSTREAM = (commentId: string): string =>
+  `/announcements/admin/comments/${encodeURIComponent(commentId)}`;
+
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Path-param validation                                                     */
 /* ────────────────────────────────────────────────────────────────────────── */

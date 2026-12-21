@@ -9203,7 +9203,20 @@
       "send": "إرسال التعليق",
       "tooLong": "هذا التعليق أطول من الحد المسموح به ({max} حرفاً).",
       "turnedOff": "التعليقات مغلقة في هذا المنشور.",
-      "focusMissing": "التعليق الذي ذُكرت فيه لم يعد موجودًا."
+      "focusMissing": "التعليق الذي ذُكرت فيه لم يعد موجودًا.",
+      "reply": "رد",
+      "replyTo": "الرد على {name}",
+      "replyingTo": "رد على {name}",
+      "replyPlaceholder": "اكتب رداً…",
+      "sendReply": "إرسال الرد",
+      "viewReplies": "{count, plural, zero {عرض الردود} one {عرض رد واحد} two {عرض ردّين} few {عرض # ردود} many {عرض # رداً} other {عرض # رد}}",
+      "viewMoreReplies": "{count, plural, zero {عرض ردود أخرى} one {عرض رد آخر} two {عرض ردّين آخرين} few {عرض # ردود أخرى} many {عرض # رداً آخر} other {عرض # رد آخر}}",
+      "repliesTo": "الردود على {name}",
+      "repliesLoadError": "تعذّر تحميل الردود",
+      "deleteWithRepliesConfirm": "{count, plural, one {حذف هذا التعليق ورده؟} two {حذف هذا التعليق وردّيه؟} other {حذف هذا التعليق وردوده (#)؟}}",
+      "deleteOthersConfirm": "حذف تعليق {name}؟",
+      "deleteOthersWithRepliesConfirm": "{count, plural, one {حذف تعليق {name} ورده؟} two {حذف تعليق {name} وردّيه؟} other {حذف تعليق {name} وردوده (#)؟}}",
+      "deleteAsAdmin": "حذف تعليق {name}"
     },
     "pickers": {
       "panelTitle": "الرموز التعبيرية وصور GIF",
@@ -9348,7 +9361,8 @@
       "moreComments": "+{count} أخرى",
       "voteFirst": "صوّت في الاستطلاع أولًا",
       "forYou": "لك",
-      "open": "فتح"
+      "open": "فتح",
+      "postedBy": "نشره {name}"
     },
     "arrival": {
       "label": "إعلان جديد",
@@ -9415,7 +9429,8 @@
       "comments": "{count, plural, one {تعليق واحد} two {تعليقان} few {# تعليقات} other {# تعليقًا}}",
       "poll": "استطلاع",
       "pollVotes": "{count, plural, one {استطلاع · صوت واحد} two {استطلاع · صوتان} few {استطلاع · # أصوات} other {استطلاع · # صوتًا}}",
-      "report": "التقرير"
+      "report": "التقرير",
+      "by": "بواسطة {name}"
     },
     "page": {
       "title": "الإعلانات",
@@ -9771,7 +9786,8 @@
         },
         "top": "أبرز الإعلانات",
         "noTop": "لا يوجد ما يُرتَّب بعد."
-      }
+      },
+      "postedBy": "نشره {name}"
     }
   },
   "notifications": {

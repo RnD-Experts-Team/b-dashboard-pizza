@@ -198,6 +198,12 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
               {typeLabel(meta, t)}
             </span>
 
+            {announcement.author && (
+              <span className="max-w-48 truncate text-[11px] text-muted-foreground">
+                {tAdmin("by", { name: announcement.author.name })}
+              </span>
+            )}
+
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",

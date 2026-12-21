@@ -40,6 +40,8 @@ export interface AnnouncementFeedProps {
   deepLinkId?: number | null;
   /** With `deepLinkId`: open that post's comments on this comment (a mention notification). */
   deepLinkCommentId?: number | null;
+  /** With `deepLinkCommentId` (its parent): open that comment's replies on this reply. */
+  deepLinkReplyId?: number | null;
   className?: string;
 }
 
@@ -66,6 +68,7 @@ export interface AnnouncementFeedProps {
 export function AnnouncementFeed({
   deepLinkId = null,
   deepLinkCommentId = null,
+  deepLinkReplyId = null,
   className,
 }: AnnouncementFeedProps) {
   const t = useTranslations("announcements.page");
@@ -290,6 +293,7 @@ export function AnnouncementFeed({
         index={arriving ? index : undefined}
         highlight={highlightId === announcement.id}
         focusCommentId={announcement.id === deepLinkId ? deepLinkCommentId : null}
+        focusReplyId={announcement.id === deepLinkId ? deepLinkReplyId : null}
         onCollapse={read ? () => closePost(announcement.id) : undefined}
       />
     );
