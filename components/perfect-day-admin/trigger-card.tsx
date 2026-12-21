@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { BUSY_MODES, type BusyMode, type TriggerType } from "@/types/perfect-day-admin.types";
-import { isCutoffSupplier, type TriggerForm } from "./model";
+import { BUSY_MODES, type BusyMode, type TriggerMetric, type TriggerType } from "@/types/perfect-day-admin.types";
+import { isCutoffSupplier, isLimitTrigger, type TriggerForm } from "./model";
 import { StoreMultiSelect, type StoreOption } from "./store-multi-select";
 import { CONTROL_CLASS, Controls, Help, PlainSelect, Row } from "./trigger-fields";
+import { LimitRow } from "./trigger-limit";
 import { RepeatsRow } from "./trigger-schedule";
 import { DueRow, LateRow, ShowsRow, SourceRows } from "./trigger-timing";
 import { TypePicker } from "./trigger-type-picker";
@@ -24,12 +25,21 @@ interface Props {
   stores: StoreOption[];
   /** The save's refusals of this trigger, in the server's words. */
   errors: string[];
+  /** Yesterday's numbers a "missed its limit" trigger can check. */
+  metrics: MetricsState;
   onChange: (patch: Partial<TriggerForm>) => void;
   onRemove: () => void;
 }
 
+/** The metric catalog as the tab loaded it once for every card. */
+export interface MetricsState {
+  list: TriggerMetric[];
+  isLoading: boolean;
+  failed: boolean;
+}
+
 /** One trigger as label-left rows: what starts it, when it repeats, due / shows / late, stores, busy days, window. */
-export function TriggerCard({ row, index, stores, errors, onChange, onRemove }: Props) {
+export function TriggerCard({ row, index, stores, errors, metrics, onChange, onRemove }: Props) {
   const t = useTranslations("perfectDayAdmin");
   const id = `pd-trigger-${row.key}`;
 
@@ -70,6 +80,9 @@ export function TriggerCard({ row, index, stores, errors, onChange, onRemove }: 
 
       <TypePicker id={id} type={row.type} onChange={setType} />
       <SourceRows id={id} row={row} onChange={onChange} />
+      {isLimitTrigger(row) && (
+        <LimitRow id={id} row={row} metrics={metrics.list} metricsLoading={metrics.isLoading} metricsError={metrics.failed} onChange={onChange} />
+      )}
       {row.type === "calendar" && <RepeatsRow id={id} row={row} onChange={onChange} />}
       <DueRow id={id} row={row} onChange={onChange} />
       <ShowsRow id={id} row={row} onChange={onChange} />

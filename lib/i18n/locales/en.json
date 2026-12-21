@@ -11060,7 +11060,22 @@
       "today": "Today",
       "noShifts": "No published shifts today or tomorrow.",
       "pickShift": "Pick the shift",
-      "shiftById": "Shift #{id}"
+      "shiftById": "Shift #{id}",
+      "rating": {
+        "summary": "{value} of 5",
+        "starLabel": "{value} of 5, {word}",
+        "picked": "{value} · {word}",
+        "scale": "1 Poor … 5 Great",
+        "word": {
+          "1": "Poor",
+          "2": "Fair",
+          "3": "OK",
+          "4": "Good",
+          "5": "Great"
+        },
+        "groupLabel": "Rate {name}'s shift",
+        "scaleFor": "{name}'s shift: 1 Poor … 5 Great"
+      }
     },
     "proof": {
       "tooBig": "That file is larger than {mb} MB.",
@@ -11398,6 +11413,77 @@
       "lateBy": "{duration} late",
       "inTime": "in {duration}"
     },
+    "leaveTask": {
+      "button": "Leave a task",
+      "title": "Leave a task",
+      "hint": "Write what needs doing and when it should show up. The next person sees it as a task.",
+      "close": "Close",
+      "back": "Back",
+      "optional": "Optional",
+      "loadFailed": "Could not load this.",
+      "retry": "Try again",
+      "editing": "Editing “{title}”",
+      "cancelEdit": "Stop editing",
+      "submit": "Leave it",
+      "submitting": "Leaving it…",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "tabs": {
+        "leave": "Leave a task",
+        "mine": "Tasks I left ({count})"
+      },
+      "fields": {
+        "title": "What to do",
+        "titlePlaceholder": "For example: check the walk-in temperature",
+        "details": "Details",
+        "detailsPlaceholder": "Anything they need to know",
+        "for": "For",
+        "wholeStore": "Whole store"
+      },
+      "photo": {
+        "label": "Photo",
+        "take": "Take a photo",
+        "choose": "Choose a picture",
+        "remove": "Remove the photo",
+        "previewAlt": "The photo that will be left with the task"
+      },
+      "when": {
+        "label": "When",
+        "next_opening": "Next opening",
+        "tonight_close": "Tonight at close",
+        "tomorrow_opening": "Tomorrow at opening",
+        "pick": "Pick day and time",
+        "date": "Day",
+        "time": "Time",
+        "zoneStore": "Times are in store time ({zone}).",
+        "zoneLocal": "Times are in your device’s time."
+      },
+      "errors": {
+        "titleRequired": "Write what needs to be done.",
+        "pickRequired": "Pick a day and a time.",
+        "past": "That time has already passed. Pick a later one.",
+        "generic": "Could not save the task. Please try again."
+      },
+      "toast": {
+        "left": "Task left.",
+        "updated": "Task updated.",
+        "withdrawn": "Task withdrawn.",
+        "failed": "Could not withdraw the task."
+      },
+      "list": {
+        "empty": "You have not left any tasks.",
+        "emptyHint": "Tasks you leave show up here until they are done.",
+        "shows": "Shows up {time}",
+        "forName": "For {name}",
+        "forStore": "Whole store",
+        "edit": "Edit",
+        "withdraw": "Withdraw",
+        "confirmTitle": "Withdraw this task?",
+        "confirmBody": "“{title}” will not show up for anyone.",
+        "confirm": "Withdraw",
+        "keep": "Keep it"
+      }
+    },
     "happened": {
       "title": "Something happened",
       "hint": "Pick what happened. It opens as a task you can finish now or later.",
@@ -11471,7 +11557,10 @@
         "exceptionsOpen": "{count, plural, one {# exception open} other {# exceptions open}}",
         "owner": "owner {name}",
         "slotsDone": "{done} of {total} checks done",
-        "slotsOverdue": "{count, plural, one {# overdue} other {# overdue}}"
+        "slotsOverdue": "{count, plural, one {# overdue} other {# overdue}}",
+        "leftBy": "Left by {name}",
+        "leftFor": "for {name}",
+        "leftForStore": "for the store"
       },
       "trail": {
         "late": "{duration} late",
@@ -11673,6 +11762,37 @@
     },
     "ticket": {
       "created": "Maintenance ticket opened."
+    },
+    "limit": {
+      "metric": {
+        "over_short": "Over/short",
+        "waste_cost": "Waste",
+        "waste_percent": "Waste % of sales",
+        "cancelled_orders": "Cancelled orders",
+        "refunded_orders": "Refunded orders",
+        "portal_on_time_rate": "Portal on time"
+      },
+      "help": {
+        "over_short": "Cash over or short at the end of the day, in dollars.",
+        "waste_cost": "What the food thrown away cost, in dollars.",
+        "waste_percent": "The waste's cost as a percent of the day's net sales.",
+        "cancelled_orders": "How many orders were cancelled.",
+        "refunded_orders": "How many orders were refunded.",
+        "portal_on_time_rate": "The share of portal orders ready on time."
+      },
+      "condition": {
+        "above": "{metric} is above {limit}",
+        "below": "{metric} is below {limit}",
+        "either_way": "{metric} is beyond {limit}"
+      },
+      "miss": "{metric} {value} · limit {limit}",
+      "detail": "{metric}: {value}.",
+      "detailLimit": "A task is made when {condition}. Numbers of {day}."
+    },
+    "left": {
+      "by": "Left by {name}",
+      "for": "For {name}",
+      "forStore": "For the whole store"
     }
   },
   "perfectDayAdmin": {
@@ -11893,6 +12013,10 @@
         "shift": {
           "what": "The manager picks one of the day's shifts in Scheduling.",
           "eg": "Whose shift is the call-off for?"
+        },
+        "rating": {
+          "what": "The manager gives 1 to 5 stars.",
+          "eg": "How was Sam's shift?"
         }
       },
       "choicesHelp": "What an answer starts by itself. A call-off or no-show is written on the picked shift in Scheduling; a follow-up task opens for the same store.",
@@ -11947,7 +12071,8 @@
       "date": "Date",
       "item_list": "Item list",
       "store": "Store",
-      "shift": "Shift"
+      "shift": "Shift",
+      "rating": "Rating (5 stars)"
     },
     "proofType": {
       "none": "No proof",
@@ -12110,6 +12235,11 @@
           "when": "Planned for later: it can be saved, but it makes no task yet.",
           "needs": "a sensor connection, which does not exist yet.",
           "eg": "Freezer too warm."
+        },
+        "pos_limit": {
+          "when": "Once a day, when yesterday's numbers arrive, and only if the number you pick missed its limit.",
+          "needs": "yesterday's daily summary (and the waste list, for waste); the task shows the number and its limit.",
+          "eg": "Waste above $40 yesterday: find out why."
         }
       },
       "every": "every",
@@ -12159,7 +12289,8 @@
         "clock_out": "the employee clocks out",
         "pos_ready": "the data arrives",
         "order_delivery": "closing on the delivery day",
-        "supplier_cutoff": "the order cutoff"
+        "supplier_cutoff": "the order cutoff",
+        "pos_limit": "the data arrives"
       },
       "offsetHelp": "On each store's own clock.",
       "offsetEg": {
@@ -12213,7 +12344,23 @@
       "runs": "Runs",
       "runsFrom": "from",
       "runsTo": "to",
-      "runsOpenEnded": "(empty = keeps going)"
+      "runsOpenEnded": "(empty = keeps going)",
+      "limit": {
+        "label": "Limit",
+        "metric": "Number to check",
+        "comparison": "How to compare",
+        "value": "Limit",
+        "loading": "Loading the numbers…",
+        "pickMetric": "Pick a number",
+        "loadFailed": "The list of numbers could not load. Reload the page to try again.",
+        "help": "Pick one of yesterday's numbers and the limit it should stay inside. No task is made on a day inside the limit.",
+        "example": "A task only when {condition}.",
+        "comparisons": {
+          "above": "Above",
+          "below": "Below",
+          "either_way": "Either way (±)"
+        }
+      }
     },
     "triggerType": {
       "calendar": "On a schedule",
@@ -12230,7 +12377,8 @@
       "report_it": "Something happened",
       "interval": "Every few minutes",
       "order_delivery": "Order delivery",
-      "supplier_cutoff": "Supplier order cutoff"
+      "supplier_cutoff": "Supplier order cutoff",
+      "pos_limit": "Yesterday's number missed its limit"
     },
     "frequency": {
       "daily": "Daily",
@@ -12354,7 +12502,11 @@
       "stepSecondLabelRequired": "Step {n}: name the second column, or flag rows another way.",
       "checkPercentRange": "Step {n}: the percent must be a whole number from {min} to {max}.",
       "triggerRepeatMinutes": "Trigger {n}: the minutes between checks must be a whole number from {min} to {max}.",
-      "triggerSupplier": "Trigger {n}: pick the supplier."
+      "triggerSupplier": "Trigger {n}: pick the supplier.",
+      "triggerMetric": "Trigger {n}: pick the number to check.",
+      "triggerLimit": "Trigger {n}: enter the limit.",
+      "triggerLimitEitherWay": "Trigger {n}: an either-way limit can't be below 0.",
+      "triggerLimitTwice": "Trigger {n}: store {store} already has a limit for this number in trigger {first}."
     },
     "busy": {
       "title": "Busy days",
@@ -12734,9 +12886,18 @@
           "order_delivery": "{dir, select, at {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due at closing on the delivery day.} before {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due {span} before closing on the delivery day.} other {One task for each order delivered to the store{hasVendor, select, yes { (only {vendor})} other {}}, due {span} after closing on the delivery day.}}",
           "supplier_cutoff": "{dir, select, at {One task at each {family} order cutoff of the store.} before {One task {span} before each {family} order cutoff of the store.} other {One task {span} after each {family} order cutoff of the store.}}",
           "follow_up": "Made when someone picks an answer in another task that points here, for the same store and day.",
-          "report_it": "Made only when someone files it from the store screen. Due right away."
+          "report_it": "Made only when someone files it from the store screen. Due right away.",
+          "pos_limit": "{dir, select, at {Every morning, when yesterday's numbers arrive.} before {Every morning, {span} before yesterday's numbers arrive.} other {Every morning, {span} after yesterday's numbers arrive.}}"
         },
-        "birthday": "On each employee's birthday, at their store."
+        "birthday": "On each employee's birthday, at their store.",
+        "limit": "A task only if {condition}."
+      },
+      "limitHistory": {
+        "title": "Last 7 days at {store}",
+        "summary": "{count, plural, =0 {no task} one {# task} other {# tasks}} in {days} days",
+        "noData": "No data",
+        "wouldMake": "Would make a task",
+        "inside": "Inside the limit"
       }
     }
   },
@@ -12975,5 +13136,102 @@
     "error": "Couldn't load the review.",
     "retry": "Retry",
     "empty": "No tasks in this range for these stores."
+  },
+  "shiftRatings": {
+    "stars": {
+      "label": "{value} out of 5",
+      "notRated": "Not rated"
+    },
+    "employeeNote": "Employee note",
+    "by": "by {name}",
+    "count": "{count, plural, one {# rating} other {# ratings}}",
+    "profile": {
+      "title": "Ratings & notes",
+      "range": "Last {days} days",
+      "empty": "No ratings yet",
+      "emptyHint": "Ratings and notes show here after each shift is rated.",
+      "loadError": "Ratings could not be loaded.",
+      "retry": "Retry",
+      "showAll": "Show all ({count} more)",
+      "showFewer": "Show fewer"
+    },
+    "labor": {
+      "summary": {
+        "activeEmployees": "Active Employees",
+        "activeEmployeesTip": "Employees currently assigned to this store (a roster snapshot, not activity this week)",
+        "totalRoster": "Total Roster",
+        "totalRosterTip": "Every employee ever tied to this store, active and inactive",
+        "inactive": "· {count} inactive",
+        "average": "Avg Rating",
+        "averageTip": "Average shift rating (1 to 5 stars) this week",
+        "ratingsCount": "· {count, plural, one {# rating} other {# ratings}}",
+        "lowRatings": "Low Ratings",
+        "lowRatingsTip": "Shifts rated 2 stars or less this week",
+        "thisWeek": "· this week"
+      },
+      "trend": {
+        "title": "Weekly Rating Trend",
+        "series": "Average rating",
+        "empty": "No ratings in the trailing weeks"
+      },
+      "notes": {
+        "title": "Ratings & Notes",
+        "empty": "No ratings or notes this week",
+        "showAll": "Show all ({count} more)",
+        "showFewer": "Show fewer"
+      },
+      "roster": {
+        "title": "Employee Ratings Roster",
+        "allStatuses": "All statuses",
+        "active": "Active",
+        "inactive": "Inactive",
+        "search": "Search name…",
+        "empty": "No employees for this store this week",
+        "noMatch": "No employees match the current filters",
+        "employee": "Employee",
+        "status": "Status",
+        "average": "Avg Rating",
+        "ratings": "Ratings",
+        "showing": "Showing {from}–{to} of {total}",
+        "page": "Page {page} of {pages}",
+        "firstPage": "First page",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
+        "lastPage": "Last page"
+      },
+      "pending": {
+        "title": "Ratings will show here once the first shifts are rated",
+        "hint": "Each shift gets a 1 to 5 star rating and a note. The average, the weekly trend and the notes appear here."
+      },
+      "section": {
+        "retry": "Retry",
+        "emptyTitle": "No employee report for this week",
+        "emptyBody": "Store {store} has no employees for {from} – {to}."
+      }
+    },
+    "business": {
+      "title": "Shift Ratings",
+      "seriesName": "Average rating",
+      "store": "Store",
+      "stores": "Stores",
+      "employee": "Employee",
+      "average": "Avg Rating",
+      "ratings": "Ratings",
+      "lowRatings": "Low Ratings",
+      "lowHint": "2 stars or less",
+      "byStore": "By Store",
+      "weekly": "Weekly Average",
+      "lowest": "Lowest Employees",
+      "pending": "Ratings will show here once the first shifts are rated",
+      "none": "No shift ratings in this range",
+      "byWeek": "By week",
+      "weeklyTitle": "Average rating per week",
+      "weeklyHint": "Every loaded store together, by week number.",
+      "noWeeks": "No rated weeks in this range",
+      "byStoreTab": "By store ({count})",
+      "lowestTab": "Lowest employees ({count})",
+      "searchStores": "Search stores…",
+      "searchEmployees": "Search employees…"
+    }
   }
 }

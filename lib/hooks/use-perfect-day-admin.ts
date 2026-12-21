@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { perfectDayAdminService, PerfectDayError } from "@/lib/api/services/perfect-day-admin.service";
 import { useRoles } from "@/lib/hooks/use-roles";
-import type { BusyDay, StoreCashSettings, SupplierSchedule, TaskTemplate } from "@/types/perfect-day-admin.types";
+import type { BusyDay, StoreCashSettings, SupplierSchedule, TaskTemplate, TriggerMetric } from "@/types/perfect-day-admin.types";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Perfect Day setup hooks: each loads one thing, exposes `reload`, and      */
@@ -54,10 +54,12 @@ const EMPTY_TEMPLATES: TaskTemplate[] = [];
 const EMPTY_BUSY: BusyDay[] = [];
 const EMPTY_CASH: StoreCashSettings[] = [];
 const EMPTY_SCHEDULES: SupplierSchedule[] = [];
+const EMPTY_METRICS: TriggerMetric[] = [];
 
 const loadTemplates = () => perfectDayAdminService.listTemplates(true);
 const loadCash = () => perfectDayAdminService.listCashSettings();
 const loadSchedules = () => perfectDayAdminService.listSupplierSchedules();
+const loadMetrics = () => perfectDayAdminService.listTriggerMetrics();
 
 /** Every template, soft-deleted ones included (`deleted_at` tells them apart). */
 export function useTaskTemplates() {
@@ -84,6 +86,11 @@ export function useCashSettings() {
 /** Every store's supplier schedules (one row per store and supplier). */
 export function useSupplierSchedules() {
   return useLoaded(EMPTY_SCHEDULES, loadSchedules);
+}
+
+/** Yesterday's numbers a "missed its limit" trigger can check. */
+export function useTriggerMetrics() {
+  return useLoaded(EMPTY_METRICS, loadMetrics);
 }
 
 /* ── Roles and what they may do (the setup warnings read them) ── */

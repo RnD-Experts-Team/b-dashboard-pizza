@@ -9,8 +9,10 @@ import { buildSentence, type Translate } from "@/lib/perfect-day/trigger-sentenc
 import { DAMASCUS_ZONE, formatClock, formatDate } from "@/lib/perfect-day/trigger-time";
 import { formWarnings, wordServerWarning, type WarningText } from "@/lib/perfect-day/trigger-warnings";
 import { cn } from "@/lib/utils";
-import type { TriggerPreview as PreviewData } from "@/types/perfect-day-admin.types";
-import type { TriggerForm } from "./model";
+import { useLimitWords } from "@/components/perfect-day/use-limit-words";
+import type { TriggerMetric, TriggerPreview as PreviewData } from "@/types/perfect-day-admin.types";
+import { isLimitTrigger, type TriggerForm } from "./model";
+import { LimitHistory } from "./trigger-limit-history";
 import type { StoreOption } from "./store-multi-select";
 import { CONTROL_CLASS, PlainSelect } from "./trigger-fields";
 import { useTriggerPreview } from "./trigger-preview-data";
@@ -24,10 +26,12 @@ interface Props {
   templateId: number | null;
   row: TriggerForm;
   stores: StoreOption[];
+  /** The metric catalog: a pos_limit trigger words its condition and its last 7 days with it. */
+  metrics: TriggerMetric[];
 }
 
 /** "What this trigger does": the plain sentence, a two-day line, the next five times and what to check. */
-export function TriggerPreview({ templateId, row, stores }: Props) {
+export function TriggerPreview({ templateId, row, stores, metrics }: Props) {
   const t = useTranslations("perfectDayAdmin");
   const locale = useLocale();
   const [picked, setPicked] = useState("");
@@ -66,7 +70,7 @@ export function TriggerPreview({ templateId, row, stores }: Props) {
               {t("triggerPreview.failed", { message: error })}
             </p>
           )}
-          {blocked === null && data && <PreviewBody data={data} row={row} dimmed={loading} />}
+          {blocked === null && data && <PreviewBody data={data} row={row} metrics={metrics} dimmed={loading} />}
         </div>
       </section>
 
@@ -92,17 +96,23 @@ function PreviewSkeleton() {
 interface BodyProps {
   data: PreviewData;
   row: TriggerForm;
+  metrics: TriggerMetric[];
   /** A newer answer is on its way: this one is drawn faded. */
   dimmed: boolean;
 }
 
-function PreviewBody({ data, row, dimmed }: BodyProps) {
+function PreviewBody({ data, row, metrics, dimmed }: BodyProps) {
   const t = useTranslations("perfectDayAdmin");
   const locale = useLocale();
   const zone = data.store.timezone;
   const first = data.occurrences[0] ?? null;
   const translate: Translate = (key, values) => t(key, values);
-  const sentence = buildSentence({ row, first, zone, locale, t: translate }) ?? data.sentence;
+  const limitWords = useLimitWords();
+  const metric = isLimitTrigger(row) ? (metrics.find((m) => m.key === row.metric) ?? null) : null;
+  const limit = metric
+    ? t("triggerPreview.sentence.limit", { condition: limitWords.condition(limitWords.metricName(metric.key, metric.label), row.comparison, row.limit_value, metric.unit) })
+    : null;
+  const sentence = buildSentence({ row, first, zone, locale, t: translate, limit }) ?? data.sentence;
   // The server words what a trigger depends on in English only: Arabic readers get the type's own "needs" line.
   const dependsOn = data.depends_on && (locale === ARABIC ? t(`triggers.types.${row.type}.needs`) : data.depends_on.source);
 
@@ -111,6 +121,10 @@ function PreviewBody({ data, row, dimmed }: BodyProps) {
       <p className="text-sm font-medium leading-relaxed text-sky-950 dark:text-sky-100">{sentence}</p>
 
       {first && <TriggerTimeline occurrence={first} zone={zone} />}
+
+      {metric && data.limit_history && (
+        <LimitHistory history={data.limit_history} storeName={data.store.name || data.store.store_id} unit={metric.unit} />
+      )}
 
       {data.occurrences.length > 0 ? (
         <div className="overflow-x-auto rounded-lg border bg-card">

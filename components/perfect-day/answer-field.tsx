@@ -12,6 +12,7 @@ import type { Step } from "@/types/perfect-day.types";
 import type { Pace } from "./use-step-autosave";
 import { ItemListField } from "./fields/item-list-field";
 import { DateField, ShiftField, StoreField } from "./fields/pick-fields";
+import { RatingField } from "./fields/rating-field";
 import { OverflowText } from "./overflow-text";
 
 /** The store's employees, loaded once by the task and shared by its steps. */
@@ -33,6 +34,8 @@ interface AnswerFieldProps {
   /** The step has a saved result. */
   saved: boolean;
   employees: EmployeeList;
+  /** Who the task is about, named by a rating step. */
+  subjectName?: string | null;
   /** A typed number the server could not read: it is not sent. */
   invalid?: boolean;
   disabled?: boolean;
@@ -129,7 +132,7 @@ function EmployeeField({
 }
 
 /** The answer input of a step, chosen by its `answer_type`. */
-export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved, employees, invalid, disabled }: AnswerFieldProps) {
+export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved, employees, subjectName, invalid, disabled }: AnswerFieldProps) {
   const t = useTranslations("perfectDay.answer");
   const label = step.title;
 
@@ -184,6 +187,10 @@ export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved,
   const pickers: Partial<Record<Step["answer_type"], typeof DateField>> = { date: DateField, store: StoreField, shift: ShiftField };
   const Picker = pickers[step.answer_type];
   if (Picker) return <Picker step={step} value={draft.value} onPick={(value) => onChange({ value }, "now")} disabled={disabled} />;
+
+  if (step.answer_type === "rating") {
+    return <RatingField value={draft.value} onPick={(value) => onChange({ value }, "now")} label={label} subject={subjectName} disabled={disabled} />;
+  }
 
   if (step.answer_type === "employee") {
     return <EmployeeField draft={draft} onChange={onChange} onCommit={onCommit} employees={employees} disabled={disabled} label={label} />;

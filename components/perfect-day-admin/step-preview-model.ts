@@ -23,6 +23,8 @@ const SAMPLE_SHIFT_ID = 1;
 const SAMPLE_NUMBER = 12;
 const SAMPLE_MONEY = 47;
 const SAMPLE_DECIMAL = 38.5;
+/** A sample rating for the preview, out of 5. */
+const SAMPLE_RATING = 4;
 /** The expected amount of the first sample row, and how much each next row expects less. */
 const EXPECTED_TOP = 24;
 const EXPECTED_STEP = 4;
@@ -202,6 +204,7 @@ export function buildPreviewStep(form: StepForm, index: number, samples: Preview
     date: { value_date: todayLocal() },
     store: { value_text: samples.store },
     shift: { value_text: String(SAMPLE_SHIFT_ID) },
+    rating: { value_number: SAMPLE_RATING },
     item_list: {
       items: resultItems(form, asked, samples),
       ...(check === "percent_of_target"

@@ -17,6 +17,7 @@ import type { TaskInstance } from "@/types/perfect-day.types";
 import { captureApi } from "./capture-frame";
 import { useScreenTasksUiStore } from "./tasks-ui.store";
 import { useScreenStoreTasks } from "./use-task-store";
+import { taskName } from "@/lib/perfect-day/task-name";
 
 /** The panel is the side column's box, but never narrower than a task's steps and proof buttons can use. */
 const PANEL_MIN_WIDTH_PX = 400;
@@ -50,7 +51,7 @@ function useDoneToast(tasks: TaskInstance[], nowMs: number, ready: boolean, pane
     if (!before || !panelOpen) return;
     const finished = tasks.filter((task) => task.status === "done" && before.get(task.id) === "open");
     finished.forEach((task) =>
-      toast(t("doneCount", { name: task.template.name, done: summary.done, total: summary.total }), { id: `perfect-day-done-${task.id}` }),
+      toast(t("doneCount", { name: taskName(task), done: summary.done, total: summary.total }), { id: `perfect-day-done-${task.id}` }),
     );
   }, [tasks, ready, panelOpen, summary.done, summary.total, t]);
 }
