@@ -15,6 +15,7 @@ import type {
   ApiCleaningTask,
   CleaningTask,
   ApiStoreTask,
+  ApiTaskLastCompletion,
   StoreTask,
   CreateTaskPayload,
   UpdateTaskPayload,
@@ -384,6 +385,7 @@ function transformDueItem(raw: ApiDueItem): DueItem {
     status: raw.status,
     doneAt: raw.done_at ?? null,
     doneBy: raw.done_by ?? [],
+    recordedBy: raw.recorded_by ?? null,
     hasPhoto: raw.has_photo ?? false,
     photos: raw.photos ?? [],
     media: resolveMedia(raw.media, raw.photos),
@@ -432,6 +434,7 @@ function transformHistory(raw: ApiHistoryEntry): HistoryEntry {
     status: raw.status,
     doneAt: raw.done_at ?? null,
     doneBy: raw.done_by ?? [],
+    recordedBy: raw.recorded_by ?? null,
     hasPhoto: raw.has_photo ?? false,
     photos: raw.photos ?? [],
     media: resolveMedia(raw.media, raw.photos),
@@ -470,7 +473,10 @@ function transformTask(raw: ApiCleaningTask): CleaningTask {
 }
 
 /** The task as the store that runs it sees it — no `stores`; `due_time` is `HH:MM:SS`. */
-function transformStoreTask(raw: ApiStoreTask): StoreTask {
+function transformStoreTask(
+  raw: ApiStoreTask,
+  lastCompletion: ApiTaskLastCompletion | null = null
+): StoreTask {
   return {
     id: raw.id,
     name: raw.name,
@@ -485,6 +491,18 @@ function transformStoreTask(raw: ApiStoreTask): StoreTask {
     startsAt: raw.starts_at ?? null,
     endsAt: raw.ends_at ?? null,
     dueTime: normalizeDueTime(raw.due_time),
+    lastCompletion: lastCompletion
+      ? {
+          state: lastCompletion.state,
+          period: [lastCompletion.period[0], lastCompletion.period[1]],
+          doneAt: lastCompletion.done_at ?? null,
+          doneBy: lastCompletion.done_by ?? [],
+          recordedBy: lastCompletion.recorded_by ?? null,
+          note: lastCompletion.note ?? null,
+          reasonCode: lastCompletion.reason_code ?? null,
+          reasonNote: lastCompletion.reason_note ?? null,
+        }
+      : null,
   };
 }
 
@@ -1099,7 +1117,13 @@ export const cleaningService = {
         timeout: 15_000,
         signal,
       });
-      return transformStoreTask(unwrap<ApiStoreTask>(res.data));
+      // `last_completion` is a SIBLING of `data`, so it must be read off the
+      // envelope before unwrap() discards it.
+      const envelope = res.data as { last_completion?: ApiTaskLastCompletion | null };
+      return transformStoreTask(
+        unwrap<ApiStoreTask>(res.data),
+        envelope?.last_completion ?? null
+      );
     } catch (err) {
       throw toCleaningError(err);
     }

@@ -2869,6 +2869,9 @@
       "cantDoHint": "Say this task will not be done, and why",
       "unassigned": "Unassigned",
       "assignedTo": "Assigned: {names}",
+      "recordedBy": "Completed by {name}",
+      "recordedByNotDone": "Reported by {name}",
+      "recordedByHint": "The user who pressed the button, not who did the work.",
       "undoDeclaredDialog": {
         "title": "Remove “Can't do”?",
         "description": "“{label}” goes back to open for {date}. The reason you gave will be removed.",
@@ -3058,7 +3061,16 @@
       "sectionSchedule": "Schedule",
       "sectionRules": "What it takes",
       "proof": "Proof",
-      "taskNumber": "Task #{id}"
+      "taskNumber": "Task #{id}",
+      "sectionLastLogged": "What was logged",
+      "lastState": "Result",
+      "lastStateDone": "Done",
+      "lastStateNotDone": "Couldn't be done",
+      "loggedBy": "Completed by",
+      "doneBy": "Done by",
+      "loggedOn": "Logged on",
+      "lastReason": "Reason",
+      "loggedByNotDone": "Reported by"
     },
     "dueTask": {
       "notFound": "This task does not run at this store.",

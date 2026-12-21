@@ -42,6 +42,7 @@ import type {
   CompleteTaskPayload,
   DeclareNotDonePayload,
   DueItem,
+  DueStatus,
 } from "@/types/cleaning.types";
 import { DeclaredReason, StatusPill } from "./cleaning-ui";
 import { CompleteTaskDialog } from "./complete-task-dialog";
@@ -112,6 +113,14 @@ const COL_PERIOD = "hidden @[1100px]:table-cell";
 const CARD_TABLE = "@max-[639px]:block";
 const CARD_HIDE = "@max-[639px]:hidden";
 const CARD_ROW = "@max-[639px]:grid @max-[639px]:grid-cols-[minmax(0,1fr)_auto] @max-[639px]:items-start";
+
+/**
+ * "Completed by" is a lie on a row that was never completed. A declared
+ * "can't do" still has someone who put it on record — they REPORTED it.
+ */
+function recordedByKey(status: DueStatus): "due.recordedBy" | "due.recordedByNotDone" {
+  return isNotDoneStatus(status) ? "due.recordedByNotDone" : "due.recordedBy";
+}
 
 export function DueList({
   storeId,
@@ -427,6 +436,17 @@ export function DueList({
                         {t("due.table.doneBy")}: {item.doneBy.join(", ")}
                       </p>
                     )}
+                    {/* Who PRESSED the button. Distinct from doneBy (the
+                        employees credited), and shown even when doneBy is
+                        empty — a "can't do" row has a logger but no worker. */}
+                    {item.recordedBy && (
+                      <p
+                        className="mt-0.5 truncate text-xs font-medium text-foreground @[930px]:hidden"
+                        title={t("due.recordedByHint")}
+                      >
+                        {t(recordedByKey(item.status), { name: item.recordedBy.name })}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell className="@max-[639px]:justify-self-end">
                     <StatusPill status={item.status} />
@@ -459,6 +479,14 @@ export function DueList({
                     className={cn(COL_DONE_BY, "max-w-[160px] truncate text-sm text-muted-foreground")}
                   >
                     {item.doneBy.length > 0 ? item.doneBy.join(", ") : t("due.table.noDoneBy")}
+                    {item.recordedBy && (
+                      <span
+                        className="block truncate text-xs font-medium text-foreground"
+                        title={t("due.recordedByHint")}
+                      >
+                        {t(recordedByKey(item.status), { name: item.recordedBy.name })}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="@max-[639px]:col-span-2">
                     {/* Two deliberate rows, right-aligned: what you can DO with

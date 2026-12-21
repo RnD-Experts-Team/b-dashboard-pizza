@@ -2868,6 +2868,9 @@
       "cantDoHint": "أعلن أن هذه المهمة لن تُنجز، مع السبب",
       "unassigned": "غير موزّعة",
       "assignedTo": "الموزّع عليه: {names}",
+      "recordedBy": "أكملها {name}",
+      "recordedByNotDone": "أبلغ عنها {name}",
+      "recordedByHint": "المستخدم الذي ضغط الزر، لا من قام بالعمل.",
       "undoDeclaredDialog": {
         "title": "إزالة “لا يمكن إنجازه”؟",
         "description": "ستعود “{label}” مفتوحة بتاريخ {date}. سيتم حذف السبب الذي ذكرته.",
@@ -3057,7 +3060,16 @@
       "sectionSchedule": "الجدولة",
       "sectionRules": "المتطلبات",
       "proof": "الإثبات",
-      "taskNumber": "مهمة رقم {id}"
+      "taskNumber": "مهمة رقم {id}",
+      "sectionLastLogged": "ما سُجِّل",
+      "lastState": "النتيجة",
+      "lastStateDone": "أُنجزت",
+      "lastStateNotDone": "تعذّر إنجازها",
+      "loggedBy": "أكملها",
+      "doneBy": "أنجزها",
+      "loggedOn": "تاريخ التسجيل",
+      "lastReason": "السبب",
+      "loggedByNotDone": "أبلغ عنها"
     },
     "dueTask": {
       "notFound": "هذه المهمة لا تُنفَّذ في هذا الفرع.",
