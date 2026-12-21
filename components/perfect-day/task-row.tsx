@@ -20,6 +20,7 @@ import { AreaTile } from "./area-tile";
 import { OverflowText } from "./overflow-text";
 import { SlotStrip } from "./slot-strip";
 import { useDurationText } from "./use-when-text";
+import { useLimitCheckText } from "./use-limit-check-text";
 import { anyOfRoles } from "@/lib/perfect-day/roles";
 import { TONES } from "@/lib/perfect-day/palette";
 
@@ -176,13 +177,15 @@ interface Words {
   duration: (minutes: number) => string;
   /** "Upper MGMT or Schedule Specialist". */
   roles: (roles: readonly string[] | undefined) => string;
+  /** "Over/short −$12.40 · limit ±$5.00" for a task made by a missed limit; "" otherwise. */
+  limitCheck: (check: TaskInstance["limit_check"]) => string;
 }
 
 function useWords(): Words {
   const t = useTranslations("perfectDay.board");
   const status = useTranslations("perfectDay.status");
   const locale = useLocale();
-  return { t, status, duration: useDurationText(), roles: (roles) => anyOfRoles(roles, locale) };
+  return { t, status, duration: useDurationText(), roles: (roles) => anyOfRoles(roles, locale), limitCheck: useLimitCheckText() };
 }
 
 interface Facts {
@@ -229,7 +232,7 @@ function leftPart(task: TaskInstance, w: Words): string | null {
 function taskLine2(task: TaskInstance, status: DisplayStatus, o: FactOptions, w: Words): string {
   const report = task.source_type === REPORT_SOURCE_TYPE;
   const subject = o.member ? "" : (task.subject_name ?? "");
-  const lead = report ? reportPart(task, w) : (leftPart(task, w) ?? subject);
+  const lead = report ? reportPart(task, w) : (w.limitCheck(task.limit_check) || (leftPart(task, w) ?? subject));
   const note = report && task.note ? w.t("row.quoted", { text: task.note }) : "";
   const byStatus: Partial<Record<DisplayStatus, () => string>> = {
     done: () => joinParts([lead, report ? note : shortName(task.completed_by?.name)]),

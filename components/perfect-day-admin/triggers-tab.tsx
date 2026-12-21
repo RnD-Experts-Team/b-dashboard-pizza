@@ -4,10 +4,11 @@ import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTriggerMetrics } from "@/lib/hooks/use-perfect-day-admin";
 import { emptyTrigger, type TriggerForm } from "./model";
 import { useStoreOptions } from "./store-multi-select";
 import { TimesGuideLink } from "./times-guide";
-import { TriggerCard } from "./trigger-card";
+import { TriggerCard, type MetricsState } from "./trigger-card";
 import { TriggerPreview } from "./trigger-preview";
 
 const SKELETON_ROWS = 2;
@@ -27,6 +28,8 @@ interface Props {
 export function TriggersTab({ templateId, rows, onChange, isLoading, loadError, errors = {} }: Props) {
   const t = useTranslations("perfectDayAdmin");
   const stores = useStoreOptions();
+  const metricsLoad = useTriggerMetrics();
+  const metrics: MetricsState = { list: metricsLoad.data, isLoading: metricsLoad.isLoading, failed: metricsLoad.error !== null };
 
   const update = (index: number, patch: Partial<TriggerForm>) => {
     onChange(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
@@ -61,11 +64,12 @@ export function TriggersTab({ templateId, rows, onChange, isLoading, loadError, 
             index={index}
             stores={stores}
             errors={errors[index] ?? []}
+            metrics={metrics}
             onChange={(patch) => update(index, patch)}
             onRemove={() => onChange(rows.filter((_, i) => i !== index))}
           />
           <div className="lg:sticky lg:top-3">
-            <TriggerPreview templateId={templateId} row={row} stores={stores} />
+            <TriggerPreview templateId={templateId} row={row} stores={stores} metrics={metrics.list} />
           </div>
         </div>
       ))}

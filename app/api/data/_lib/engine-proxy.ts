@@ -113,6 +113,7 @@ export const ENGINE = {
   templateRestore: (id: string) => `/engine/task-templates/${seg(id)}/restore`,
   templateTriggers: (id: string) => `/engine/task-templates/${seg(id)}/triggers`,
   templateTriggersPreview: (id: string) => `/engine/task-templates/${seg(id)}/triggers/preview`,
+  triggerMetrics: () => "/engine/trigger-metrics",
   help: (id: string) => `/engine/task-help/${seg(id)}`,
   busyDays: () => "/engine/busy-days",
   busyDay: (id: string) => `/engine/busy-days/${seg(id)}`,

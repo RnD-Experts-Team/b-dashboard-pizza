@@ -9,6 +9,7 @@ import {
   type DueZone,
   type ItemFlagRule,
   type ItemSource,
+  type LimitComparison,
   type ProofType,
   type TaskChoice,
   type TaskFillMode,
@@ -525,6 +526,10 @@ export interface TriggerForm {
   repeat_minutes: string;
   /** supplier_cutoff: pepsi | blueline; order_delivery: a vendor-name filter ("" = every vendor). */
   supplier: string;
+  /** pos_limit: the metric key ("" = not picked yet), how it is compared and the limit as typed. */
+  metric: string;
+  comparison: LimitComparison;
+  limit_value: string;
   busy_days: BusyMode;
   starts_at: string;
   ends_at: string;
@@ -555,6 +560,9 @@ export function emptyTrigger(): TriggerForm {
     due_zone: "store",
     repeat_minutes: "",
     supplier: "",
+    metric: "",
+    comparison: "above",
+    limit_value: "",
     busy_days: "any",
     starts_at: todayLocal(),
     ends_at: "",
@@ -600,6 +608,9 @@ export function groupTriggers(rows: TaskTrigger[]): TriggerForm[] {
       due_zone: t.due_zone,
       repeat_minutes: optionalNumber(t.repeat_minutes),
       supplier: t.supplier ?? "",
+      metric: t.metric ?? "",
+      comparison: t.comparison ?? "above",
+      limit_value: t.limit_value === null || t.limit_value === undefined ? "" : String(t.limit_value),
       busy_days: t.busy_days,
       starts_at: t.starts_at,
       ends_at: t.ends_at ?? "",
@@ -627,6 +638,15 @@ function supplierOf(f: TriggerForm): string | null {
   return null;
 }
 
+/** A trigger that checks one of yesterday's numbers against a limit. */
+export const isLimitTrigger = (f: Pick<TriggerForm, "type">): boolean => f.type === "pos_limit";
+
+/** The limit fields a trigger sends: set for pos_limit, null for every other type (the engine refuses them there). */
+function limitOf(f: TriggerForm): Pick<TaskTriggerInput, "metric" | "comparison" | "limit_value"> {
+  if (!isLimitTrigger(f)) return { metric: null, comparison: null, limit_value: null };
+  return { metric: emptyToNull(f.metric), comparison: f.comparison, limit_value: toNumberOrNull(f.limit_value) };
+}
+
 export function triggerToInput(f: TriggerForm): TaskTriggerInput {
   const isCalendar = f.type === "calendar";
   const dayDue = usesDayDue(f.type);
@@ -651,6 +671,7 @@ export function triggerToInput(f: TriggerForm): TaskTriggerInput {
     due_zone: dayDue ? f.due_zone : "store",
     repeat_minutes: f.type === "interval" ? toNumberOrNull(f.repeat_minutes) : null,
     supplier: supplierOf(f),
+    ...limitOf(f),
     busy_days: f.busy_days,
     starts_at: f.starts_at,
     ends_at: emptyToNull(f.ends_at),
@@ -688,8 +709,36 @@ export function triggerErrorsOf(fieldErrors: Record<string, string[]>): Record<n
   return Object.fromEntries(indexes.map((index) => [index, pairs.filter((p) => p.index === index).flatMap((p) => p.messages)]));
 }
 
+/** What a pos_limit row still lacks: a metric, and a limit (not below 0 when read either way). */
+function limitProblems(f: TriggerForm, n: number): Problem[] {
+  const limit = toNumberOrNull(f.limit_value);
+  const choices: Array<[boolean, Problem]> = [
+    [f.metric === "", { key: "triggerMetric", values: { n } }],
+    [limit === null, { key: "triggerLimit", values: { n } }],
+    [limit !== null && limit < 0 && f.comparison === "either_way", { key: "triggerLimitEitherWay", values: { n } }],
+  ];
+  return choices.filter(([applies]) => applies).map(([, problem]) => problem);
+}
+
+/** A store in two pos_limit rows for the same metric: the engine refuses it, so the editor says it first. */
+function duplicateLimitProblems(rows: TriggerForm[]): Problem[] {
+  const seen = new Map<string, number>();
+  return rows.flatMap((f, i) => {
+    if (!isLimitTrigger(f) || f.metric === "") return [];
+    return f.store_ids.flatMap((store) => {
+      const key = `${f.metric}|${store}`;
+      const first = seen.get(key);
+      if (first === undefined) {
+        seen.set(key, i + FIRST_POSITION);
+        return [];
+      }
+      return [{ key: "triggerLimitTwice", values: { n: i + FIRST_POSITION, first, store } }];
+    });
+  });
+}
+
 export function validateTriggers(rows: TriggerForm[]): Problem[] {
-  const problems: Problem[] = [];
+  const problems: Problem[] = [...duplicateLimitProblems(rows)];
   rows.forEach((f, i) => {
     const n = i + FIRST_POSITION;
     if (f.store_ids.length === 0) problems.push({ key: "triggerStores", values: { n } });
@@ -701,6 +750,7 @@ export function validateTriggers(rows: TriggerForm[]): Problem[] {
       problems.push({ key: "triggerRepeatMinutes", values: { n, min: MIN_REPEAT_MINUTES, max: MAX_REPEAT_MINUTES } });
     }
     if (f.type === "supplier_cutoff" && !isCutoffSupplier(f.supplier)) problems.push({ key: "triggerSupplier", values: { n } });
+    if (isLimitTrigger(f)) problems.push(...limitProblems(f, n));
     if (f.type !== "calendar") return;
     const interval = toNumberOrNull(f.interval);
     if (interval === null || interval < FIRST_POSITION) problems.push({ key: "triggerInterval", values: { n } });
