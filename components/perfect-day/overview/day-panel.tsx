@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { clockTime } from "@/lib/perfect-day/when";
 import { cn } from "@/lib/utils";
 import { AreasList } from "./areas-list";
+import { NicknameBadge } from "../nickname";
 import { useDayStory, type DayOverviewProps } from "./day-overview";
 import { BORDER_CLASS, RightNowBody, RightNowError, RightNowSkeleton } from "./right-now";
 
@@ -12,7 +13,7 @@ import { BORDER_CLASS, RightNowBody, RightNowError, RightNowSkeleton } from "./r
  * the bar and the one button, then, under a divider, the areas (a click filters the list). One
  * card that carries the loading and error states, so the pane does not jump.
  */
-export function DayPanel({ tasks, now, state, onRetry, area, onAreaChange, onOpenTask, cleaning }: DayOverviewProps) {
+export function DayPanel({ tasks, now, state, onRetry, area, onAreaChange, onOpenTask, cleaning, nickname }: DayOverviewProps) {
   const t = useTranslations("perfectDay.overview");
   const story = useDayStory(tasks, now, cleaning);
 
@@ -28,6 +29,11 @@ export function DayPanel({ tasks, now, state, onRetry, area, onAreaChange, onOpe
       </div>
       {state === "error" && <RightNowError onRetry={onRetry} />}
       {state === "loading" && <RightNowSkeleton />}
+      {state === "ready" && nickname && (
+        <div className="px-3.5 pt-3.5">
+          <NicknameBadge {...nickname} />
+        </div>
+      )}
       {state === "ready" && <RightNowBody story={story} onOpenTask={onOpenTask} />}
       {state !== "error" && (
         <div className="border-t border-border">

@@ -11,6 +11,7 @@ import { ACTION_ICON } from "@/lib/perfect-day/icons";
 import { cn } from "@/lib/utils";
 import type { TaskCategory, TaskInstance } from "@/types/perfect-day.types";
 import { LeaveTaskButton } from "../leave-task/leave-task-button";
+import { NicknameBadge, type NicknameBadgeProps } from "../nickname";
 import { SegmentBar } from "./day-bar";
 import { BORDER_CLASS, type OverviewState } from "./right-now";
 import { TONES } from "@/lib/perfect-day/palette";
@@ -28,6 +29,8 @@ export interface DayOverviewProps {
   onOpenTask: (id: number) => void;
   /** The day's AuditApp cleaning tasks, when the viewer may see them: they count like any task. */
   cleaning?: CleaningDay;
+  /** The day's nickname; left out while there is none. */
+  nickname?: Omit<NicknameBadgeProps, "size">;
 }
 
 export function useDayStory(tasks: TaskInstance[], now: Date, cleaning: CleaningDay | undefined): DayStory {
@@ -56,7 +59,7 @@ export interface DayOverviewMiniProps extends DayOverviewProps {
 }
 
 /** The small card on top of the Screens panel: counts, the bar, the one button, and "Something happened". */
-export function DayOverviewMini({ tasks, now, state, onRetry, onOpenTask, onSomethingHappened, onLeaveTask, cleaning }: DayOverviewMiniProps) {
+export function DayOverviewMini({ tasks, now, state, onRetry, onOpenTask, onSomethingHappened, onLeaveTask, cleaning, nickname }: DayOverviewMiniProps) {
   const t = useTranslations("perfectDay.overview");
   const story = useDayStory(tasks, now, cleaning);
   const headline = useMiniHeadline(story);
@@ -88,6 +91,7 @@ export function DayOverviewMini({ tasks, now, state, onRetry, onOpenTask, onSome
 
   return (
     <div className={frame}>
+      {nickname && <NicknameBadge {...nickname} size="sm" />}
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {headline.alert && <TriangleAlert className={`size-3.5 ${TONES.late.text}`} aria-hidden="true" />}
         <b className="text-[13px] font-semibold">{headline.text}</b>
