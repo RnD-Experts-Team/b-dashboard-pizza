@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useAnnouncementUpload } from "@/lib/hooks/use-announcement-upload";
-import { fieldError } from "@/lib/announcements/errors";
+import { fieldError, type AnnouncementError } from "@/lib/announcements/errors";
 import {
   IMAGE_ACCEPT,
   classifyFile,
@@ -48,6 +48,17 @@ export interface CommentComposerProps {
   /** After a comment was posted (the thread scrolls to it, say). */
   onPosted?: () => void;
   autoFocus?: boolean;
+  /**
+   * Reply mode: the comment this answers. The box then keeps its own sending
+   * state and errors (the post's main box is not affected).
+   */
+  parentId?: number;
+  /** Reply mode: who is being answered, shown above the box. */
+  replyToName?: string;
+  /** Reply mode, answering a reply: that person is @mentioned at the start. */
+  replyMention?: AnnouncementMention | null;
+  /** Reply mode: the Cancel button (and Escape in an empty box). */
+  onCancel?: () => void;
   className?: string;
 }
 
@@ -70,19 +81,32 @@ export function CommentComposer({
   mentionsEnabled = true,
   onPosted,
   autoFocus = false,
+  parentId,
+  replyToName,
+  replyMention = null,
+  onCancel,
   className,
 }: CommentComposerProps) {
   const t = useTranslations("announcements.comments");
   const me = useAuthStore((s) => s.user);
+  const isReply = parentId !== undefined;
+  // Answering a reply @mentions its writer (never yourself, nor with mentions off).
+  const startMention =
+    replyMention && mentionsEnabled && String(replyMention.id) !== String(me?.id) ? replyMention : null;
 
   const post = useAnnouncementCommentsStore((s) => s.post);
-  const clearPostError = useAnnouncementCommentsStore((s) => s.clearPostError);
-  const posting = useAnnouncementCommentsStore((s) => s.threads[announcementId]?.posting ?? false);
-  const postError = useAnnouncementCommentsStore((s) => s.threads[announcementId]?.postError ?? null);
+  const clearThreadPostError = useAnnouncementCommentsStore((s) => s.clearPostError);
+  const threadPosting = useAnnouncementCommentsStore((s) => s.threads[announcementId]?.posting ?? false);
+  const threadPostError = useAnnouncementCommentsStore((s) => s.threads[announcementId]?.postError ?? null);
+  const [replyPosting, setReplyPosting] = useState(false);
+  const [replyError, setReplyError] = useState<AnnouncementError | null>(null);
+  const posting = isReply ? replyPosting : threadPosting;
+  const postError = isReply ? replyError : threadPostError;
+  const clearPostError = (id: number) => (isReply ? setReplyError(null) : clearThreadPostError(id));
 
   const upload = useAnnouncementUpload();
 
-  const [text, setText] = useState("");
+  const [text, setText] = useState(startMention ? `@${startMention.name} ` : "");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -92,7 +116,7 @@ export function CommentComposer({
   const lastFileRef = useRef<File | null>(null);
 
   /* ── @mentions ─────────────────────────────────────────────────────── */
-  const [picked, setPicked] = useState<AnnouncementMention[]>([]);
+  const [picked, setPicked] = useState<AnnouncementMention[]>(startMention ? [startMention] : []);
   const mentionStart = useRef<number | null>(null);
 
   const insertPicked = useCallback(
@@ -195,13 +219,22 @@ export function CommentComposer({
     picker.close();
     // Only the people whose @Name is still in the text.
     const mentioned = mentionsEnabled ? presentMentions(trimmed, picked) : [];
+    if (isReply) {
+      setReplyPosting(true);
+      setReplyError(null);
+    }
     const result = await post(announcementId, {
       ...(trimmed ? { body: trimmed } : {}),
       ...(attachment
         ? { media_path: attachment.media_path, media_type: attachment.media_type }
         : {}),
       ...(mentioned.length ? { mention_user_ids: mentioned.map((m) => m.id) } : {}),
+      ...(isReply ? { parent_id: parentId } : {}),
     });
+    if (isReply) {
+      setReplyPosting(false);
+      if (!result.ok) setReplyError(result.error);
+    }
     if (result.ok) {
       setText("");
       setAttachment(null);
@@ -232,13 +265,36 @@ export function CommentComposer({
   return (
     <div data-slot="comment-composer" className={cn("flex min-w-0 items-start gap-2.5", className)}>
       <span
-        className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground"
+        className={cn(
+          "mt-0.5 flex shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground",
+          isReply ? "size-6 text-[10px]" : "size-8 text-[11px]",
+        )}
         aria-hidden
       >
         {initialsOf(me?.name)}
       </span>
 
       <div className="min-w-0 flex-1 space-y-2">
+        {isReply && (
+          <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">
+              {replyToName ? t("replyingTo", { name: replyToName }) : t("reply")}
+            </span>
+            {onCancel && (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                className="h-6 shrink-0 px-1.5 text-muted-foreground"
+                disabled={posting}
+                onClick={onCancel}
+              >
+                {t("cancel")}
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Uploading */}
         {upload.isBusy && (
           <div
@@ -336,8 +392,8 @@ export function CommentComposer({
             value={text}
             autoFocus={autoFocus}
             readOnly={posting}
-            placeholder={t("placeholder")}
-            aria-label={t("placeholder")}
+            placeholder={isReply ? t("replyPlaceholder") : t("placeholder")}
+            aria-label={isReply ? t("replyPlaceholder") : t("placeholder")}
             aria-invalid={tooLong || !!bodyError || undefined}
             onChange={(event) => {
               touchEdit();
@@ -353,6 +409,11 @@ export function CommentComposer({
             onPaste={onPaste}
             onKeyDown={(event) => {
               if (picker.handleKeyDown(event)) return;
+              if (event.key === "Escape" && onCancel && !posting && (!trimmed || trimmed === `@${startMention?.name}`)) {
+                event.preventDefault();
+                onCancel();
+                return;
+              }
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
               // No Shift key on a touch keyboard: Enter is a new line there.
               if (window.matchMedia("(pointer: coarse)").matches) return;
@@ -419,7 +480,7 @@ export function CommentComposer({
               type="button"
               size="icon-sm"
               disabled={!canSend}
-              aria-label={posting ? t("sending") : t("send")}
+              aria-label={posting ? t("sending") : isReply ? t("sendReply") : t("send")}
               onClick={() => void send()}
               className={cn("rounded-full", text.length < COUNTER_FROM && "ms-auto")}
             >

@@ -32,6 +32,7 @@ import { useAuthStore } from "@/lib/auth/auth.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AccentFrame } from "../display/accent-frame";
 import { AccentTitle } from "../display/accent-title";
+import { AnnouncementAuthor } from "../shared/announcement-author";
 import { AnnouncementActionButton } from "../display/announcement-action";
 import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
@@ -628,6 +629,8 @@ function PopupFrame({
               {item.title}
             </AccentTitle>
           </div>
+
+          <AnnouncementAuthor author={item.author} />
 
           <div
             className="ann-stagger"

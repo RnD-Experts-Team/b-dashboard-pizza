@@ -4,6 +4,7 @@ import {
   DEFAULT_ANNOUNCEMENT_SETTINGS,
   type Announcement,
   type AnnouncementAttachment,
+  type AnnouncementAuthor,
   type AnnouncementComment,
   type AnnouncementMediaType,
   type AnnouncementMention,
@@ -218,6 +219,14 @@ function normalizeAction(
   return { action_label: str(label)?.trim() || null, action_url: href };
 }
 
+/** `{ id, name }`, or null when there is no author (old or system-made posts). */
+export function normalizeAuthor(raw: unknown): AnnouncementAuthor | null {
+  const r = asRecord(raw);
+  const id = num(r?.id);
+  const name = str(r?.name)?.trim();
+  return id !== null && id > 0 && name ? { id, name } : null;
+}
+
 export function normalizeAnnouncement(raw: unknown): Announcement {
   const r = asRecord(unwrapResource(raw)) ?? {};
   const a: Announcement = {
@@ -244,6 +253,7 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     poll: normalizePoll(r.poll),
     mentions: normalizeMentions(r.mentions),
     attachments: normalizeAttachments(r.attachments),
+    author: normalizeAuthor(r.author),
     created_at: str(r.created_at) ?? "",
     updated_at: str(r.updated_at) ?? "",
   };
@@ -314,6 +324,8 @@ export function normalizeComment(raw: unknown): AnnouncementComment {
   return {
     id: num(r.id) ?? 0,
     announcement_id: num(r.announcement_id) ?? 0,
+    parent_id: num(r.parent_id),
+    replies_count: Math.max(0, num(r.replies_count) ?? 0),
     user_id: authorId,
     body: str(r.body),
     media_url: mediaUrl && type ? mediaUrl : null,
@@ -446,6 +458,7 @@ export function normalizeReport(raw: unknown): AnnouncementReport {
       starts_at: str(a.starts_at),
       ends_at: str(a.ends_at),
       created_at: str(a.created_at) ?? "",
+      author: normalizeAuthor(a.author),
     },
     summary: {
       audience_count: count(s.audience_count),
