@@ -35,6 +35,7 @@ import {
   canReopenCleaningEvaluation,
   canManageCleaningSettings,
   canReadCleaningFeedback,
+  canViewCleaningStoreTask,
   canWriteCleaningFeedback,
   type CleaningTabId,
 } from "@/lib/auth/cleaning-access";
@@ -642,6 +643,9 @@ function DueTab({
               highlightTaskId={date === initialDate ? highlightTaskId : null}
               canSendFeedback={canSendFeedback}
               storeName={store.name}
+              // The task name opens its whole record for THIS store (no new
+              // permission — the same per-store `cleaning specialist`).
+              canOpenTask={canViewCleaningStoreTask({ canAccessRoute, hasAnyRole }, String(store.id))}
             />
           )}
         </>

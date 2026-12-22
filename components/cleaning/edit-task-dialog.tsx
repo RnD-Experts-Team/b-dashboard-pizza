@@ -22,10 +22,12 @@ import {
   TaskFormSkeleton,
   isDeadlineVisible,
   taskFormSchema,
+  useTaskLinkField,
   useTaskStoreOptions,
   num,
   type TaskFormValues,
 } from "./task-form-fields";
+import { normalizeLinkInput } from "@/lib/cleaning/task-link";
 import type { DeadlineMode, ProofMode } from "./task-completion-fields";
 import type {
   CleaningFrequency,
@@ -84,6 +86,12 @@ function buildUpdatePayload(
   if (description !== (original.description ?? undefined)) {
     payload.description = description;
   }
+
+  // Reference link. An emptied field is `null` — that is how a link is CLEARED
+  // (omitting the key would leave the old one in place, which is what clearing
+  // the description above does today). Unchanged → not sent.
+  const link = normalizeLinkInput(values.link);
+  if (link !== (original.link ?? null)) payload.link = link;
 
   const weight = num(values.weight);
   if ((weight ?? null) !== (original.weight ?? null)) payload.weight = weight;
@@ -170,8 +178,9 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
     formState: { errors },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
-    defaultValues: { name: "" },
+    defaultValues: { name: "", link: "" },
   });
+  const linkField = useTaskLinkField(setError, setFocus);
 
   // Fetch the full task fresh each time the dialog opens for a task.
   useEffect(() => {
@@ -189,6 +198,7 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
         reset({
           name: t.name,
           description: t.description ?? "",
+          link: t.link ?? "",
           weight: t.weight != null ? String(t.weight) : "",
           interval: t.interval != null ? String(t.interval) : "1",
           intervalHours: t.intervalHours != null ? String(t.intervalHours) : "",
@@ -221,6 +231,7 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
 
   const onSubmit = async (values: TaskFormValues) => {
     if (!task) return;
+    if (!linkField.validate(values.link)) return;
     if (!startsAt) return toast.error(t("toasts.startRequired"));
     if (storeIds.length === 0) return toast.error(t("toasts.storeRequired"));
     if (frequency === "hourly" && !num(values.intervalHours)) {
@@ -260,6 +271,8 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
       toast.success(t("toasts.updated", { name: values.name }));
       onOpenChange(false);
     } catch (err) {
+      // A 422 on `link` belongs under the link field, not in a toast.
+      if (linkField.showServerError(err)) return;
       toast.error(err instanceof CleaningError ? err.message : t("toasts.failed"));
     } finally {
       setSubmitting(false);
@@ -306,6 +319,7 @@ export function EditTaskDialog({ taskId, open, onOpenChange, onUpdate }: Props) 
                     setDeadlineMode(mode);
                   }}
                   dueTimeEnabled={dueTimeEnabled}
+                  onLinkInvalid={linkField.reportInvalid}
                 />
               )
             )}

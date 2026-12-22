@@ -14,6 +14,8 @@ import type {
   HistoryEntry,
   ApiCleaningTask,
   CleaningTask,
+  ApiStoreTask,
+  StoreTask,
   CreateTaskPayload,
   UpdateTaskPayload,
   CompleteTaskPayload,
@@ -374,6 +376,7 @@ function transformDueItem(raw: ApiDueItem): DueItem {
     taskId: raw.task_id,
     label: raw.label,
     description: raw.description ?? null,
+    link: raw.link?.trim() || null,
     frequency: raw.frequency,
     weight: raw.weight ?? 0,
     photoRequired: raw.photo_required,
@@ -447,6 +450,7 @@ function transformTask(raw: ApiCleaningTask): CleaningTask {
     id: raw.id,
     name: raw.name,
     description: raw.description ?? null,
+    link: raw.link?.trim() || null,
     weight: raw.weight ?? null,
     frequency: raw.frequency,
     interval: raw.interval ?? null,
@@ -462,6 +466,25 @@ function transformTask(raw: ApiCleaningTask): CleaningTask {
       id: s.id,
       name: s.store ?? s.name ?? `Store ${s.id}`,
     })),
+  };
+}
+
+/** The task as the store that runs it sees it — no `stores`; `due_time` is `HH:MM:SS`. */
+function transformStoreTask(raw: ApiStoreTask): StoreTask {
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: raw.description?.trim() || null,
+    link: raw.link?.trim() || null,
+    weight: raw.weight ?? null,
+    photoRequired: raw.photo_required ?? false,
+    frequency: raw.frequency,
+    interval: raw.interval ?? null,
+    weekDays: raw.week_days ?? null,
+    intervalHours: raw.interval_hours ?? null,
+    startsAt: raw.starts_at ?? null,
+    endsAt: raw.ends_at ?? null,
+    dueTime: normalizeDueTime(raw.due_time),
   };
 }
 
@@ -1057,6 +1080,26 @@ export const cleaningService = {
         signal,
       });
       return transformTask(unwrap<ApiCleaningTask>(res.data));
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /**
+   * The whole task for the store that runs it (17 Dec 2026) — what the Due row
+   * opens from the task name. The store is in the URL, so NO `X-Store-Id`. A 404
+   * (`NOT_FOUND`) means "this task does not run at this store", not "gone" — the
+   * server never answers 403 for it. Head-office screens keep `getTask`: this one
+   * leaves out the store list on purpose.
+   */
+  async getStoreTask(storeId: number, taskId: number, signal?: AbortSignal): Promise<StoreTask> {
+    try {
+      const res = await axios.get(`/api/cleaning/stores/${storeId}/tasks/${taskId}`, {
+        headers: authHeaders(),
+        timeout: 15_000,
+        signal,
+      });
+      return transformStoreTask(unwrap<ApiStoreTask>(res.data));
     } catch (err) {
       throw toCleaningError(err);
     }

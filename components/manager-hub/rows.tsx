@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Camera, Check, Clock, Database, Paperclip, PenLine, Sparkles, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AccentBadge, StatusPill } from "@/components/cleaning/cleaning-ui";
+import { TaskLinkButton } from "@/components/cleaning/task-link-button";
 import { getValueDisplay } from "@/components/due-keys/due-key-value-format";
 import { formatDateOnly, formatWireDateTime } from "@/lib/utils/date-display";
 import type { DatedEmployeeDebrief } from "@/lib/manager-hub/employee-debriefs";
@@ -223,6 +224,10 @@ export function TaskRow({
       excerpt={declaredExcerpt ?? (item.note ? `“${item.note}”` : null)}
       trailing={
         <>
+          {/* A sibling of the row's open-button (this slot sits above its overlay),
+              so opening the link never opens the detail too. Neutral on purpose:
+              the hub only colours red/yellow. */}
+          <TaskLinkButton link={item.link} />
           <span className="hidden sm:inline-flex">
             <TaskStatusBadge item={item} missed={missed} />
           </span>

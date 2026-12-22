@@ -1,6 +1,11 @@
 "use client";
 
-import type { UseFormRegister, FieldErrors } from "react-hook-form";
+import type {
+  UseFormRegister,
+  FieldErrors,
+  UseFormSetError,
+  UseFormSetFocus,
+} from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { Store } from "lucide-react";
@@ -12,6 +17,8 @@ import { MultiSelect, type MultiSelectOption } from "@/components/shared/multi-s
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import type { CleaningFrequency } from "@/types/cleaning.types";
+import { CleaningError } from "@/lib/api/services/cleaning.service";
+import { validateTaskLink } from "@/lib/cleaning/task-link";
 import {
   ChoiceSelect,
   DeadlineField,
@@ -26,6 +33,9 @@ export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 export const taskFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(255),
   description: z.string().max(1000).optional(),
+  /** Reference URL (http/https, ≤ 2048). Checked by `validateTaskLink` on submit —
+   *  not here, so the message is translated and sits under the field. */
+  link: z.string().optional(),
   weight: z.string().optional(),
   interval: z.string().optional(),
   intervalHours: z.string().optional(),
@@ -62,6 +72,43 @@ export function useTaskStoreOptions() {
   return { options, isLoading: false };
 }
 
+/**
+ * The reference link's checks for the create and edit dialogs, in one place.
+ *  - `validate(raw)` — before sending: false (and the message is under the field,
+ *    cursor in it) when it is not an http(s) link of at most 2048 characters;
+ *  - `showServerError(err)` — a `422` on `link` from the server goes under the same
+ *    field instead of a toast; returns whether it did;
+ *  - `reportInvalid(raw)` — for the input's `onInvalid`: `type="url"` makes the
+ *    browser block a value like `sop.example.com` with its own untranslated bubble,
+ *    so we replace the bubble with our message.
+ */
+export function useTaskLinkField(
+  setError: UseFormSetError<TaskFormValues>,
+  setFocus: UseFormSetFocus<TaskFormValues>
+) {
+  const t = useTranslations("cleaningChart.taskForm");
+  const say = (message: string) => setError("link", { type: "validate", message });
+  return {
+    validate(raw: string | undefined): boolean {
+      const check = validateTaskLink(raw);
+      if (check === "ok") return true;
+      say(check === "too_long" ? t("linkTooLong") : t("linkInvalid"));
+      setFocus("link");
+      return false;
+    },
+    showServerError(err: unknown): boolean {
+      const message = err instanceof CleaningError ? err.fieldErrors?.link?.[0] : undefined;
+      if (!message) return false;
+      say(message);
+      setFocus("link");
+      return true;
+    },
+    reportInvalid(raw: string | undefined) {
+      say(validateTaskLink(raw) === "too_long" ? t("linkTooLong") : t("linkInvalid"));
+    },
+  };
+}
+
 interface TaskFormFieldsProps {
   register: UseFormRegister<TaskFormValues>;
   errors: FieldErrors<TaskFormValues>;
@@ -85,6 +132,8 @@ interface TaskFormFieldsProps {
   setDeadlineMode: (mode: DeadlineMode) => void;
   /** Settings flag `task_due_time_enabled` — `false` hides the deadline entirely. */
   dueTimeEnabled: boolean;
+  /** The link input's `onInvalid` (see `useTaskLinkField.reportInvalid`). */
+  onLinkInvalid?: (raw: string) => void;
 }
 
 /**
@@ -123,6 +172,7 @@ export function TaskFormFields({
   deadlineMode,
   setDeadlineMode,
   dueTimeEnabled,
+  onLinkInvalid,
 }: TaskFormFieldsProps) {
   const t = useTranslations("cleaningChart.taskForm");
   const tFreq = useTranslations("cleaningChart.frequency");
@@ -150,6 +200,35 @@ export function TaskFormFields({
               rows={2}
               placeholder={t("descriptionPlaceholder")}
             />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="ct-link">{t("link")}</Label>
+            {/* A URL is always left-to-right, even inside an Arabic form. */}
+            <Input
+              id="ct-link"
+              type="url"
+              dir="ltr"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={t("linkPlaceholder")}
+              aria-invalid={errors.link ? true : undefined}
+              aria-describedby="ct-link-hint"
+              {...register("link")}
+              onInvalid={(e) => {
+                // Keep the browser's own (untranslated) bubble out of the way —
+                // cancelling it also cancels the browser's focus jump, so do it here.
+                e.preventDefault();
+                e.currentTarget.focus();
+                onLinkInvalid?.(e.currentTarget.value);
+              }}
+            />
+            <p
+              id="ct-link-hint"
+              className={cn("text-xs", errors.link ? "text-destructive" : "text-muted-foreground")}
+            >
+              {errors.link?.message || t("linkHint")}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ct-weight">{t("weight")}</Label>

@@ -2912,6 +2912,10 @@
         "noDoneBy": "—"
       },
       "viewHistory": "View history",
+      "openLink": "Open the reference link",
+      "openLinkHost": "Reference link: opens this task's how-to page in a new tab · {host}",
+      "linkLabel": "Guide",
+      "openDetails": "Open the full task: {label}",
       "attachments": "{count, plural, one {# attachment} other {# attachments}}",
       "attachmentsOpen": "See the photos and videos in the history",
       "undo": "Undo",
@@ -2996,6 +3000,11 @@
       "namePlaceholder": "e.g. Clean the oven",
       "description": "Description",
       "descriptionPlaceholder": "What exactly needs to be done?",
+      "link": "Reference link",
+      "linkPlaceholder": "https://",
+      "linkHint": "http:// or https:// only — an SOP page or a how-to video.",
+      "linkInvalid": "Start the link with http:// or https:// — for example https://sop.example.com/oven.",
+      "linkTooLong": "The link is too long (2048 characters at most).",
       "weight": "Weight (0–100)",
       "weightPlaceholder": "Optional",
       "frequency": "Frequency",
@@ -3097,7 +3106,21 @@
       "dueTime": "Finish by",
       "weekdays": "Weekdays",
       "assignedStores": "Assigned stores ({count})",
-      "noStoresAssigned": "No stores assigned."
+      "noStoresAssigned": "No stores assigned.",
+      "reference": "Reference link",
+      "guideTitle": "How-to guide",
+      "guideOpen": "Open",
+      "sectionSchedule": "Schedule",
+      "sectionRules": "What it takes",
+      "proof": "Proof",
+      "taskNumber": "Task #{id}"
+    },
+    "dueTask": {
+      "notFound": "This task does not run at this store.",
+      "forbidden": "You do not have access to this store.",
+      "loadFailed": "Couldn't load this task.",
+      "retry": "Try again",
+      "readOnly": "Tasks are edited by head office."
     },
     "completeDialog": {
       "title": "Complete: {label}",

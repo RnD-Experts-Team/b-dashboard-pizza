@@ -2911,6 +2911,10 @@
         "noDoneBy": "—"
       },
       "viewHistory": "عرض السجل",
+      "openLink": "فتح الرابط المرجعي",
+      "openLinkHost": "رابط مرجعي: يفتح صفحة شرح هذه المهمة في تبويب جديد · {host}",
+      "linkLabel": "دليل",
+      "openDetails": "فتح المهمة كاملة: {label}",
       "attachments": "{count, plural, one {مرفق واحد} two {مرفقان} few {# مرفقات} many {# مرفقًا} other {# مرفق}}",
       "attachmentsOpen": "عرض الصور والفيديوهات في السجل",
       "undo": "تراجع",
@@ -2995,6 +2999,11 @@
       "namePlaceholder": "مثال: تنظيف الفرن",
       "description": "الوصف",
       "descriptionPlaceholder": "ما الذي يجب إنجازه بالتحديد؟",
+      "link": "رابط مرجعي",
+      "linkPlaceholder": "https://",
+      "linkHint": "يُقبل الرابط الذي يبدأ بـ http://\u200e أو https://\u200e فقط — صفحة إجراءات تشغيل أو فيديو شرح.",
+      "linkInvalid": "يجب أن يبدأ الرابط بـ http://\u200e أو https://\u200e",
+      "linkTooLong": "الرابط طويل جدًا (2048 حرفًا كحد أقصى).",
       "weight": "الوزن (0–100)",
       "weightPlaceholder": "اختياري",
       "frequency": "التكرار",
@@ -3096,7 +3105,21 @@
       "dueTime": "الموعد النهائي",
       "weekdays": "أيام الأسبوع",
       "assignedStores": "الفروع المعيّنة ({count})",
-      "noStoresAssigned": "لا توجد فروع معيّنة."
+      "noStoresAssigned": "لا توجد فروع معيّنة.",
+      "reference": "رابط مرجعي",
+      "guideTitle": "دليل التنفيذ",
+      "guideOpen": "فتح",
+      "sectionSchedule": "الجدولة",
+      "sectionRules": "المتطلبات",
+      "proof": "الإثبات",
+      "taskNumber": "مهمة رقم {id}"
+    },
+    "dueTask": {
+      "notFound": "هذه المهمة لا تُنفَّذ في هذا الفرع.",
+      "forbidden": "ليست لديك صلاحية الوصول إلى هذا الفرع.",
+      "loadFailed": "تعذّر تحميل هذه المهمة.",
+      "retry": "حاول مرة أخرى",
+      "readOnly": "تعديل المهام يتم من الإدارة العامة."
     },
     "completeDialog": {
       "title": "إنجاز: {label}",

@@ -85,6 +85,8 @@ export interface ApiDueItem {
   task_id: number;
   label: string;
   description: string | null;
+  /** Optional reference URL (SOP, how-to video) — `null` when the task has none. */
+  link?: string | null;
   frequency: CleaningFrequency;
   weight: number;
   photo_required: boolean;
@@ -120,6 +122,8 @@ export interface DueItem {
   taskId: number;
   label: string;
   description: string | null;
+  /** Reference URL — only ever put in an `href` through `safeTaskHref`. */
+  link: string | null;
   frequency: CleaningFrequency;
   weight: number;
   photoRequired: boolean;
@@ -247,6 +251,8 @@ export interface ApiCleaningTask {
   id: number;
   name: string;
   description: string | null;
+  /** Optional reference URL (http/https only, ≤ 2048) — one per task. */
+  link?: string | null;
   weight: number | null;
   frequency: CleaningFrequency;
   interval: number | null;
@@ -269,6 +275,7 @@ export interface CleaningTask {
   id: number;
   name: string;
   description: string | null;
+  link: string | null;
   weight: number | null;
   frequency: CleaningFrequency;
   interval: number | null;
@@ -282,9 +289,51 @@ export interface CleaningTask {
   stores: { id: number; name: string }[];
 }
 
+/* ── The task as the STORE that runs it sees it (17 Dec 2026) ──────────────
+   GET /cleaning/stores/{store}/tasks/{task} — same fields as the head-office
+   record minus `stores` (which other stores run it is not the store's business).
+   404 = "this task does not run at this store" (never 403, which would confirm
+   it exists). */
+export interface ApiStoreTask {
+  id: number;
+  name: string;
+  description: string | null;
+  link?: string | null;
+  weight: number | null;
+  photo_required: boolean;
+  frequency: CleaningFrequency;
+  interval: number | null;
+  /** 1–7, Monday to Sunday. */
+  week_days: number[] | null;
+  /** Set only when `frequency` is `hourly`. */
+  interval_hours: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  /** Arrives as `"HH:MM:SS"` — normalise to `"HH:MM"`. */
+  due_time: string | null;
+}
+export interface StoreTask {
+  id: number;
+  name: string;
+  description: string | null;
+  link: string | null;
+  weight: number | null;
+  photoRequired: boolean;
+  frequency: CleaningFrequency;
+  interval: number | null;
+  weekDays: number[] | null;
+  intervalHours: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  dueTime: string | null;
+}
+
 export interface CreateTaskPayload {
   name: string;
   description?: string;
+  /** http(s) URL, ≤ 2048. Omit on create for "none"; on an update send `null`
+   *  to CLEAR an existing one (omitting leaves it). */
+  link?: string | null;
   weight?: number;
   frequency: CleaningFrequency;
   interval?: number;
