@@ -25,6 +25,8 @@ import { SomethingHappenedDialog } from "./something-happened/something-happened
 import { TaskBoard } from "./task-board";
 
 const ReportIcon = ACTION_ICON.report;
+/** The day and the two buttons need a row of their own until `xl`; on a phone they wrap. */
+const HEADER_LAYOUT = "md:flex-col md:items-start xl:flex-row xl:items-center [&>div:last-child]:flex-wrap";
 
 /** The "Something happened" dialog: closed, or open (on one report's card when "Report again" asked). */
 interface ReportDialogState {
@@ -138,7 +140,7 @@ function PerfectDayScreen() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("description")}>
+      <PageHeader title={t("title")} description={t("description")} className={HEADER_LAYOUT}>
         {(tab === "tasks" || tab === "activity") && store && (
           <>
             <DayNav value={shownDate} followsToday={!date} onChange={(v) => setParam({ date: v, task: null })} />
