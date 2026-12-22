@@ -29,6 +29,7 @@ import { taskName } from "@/lib/perfect-day/task-name";
 
 /** Where the open task sits side by side with the list (Tailwind `lg`). */
 const SPLIT_QUERY = "(min-width: 1024px)";
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 /** Room kept under the right pane so its pinned Done bar never touches the window edge. */
 const DETAIL_BOTTOM_GAP_PX = 16;
 /** Rows shown by the loading skeleton, per card. */
@@ -65,6 +66,15 @@ function useFitToWindow(el: HTMLDivElement | null, active: boolean): number | un
     };
   }, [el, active]);
   return maxHeight;
+}
+
+/** Below `lg` the open task sits above the list: a task opened from a row further down is brought into view. */
+function useShowOpened(el: HTMLDivElement | null, openId: number | null): void {
+  useEffect(() => {
+    if (!el || openId === null || window.matchMedia(SPLIT_QUERY).matches) return;
+    const still = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  }, [el, openId]);
 }
 
 /** The nearest ancestor that scrolls vertically (the panel's body around the stacked board). */
@@ -216,6 +226,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
   // A callback ref: the pane mounts only after the first load, and the fit must start then.
   const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
   const paneMaxHeight = useFitToWindow(paneEl, !stacked);
+  useShowOpened(paneEl, selected?.id ?? null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
   const setRoot = useCallback((el: HTMLDivElement | null) => {
