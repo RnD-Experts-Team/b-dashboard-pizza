@@ -65,6 +65,17 @@ import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
 import { useReferenceCatalogStore } from "@/lib/store/reference-catalog.store";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { StoreMultiSelect } from "@/components/hiring/store-multi-select";
+import {
+  EmployeeStatusBadge,
+  INACTIVE_STATUSES,
+  formatStatusDate,
+  statusLabel,
+} from "@/components/hiring/employee-status-badge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { EmployeeV1Record } from "@/types/employee.types";
 
 type EmployeeFilterOptions = {
@@ -188,7 +199,7 @@ function TableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {["Name", "Gender", "Emp. Type", "Created"].map((h) => (
+            {["Name", "Gender", "Emp. Type", "Status", "Created"].map((h) => (
               <TableHead key={h}>{h}</TableHead>
             ))}
           </TableRow>
@@ -196,7 +207,7 @@ function TableSkeleton() {
         <TableBody>
           {Array.from({ length: 5 }).map((_, i) => (
             <TableRow key={i}>
-              {Array.from({ length: 4 }).map((_, j) => (
+              {Array.from({ length: 5 }).map((_, j) => (
                 <TableCell key={j}>
                   <Skeleton className="h-4 w-full" />
                 </TableCell>
@@ -209,6 +220,45 @@ function TableSkeleton() {
   );
 }
 
+/**
+ * Current status badge, its effective date ("since" while active, "on" once
+ * resigned/terminated) and the previous status, with the full change on hover.
+ */
+function EmployeeStatusCell({ emp }: { emp: EmployeeV1Record }) {
+  const latest = emp.latest_status;
+  if (!latest) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+
+  const isInactive = INACTIVE_STATUSES.includes(latest.status);
+  const dateText = `${isInactive ? "on" : "since"} ${formatStatusDate(latest.effective_date)}`;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div className="flex flex-col items-start gap-1 w-fit cursor-default">
+          <EmployeeStatusBadge status={latest.status} />
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {dateText}
+            {emp.previous_status && <> · was {statusLabel(emp.previous_status)}</>}
+          </span>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-xs">
+        <div className="flex flex-col gap-0.5 text-xs">
+          <span>
+            {emp.previous_status
+              ? `${statusLabel(emp.previous_status)} (${formatStatusDate(emp.previous_status_date)}) → `
+              : ""}
+            {statusLabel(latest.status)} ({formatStatusDate(latest.effective_date)})
+          </span>
+          {latest.store?.store_number && <span>Store {latest.store.store_number}</span>}
+          {latest.notes && <span className="italic">{latest.notes}</span>}
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 export default function EmployeesPage() {
   const { selectedStore } = useSelectedStoreStore();
@@ -534,6 +584,7 @@ export default function EmployeesPage() {
               <SelectItem value="last_name">Last name</SelectItem>
               <SelectItem value="employment_type">Emp. type</SelectItem>
               <SelectItem value="gender">Gender</SelectItem>
+              <SelectItem value="status_date">Status date</SelectItem>
               <SelectItem value="created_at">Created</SelectItem>
               <SelectItem value="updated_at">Updated</SelectItem>
             </SelectContent>
@@ -1170,6 +1221,7 @@ export default function EmployeesPage() {
                   <TableHead>Name</TableHead>
                   <TableHead className="hidden sm:table-cell">Gender</TableHead>
                   <TableHead>Emp. Type</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="hidden md:table-cell">Created</TableHead>
                   <TableHead className="w-12">
                     <span className="sr-only">Actions</span>
@@ -1213,6 +1265,9 @@ export default function EmployeesPage() {
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <EmployeeStatusCell emp={emp} />
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-sm whitespace-nowrap">
                         {createdDate}

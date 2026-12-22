@@ -21,10 +21,12 @@ import {
   TaskFormFields,
   isDeadlineVisible,
   taskFormSchema,
+  useTaskLinkField,
   useTaskStoreOptions,
   num,
   type TaskFormValues,
 } from "./task-form-fields";
+import { normalizeLinkInput } from "@/lib/cleaning/task-link";
 import type { DeadlineMode, ProofMode } from "./task-completion-fields";
 import type { CleaningFrequency, CreateTaskPayload } from "@/types/cleaning.types";
 
@@ -60,8 +62,9 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
     formState: { errors },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
-    defaultValues: { name: "", interval: "1", dueTime: "" },
+    defaultValues: { name: "", link: "", interval: "1", dueTime: "" },
   });
+  const linkField = useTaskLinkField(setError, setFocus);
 
   /** Pre-fill the settings' default deadline (`task_default_due_time`), if any. */
   const applyDeadlineDefault = () => {
@@ -80,7 +83,7 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
     setWeekDays((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
 
   const resetAll = () => {
-    reset({ name: "", interval: "1", dueTime: defaultDueTime ?? "" });
+    reset({ name: "", link: "", interval: "1", dueTime: defaultDueTime ?? "" });
     setFrequency("weekly");
     setWeekDays([]);
     setStoreIds([]);
@@ -91,6 +94,8 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
   };
 
   const onSubmit = async (values: TaskFormValues) => {
+    // First: it is the field nearest the top, so the cursor lands where the message is.
+    if (!linkField.validate(values.link)) return;
     if (!startsAt) return toast.error(t("toasts.startRequired"));
     if (storeIds.length === 0) return toast.error(t("toasts.storeRequired"));
     const intervalHours = num(values.intervalHours);
@@ -108,9 +113,12 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
       return;
     }
 
+    const link = normalizeLinkInput(values.link);
     const payload: CreateTaskPayload = {
       name: values.name,
       description: values.description || undefined,
+      // Optional: no link = the field is left out, never sent empty.
+      ...(link ? { link } : {}),
       weight: num(values.weight),
       frequency,
       interval: num(values.interval) ?? 1,
@@ -133,6 +141,8 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
       resetAll();
       onOpenChange(false);
     } catch (err) {
+      // A 422 on `link` belongs under the link field, not in a toast.
+      if (linkField.showServerError(err)) return;
       toast.error(err instanceof CleaningError ? err.message : t("toasts.failed"));
     } finally {
       setSubmitting(false);
@@ -179,6 +189,7 @@ export function CreateTaskDialog({ open, onOpenChange, onCreate }: Props) {
                 setDeadlineMode(mode);
               }}
               dueTimeEnabled={dueTimeEnabled}
+              onLinkInvalid={linkField.reportInvalid}
             />
           </div>
 

@@ -23,6 +23,7 @@ import { CommentPreview } from "../comments/comment-preview";
 import { CommentThread } from "../comments/comment-thread";
 import { RelativeTime } from "../shared/relative-time";
 import { typeLabel, typeMetaOf } from "../shared/type-meta";
+import { AnnouncementAuthor } from "../shared/announcement-author";
 
 /**
  * What a post needs to draw itself. A real `Announcement` fits, and so does the
@@ -53,7 +54,7 @@ export type AnnouncementPostData = Pick<
   | "mentions"
   | "attachments"
 > &
-  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted">>;
+  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author">>;
 
 export interface AnnouncementPostProps {
   announcement: AnnouncementPostData;
@@ -66,6 +67,8 @@ export interface AnnouncementPostProps {
   highlight?: boolean;
   /** A mention notification: open the comments on this comment. */
   focusCommentId?: number | null;
+  /** With `focusCommentId` (its parent): the reply to open on. */
+  focusReplyId?: number | null;
   /** Position in the list. The first six posts fade up one after another. */
   index?: number;
   /** Adds a round up-arrow in the top corner (a read post that was opened from its compact row). */
@@ -88,6 +91,7 @@ function AnnouncementPostBase({
   preview = false,
   highlight = false,
   focusCommentId = null,
+  focusReplyId = null,
   index,
   onCollapse,
   className,
@@ -237,6 +241,8 @@ function AnnouncementPostBase({
             </span>
           </div>
 
+          <AnnouncementAuthor author={announcement.author} className="-mt-1.5" />
+
           <AnnouncementBody html={announcement.body} maxLines={6} mentions={announcement.mentions} />
 
           {announcement.poll && (
@@ -310,6 +316,7 @@ function AnnouncementPostBase({
                   announcementId={announcement.id}
                   settings={settings}
                   focusCommentId={focusCommentId}
+                  focusReplyId={focusReplyId}
                   hideHeader
                   listClassName="h-[min(20rem,50dvh)]"
                 />

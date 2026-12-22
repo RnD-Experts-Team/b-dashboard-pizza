@@ -14,6 +14,9 @@ import type {
   HistoryEntry,
   ApiCleaningTask,
   CleaningTask,
+  ApiStoreTask,
+  ApiTaskLastCompletion,
+  StoreTask,
   CreateTaskPayload,
   UpdateTaskPayload,
   CompleteTaskPayload,
@@ -374,6 +377,7 @@ function transformDueItem(raw: ApiDueItem): DueItem {
     taskId: raw.task_id,
     label: raw.label,
     description: raw.description ?? null,
+    link: raw.link?.trim() || null,
     frequency: raw.frequency,
     weight: raw.weight ?? 0,
     photoRequired: raw.photo_required,
@@ -381,6 +385,7 @@ function transformDueItem(raw: ApiDueItem): DueItem {
     status: raw.status,
     doneAt: raw.done_at ?? null,
     doneBy: raw.done_by ?? [],
+    recordedBy: raw.recorded_by ?? null,
     hasPhoto: raw.has_photo ?? false,
     photos: raw.photos ?? [],
     media: resolveMedia(raw.media, raw.photos),
@@ -429,6 +434,7 @@ function transformHistory(raw: ApiHistoryEntry): HistoryEntry {
     status: raw.status,
     doneAt: raw.done_at ?? null,
     doneBy: raw.done_by ?? [],
+    recordedBy: raw.recorded_by ?? null,
     hasPhoto: raw.has_photo ?? false,
     photos: raw.photos ?? [],
     media: resolveMedia(raw.media, raw.photos),
@@ -447,6 +453,7 @@ function transformTask(raw: ApiCleaningTask): CleaningTask {
     id: raw.id,
     name: raw.name,
     description: raw.description ?? null,
+    link: raw.link?.trim() || null,
     weight: raw.weight ?? null,
     frequency: raw.frequency,
     interval: raw.interval ?? null,
@@ -462,6 +469,40 @@ function transformTask(raw: ApiCleaningTask): CleaningTask {
       id: s.id,
       name: s.store ?? s.name ?? `Store ${s.id}`,
     })),
+  };
+}
+
+/** The task as the store that runs it sees it — no `stores`; `due_time` is `HH:MM:SS`. */
+function transformStoreTask(
+  raw: ApiStoreTask,
+  lastCompletion: ApiTaskLastCompletion | null = null
+): StoreTask {
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: raw.description?.trim() || null,
+    link: raw.link?.trim() || null,
+    weight: raw.weight ?? null,
+    photoRequired: raw.photo_required ?? false,
+    frequency: raw.frequency,
+    interval: raw.interval ?? null,
+    weekDays: raw.week_days ?? null,
+    intervalHours: raw.interval_hours ?? null,
+    startsAt: raw.starts_at ?? null,
+    endsAt: raw.ends_at ?? null,
+    dueTime: normalizeDueTime(raw.due_time),
+    lastCompletion: lastCompletion
+      ? {
+          state: lastCompletion.state,
+          period: [lastCompletion.period[0], lastCompletion.period[1]],
+          doneAt: lastCompletion.done_at ?? null,
+          doneBy: lastCompletion.done_by ?? [],
+          recordedBy: lastCompletion.recorded_by ?? null,
+          note: lastCompletion.note ?? null,
+          reasonCode: lastCompletion.reason_code ?? null,
+          reasonNote: lastCompletion.reason_note ?? null,
+        }
+      : null,
   };
 }
 
@@ -1057,6 +1098,32 @@ export const cleaningService = {
         signal,
       });
       return transformTask(unwrap<ApiCleaningTask>(res.data));
+    } catch (err) {
+      throw toCleaningError(err);
+    }
+  },
+
+  /**
+   * The whole task for the store that runs it (17 Dec 2026) — what the Due row
+   * opens from the task name. The store is in the URL, so NO `X-Store-Id`. A 404
+   * (`NOT_FOUND`) means "this task does not run at this store", not "gone" — the
+   * server never answers 403 for it. Head-office screens keep `getTask`: this one
+   * leaves out the store list on purpose.
+   */
+  async getStoreTask(storeId: number, taskId: number, signal?: AbortSignal): Promise<StoreTask> {
+    try {
+      const res = await axios.get(`/api/cleaning/stores/${storeId}/tasks/${taskId}`, {
+        headers: authHeaders(),
+        timeout: 15_000,
+        signal,
+      });
+      // `last_completion` is a SIBLING of `data`, so it must be read off the
+      // envelope before unwrap() discards it.
+      const envelope = res.data as { last_completion?: ApiTaskLastCompletion | null };
+      return transformStoreTask(
+        unwrap<ApiStoreTask>(res.data),
+        envelope?.last_completion ?? null
+      );
     } catch (err) {
       throw toCleaningError(err);
     }

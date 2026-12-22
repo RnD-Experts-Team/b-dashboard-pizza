@@ -85,6 +85,8 @@ export interface ApiDueItem {
   task_id: number;
   label: string;
   description: string | null;
+  /** Optional reference URL (SOP, how-to video) — `null` when the task has none. */
+  link?: string | null;
   frequency: CleaningFrequency;
   weight: number;
   photo_required: boolean;
@@ -92,6 +94,10 @@ export interface ApiDueItem {
   status: DueStatus;
   done_at: string | null;
   done_by: string[];
+  /** Who pressed the button: the signed-in user who logged this, not the
+   *  employees credited in `done_by`. Null on a row nothing was logged for,
+   *  and on an API that predates the field. */
+  recorded_by?: AssignedPerson | null;
   has_photo: boolean;
   /** Kept for old clients — build new screens against `media`. */
   photos: string[];
@@ -120,6 +126,8 @@ export interface DueItem {
   taskId: number;
   label: string;
   description: string | null;
+  /** Reference URL — only ever put in an `href` through `safeTaskHref`. */
+  link: string | null;
   frequency: CleaningFrequency;
   weight: number;
   photoRequired: boolean;
@@ -127,6 +135,9 @@ export interface DueItem {
   status: DueStatus;
   doneAt: string | null;
   doneBy: string[];
+  /** Who pressed the button, as opposed to the employees credited in
+   *  `doneBy`. Null when nothing was logged for this row. */
+  recordedBy: AssignedPerson | null;
   hasPhoto: boolean;
   /** Legacy URL list — prefer `media`. */
   photos: string[];
@@ -181,6 +192,7 @@ export interface ApiHistoryEntry {
   status: DueStatus;
   done_at?: string | null;
   done_by?: string[];
+  recorded_by?: AssignedPerson | null;
   has_photo?: boolean;
   photos?: string[];
   media?: ApiCleaningMedia[];
@@ -201,6 +213,9 @@ export interface HistoryEntry {
   status: DueStatus;
   doneAt: string | null;
   doneBy: string[];
+  /** Who pressed the button, as opposed to the employees credited in
+   *  `doneBy`. Null when nothing was logged for this row. */
+  recordedBy: AssignedPerson | null;
   hasPhoto: boolean;
   /** Legacy URL list — prefer `media`. */
   photos: string[];
@@ -247,6 +262,8 @@ export interface ApiCleaningTask {
   id: number;
   name: string;
   description: string | null;
+  /** Optional reference URL (http/https only, ≤ 2048) — one per task. */
+  link?: string | null;
   weight: number | null;
   frequency: CleaningFrequency;
   interval: number | null;
@@ -269,6 +286,7 @@ export interface CleaningTask {
   id: number;
   name: string;
   description: string | null;
+  link: string | null;
   weight: number | null;
   frequency: CleaningFrequency;
   interval: number | null;
@@ -282,9 +300,79 @@ export interface CleaningTask {
   stores: { id: number; name: string }[];
 }
 
+/* ── The task as the STORE that runs it sees it (17 Dec 2026) ──────────────
+   GET /cleaning/stores/{store}/tasks/{task} — same fields as the head-office
+   record minus `stores` (which other stores run it is not the store's business).
+   404 = "this task does not run at this store" (never 403, which would confirm
+   it exists). */
+export interface ApiStoreTask {
+  id: number;
+  name: string;
+  description: string | null;
+  link?: string | null;
+  weight: number | null;
+  photo_required: boolean;
+  frequency: CleaningFrequency;
+  interval: number | null;
+  /** 1–7, Monday to Sunday. */
+  week_days: number[] | null;
+  /** Set only when `frequency` is `hourly`. */
+  interval_hours: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  /** Arrives as `"HH:MM:SS"` — normalise to `"HH:MM"`. */
+  due_time: string | null;
+}
+/** The latest thing logged against a task AT ONE STORE, done or declared
+ *  impossible. Null while nothing has been logged there. */
+export interface ApiTaskLastCompletion {
+  state: "done" | "not_done";
+  period: [string, string] | string[];
+  done_at: string | null;
+  done_by: string[];
+  recorded_by: AssignedPerson | null;
+  note: string | null;
+  reason_code: NotDoneReasonCode | null;
+  reason_note: string | null;
+}
+
+export interface TaskLastCompletion {
+  state: "done" | "not_done";
+  period: [string, string];
+  doneAt: string | null;
+  /** The employees credited with the work. */
+  doneBy: string[];
+  /** Who pressed the button — a manager, not an employee. */
+  recordedBy: AssignedPerson | null;
+  note: string | null;
+  reasonCode: NotDoneReasonCode | null;
+  reasonNote: string | null;
+}
+
+export interface StoreTask {
+  id: number;
+  name: string;
+  description: string | null;
+  link: string | null;
+  weight: number | null;
+  photoRequired: boolean;
+  frequency: CleaningFrequency;
+  interval: number | null;
+  weekDays: number[] | null;
+  intervalHours: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  dueTime: string | null;
+  /** What was last logged for this task at this store. */
+  lastCompletion: TaskLastCompletion | null;
+}
+
 export interface CreateTaskPayload {
   name: string;
   description?: string;
+  /** http(s) URL, ≤ 2048. Omit on create for "none"; on an update send `null`
+   *  to CLEAR an existing one (omitting leaves it). */
+  link?: string | null;
   weight?: number;
   frequency: CleaningFrequency;
   interval?: number;

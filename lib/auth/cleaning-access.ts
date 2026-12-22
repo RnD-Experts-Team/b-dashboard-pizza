@@ -327,6 +327,17 @@ export function canDeclareCleaningNotDone(auth: CleaningActionAuth, storeId?: st
   return canActInStore(auth, "POST", "/cleaning/stores/*/tasks/*/not-done", storeId);
 }
 
+/**
+ * Opening a task from a Due row — `GET /cleaning/stores/{store}/tasks/{task}`
+ * (17 Dec 2026). No new permission: the same `cleaning specialist` held per store
+ * that lets a manager press Complete. Decides only whether the task NAME is
+ * offered as a button; the server answers 404 for a task that does not run at the
+ * store and 403 when the store itself is not theirs.
+ */
+export function canViewCleaningStoreTask(auth: CleaningActionAuth, storeId?: string): boolean {
+  return canActInStore(auth, "GET", "/cleaning/stores/*/tasks/*", storeId);
+}
+
 /** Assign tab — Save / Clear all: `POST /cleaning/stores/{store}/assignments`. */
 export function canWriteCleaningAssignments(auth: CleaningActionAuth, storeId?: string): boolean {
   return canActInStore(auth, "POST", "/cleaning/stores/*/assignments", storeId);

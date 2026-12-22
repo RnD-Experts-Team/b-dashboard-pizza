@@ -42,13 +42,16 @@ import type {
   CompleteTaskPayload,
   DeclareNotDonePayload,
   DueItem,
+  DueStatus,
 } from "@/types/cleaning.types";
 import { DeclaredReason, StatusPill } from "./cleaning-ui";
 import { CompleteTaskDialog } from "./complete-task-dialog";
 import { DeadlineLabel } from "./deadline-label";
+import { DueTaskSheet } from "./due-task-sheet";
 import { FeedbackComposeDialog } from "./feedback-compose";
 import { HistoryDrawer } from "./history-drawer";
 import { NotDoneDialog } from "./not-done-dialog";
+import { TaskLinkButton } from "./task-link-button";
 
 interface Props {
   storeId: number;
@@ -89,6 +92,9 @@ interface Props {
   canSendFeedback?: boolean;
   /** For the dialog description ("Sent to the manager of ..."). */
   storeName?: string | null;
+  /** The task NAME opens the whole task (`GET /cleaning/stores/{store}/tasks/{task}`).
+   *  Omitted/false = the name stays plain text. The server stays the authority. */
+  canOpenTask?: boolean;
 }
 
 /** How long a deep-linked row stays highlighted. */
@@ -108,6 +114,14 @@ const CARD_TABLE = "@max-[639px]:block";
 const CARD_HIDE = "@max-[639px]:hidden";
 const CARD_ROW = "@max-[639px]:grid @max-[639px]:grid-cols-[minmax(0,1fr)_auto] @max-[639px]:items-start";
 
+/**
+ * "Completed by" is a lie on a row that was never completed. A declared
+ * "can't do" still has someone who put it on record — they REPORTED it.
+ */
+function recordedByKey(status: DueStatus): "due.recordedBy" | "due.recordedByNotDone" {
+  return isNotDoneStatus(status) ? "due.recordedByNotDone" : "due.recordedBy";
+}
+
 export function DueList({
   storeId,
   storeCode,
@@ -124,6 +138,7 @@ export function DueList({
   highlightTaskId = null,
   canSendFeedback = false,
   storeName = null,
+  canOpenTask = false,
 }: Props) {
   const t = useTranslations("cleaningChart");
   const [flashTaskId, setFlashTaskId] = useState<number | null>(null);
@@ -145,6 +160,19 @@ export function DueList({
   const [notDoneItem, setNotDoneItem] = useState<DueItem | null>(null);
   const [historyItem, setHistoryItem] = useState<DueItem | null>(null);
   const [feedbackItem, setFeedbackItem] = useState<DueItem | null>(null);
+  // The task opened from its name. Kept while the sheet animates closed.
+  const [detailItem, setDetailItem] = useState<DueItem | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const openFromRow = (e: React.MouseEvent<HTMLElement>, item: DueItem) => {
+    // Portals (dialogs, popovers) bubble React events through the row — only a
+    // click that really landed inside it counts.
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label, [role='button'], [role='checkbox'], [role='menuitem'], [role='switch']")) return;
+    // Selecting text to copy it must not open the panel.
+    if (window.getSelection()?.toString()) return;
+    setDetailItem(item);
+    setDetailOpen(true);
+  };
   const [undoTarget, setUndoTarget] = useState<DueItem | null>(null);
   const [undoing, setUndoing] = useState<number | null>(null);
   const [evaluating, setEvaluating] = useState<number | null>(null);
@@ -317,15 +345,41 @@ export function DueList({
                 <TableRow
                   key={item.taskId}
                   data-task-id={item.taskId}
+                  // The whole row opens the task, not just its name (user-requested
+                  // 2026-12-17). A click on anything interactive inside the row —
+                  // buttons, the link, inputs — keeps doing its own job; the name
+                  // stays a real button, so the keyboard and screen readers have one.
+                  onClick={canOpenTask ? (e) => openFromRow(e, item) : undefined}
                   className={cn(
                     "transition-colors duration-700",
                     CARD_ROW,
+                    canOpenTask && "cursor-pointer",
                     flashTaskId === item.taskId && "bg-primary/10 hover:bg-primary/10"
                   )}
                 >
                   <TableCell className="max-w-[280px] @max-[639px]:max-w-none">
                     <div className="flex items-center gap-2 font-medium">
-                      <span className="truncate">{item.label}</span>
+                      {canOpenTask ? (
+                        // The name opens the whole task (rule, dates, proof, link).
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetailItem(item);
+                            setDetailOpen(true);
+                          }}
+                          title={t("due.openDetails", { label: item.label })}
+                          aria-label={t("due.openDetails", { label: item.label })}
+                          className="min-w-0 truncate rounded-sm text-start underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                        >
+                          {item.label}
+                        </button>
+                      ) : (
+                        <span className="truncate">{item.label}</span>
+                      )}
+                      {/* The task's reference link (SOP, how-to video) rides on the
+                          due item itself — no extra request. Nothing is drawn
+                          when there is none. */}
+                      <TaskLinkButton link={item.link} labeled />
                     </div>
                     {item.description && (
                       // Wraps to two lines (the full text on hover) — one truncated
@@ -382,6 +436,17 @@ export function DueList({
                         {t("due.table.doneBy")}: {item.doneBy.join(", ")}
                       </p>
                     )}
+                    {/* Who PRESSED the button. Distinct from doneBy (the
+                        employees credited), and shown even when doneBy is
+                        empty — a "can't do" row has a logger but no worker. */}
+                    {item.recordedBy && (
+                      <p
+                        className="mt-0.5 truncate text-xs font-medium text-foreground @[930px]:hidden"
+                        title={t("due.recordedByHint")}
+                      >
+                        {t(recordedByKey(item.status), { name: item.recordedBy.name })}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell className="@max-[639px]:justify-self-end">
                     <StatusPill status={item.status} />
@@ -414,6 +479,14 @@ export function DueList({
                     className={cn(COL_DONE_BY, "max-w-[160px] truncate text-sm text-muted-foreground")}
                   >
                     {item.doneBy.length > 0 ? item.doneBy.join(", ") : t("due.table.noDoneBy")}
+                    {item.recordedBy && (
+                      <span
+                        className="block truncate text-xs font-medium text-foreground"
+                        title={t("due.recordedByHint")}
+                      >
+                        {t(recordedByKey(item.status), { name: item.recordedBy.name })}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="@max-[639px]:col-span-2">
                     {/* Two deliberate rows, right-aligned: what you can DO with
@@ -607,6 +680,16 @@ export function DueList({
           date={date}
           item={notDoneItem}
           onDeclare={(payload) => onDeclareNotDone(storeId, notDoneItem.taskId, payload)}
+        />
+      )}
+
+      {canOpenTask && (
+        <DueTaskSheet
+          storeId={storeId}
+          taskId={detailItem?.taskId ?? null}
+          fallbackName={detailItem?.label}
+          open={detailOpen}
+          onOpenChange={setDetailOpen}
         />
       )}
 

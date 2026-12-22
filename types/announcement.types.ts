@@ -197,6 +197,11 @@ export interface Announcement {
   comments_count?: number;
   /** Admin list only: how many users have seen it. */
   views_count?: number;
+  /**
+   * Who wrote the post. null for posts made before the backend kept it, and
+   * for posts created by another system (courses): show no author then.
+   */
+  author: AnnouncementAuthor | null;
   created_at: string;
   updated_at: string;
 }
@@ -210,9 +215,18 @@ export interface AnnouncementCommentUser {
   name: string;
 }
 
+export interface AnnouncementAuthor {
+  id: number;
+  name: string;
+}
+
 export interface AnnouncementComment {
   id: number;
   announcement_id: number;
+  /** null: a comment on the post. A number: a reply to that (top-level) comment. */
+  parent_id: number | null;
+  /** Top-level comments only: how many replies it has. */
+  replies_count: number;
   user_id: number | string;
   /** A comment needs a body or media (or both). */
   body: string | null;
@@ -234,6 +248,8 @@ export interface CreateCommentPayload {
   media_type?: CommentMediaType;
   /** Ids of the people @mentioned (max 10, no duplicates). */
   mention_user_ids?: number[];
+  /** A reply: the comment it answers (a reply to a reply is filed under its parent by the server). */
+  parent_id?: number;
 }
 
 // ============================================================================
@@ -504,6 +520,7 @@ export interface AnnouncementReport {
     starts_at: string | null;
     ends_at: string | null;
     created_at: string;
+    author: AnnouncementAuthor | null;
   };
   summary: ReportSummary;
   viewers: ReportPage<ReportViewer>;

@@ -30,6 +30,7 @@ import type { CleaningTask, UpdateTaskPayload } from "@/types/cleaning.types";
 import { formatDate } from "./cleaning-ui";
 import { TaskDetailSheet } from "./task-detail-sheet";
 import { EditTaskDialog } from "./edit-task-dialog";
+import { TaskLinkButton } from "./task-link-button";
 
 interface Props {
   tasks: CleaningTask[];
@@ -121,7 +122,11 @@ export function TasksList({ tasks, onUpdateTask, onDeleteTask }: Props) {
                 onClick={() => setActiveId(task.id)}
               >
                 <TableCell className="font-medium">
-                  {task.name}
+                  <div className="flex items-center gap-1.5">
+                    <span>{task.name}</span>
+                    {/* The row itself opens the detail sheet, so the link must not. */}
+                    <TaskLinkButton link={task.link} stopPropagation labeled />
+                  </div>
                   {task.description && (
                     <p className="max-w-xs truncate text-xs text-muted-foreground">
                       {task.description}

@@ -2911,6 +2911,10 @@
         "noDoneBy": "—"
       },
       "viewHistory": "عرض السجل",
+      "openLink": "فتح الرابط المرجعي",
+      "openLinkHost": "رابط مرجعي: يفتح صفحة شرح هذه المهمة في تبويب جديد · {host}",
+      "linkLabel": "دليل",
+      "openDetails": "فتح المهمة كاملة: {label}",
       "attachments": "{count, plural, one {مرفق واحد} two {مرفقان} few {# مرفقات} many {# مرفقًا} other {# مرفق}}",
       "attachmentsOpen": "عرض الصور والفيديوهات في السجل",
       "undo": "تراجع",
@@ -2919,6 +2923,9 @@
       "cantDoHint": "أعلن أن هذه المهمة لن تُنجز، مع السبب",
       "unassigned": "غير موزّعة",
       "assignedTo": "الموزّع عليه: {names}",
+      "recordedBy": "أكملها {name}",
+      "recordedByNotDone": "أبلغ عنها {name}",
+      "recordedByHint": "المستخدم الذي ضغط الزر، لا من قام بالعمل.",
       "undoDeclaredDialog": {
         "title": "إزالة “لا يمكن إنجازه”؟",
         "description": "ستعود “{label}” مفتوحة بتاريخ {date}. سيتم حذف السبب الذي ذكرته.",
@@ -2995,6 +3002,11 @@
       "namePlaceholder": "مثال: تنظيف الفرن",
       "description": "الوصف",
       "descriptionPlaceholder": "ما الذي يجب إنجازه بالتحديد؟",
+      "link": "رابط مرجعي",
+      "linkPlaceholder": "https://",
+      "linkHint": "يُقبل الرابط الذي يبدأ بـ http://\u200e أو https://\u200e فقط — صفحة إجراءات تشغيل أو فيديو شرح.",
+      "linkInvalid": "يجب أن يبدأ الرابط بـ http://\u200e أو https://\u200e",
+      "linkTooLong": "الرابط طويل جدًا (2048 حرفًا كحد أقصى).",
       "weight": "الوزن (0–100)",
       "weightPlaceholder": "اختياري",
       "frequency": "التكرار",
@@ -3096,7 +3108,30 @@
       "dueTime": "الموعد النهائي",
       "weekdays": "أيام الأسبوع",
       "assignedStores": "الفروع المعيّنة ({count})",
-      "noStoresAssigned": "لا توجد فروع معيّنة."
+      "noStoresAssigned": "لا توجد فروع معيّنة.",
+      "reference": "رابط مرجعي",
+      "guideTitle": "دليل التنفيذ",
+      "guideOpen": "فتح",
+      "sectionSchedule": "الجدولة",
+      "sectionRules": "المتطلبات",
+      "proof": "الإثبات",
+      "taskNumber": "مهمة رقم {id}",
+      "sectionLastLogged": "ما سُجِّل",
+      "lastState": "النتيجة",
+      "lastStateDone": "أُنجزت",
+      "lastStateNotDone": "تعذّر إنجازها",
+      "loggedBy": "أكملها",
+      "doneBy": "أنجزها",
+      "loggedOn": "تاريخ التسجيل",
+      "lastReason": "السبب",
+      "loggedByNotDone": "أبلغ عنها"
+    },
+    "dueTask": {
+      "notFound": "هذه المهمة لا تُنفَّذ في هذا الفرع.",
+      "forbidden": "ليست لديك صلاحية الوصول إلى هذا الفرع.",
+      "loadFailed": "تعذّر تحميل هذه المهمة.",
+      "retry": "حاول مرة أخرى",
+      "readOnly": "تعديل المهام يتم من الإدارة العامة."
     },
     "completeDialog": {
       "title": "إنجاز: {label}",
@@ -9469,7 +9504,20 @@
       "send": "إرسال التعليق",
       "tooLong": "هذا التعليق أطول من الحد المسموح به ({max} حرفاً).",
       "turnedOff": "التعليقات مغلقة في هذا المنشور.",
-      "focusMissing": "التعليق الذي ذُكرت فيه لم يعد موجودًا."
+      "focusMissing": "التعليق الذي ذُكرت فيه لم يعد موجودًا.",
+      "reply": "رد",
+      "replyTo": "الرد على {name}",
+      "replyingTo": "رد على {name}",
+      "replyPlaceholder": "اكتب رداً…",
+      "sendReply": "إرسال الرد",
+      "viewReplies": "{count, plural, zero {عرض الردود} one {عرض رد واحد} two {عرض ردّين} few {عرض # ردود} many {عرض # رداً} other {عرض # رد}}",
+      "viewMoreReplies": "{count, plural, zero {عرض ردود أخرى} one {عرض رد آخر} two {عرض ردّين آخرين} few {عرض # ردود أخرى} many {عرض # رداً آخر} other {عرض # رد آخر}}",
+      "repliesTo": "الردود على {name}",
+      "repliesLoadError": "تعذّر تحميل الردود",
+      "deleteWithRepliesConfirm": "{count, plural, one {حذف هذا التعليق ورده؟} two {حذف هذا التعليق وردّيه؟} other {حذف هذا التعليق وردوده (#)؟}}",
+      "deleteOthersConfirm": "حذف تعليق {name}؟",
+      "deleteOthersWithRepliesConfirm": "{count, plural, one {حذف تعليق {name} ورده؟} two {حذف تعليق {name} وردّيه؟} other {حذف تعليق {name} وردوده (#)؟}}",
+      "deleteAsAdmin": "حذف تعليق {name}"
     },
     "pickers": {
       "panelTitle": "الرموز التعبيرية وصور GIF",
@@ -9614,7 +9662,8 @@
       "moreComments": "+{count} أخرى",
       "voteFirst": "صوّت في الاستطلاع أولًا",
       "forYou": "لك",
-      "open": "فتح"
+      "open": "فتح",
+      "postedBy": "نشره {name}"
     },
     "arrival": {
       "label": "إعلان جديد",
@@ -9681,7 +9730,8 @@
       "comments": "{count, plural, one {تعليق واحد} two {تعليقان} few {# تعليقات} other {# تعليقًا}}",
       "poll": "استطلاع",
       "pollVotes": "{count, plural, one {استطلاع · صوت واحد} two {استطلاع · صوتان} few {استطلاع · # أصوات} other {استطلاع · # صوتًا}}",
-      "report": "التقرير"
+      "report": "التقرير",
+      "by": "بواسطة {name}"
     },
     "page": {
       "title": "الإعلانات",
@@ -10037,7 +10087,8 @@
         },
         "top": "أبرز الإعلانات",
         "noTop": "لا يوجد ما يُرتَّب بعد."
-      }
+      },
+      "postedBy": "نشره {name}"
     }
   },
   "notifications": {
