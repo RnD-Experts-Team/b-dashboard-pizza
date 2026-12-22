@@ -472,6 +472,8 @@ html[data-secondary-font="instrumentSans"] body {
 .announcement-body {
   overflow-wrap: anywhere;
 }
+/* An empty line is saved as an empty <p></p>, which has no height by itself: keep it one line tall. */
+.announcement-body :is(p, h2, h3, h4) { min-height: 1lh; }
 .announcement-body > :first-child { margin-top: 0; }
 .announcement-body > :last-child { margin-bottom: 0; }
 .announcement-body ul,
