@@ -40,6 +40,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { employeeService } from "@/lib/api/services/employee.service";
 import { useReferenceCatalogStore } from "@/lib/store/reference-catalog.store";
 import type { EmployeeV1DetailRecord } from "@/types/employee.types";
+import { EmployeeStatusBadge, statusLabel } from "@/components/hiring/employee-status-badge";
 
 const STORAGE_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -376,10 +377,19 @@ export function EmployeeDetailsSheet({
                   {statusHistories.length > 0 && (
                     <div className="space-y-2 mt-2 pt-4 border-t border-border/50">
                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status Changes</h4>
+                       {/* The API returns these newest first, so the next item is the status before this one. */}
                        {statusHistories.map((s, idx) => (
                          <div key={idx} className="flex justify-between items-start p-2 text-sm border-b border-border/50 last:border-0 pb-3">
-                           <div className="flex flex-col gap-0.5">
-                             <span className="font-medium capitalize">{s.status}</span>
+                           <div className="flex flex-col gap-1">
+                             <div className="flex items-center gap-2">
+                               <EmployeeStatusBadge status={s.status} />
+                               {idx === 0 && <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Current</span>}
+                             </div>
+                             {statusHistories[idx + 1] && (
+                               <span className="text-xs text-muted-foreground">
+                                 from {statusLabel(statusHistories[idx + 1].status)}
+                               </span>
+                             )}
                              {s.store && <span className="text-xs text-muted-foreground">Store {s.store.store_number}</span>}
                              {s.notes && <span className="text-xs text-muted-foreground italic">{s.notes}</span>}
                            </div>
