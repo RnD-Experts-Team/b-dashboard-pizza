@@ -11622,6 +11622,33 @@
         "cancelled": "Cancelled"
       }
     },
+    "nickname": {
+      "names": {
+        "legend": "Perfect Day legend",
+        "rockstar": "Rockstar",
+        "onFire": "On fire",
+        "smooth": "Smooth operator",
+        "comeback": "Comeback kid",
+        "turtle": "Turtle mode",
+        "snooze": "Snooze button",
+        "couch": "Couch potato",
+        "warmingUp": "Warming up"
+      },
+      "lines": {
+        "legend": "Not one late. Take a bow.",
+        "rockstar": "Everything on time. Keep playing.",
+        "onFire": "Almost perfect.",
+        "smooth": "Steady work, a few slipped.",
+        "comeback": "You were behind. Not anymore.",
+        "turtle": "Slow and steady{late, plural, =0 {.} one {, # is waiting.} other {, # are waiting.}}",
+        "snooze": "{late, plural, =0 {Wake up, a lot was missed.} one {Wake up, # task is late.} other {Wake up, # tasks are late.}}",
+        "couch": "{late, plural, =0 {Off the couch! The next one is yours.} other {Off the couch! Start with the oldest one.}}",
+        "warmingUp": "The day is just starting."
+      },
+      "counts": "{done} of {total} done{late, plural, =0 {} other { · # late}}",
+      "openLate": "Open the oldest late task",
+      "close": "Close"
+    },
     "overview": {
       "panelTitle": "How the day is going",
       "asOf": "as of {time}",

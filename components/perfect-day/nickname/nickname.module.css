@@ -1,0 +1,89 @@
+/* ── The reveal: the card drops in, the badge pops after it, the words follow ─────────── */
+@keyframes card-in {
+  0% { opacity: 0; transform: scale(0.5) translateY(48px); }
+  60% { opacity: 1; transform: scale(1.05) translateY(-6px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes card-out {
+  to { opacity: 0; transform: scale(0.7) translateY(-40px); }
+}
+@keyframes badge-in {
+  0% { opacity: 0; transform: scale(0) rotate(-40deg); }
+  55% { opacity: 1; transform: scale(1.22) rotate(9deg); }
+  75% { transform: scale(0.93) rotate(-4deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes words-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes confetti {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3) rotate(0deg); }
+  12% { opacity: 1; }
+  45% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--turn)); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 220px)) scale(0.9) rotate(calc(var(--turn) * 3)); }
+}
+.card { animation: card-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.leaving { animation: card-out 0.28s ease-in forwards; }
+.badge { animation: badge-in 0.75s 0.22s cubic-bezier(0.25, 0.9, 0.35, 1) both; }
+.name { animation: words-in 0.4s 0.6s ease-out both; }
+.line { animation: words-in 0.4s 0.72s ease-out both; }
+.foot { animation: words-in 0.4s 0.84s ease-out both; }
+.rays { animation: fade-in 0.5s 0.4s ease-out both, spin 24s linear infinite; }
+.confetti { opacity: 0; animation: confetti 2.4s var(--delay) cubic-bezier(0.15, 0.7, 0.4, 1) forwards; }
+
+/* ── The drawings: each one has its own little move, only while it is in front ────────── */
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes twinkle { 50% { opacity: 0.35; transform: scale(0.65) rotate(30deg); } }
+@keyframes rock { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg) translateY(3px); } }
+@keyframes float-up { 0% { opacity: 0; transform: translateY(12px); } 30%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+@keyframes flame { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(0.95, 1.07) skewX(2deg); } 65% { transform: scale(1.05, 0.95) skewX(-3deg); } }
+@keyframes shades { 0%, 25% { transform: translateY(-34px) rotate(-14deg); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes hero { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-7px); } }
+@keyframes cape { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(9deg) scaleX(1.08); } }
+@keyframes walk { from { transform: translateX(-46px); opacity: 0; } 15% { opacity: 1; } to { transform: none; } }
+@keyframes step { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+@keyframes breathe { 50% { transform: scale(1.045, 0.965); } }
+@keyframes slouch { 0%, 100% { transform: none; } 50% { transform: translateY(3px) rotate(-2.5deg); } }
+@keyframes pizza { 0%, 60%, 100% { transform: none; } 75%, 88% { transform: translate(-7px, -12px) rotate(-12deg); } }
+
+.live :is(.blink, .twinkle, .rock, .notes, .notesLate, .flame, .flameFast, .sparks, .shades, .hero, .cape, .stepA, .stepB, .breathe, .zed, .zedLate, .slouch, .pizza, .steam, .steamLate) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.live .blink { animation: blink 2.6s 1s infinite; }
+.live .twinkle { animation: twinkle 1.1s ease-in-out infinite; }
+.live .rock { transform-origin: 50% 90%; animation: rock 0.5s 0.9s ease-in-out infinite; }
+.live .notes { animation: float-up 1.5s 0.9s ease-out infinite both; }
+.live .notesLate { animation: float-up 1.5s 1.6s ease-out infinite both; }
+.live .flame { transform-origin: 50% 100%; animation: flame 0.7s ease-in-out infinite; }
+.live .flameFast { transform-origin: 50% 100%; animation: flame 0.5s ease-in-out infinite reverse; }
+.live .sparks { animation: float-up 1.2s ease-out infinite both; }
+.live .shades { animation: shades 1.1s 0.6s ease-out both; }
+.live .hero { animation: hero 1.6s ease-in-out infinite; }
+.live .cape { transform-origin: 100% 0; animation: cape 0.8s ease-in-out infinite; }
+.live .walk { animation: walk 2.2s 0.4s linear both; }
+.live .stepA { transform-origin: 50% 0; animation: step 0.7s ease-in-out 4; }
+.live .stepB { transform-origin: 50% 0; animation: step 0.7s ease-in-out 4 reverse; }
+.live .breathe { transform-origin: 50% 100%; animation: breathe 2.4s ease-in-out infinite; }
+.live .zed { animation: float-up 2s 0.7s ease-out infinite both; }
+.live .zedLate { animation: float-up 2s 1.5s ease-out infinite both; }
+.live .slouch { transform-origin: 50% 100%; animation: slouch 2.6s ease-in-out infinite; }
+.live .pizza { animation: pizza 2.6s 0.6s ease-in-out infinite; }
+.live .steam { animation: float-up 1.8s 0.3s ease-out infinite both; }
+.live .steamLate { animation: float-up 1.8s 1s ease-out infinite both; }
+
+/* The small badge greets once when its name changes. */
+.settle { animation: badge-in 0.6s cubic-bezier(0.25, 0.9, 0.35, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .badge, .name, .line, .foot, .settle { animation: fade-in 0.2s both; }
+  .leaving { animation: none; opacity: 0; }
+  .rays, .live * { animation: none !important; }
+  .confetti { display: none; }
+}

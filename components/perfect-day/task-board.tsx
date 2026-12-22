@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { StoreTasks } from "@/lib/hooks/use-store-tasks";
 import { cleaningCounts } from "@/lib/perfect-day/cleaning";
 import { todayIso } from "@/lib/perfect-day/dates";
+import { buildDayStory } from "@/lib/perfect-day/day-story";
 import { areasBehind, buildGroups, filterItems, type BoardFilter } from "@/lib/perfect-day/groups";
 import { foldSlots, slotsOf } from "@/lib/perfect-day/slots";
 import { toGroupedTasks, type GroupedTask } from "@/lib/perfect-day/sort";
@@ -21,6 +22,7 @@ import { AreaChips, BoardToolbar } from "./board-toolbar";
 import { CleaningDetail } from "./cleaning-detail";
 import { DayOverviewMini } from "./overview/day-overview";
 import { DayPanel } from "./overview/day-panel";
+import { NicknameReveal, useDayNickname } from "./nickname";
 import { LeaveTaskView, useAfterLeaveWrite } from "./leave-task";
 import { SomethingHappenedView } from "./something-happened/something-happened";
 import { TaskDetail } from "./task-detail";
@@ -265,6 +267,20 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
 
   const firstLoad = tasks.loading && list.length === 0;
   const failed = !!tasks.error && list.length === 0;
+  const isToday = tasks.date === todayIso();
+  const nickname = useDayNickname({
+    rows: allItems,
+    store,
+    date: tasks.date,
+    isToday,
+    ready: !firstLoad && !failed && (!cleaning.allowed || cleaning.updatedAt !== null || !!cleaning.error),
+    busy: selected !== null || leaving || reporting,
+  });
+  const oldestLate = nickname.revealed ? buildDayStory(list, nowMs).why.oldest : null;
+  const openLate = oldestLate ? () => onSelect(oldestLate.task.id) : undefined;
+  const reveal = nickname.revealed && (
+    <NicknameReveal key={nickname.revealed} name={nickname.revealed} late={summary.late} done={summary.done} total={summary.total} onOpenLate={openLate} onDismiss={nickname.dismiss} />
+  );
   const overview = {
     tasks: list,
     now,
@@ -274,6 +290,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
     onAreaChange: setArea,
     onOpenTask: (id: number) => onSelect(id),
     cleaning: cleaningDay,
+    nickname: nickname.name ? { name: nickname.name, late: summary.late, onReveal: nickname.reveal } : undefined,
   };
 
   if (stacked && leaving && store) {
@@ -315,7 +332,6 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
     </p>
   );
 
-  const isToday = tasks.date === todayIso();
   const hasAnything = items.length > 0 || approvalRows.length > 0;
 
   const listBody = () => {
@@ -388,6 +404,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
   if (stacked) {
     return (
       <div ref={setRoot} style={stick} className={className}>
+        {reveal}
         {selected && (
           <div className="space-y-3">
             <Button type="button" variant="ghost" size="xs" className="-ms-2 gap-1 text-muted-foreground" onClick={() => onSelect(null)}>
@@ -417,6 +434,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
 
   return (
     <div ref={setRoot} style={stick} className={cn("space-y-3", className)}>
+      {reveal}
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <BoardToolbar query={query} onQueryChange={setQuery} behind={behind} area={area} onAreaChange={setArea} />
