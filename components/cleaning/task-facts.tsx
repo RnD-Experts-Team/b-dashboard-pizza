@@ -1,10 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CalendarClock, CalendarX2, Camera, Clock, Repeat, Weight } from "lucide-react";
+import { CalendarClock, CalendarX2, Camera, CircleSlash, Clock, Repeat, UserCheck, Users, Weight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { safeTaskHref } from "@/lib/cleaning/task-link";
-import type { StoreTask } from "@/types/cleaning.types";
+import type { StoreTask, TaskLastCompletion } from "@/types/cleaning.types";
 import { formatDate } from "./cleaning-ui";
 import { TaskLinkCard } from "./task-link-button";
 
@@ -37,7 +37,10 @@ export type TaskFactsData = Pick<
   | "startsAt"
   | "endsAt"
   | "dueTime"
->;
+> & {
+  /** Only the store-scoped sheet has this; the head-office one does not. */
+  lastCompletion?: TaskLastCompletion | null;
+};
 
 /** A titled group: a small heading over one bordered card of divided rows. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -80,6 +83,8 @@ export function TaskFacts({ task }: { task: TaskFactsData }) {
   const t = useTranslations("cleaningChart.taskDetail");
   const tFreq = useTranslations("cleaningChart.frequency");
   const tWeekday = useTranslations("cleaningChart.weekday");
+  const tReason = useTranslations("cleaningChart.notDone.reasons");
+  const last = task.lastCompletion;
   const hourly = task.frequency === "hourly";
   const showDays = task.frequency === "weekly" && !!task.weekDays && task.weekDays.length > 0;
 
@@ -156,6 +161,57 @@ export function TaskFacts({ task }: { task: TaskFactsData }) {
           <span className="tabular-nums">{task.weight ?? "—"}</span>
         </Row>
       </Group>
+
+      {/* What was actually logged here. Absent on the head-office sheet, and
+          on a task nothing has been recorded against yet. "Logged by" is the
+          manager who pressed the button; "Done by" the employees credited —
+          a declared "can't do" has the first and not the second. */}
+      {last && (
+        <Group title={t("sectionLastLogged")}>
+          <Row
+            icon={last.state === "done" ? <UserCheck /> : <CircleSlash />}
+            label={t("lastState")}
+          >
+            {last.state === "done" ? t("lastStateDone") : t("lastStateNotDone")}
+          </Row>
+
+          {/* Same care as the Due row: a declared "can't do" was reported,
+              not completed. */}
+          <Row
+            icon={<UserCheck />}
+            label={last.state === "done" ? t("loggedBy") : t("loggedByNotDone")}
+          >
+            <span className="font-medium text-foreground">
+              {last.recordedBy?.name ?? "—"}
+            </span>
+          </Row>
+
+          {last.state === "done" && (
+            <Row icon={<Users />} label={t("doneBy")}>
+              {last.doneBy.length > 0 ? last.doneBy.join(", ") : "—"}
+            </Row>
+          )}
+
+          {last.doneAt && (
+            <Row icon={<CalendarClock />} label={t("loggedOn")}>
+              {formatDate(last.doneAt)}
+            </Row>
+          )}
+
+          {last.state === "not_done" && last.reasonCode && (
+            <Row icon={<CircleSlash />} label={t("lastReason")}>
+              <span className="text-end">
+                {tReason(last.reasonCode)}
+                {last.reasonNote && (
+                  <span className="block text-xs text-muted-foreground">
+                    {last.reasonNote}
+                  </span>
+                )}
+              </span>
+            </Row>
+          )}
+        </Group>
+      )}
     </div>
   );
 }

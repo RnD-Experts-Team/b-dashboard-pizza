@@ -94,6 +94,10 @@ export interface ApiDueItem {
   status: DueStatus;
   done_at: string | null;
   done_by: string[];
+  /** Who pressed the button: the signed-in user who logged this, not the
+   *  employees credited in `done_by`. Null on a row nothing was logged for,
+   *  and on an API that predates the field. */
+  recorded_by?: AssignedPerson | null;
   has_photo: boolean;
   /** Kept for old clients — build new screens against `media`. */
   photos: string[];
@@ -131,6 +135,9 @@ export interface DueItem {
   status: DueStatus;
   doneAt: string | null;
   doneBy: string[];
+  /** Who pressed the button, as opposed to the employees credited in
+   *  `doneBy`. Null when nothing was logged for this row. */
+  recordedBy: AssignedPerson | null;
   hasPhoto: boolean;
   /** Legacy URL list — prefer `media`. */
   photos: string[];
@@ -185,6 +192,7 @@ export interface ApiHistoryEntry {
   status: DueStatus;
   done_at?: string | null;
   done_by?: string[];
+  recorded_by?: AssignedPerson | null;
   has_photo?: boolean;
   photos?: string[];
   media?: ApiCleaningMedia[];
@@ -205,6 +213,9 @@ export interface HistoryEntry {
   status: DueStatus;
   doneAt: string | null;
   doneBy: string[];
+  /** Who pressed the button, as opposed to the employees credited in
+   *  `doneBy`. Null when nothing was logged for this row. */
+  recordedBy: AssignedPerson | null;
   hasPhoto: boolean;
   /** Legacy URL list — prefer `media`. */
   photos: string[];
@@ -312,6 +323,32 @@ export interface ApiStoreTask {
   /** Arrives as `"HH:MM:SS"` — normalise to `"HH:MM"`. */
   due_time: string | null;
 }
+/** The latest thing logged against a task AT ONE STORE, done or declared
+ *  impossible. Null while nothing has been logged there. */
+export interface ApiTaskLastCompletion {
+  state: "done" | "not_done";
+  period: [string, string] | string[];
+  done_at: string | null;
+  done_by: string[];
+  recorded_by: AssignedPerson | null;
+  note: string | null;
+  reason_code: NotDoneReasonCode | null;
+  reason_note: string | null;
+}
+
+export interface TaskLastCompletion {
+  state: "done" | "not_done";
+  period: [string, string];
+  doneAt: string | null;
+  /** The employees credited with the work. */
+  doneBy: string[];
+  /** Who pressed the button — a manager, not an employee. */
+  recordedBy: AssignedPerson | null;
+  note: string | null;
+  reasonCode: NotDoneReasonCode | null;
+  reasonNote: string | null;
+}
+
 export interface StoreTask {
   id: number;
   name: string;
@@ -326,6 +363,8 @@ export interface StoreTask {
   startsAt: string | null;
   endsAt: string | null;
   dueTime: string | null;
+  /** What was last logged for this task at this store. */
+  lastCompletion: TaskLastCompletion | null;
 }
 
 export interface CreateTaskPayload {
