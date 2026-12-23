@@ -99,6 +99,7 @@ import {
   V1FeedbacksCard,
   V1MaintenanceCard,
   V1CleaningReviewCard,
+  V1GoerReviewCard,
   V1CustomerServiceCard,
   V1PortioningCard,
 } from "./cards";
@@ -508,7 +509,7 @@ export function DashboardV1({
   }
 
   // ── Success ─────────────────────────────────────────────────────────────
-  const { filtering, sales, top, day, goal_metrics, store_score } = data;
+  const { filtering, sales, top, day, goal_metrics, store_score, goer_review } = data;
 
   const weekLabel = `Week ${getISOWeek(parseISO(filtering.week_start))} (${format(parseISO(filtering.week_start), "MMM d")} → ${format(parseISO(filtering.week_end), "MMM d")})`;
 
@@ -809,6 +810,7 @@ export function DashboardV1({
 
       {/* ── Quality & Voice of Customer ──────────────────────────────────── */}
       <V1Section category="quality" weekLabel={weekLabel} gridClassName="gap-[7px]" guideId="v1-quality">
+        <V1GoerReviewCard data={goer_review} />
         {/* The QA ratings card was removed here (2026-11-07). Full width keeps the rows even. */}
         <V1MaintenanceCard span={4} />
         {canSeeComplaints && (

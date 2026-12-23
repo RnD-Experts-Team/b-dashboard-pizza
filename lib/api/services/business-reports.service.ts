@@ -5,6 +5,7 @@ import { schedulingService } from "@/lib/api/services/scheduling.service";
 import { daysToInstants } from "@/lib/maintenance-tickets/local-range";
 import type { AnalyticsSummary } from "@/types/maintenance-analytics.types";
 import type { MaintenanceFinances } from "@/types/maintenance-system";
+import type { GoerReviewInsights, GoerReviewsSection } from "@/types/goer-review.types";
 import type { StoreSkillsOverview } from "@/types/skills.types";
 import type { SalesHistory } from "@/types/dashboard-report.types";
 import type {
@@ -140,6 +141,17 @@ export const businessReportsService = {
     return Object.assign({}, ...parts) as OrdersSection;
   },
   getQuality: (p: BusinessReportsParams, s?: AbortSignal) => postSection<QualitySection>("quality", p, s),
+  /** Each store's latest GOER review in the range, and what they have in common. */
+  getGoerReviews: (p: BusinessReportsParams, s?: AbortSignal) =>
+    postSection<GoerReviewsSection>("goer-reviews", p, s),
+  /** One store's latest GOER review up to a date, in full. */
+  async getGoerReview(store: string, date: string, signal?: AbortSignal): Promise<GoerReviewInsights> {
+    const { goer_review } = await getJson<{ goer_review: GoerReviewInsights }>(
+      `/api/reports/goer-review/${store}/${date}`,
+      signal,
+    );
+    return goer_review;
+  },
   getDebriefs: (p: BusinessReportsParams, s?: AbortSignal) =>
     postSection<DebriefsSection>("debriefs", p, s),
   /** The Perfect Day "Money owed" reports, with their approval. */

@@ -21,6 +21,7 @@ const SECTIONS = new Set([
   "menu",
   "orders",
   "quality",
+  "goer-reviews",
   "debriefs",
   "money-owed",
   "store-score",

@@ -193,6 +193,7 @@ export const DASHBOARD_V1_GUIDE_STEPS: GuideStep[] = [
     description:
       "How the store is judged — from the inside and the outside.",
     bullets: [
+      "The latest GOER review: its score, the categories to focus on, and what went down, keeps failing or went up",
       "Open maintenance tickets",
       "Customer complaints and feedbacks for the week, for those allowed to see them",
       "Cleaning review and customer service scores",

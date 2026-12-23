@@ -13276,5 +13276,33 @@
       "searchStores": "Search stores…",
       "searchEmployees": "Search employees…"
     }
+  },
+  "goerImport": {
+    "tab": "GOER Reviews",
+    "title": "GOER Reviews",
+    "description": "Upload the Little Caesars review reports (.xls) as they were downloaded. Uploading a review again replaces the saved one.",
+    "drop": "Drop the reports here, or choose them below",
+    "choose": "Choose GOER report files",
+    "import": "{count, plural, =0 {Import} one {Import # report} other {Import # reports}}",
+    "importing": "Importing {done} of {total}",
+    "summary": {
+      "imported": "{count} imported",
+      "updated": "{count} updated",
+      "failed": "{count} failed"
+    },
+    "unknownStores": "Saved, but these stores are not in the system: {stores}",
+    "status": {
+      "imported": "Imported",
+      "updated": "Updated",
+      "failed": "Failed"
+    },
+    "columns": {
+      "result": "Result",
+      "store": "Store",
+      "date": "Review date",
+      "form": "Form",
+      "score": "Score",
+      "rating": "Rating"
+    }
   }
 }

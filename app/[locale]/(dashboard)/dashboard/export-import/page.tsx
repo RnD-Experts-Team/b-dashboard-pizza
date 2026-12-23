@@ -2,6 +2,8 @@
 
 import { useMemo, useState, useEffect, useRef, useCallback, DragEvent } from "react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
+import { GoerReviewsImport } from "@/components/features/goer-reviews-import";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -337,6 +339,7 @@ function isValidDateOnly(value: string) {
 }
 
 export default function ExportImportPage() {
+  const tGoer = useTranslations("goerImport");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<ImportQueueItem[]>([]);
   const [isDragActive, setIsDragActive] = useState(false);
@@ -1092,6 +1095,7 @@ export default function ExportImportPage() {
             <TabsTrigger value="export">Export</TabsTrigger>
             <TabsTrigger value="import">Import</TabsTrigger>
             <TabsTrigger value="employee-metrics">Employee Metrics</TabsTrigger>
+            <TabsTrigger value="goer-reviews">{tGoer("tab")}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -1893,6 +1897,10 @@ export default function ExportImportPage() {
               </Card>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="goer-reviews">
+          <GoerReviewsImport />
         </TabsContent>
 
         {/* ── Employee Metrics Tab ── */}
