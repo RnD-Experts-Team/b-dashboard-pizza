@@ -3004,8 +3004,8 @@
       "descriptionPlaceholder": "ما الذي يجب إنجازه بالتحديد؟",
       "link": "رابط مرجعي",
       "linkPlaceholder": "https://",
-      "linkHint": "يُقبل الرابط الذي يبدأ بـ http://\u200e أو https://\u200e فقط — صفحة إجراءات تشغيل أو فيديو شرح.",
-      "linkInvalid": "يجب أن يبدأ الرابط بـ http://\u200e أو https://\u200e",
+      "linkHint": "يُقبل الرابط الذي يبدأ بـ http://‎ أو https://‎ فقط — صفحة إجراءات تشغيل أو فيديو شرح.",
+      "linkInvalid": "يجب أن يبدأ الرابط بـ http://‎ أو https://‎",
       "linkTooLong": "الرابط طويل جدًا (2048 حرفًا كحد أقصى).",
       "weight": "الوزن (0–100)",
       "weightPlaceholder": "اختياري",
@@ -11289,6 +11289,34 @@
       "back": "رجوع",
       "confirm": "تسجيل الغياب",
       "retry": "حاول مرة أخرى"
+    }
+  },
+  "goerImport": {
+    "tab": "مراجعات GOER",
+    "title": "مراجعات GOER",
+    "description": "ارفع تقارير مراجعة Little Caesars ‏(.xls) كما تم تنزيلها. رفع المراجعة مرة أخرى يستبدل النسخة المحفوظة.",
+    "drop": "أفلت التقارير هنا أو اخترها أدناه",
+    "choose": "اختر ملفات تقارير GOER",
+    "import": "{count, plural, =0 {استيراد} one {استيراد تقرير واحد} two {استيراد تقريرين} few {استيراد # تقارير} many {استيراد # تقريرًا} other {استيراد # تقرير}}",
+    "importing": "جارٍ الاستيراد: {done} من {total}",
+    "summary": {
+      "imported": "تم استيراد {count}",
+      "updated": "تم تحديث {count}",
+      "failed": "فشل {count}"
+    },
+    "unknownStores": "تم الحفظ، لكن هذه المتاجر غير موجودة في النظام: {stores}",
+    "status": {
+      "imported": "تم الاستيراد",
+      "updated": "تم التحديث",
+      "failed": "فشل"
+    },
+    "columns": {
+      "result": "النتيجة",
+      "store": "المتجر",
+      "date": "تاريخ المراجعة",
+      "form": "النموذج",
+      "score": "الدرجة",
+      "rating": "التقييم"
     }
   }
 }

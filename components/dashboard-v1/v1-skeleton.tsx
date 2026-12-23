@@ -26,8 +26,8 @@ const V1_LAYOUT: { category: CategoryKey; spans: V1Span[] }[] = [
   { category: "people", spans: [M, M, M, M] },
   // Cash Control, Transfers, Money Owed
   { category: "finance", spans: [S, S, M] },
-  // QA Ratings, Maintenance, Complaints, Feedback, Cleaning, Customer Service, Portioning
-  { category: "quality", spans: [M, M, M, M, M, M, L] },
+  // GOER Review, Maintenance, Complaints, Feedback, Cleaning, Customer Service, Portioning
+  { category: "quality", spans: [L, L, M, M, M, M, L] },
 ];
 
 const SUMMARY_TILES = 8;

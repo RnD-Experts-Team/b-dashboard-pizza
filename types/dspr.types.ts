@@ -1,3 +1,5 @@
+import type { GoerReviewInsights } from "@/types/goer-review.types";
+
 /**
  * DSPR (Daily Store Performance Report) Types
  * Maps the API response from data.lcportal.cloud/api/reports/dspr
@@ -270,4 +272,6 @@ export interface DsprResponse {
   day: DsprDay;
   goal_metrics?: DsprGoalMetric[];
   store_score?: StoreScoreData;
+  /** The latest GOER review up to the date; null when the store has none. */
+  goer_review?: GoerReviewInsights | null;
 }
