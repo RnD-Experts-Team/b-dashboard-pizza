@@ -43,11 +43,14 @@ import {
   ListChecks,
   ScanSearch,
   Clapperboard,
+  Trophy,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
 import type { FeatureId } from "@/lib/config/features.types";
 import { DS_ROUTES } from "@/lib/dough-sauce/access";
+import { KPI_NAV } from "@/lib/kpi/access";
 
 /**
  * Mirrors components/layout/sidebar.tsx's nav item metadata/order 1:1 — every
@@ -92,6 +95,7 @@ export const BOTTOM_NAV_GROUPS: Record<string, BottomNavGroup> = {
   userManagement: { labelKey: "userManagement", icon: Users },
   qaManagement: { labelKey: "qaManagement", icon: ClipboardCheck },
   dataManagement: { labelKey: "dataManagement", icon: Database },
+  kpi: { labelKey: "kpi", icon: Trophy },
   maintenance: { labelKey: "maintenance", icon: Wrench },
   employeeManagement: { labelKey: "employeeManagement", icon: Briefcase },
   inventoryManagement: { labelKey: "inventoryManagement", icon: Package },
@@ -338,6 +342,24 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     ],
     feature: "reportBuilder",
     groupKey: "dataManagement",
+  },
+
+  // KPI
+  {
+    id: "storeKpi",
+    href: (locale) => `/${locale}/dashboard/store-kpi`,
+    icon: Gauge,
+    titleKey: "storeKpi",
+    requirements: (storeId) => KPI_NAV.store(storeId),
+    groupKey: "kpi",
+  },
+  {
+    id: "kpiManagement",
+    href: (locale) => `/${locale}/dashboard/kpi-management`,
+    icon: SlidersHorizontal,
+    titleKey: "kpiManagement",
+    requirements: () => KPI_NAV.management(),
+    groupKey: "kpi",
   },
 
   // Maintenance

@@ -9,6 +9,7 @@ import { useRingingTasks, useTaskAlerts } from "@/components/perfect-day/alert/u
 import { CaptureProvider } from "@/components/perfect-day/capture-context";
 import { TaskBoard } from "@/components/perfect-day/task-board";
 import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import { SNOOZE_MINUTES } from "@/lib/perfect-day/constants";
 import { displayStatus } from "@/lib/perfect-day/status";
 import { summarize } from "@/lib/perfect-day/summary";
@@ -61,7 +62,8 @@ function useDoneToast(tasks: TaskInstance[], nowMs: number, ready: boolean, pane
  * over the side tile column and, while a task is due or late and the panel is
  * closed, the toast on the main tile (plus, once late, a steady red edge, the
  * beeps and the flashing title). A task that is merely "soon" shows only on the
- * chip, and approvals never alert. Mounted inside the tile area.
+ * chip, and approvals never alert. A super admin never gets the alert, only the
+ * chip and the panel. Mounted inside the tile area.
  */
 export function ScreenTasksLayer({ storeNumber, layout }: { storeNumber: string; layout: TasksLayerLayout }) {
   const t = useTranslations("perfectDay");
@@ -71,7 +73,8 @@ export function ScreenTasksLayer({ storeNumber, layout }: { storeNumber: string;
   const { openPanel, closePanel, select, setScreensMounted } = useScreenTasksUiStore.getState();
 
   const ringing = useRingingTasks(tasks.tasks, tasks.nowMs);
-  const alerting = allowed && !panelOpen && ringing.length > 0;
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
+  const alerting = !isSuperAdmin && allowed && !panelOpen && ringing.length > 0;
   useTaskAlerts(ringing, alerting, tasks.nowMs);
   useDoneToast(tasks.tasks, tasks.nowMs, allowed && tasks.updatedAt !== null, panelOpen);
 

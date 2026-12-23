@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useScreenTasksUiStore } from "@/components/screen-project/tasks/tasks-ui.store";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import type { StoreTasks } from "@/lib/hooks/use-store-tasks";
 import { SNOOZE_MINUTES } from "@/lib/perfect-day/constants";
 import { displayStatus } from "@/lib/perfect-day/status";
@@ -65,6 +66,7 @@ interface DashboardTaskAlertProps {
  * hidden) in the page itself; Snooze snoozes the lead task like the Screens toast.
  * On the Your Perfect Day page itself the toast is left out (it would cover the
  * page's heading, and the page lists the late task first): the beeps, title flash and edge stay.
+ * A super admin never gets the alert; the button, its badge and the list stay.
  */
 export function DashboardTaskAlert({ tasks, storeNumber, quiet }: DashboardTaskAlertProps) {
   const t = useTranslations("perfectDay");
@@ -76,7 +78,8 @@ export function DashboardTaskAlert({ tasks, storeNumber, quiet }: DashboardTaskA
   const ringing = useRingingTasks(tasks.tasks, tasks.nowMs);
   const viewingTaskId = usePerfectDayPanelStore((s) => s.viewingTaskId);
   const onIt = ringing.some((task) => task.id === viewingTaskId);
-  const active = storeNumber !== null && !quiet && !onIt && !screensMounted && ringing.length > 0;
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin());
+  const active = !isSuperAdmin && storeNumber !== null && !quiet && !onIt && !screensMounted && ringing.length > 0;
   useTaskAlerts(ringing, active, tasks.nowMs);
 
   const lead = ringing[0] ?? null;

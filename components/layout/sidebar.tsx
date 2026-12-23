@@ -59,6 +59,8 @@ import {
   GraduationCap,
   ListChecks,
   Clapperboard,
+  Trophy,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   Dialog,
@@ -86,6 +88,7 @@ import { useAuthStore } from "@/lib/auth/auth.store";
 import { useAuth } from "@/lib/auth/use-auth";
 import type { CanAccessParams } from "@/lib/auth/can-access";
 import { DS_ROUTES } from "@/lib/dough-sauce/access";
+import { KPI_NAV } from "@/lib/kpi/access";
 import type { Store, StoreMetadata } from "@/types/store.types";
 import type { LucideIcon } from "lucide-react";
 import { useNotificationStore } from "@/lib/store/notification.store";
@@ -699,6 +702,28 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     ],
   };
 
+  // Hidden for whoever may open neither page.
+  const kpiGroup: NavGroup = {
+    label: t("kpi"),
+    icon: Trophy,
+    items: [
+      {
+        // One store's KPI: whoever sees that store's reports.
+        title: t("storeKpi"),
+        href: `/${locale}/dashboard/store-kpi`,
+        icon: Gauge,
+        requirements: KPI_NAV.store(effectiveStoreId),
+      },
+      {
+        // The KPI Specialist (`manage kpi`, held globally): probed with NO storeId.
+        title: t("kpiManagement"),
+        href: `/${locale}/dashboard/kpi-management`,
+        icon: SlidersHorizontal,
+        requirements: KPI_NAV.management(),
+      },
+    ],
+  };
+
   const hiringManagementGroup: NavGroup = {
     label: "Employee Management",
     icon: Briefcase,
@@ -969,6 +994,7 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
   const visibleUserManagementGroup = filterGroup(userManagementGroup);
   const visibleQaManagementGroup = filterGroup(qaManagementGroup);
   const visibleDataManagementGroup = filterGroup(dataManagementGroup);
+  const visibleKpiGroup = filterGroup(kpiGroup);
   const visibleMaintenance = filterGroup(Maintenance);
   const visibleHighLevelMgmtGroup = filterGroup(highLevelMgmtGroup);
   const visibleHiringManagementGroup = filterGroup(hiringManagementGroup);
@@ -1192,6 +1218,18 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
           {visibleDataManagementGroup && (
             <SidebarNavGroup
               group={visibleDataManagementGroup}
+              pathname={pathname}
+              locale={locale}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+              getUnreadCount={getUnreadCount}
+            />
+          )}
+
+          {/* 5b. KPI */}
+          {visibleKpiGroup && (
+            <SidebarNavGroup
+              group={visibleKpiGroup}
               pathname={pathname}
               locale={locale}
               collapsed={collapsed}

@@ -123,7 +123,10 @@
     "maintenancePayments": "Payments",
     "reportBuilder": "Report Builder",
     "taskReview": "Task review",
-    "courses": "Courses"
+    "courses": "Courses",
+    "kpi": "KPI",
+    "storeKpi": "Store KPI",
+    "kpiManagement": "KPI Management"
   },
   "breadcrumbs": {
     "dashboard": "Dashboard",
@@ -190,7 +193,9 @@
     "manage": "Manage",
     "reports": "Reports",
     "people": "People",
-    "lessons": "Lessons"
+    "lessons": "Lessons",
+    "store-kpi": "Store KPI",
+    "kpi-management": "KPI Management"
   },
   "auth": {
     "login": {
@@ -13275,6 +13280,600 @@
       "lowestTab": "Lowest employees ({count})",
       "searchStores": "Search stores…",
       "searchEmployees": "Search employees…"
+    }
+  },
+  "kpi": {
+    "common": {
+      "storeOfMonth": "Store of the month",
+      "loading": "Loading",
+      "clearSearch": "Clear the search",
+      "close": "Close",
+      "sortBy": "Sort by {column}",
+      "sortedDown": "{column}, highest first. Press to turn around.",
+      "sortedUp": "{column}, lowest first. Press to turn around.",
+      "staleTitle": "Saved, but the new numbers didn't load",
+      "tryAgain": "Try again"
+    },
+    "refresh": {
+      "button": "Refresh",
+      "done": "Up to date",
+      "failed": "Couldn't refresh"
+    },
+    "legend": {
+      "earned": "Earned",
+      "returned": "Given back",
+      "lost": "Lost"
+    },
+    "status": {
+      "approved": "Approved",
+      "pending": "Waiting for a decision",
+      "rejected": "Rejected"
+    },
+    "categories": {
+      "upper_mgmt": "Upper MGMT approval",
+      "unexpected_non_pne": "Unexpected issue (non-PNE)",
+      "sales_increase": "Unexpected sales increase",
+      "blueline_shortage": "Blueline shortage",
+      "pne_maintenance": "PNE related / maintenance"
+    },
+    "position": {
+      "manager": "Store Manager",
+      "doubler": "Doubler"
+    },
+    "errors": {
+      "signIn": "Sign in",
+      "tryAgain": "Try again",
+      "NOT_AUTHENTICATED": {
+        "title": "You're signed out",
+        "body": "Sign in again to see the KPI."
+      },
+      "FORBIDDEN": {
+        "title": "You don't have access",
+        "body": "Your account can't see or change this. Ask the KPI Specialist if you think it should."
+      },
+      "NOT_FOUND": {
+        "title": "Not found",
+        "body": "This store, period or item doesn't exist."
+      },
+      "VALIDATION": {
+        "title": "That can't be saved",
+        "body": "Some of the values are not valid."
+      },
+      "RATE_LIMITED": {
+        "title": "Too many requests",
+        "body": "Please wait a moment, then try again.",
+        "seconds": "Please wait {count, plural, one {# second} other {# seconds}}, then try again."
+      },
+      "UNAVAILABLE": {
+        "title": "The scores can't be worked out right now",
+        "body": "A system the scores come from isn't answering. Please try again in a moment."
+      },
+      "TOO_LARGE": {
+        "title": "The files are too large",
+        "body": "Send fewer or smaller files."
+      },
+      "TIMEOUT": {
+        "title": "This is taking too long",
+        "body": "The server didn't answer in time. Please try again."
+      },
+      "NETWORK": {
+        "title": "No connection",
+        "body": "The server couldn't be reached. Check your connection and try again."
+      },
+      "SERVER": {
+        "title": "Something went wrong",
+        "body": "The server ran into a problem. Please try again."
+      },
+      "CANCELLED": {
+        "title": "Stopped",
+        "body": "Nothing was sent."
+      },
+      "UNKNOWN": {
+        "title": "Something went wrong",
+        "body": "Please try again."
+      }
+    },
+    "picker": {
+      "empty": "Nothing to choose from",
+      "noMatch": "Nothing matches “{query}”",
+      "tryAgain": "Try again",
+      "loading": "Loading…",
+      "count": "{count} selected",
+      "clear": "Clear",
+      "done": "Done"
+    },
+    "period": {
+      "name": "Period {period}, {year}",
+      "range": "{from} to {to}",
+      "previous": "Previous period",
+      "next": "Next period",
+      "choose": "{name}. Choose another period",
+      "search": "Search a period or month"
+    },
+    "files": {
+      "unnamed": "File",
+      "list": "{count, plural, one {# file} other {# files}}",
+      "open": "Open {name}",
+      "openTab": "Open {name} in a new tab",
+      "noLink": "{name} can't be opened",
+      "viewer": "File viewer",
+      "cannotShow": "This file can't be shown here. Open it in a new tab.",
+      "newTab": "Open in a new tab",
+      "previous": "Previous file",
+      "next": "Next file",
+      "position": "{index} of {total}",
+      "add": "Add files",
+      "allowed": "Photos, PDF or video, up to {mb} MB each",
+      "refused": {
+        "type": "{name} wasn't added: only photos, PDF or video.",
+        "size": "{name} wasn't added: it is over {mb} MB.",
+        "empty": "{name} wasn't added: the file is empty."
+      },
+      "remove": "Remove {name}"
+    },
+    "store": {
+      "title": "Store KPI",
+      "description": "{store}. How each week scored, and where points were lost.",
+      "descriptionNoStore": "How each week scored, and where points were lost.",
+      "backToManagement": "KPI management",
+      "noStore": {
+        "title": "Pick a store first",
+        "body": "Choose a store in the menu to see its KPI."
+      },
+      "noWeeks": {
+        "title": "No weeks in this period",
+        "body": "The KPI Specialist chooses which weeks belong to it."
+      },
+      "notScored": {
+        "title": "No score for this week",
+        "body": "This week is over, but this store has no score for it."
+      },
+      "running": {
+        "title": "This week is still running",
+        "aheadTitle": "This week hasn't started yet",
+        "body": "Its score appears after it ends on {date}.",
+        "previous": "See the last period"
+      },
+      "summary": "Period result",
+      "weeks": "Weeks in this period",
+      "kpiSoFar": "KPI so far",
+      "kpi": "KPI",
+      "average": "{count, plural, one {From # finished week} other {Average of the # finished weeks}}",
+      "nothingYet": "Nothing to show yet",
+      "was": "was {score}",
+      "week": {
+        "noScore": "No score",
+        "running": "Still running",
+        "ahead": "Not started",
+        "laborNotFinal": "Labor not final yet",
+        "waiting": "{count, plural, one {# dispute waiting} other {# disputes waiting}}",
+        "approved": "{count, plural, one {# dispute approved} other {# disputes approved}}",
+        "rejected": "{count, plural, one {# dispute rejected} other {# disputes rejected}}",
+        "noDisputes": "No disputes"
+      },
+      "breakdown": "Score breakdown",
+      "weekOf": "Week of {from} to {to}",
+      "changed": "Was {score}, now {final}",
+      "unchanged": "Score {score}",
+      "laborNote": "Final labor for this week isn't in yet, so this score may still change.",
+      "col": {
+        "line": "Line",
+        "points": "Points",
+        "lost": "Lost",
+        "returned": "Given back",
+        "dispute": "Dispute"
+      },
+      "noLines": "This week has no lines to show.",
+      "moreFull": "{count, plural, one {# more line, full points} other {# more lines, all full points}}",
+      "hideFull": "Hide the lines with full points",
+      "actual": "Actual {percent}%",
+      "lost": "Lost {points}",
+      "returned": "{points} given back",
+      "fullPoints": "Full points",
+      "dispute": "Dispute",
+      "disputeLine": "Dispute {line}",
+      "penalty": {
+        "title": "Non-negotiable penalty",
+        "name": "the penalty",
+        "detail": "{downtime} downtime, {other} other. Taken off the whole week, not one line."
+      },
+      "disputes": {
+        "title": "Disputes this week",
+        "empty": "No disputes for this week. Use Dispute on a line that lost points.",
+        "emptyReader": "No disputes for this week."
+      }
+    },
+    "dispute": {
+      "sent": "Sent by {name} on {date}",
+      "somebody": "someone",
+      "approved": "Approved.",
+      "approvedAt": "Approved at {percent}%.",
+      "rejected": "Rejected.",
+      "notDecided": "The KPI Specialist has not decided yet."
+    },
+    "disputeForm": {
+      "title": "Dispute {line}",
+      "titlePenalty": "Dispute the penalty",
+      "about": "Week of {from} to {to}. {points} points lost.",
+      "category": "What happened?",
+      "categoryPick": "Choose a reason",
+      "categorySearch": "Search a reason",
+      "categoryMissing": "Choose what happened.",
+      "categoryMax": "This can give back up to {percent}% of the lost points.",
+      "upTo": "up to {percent}%",
+      "reason": "Tell us why",
+      "reasonHint": "What happened, and when?",
+      "reasonMissing": "Write what happened.",
+      "reasonLeft": "{count, plural, one {# character left} other {# characters left}}",
+      "proof": "Proof",
+      "optional": "(optional)",
+      "uploading": "Uploading the files",
+      "saving": "Saving",
+      "stop": "Stop",
+      "cancel": "Cancel",
+      "send": "Send dispute",
+      "sending": "Sending",
+      "sentToast": "Dispute sent for {line}",
+      "sentToastBody": "You'll see the answer here once it's decided."
+    },
+    "management": {
+      "title": "KPI management",
+      "description": "Decide disputes, record flex days and save what people are paid on.",
+      "noAccess": {
+        "title": "You don't have access",
+        "body": "This page is for the KPI Specialist."
+      },
+      "tabs": {
+        "managers": "Managers",
+        "stores": "Stores",
+        "disputes": "Disputes",
+        "flex": "Flex days",
+        "setup": "Setup",
+        "payments": "Payments"
+      },
+      "allPeriods": "All periods",
+      "allPeriodsHint": "Newest and older together",
+      "waitingBadge": "waiting",
+      "slow": "Working out every store. The first load of a period can take up to a minute."
+    },
+    "managers": {
+      "title": "Managers",
+      "empty": {
+        "title": "No managers yet",
+        "body": "Managers show here once a week of this period has a score."
+      },
+      "changed": "{count, plural, one {# person changed since they were paid.} other {# people changed since they were paid.}}",
+      "changedSince": "Version {version} was saved on {date}.",
+      "goToPayments": "Go to Payments",
+      "search": "Search a manager or store number",
+      "onlyChanged": "Changed since paid ({count})",
+      "noMatch": "No manager matches.",
+      "col": {
+        "manager": "Manager",
+        "base": "Base",
+        "flex": "Flex",
+        "bonus": "Bonus",
+        "kpi": "KPI",
+        "paid": "Paid on",
+        "since": "Since paid"
+      },
+      "notPaid": "Not paid yet",
+      "noChange": "No change",
+      "sincePaidShort": "since paid",
+      "open": "Show {name}'s details",
+      "ranStoreOfMonth": "{position}, ran the store of the month",
+      "part": {
+        "base": "base",
+        "flex": "flex",
+        "bonus": "bonus"
+      },
+      "paidOn": "Paid on {kpi} (version {version}, {date}).",
+      "weeksBehind": "Weeks behind the base",
+      "noWeeks": "No weeks yet.",
+      "noStore": "No store",
+      "flexDays": "Flex days",
+      "noFlex": "None in this period.",
+      "wasOff": "Off {date}, covered by {name}",
+      "covered": "Covered {name} on {date}"
+    },
+    "stores": {
+      "title": "Stores",
+      "empty": {
+        "title": "No stores yet",
+        "body": "Stores show here once a week of this period has a score."
+      },
+      "search": "Search a store",
+      "noMatch": "No store matches.",
+      "col": {
+        "store": "Store",
+        "kpi": "Store KPI"
+      },
+      "best": "Store of the month",
+      "was": "was {score}",
+      "noScore": "No score",
+      "running": "Still running",
+      "ahead": "Not started",
+      "laborNote": "Labor isn't final yet, so this may still change.",
+      "footnote": "“Was” means a dispute changed that week. The triangle means labor isn't final yet. Open a store to see its lines."
+    },
+    "disputes": {
+      "list": "Dispute list",
+      "which": "Which disputes",
+      "waiting": "Waiting",
+      "all": "All",
+      "total": "{count} in total",
+      "tryAgain": "Try again",
+      "nothingWaiting": "Nothing is waiting. Every dispute has a decision.",
+      "nothingAtAll": "No store has disputed a score yet.",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "page": "Page {page} of {last}",
+      "decision": "Decision",
+      "allDone": "All done. New disputes will show here.",
+      "pick": "Pick a dispute to see it.",
+      "rowTitle": "{line}, week of {date}",
+      "lost": "points lost",
+      "lostOf": "points lost of {max}",
+      "said": "What the manager said",
+      "noFiles": "No files attached.",
+      "decidedBy": "{percent}% given back, decided by {name} on {date}",
+      "category": "Category",
+      "categorySearch": "Search a category",
+      "categoryHint": "Change it only if the manager picked the wrong one.",
+      "upTo": "up to {percent}%",
+      "giveBack": "Give back",
+      "cap": "This category can give back up to {percent}%.",
+      "note": "Note to the manager",
+      "optional": "(optional)",
+      "noteHint": "Why did you decide this?",
+      "storeSees": "The store sees this as soon as you decide.",
+      "canChange": "Already decided. You can still change it.",
+      "reject": "Reject",
+      "approve": "Approve {percent}%",
+      "approvedToast": "Approved at {percent}%",
+      "rejectedToast": "Dispute rejected",
+      "approveNone": "Approve",
+      "moreWaiting": "{count, plural, one {# more is waiting} other {# more are waiting}}",
+      "showThem": "Show them",
+      "decidedToastBody": "The store can see it now.",
+      "change": "Change it"
+    },
+    "flex": {
+      "tryAgain": "Try again",
+      "suggestionsFailed": "The suggestions didn't load.",
+      "noSuggestions": "No suggestions: nobody was off more than 2 days in a week.",
+      "suggestionFor": "Suggestion for {name}",
+      "question": "{name} was off {off} days, so {extra, plural, one {# is} other {# are}} probably flex. {extra, plural, one {Which one?} other {Which ones?}}",
+      "weekAndStores": "Week of {from} to {to}, {stores}",
+      "noStore": "no store",
+      "coveredBy": "Covered by {name}",
+      "coveredByLabel": "Covered by",
+      "whoCoveredOn": "Who covered on {date}",
+      "pickPerson": "Choose a person",
+      "searchName": "Search a name",
+      "add": "Add",
+      "addDay": "Add {date} as flex",
+      "added": "Added",
+      "addedToast": "Flex day added: {name}, {date}",
+      "recorded": "Recorded in this period",
+      "noneRecorded": "No flex days yet.",
+      "wasOff": "{name} was off",
+      "didCover": "{name} covered",
+      "remove": "Remove",
+      "removeDay": "Remove {name}'s flex day on {date}",
+      "removedToast": "Flex day removed: {name}, {date}",
+      "undo": "Undo",
+      "restored": "Flex day added back",
+      "removeFailed": "The flex day wasn't removed",
+      "restoreFailed": "The flex day wasn't added back",
+      "byHand": "Add one by hand",
+      "byHandHint": "For a day that wasn't suggested.",
+      "date": "Date",
+      "pickDay": "Choose a day",
+      "searchDay": "Search a day, like Nov 12",
+      "whoOff": "Who was off",
+      "whoCovered": "Who covered",
+      "required": "Choose one.",
+      "submit": "Add flex day",
+      "rule": "15% of the absent person's base moves to whoever covered. One flex day per person per date."
+    },
+    "setup": {
+      "save": "Save",
+      "undo": "Undo changes",
+      "cancel": "Cancel",
+      "removePerson": "Remove {name}",
+      "weeks": {
+        "title": "Weeks in this period",
+        "hint": "A week belongs to one period only.",
+        "add": "Add a week",
+        "choose": "Choose a week",
+        "search": "Search a week",
+        "from": "usually period {period}",
+        "new": "new",
+        "remove": "Remove {week}",
+        "needOne": "Keep at least one week.",
+        "saved": "Weeks saved"
+      },
+      "storeOfMonth": {
+        "title": "Store of the month",
+        "hint": "Gives +50 to its Store Manager and +25 to its Doubler.",
+        "store": "Store",
+        "nobody": "Nobody yet",
+        "search": "Search a store",
+        "saved": "Store of the month saved"
+      },
+      "doublers": {
+        "title": "Doublers",
+        "hint": "Everyone else counts as a Store Manager.",
+        "people": "People",
+        "nobody": "Nobody yet",
+        "search": "Search a name",
+        "saved": "Doublers saved"
+      },
+      "whoRan": {
+        "title": "Who ran each store",
+        "hint": "Filled in for you. Press a name only to correct it.",
+        "store": "Store",
+        "search": "Search a store",
+        "noStores": "No stores in this period yet.",
+        "noMatch": "No store matches.",
+        "nobody": "Nobody",
+        "edit": "{store}, {week}: {names}. Press to correct.",
+        "question": "Who ran {store}?",
+        "weekOf": "Week of {from} to {to}",
+        "people": "Managers that week",
+        "searchPeople": "Search a name",
+        "emptyMeans": "Leave it empty if nobody ran it.",
+        "saved": "Correction saved"
+      }
+    },
+    "payments": {
+      "save": "Save payment",
+      "never": "This period hasn't been saved yet",
+      "neverBody": "Save it when it is time to pay. Later changes show as a difference.",
+      "notReady": "There are no KPIs to save yet.",
+      "changed": "{count, plural, one {# person} other {# people}} changed since version {version}",
+      "newHere": "not in it yet",
+      "more": "and {count} more",
+      "same": "Everyone matches version {version}",
+      "sameBody": "Nothing has changed since it was saved.",
+      "saveAs": "Save as version {version}",
+      "empty": {
+        "title": "No saved versions",
+        "body": "Each time you save, a version shows here with what everyone was paid on."
+      },
+      "history": "Saved versions",
+      "confirmTitle": "Save version {version} for period {period}?",
+      "confirmFirst": "This saves everyone's KPI as it is now. A saved version can't be deleted.",
+      "confirmBody": "This saves everyone's KPI as it is now. Version {version} stays in the history. A saved version can't be deleted.",
+      "warnRunning": "This period isn't over yet. It ends on {date}.",
+      "warnWaiting": "{count, plural, one {# dispute is still waiting for a decision.} other {# disputes are still waiting for a decision.}}",
+      "warnLabor": "Labor isn't final for {count, plural, one {# store.} other {# stores.}}",
+      "leftHere": "not in this period any more",
+      "wasNow": "was {before}, now {now}",
+      "check": {
+        "looking": "No answer came back. Checking whether it was saved.",
+        "missing": "It wasn't saved: it is not among the versions. You can try again.",
+        "unknown": "It may have been saved, but the versions can't be loaded to check. Check again before saving, because a version can't be deleted."
+      },
+      "lookAgain": "Check again",
+      "cancel": "Cancel",
+      "confirm": "Save version {version}",
+      "savedToast": "Version {version} saved",
+      "version": "Version {version}",
+      "savedBy": "Saved by {name}, {date}",
+      "nobody": "Nobody was in this version.",
+      "col": {
+        "manager": "Manager",
+        "position": "Position",
+        "base": "Base",
+        "flex": "Flex",
+        "bonus": "Bonus",
+        "paid": "Paid on"
+      },
+      "parts": "Base {base}, flex {flex}, bonus {bonus}"
+    },
+    "guide": {
+      "open": "Page guide",
+      "store": {
+        "intro": {
+          "title": "How your store is doing",
+          "body": "Every week your store gets a score. The average of the weeks is its KPI for the period.",
+          "b1": "A period is usually 4 weeks, Tuesday to Monday.",
+          "b2": "Lines that lost points come first.",
+          "b3": "Think a loss was unfair? A Store Manager can dispute it."
+        },
+        "period": {
+          "title": "Pick the period",
+          "body": "Use the arrows to go back and forth, or press the name to choose from the list."
+        },
+        "refresh": {
+          "title": "Refresh",
+          "body": "Loads the newest numbers. Scores can take up to 5 minutes to change."
+        },
+        "number": {
+          "title": "The KPI",
+          "body": "The one number for this period. While a week is still running it says “so far”. A dash means there is nothing to show yet."
+        },
+        "weeks": {
+          "title": "The weeks",
+          "body": "Press a week to see where its points went.",
+          "b1": "“Was” is the score before a dispute changed it.",
+          "b2": "Labor not final: that score may still change."
+        },
+        "breakdown": {
+          "title": "Where the points went",
+          "body": "Each line shows what you earned out of its most.",
+          "b1": "Dark is earned, green is given back, grey is lost.",
+          "b2": "Press a colour above the lines to see only that part.",
+          "b3": "Press Dispute, choose what happened, write why and add photos if you have them."
+        },
+        "penalty": {
+          "title": "The penalty",
+          "body": "Taken off the whole week for downtime or another non-negotiable. It can be disputed too."
+        },
+        "disputes": {
+          "title": "Your disputes",
+          "body": "What was sent, with its files, and what the KPI Specialist decided. An approved dispute gives points back."
+        }
+      },
+      "management": {
+        "intro": {
+          "title": "KPI management",
+          "body": "Everything behind a manager's KPI, in six tabs.",
+          "b1": "Manager KPI = base + flex + bonus.",
+          "b2": "Nothing is ever locked. You can correct things later.",
+          "b3": "Next opens each tab for you."
+        },
+        "period": {
+          "title": "Pick the period",
+          "body": "All tabs show this period, except Disputes, which shows every period together."
+        },
+        "refresh": {
+          "title": "Refresh",
+          "body": "Loads the open tab again. Scores can take up to 5 minutes to change; disputes, flex days and setup show at once."
+        },
+        "tabs": {
+          "title": "The six tabs",
+          "body": "The number beside Disputes is how many still wait for you."
+        },
+        "managers": {
+          "title": "Managers",
+          "body": "Everyone's KPI and what it is made of. Press a person to see the weeks and flex days behind it.",
+          "b1": "Since paid: how much the KPI moved after the last save.",
+          "b2": "Press a column title to sort."
+        },
+        "stores": {
+          "title": "Stores",
+          "body": "Every store, week by week, best first.",
+          "b1": "Press a store to open its own page.",
+          "b2": "The star marks the store of the month."
+        },
+        "disputes": {
+          "title": "Disputes",
+          "body": "Read what the manager said, set how much to give back, then approve or reject.",
+          "b1": "Each category has a limit, and the slider stops there.",
+          "b2": "You can change a decision later, under All. A half-written note is kept while you open another dispute."
+        },
+        "flex": {
+          "title": "Flex days",
+          "body": "When someone is off more than 2 days in a week, the extra days show here as suggestions.",
+          "b1": "Add moves 15% of that person's base to whoever covered.",
+          "b2": "A day that wasn't suggested can be added by hand."
+        },
+        "setup": {
+          "title": "Setup",
+          "body": "The weeks, the store of the month, the Doublers, and who ran each store.",
+          "b1": "Nothing changes until you press Save. An unsaved edit waits while you look at another tab.",
+          "b2": "Adding a week here takes it out of its other period."
+        },
+        "payments": {
+          "title": "Payments",
+          "body": "Save a version when it is time to pay. It keeps what everyone was paid on.",
+          "b1": "A saved version can't be deleted. If the connection drops while saving, the page checks the versions before you can save again.",
+          "b2": "If someone changes later, you see it here by name."
+        }
+      }
     }
   }
 }
