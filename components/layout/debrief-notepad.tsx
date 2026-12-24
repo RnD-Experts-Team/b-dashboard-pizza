@@ -5,41 +5,20 @@ import { useTranslations } from "next-intl";
 import { Check, Eraser } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { NOTEPAD_MAX_CHARS, loadNote, saveNote } from "@/lib/perfect-day/notepad";
 import { cn } from "@/lib/utils";
 
-/** Single global scratchpad — deliberately not scoped per store. */
-const STORAGE_KEY = "notepad-draft";
-const MAX_CHARS = 20000;
-/** Debounce before writing to localStorage, same as the debrief form's draft. */
+/** Debounce before writing to localStorage. */
 const AUTOSAVE_MS = 600;
 /** How long the "Saved" badge stays up after a write. */
 const SAVED_FLASH_MS = 2000;
 /** How long the Clear button stays armed before falling back to its idle label. */
 const CLEAR_ARM_MS = 3000;
 
-function loadNote(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return localStorage.getItem(STORAGE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function saveNote(text: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (text) localStorage.setItem(STORAGE_KEY, text);
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Private-mode / quota failures are not worth interrupting the manager over.
-  }
-}
-
 /**
- * Free-form personal notepad for the floating debrief panel. Frontend only —
- * the text never leaves this device, so there is no store, service or route
- * behind it, just a debounced localStorage write.
+ * Free-form personal notepad of the floating Perfect Day panel, one per device
+ * and not per store: a debounced localStorage write. Its text only leaves the
+ * device when the manager pastes it into a debrief.
  */
 export function DebriefNotepad() {
   const t = useTranslations("notepad");
@@ -101,13 +80,13 @@ export function DebriefNotepad() {
     saveNote("");
   };
 
-  const ratio = text.length / MAX_CHARS;
+  const ratio = text.length / NOTEPAD_MAX_CHARS;
 
   return (
     <div className="space-y-2">
       <Textarea
         value={text}
-        onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
+        onChange={(e) => setText(e.target.value.slice(0, NOTEPAD_MAX_CHARS))}
         placeholder={t("placeholder")}
         spellCheck={false}
         className="min-h-64 resize-none text-xs leading-relaxed border-border/60 focus-visible:ring-1"
@@ -125,7 +104,7 @@ export function DebriefNotepad() {
                   : "text-yellow-600 dark:text-yellow-400"
               )}
             >
-              {t("charCount", { count: text.length, max: MAX_CHARS })}
+              {t("charCount", { count: text.length, max: NOTEPAD_MAX_CHARS })}
             </span>
           )}
           {savedFlash && (

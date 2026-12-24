@@ -57,7 +57,8 @@ export type ProofType = "none" | "camera" | "photo" | "video" | "file" | "camera
 export type ProofKind = "camera" | "photo" | "video" | "file";
 
 /** `any` lets the user pick the tile. */
-export type CameraTile = "making" | "landing" | "boh" | "register" | "any";
+/** `all`: every screen of the store, one screenshot each (`Step.screens`). */
+export type CameraTile = "making" | "landing" | "boh" | "register" | "any" | "all";
 
 export type CheckType = "equals_setting" | "within_pos_tolerance" | "percent_of_target";
 
@@ -67,8 +68,8 @@ export type CheckType = "equals_setting" | "within_pos_tolerance" | "percent_of_
  */
 export type StepAction = "operations_call_off" | "operations_no_show" | "maintenance_ticket";
 
-/** Where an item list's rows come from: fixed rows set in setup, typed rows, or a source the server fills. */
-export type ItemSource = "fixed" | "free" | "dough_sauce" | "pressed_dough" | "hnr_items";
+/** Where an item list's rows come from: fixed rows set in setup, typed rows, picked employees, or a source the server fills. */
+export type ItemSource = "fixed" | "free" | "employees" | "dough_sauce" | "pressed_dough" | "hnr_items";
 
 /** When a row of an item list is flagged (and opens an exception). */
 export type ItemFlagRule = "below_expected" | "second_differs" | "value_positive" | "unresolved";
@@ -181,6 +182,11 @@ export interface StepChoice {
   opens_follow_up: boolean;
 }
 
+export interface StoreScreen {
+  room: string;
+  name: string;
+}
+
 export interface Step {
   id: number;
   position: number;
@@ -193,6 +199,8 @@ export interface Step {
   proof_required: boolean;
   proof_multiple: boolean;
   camera_tile: CameraTile | null;
+  /** camera_tile `all`: the screens that each need a screenshot (a proof's `camera_tile` is the room). Empty: not known, one screenshot is enough. */
+  screens?: StoreScreen[];
   check_type: CheckType | null;
   /** `percent_of_target`: 85 = 85%. */
   check_percent?: number | null;
@@ -399,6 +407,7 @@ export interface ExceptionInfo {
 
 export interface ReportItTemplate {
   id: number;
+  slug: string;
   name: string;
   category: TaskCategory;
   description: string | null;

@@ -66,6 +66,7 @@ export function summarizeStep(step: Step): StepSummary | null {
     item_list: () => {
       const items = result.items ?? [];
       if (items.length === 0) return null;
+      if (step.item_source === "employees") return { kind: "text", text: items.map((item) => item.label).join(", ") };
       const percent = Number(result.percent);
       return {
         kind: "items",

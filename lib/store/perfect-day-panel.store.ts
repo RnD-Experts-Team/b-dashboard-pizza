@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** Tabs of the floating Perfect Day panel. */
-export type PerfectDayPanelTab = "tasks" | "notepad";
+export type PerfectDayPanelTab = "tasks" | "debrief" | "notepad";
 
 /** Where the panel should land: the store, a task of it, or the To approve group. */
 export interface PerfectDayPanelTarget {
