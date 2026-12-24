@@ -155,6 +155,16 @@ function readCamera(): boolean | null {
   }
 }
 
+/**
+ * Since when the station has been in its call with no media leaving (send-stall-heal.ts); null =
+ * sending, or cannot tell. Module state: it outlives a re-join, which mounts a new tile.
+ */
+let sendStalledSince: number | null = null;
+
+export function setKitSendStalled(since: number | null): void {
+  sendStalledSince = since;
+}
+
 async function postPage(managers: number, inCall: boolean | null): Promise<void> {
   if (!(await localAccessAllowed())) return;
   const controller = new AbortController();
@@ -163,7 +173,9 @@ async function postPage(managers: number, inCall: boolean | null): Promise<void>
     await fetch(KIT_PAGE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(kitPageReport(managers, inCall, readCamera(), new Date())),
+      // In the call but sending nothing is not in the call for the kit: its page-health guard then
+      // restarts the browser after 5 minutes if the page's own re-join does not bring media back.
+      body: JSON.stringify(kitPageReport(managers, inCall === true && sendStalledSince !== null ? false : inCall, readCamera(), new Date())),
       cache: "no-store",
       signal: controller.signal,
     });
