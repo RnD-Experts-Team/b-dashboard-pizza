@@ -8,11 +8,13 @@ import { AlertToast, LateEdge } from "@/components/perfect-day/alert/alert-toast
 import { useRingingTasks, useTaskAlerts } from "@/components/perfect-day/alert/use-task-alerts";
 import { CaptureProvider } from "@/components/perfect-day/capture-context";
 import { TaskBoard } from "@/components/perfect-day/task-board";
+import { PanelSizeButton } from "@/components/perfect-day/panel-size-button";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { SNOOZE_MINUTES } from "@/lib/perfect-day/constants";
 import { displayStatus } from "@/lib/perfect-day/status";
 import { summarize } from "@/lib/perfect-day/summary";
+import { useTaskPanelSizeStore } from "@/lib/store/task-panel-size.store";
 import { cn } from "@/lib/utils";
 import type { TaskInstance } from "@/types/perfect-day.types";
 import { captureApi } from "./capture-frame";
@@ -24,6 +26,8 @@ import { taskName } from "@/lib/perfect-day/task-name";
 const PANEL_MIN_WIDTH_PX = 400;
 /** ...and never wider than this share of the tile area, so the main tile stays visible beside it. */
 const PANEL_MAX_WIDTH = "45%";
+/** The bigger view: room for the list of steps beside the open one; part of the main tile stays visible on a wide screen. */
+const PANEL_BIG_WIDTH_PX = 960;
 /** Space between the main tile and the side column (screen-project-view's PANEL_GAP). */
 const COLUMN_GAP_PX = 12;
 
@@ -70,6 +74,7 @@ export function ScreenTasksLayer({ storeNumber, layout }: { storeNumber: string;
   const { allowed, tasks, approvals } = useScreenStoreTasks(storeNumber);
   const panelOpen = useScreenTasksUiStore((s) => s.panelOpen);
   const selectedId = useScreenTasksUiStore((s) => s.selectedId);
+  const big = useTaskPanelSizeStore((s) => s.big);
   const { openPanel, closePanel, select, setScreensMounted } = useScreenTasksUiStore.getState();
 
   const ringing = useRingingTasks(tasks.tasks, tasks.nowMs);
@@ -100,7 +105,7 @@ export function ScreenTasksLayer({ storeNumber, layout }: { storeNumber: string;
   const late = ringing.some((task) => displayStatus(task, tasks.nowMs) === "late");
   const leadLate = lead !== null && displayStatus(lead, tasks.nowMs) === "late";
   const mainWidth = layout.isLg && layout.hasSidePanel ? `calc(100% - ${layout.sideWidth + COLUMN_GAP_PX}px)` : "100%";
-  const panelWidth = Math.max(layout.sideWidth, PANEL_MIN_WIDTH_PX);
+  const panelSize = big ? { width: PANEL_BIG_WIDTH_PX, maxWidth: "100%" } : { width: Math.max(layout.sideWidth, PANEL_MIN_WIDTH_PX), maxWidth: PANEL_MAX_WIDTH };
 
   const snooze = async () => {
     if (!lead) return;
@@ -117,7 +122,7 @@ export function ScreenTasksLayer({ storeNumber, layout }: { storeNumber: string;
         <div
           role="dialog"
           aria-label={t("panel.title")}
-          style={layout.isLg ? { width: panelWidth, maxWidth: PANEL_MAX_WIDTH } : undefined}
+          style={layout.isLg ? panelSize : undefined}
           className={cn(
             "dark absolute z-40 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 text-foreground shadow-xl shadow-black/40 backdrop-blur-md",
             layout.isLg ? "inset-y-0 end-0" : "inset-0",
@@ -126,7 +131,10 @@ export function ScreenTasksLayer({ storeNumber, layout }: { storeNumber: string;
           <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2">
             <h2 className="font-heading text-sm font-semibold">{t("panel.title")}</h2>
             <span className="text-xs tabular-nums text-white/50">{storeNumber}</span>
-            <Button type="button" variant="ghost" size="icon" className="ms-auto size-7 text-white/60 hover:bg-white/10 hover:text-white" onClick={closePanel} aria-label={t("panel.close")}>
+            <span className="flex-1" />
+            {/* On a small screen the panel already fills the view. */}
+            {layout.isLg && <PanelSizeButton className="h-7 gap-1.5 px-2 text-xs text-white/60 hover:bg-white/10 hover:text-white" />}
+            <Button type="button" variant="ghost" size="icon" className="size-7 text-white/60 hover:bg-white/10 hover:text-white" onClick={closePanel} aria-label={t("panel.close")}>
               <X className="size-4" aria-hidden="true" />
             </Button>
           </div>

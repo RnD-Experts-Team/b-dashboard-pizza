@@ -29,7 +29,7 @@ export function DateField({ step, value, onPick, disabled }: PickProps) {
       onChange={(e) => onPick(e.target.value)}
       aria-label={step.title}
       disabled={disabled}
-      className="h-8 w-44 text-xs"
+      className="h-10 w-48 text-sm"
     />
   );
 }
@@ -45,12 +45,12 @@ export function StoreField({ step, value, onPick, disabled }: PickProps) {
   }, [overviewStores, value]);
   return (
     <Select value={value} onValueChange={onPick} disabled={disabled}>
-      <SelectTrigger className="h-8 w-full text-xs" aria-label={step.title}>
+      <SelectTrigger className="h-10 w-full text-sm" aria-label={step.title}>
         <SelectValue placeholder={t("pickStore")} />
       </SelectTrigger>
       <SelectContent position="popper" className="max-h-64">
         {options.map((option) => (
-          <SelectItem key={option.value} value={option.value} className="text-xs">
+          <SelectItem key={option.value} value={option.value} className="text-sm">
             {option.label}
           </SelectItem>
         ))}
@@ -87,17 +87,17 @@ export function ShiftField({ step, value, onPick, disabled }: PickProps) {
   const listed = options.some((option) => String(option.assignment_id) === value);
   return (
     <Select value={value} onValueChange={onPick} disabled={disabled}>
-      <SelectTrigger className="h-8 w-full text-xs" aria-label={step.title}>
+      <SelectTrigger className="h-10 w-full text-sm" aria-label={step.title}>
         <SelectValue placeholder={t("pickShift")} />
       </SelectTrigger>
       <SelectContent position="popper" className="max-h-64">
         {options.map((option) => (
-          <SelectItem key={option.assignment_id} value={String(option.assignment_id)} className="text-xs">
+          <SelectItem key={option.assignment_id} value={String(option.assignment_id)} className="text-sm">
             {labelOf(option)}
           </SelectItem>
         ))}
         {value && !listed && (
-          <SelectItem value={value} className="text-xs">
+          <SelectItem value={value} className="text-sm">
             {t("shiftById", { id: value })}
           </SelectItem>
         )}

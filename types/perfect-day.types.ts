@@ -201,6 +201,8 @@ export interface Step {
   /** null = one number column. */
   item_second_label?: string | null;
   item_flag_rule?: ItemFlagRule | null;
+  /** Asked only when this yes/no step of the task is answered Yes. */
+  only_if_yes_step_id?: number | null;
   /** The rows an item list asks for. */
   items?: StepItem[];
   /** `shift` steps, while the task is open. */

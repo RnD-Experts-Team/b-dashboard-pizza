@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { StickyNote, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DebriefNotepad } from "@/components/layout/debrief-notepad";
 import { DashboardTaskAlert } from "@/components/perfect-day/alert/dashboard-task-alert";
+import { PanelSizeButton } from "@/components/perfect-day/panel-size-button";
 import { TaskBoard } from "@/components/perfect-day/task-board";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useCanAccessRoute } from "@/lib/auth/use-auth";
@@ -19,6 +20,7 @@ import { displayStatus } from "@/lib/perfect-day/status";
 import { useFabPositionStore } from "@/lib/store/fab-position.store";
 import { usePerfectDayPanelStore, type PerfectDayPanelTab } from "@/lib/store/perfect-day-panel.store";
 import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
+import { useTaskPanelSizeStore } from "@/lib/store/task-panel-size.store";
 import { cn } from "@/lib/utils";
 import type { ApprovalsApi } from "@/types/perfect-day.types";
 
@@ -205,6 +207,7 @@ function PanelContent({ stores, storeNumber, onStoreChange, tab, onTabChange, se
         <div className="flex items-center justify-between gap-3">
           <h3 className="min-w-0 truncate text-xs font-semibold text-foreground">{t("title")}</h3>
           <div className="flex shrink-0 items-center gap-2">
+            <PanelSizeButton className="h-7 gap-1.5 px-2 text-[11px] text-muted-foreground hover:text-foreground" />
             <Select value={storeNumber ?? ""} onValueChange={(v) => onStoreChange(v || null)} disabled={stores.length === 0}>
               <SelectTrigger aria-label={t("store")} className="h-7 w-auto max-w-40 gap-1.5 rounded-full border-0 bg-muted/60 px-3 text-[11px] font-medium shadow-none hover:bg-muted focus:ring-0 focus:ring-offset-0">
                 <SelectValue placeholder={t("noStore")} />
@@ -257,6 +260,7 @@ function PanelContent({ stores, storeNumber, onStoreChange, tab, onTabChange, se
 export function FloatingPerfectDayButton() {
   const pathname = usePathname();
   const t = useTranslations("perfectDay.floating");
+  const big = useTaskPanelSizeStore((s) => s.big);
   const [isOpen, setIsOpen] = useState(false);
   const [tab, setTab] = useState<PerfectDayPanelTab>("tasks");
   const [pick, setPick] = useState<{ store: string; sidebar: string | null } | null>(null);
@@ -352,7 +356,7 @@ export function FloatingPerfectDayButton() {
       {isOpen && isMobile && (
         <>
           <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm" onClick={() => setIsOpen(false)} aria-hidden="true" />
-          <div className="fixed inset-x-0 bottom-0 z-50 flex h-[80vh] flex-col rounded-t-2xl border-x border-t border-border/60 bg-background shadow-2xl">
+          <div className={cn("fixed inset-x-0 bottom-0 z-50 flex flex-col border-border/60 bg-background shadow-2xl", big ? "h-dvh" : "h-[80vh] rounded-t-2xl border-x border-t")}>
             <div className="flex shrink-0 justify-center pt-2">
               <div className="h-1 w-10 rounded-full bg-muted-foreground/30" />
             </div>
@@ -361,7 +365,8 @@ export function FloatingPerfectDayButton() {
         </>
       )}
 
-      {pos && isMobile && (
+      {/* Gone while the sheet is open: it would cover the task's Mark done. The sheet has its own close. */}
+      {pos && isMobile && !isOpen && (
         <div {...anchor} ref={measureRef} className="fixed z-50" style={{ left: pos.x, top: pos.y, touchAction: "none" }} {...handlers} onClick={() => !consumeDrag() && setIsOpen((prev) => !prev)}>
           {fab}
         </div>
@@ -371,13 +376,17 @@ export function FloatingPerfectDayButton() {
         <Popover open={isOpen} onOpenChange={(next) => !consumeDrag() && setIsOpen(next)}>
           <PopoverTrigger asChild>
             <div {...anchor} ref={measureRef} className="fixed z-50" style={{ left: pos.x, top: pos.y, touchAction: "none" }} {...handlers}>
+              {/* What the panel hangs on: the button, or in the bigger view the bottom middle of the window. */}
+              <PopoverAnchor asChild>
+                <span aria-hidden="true" className={cn("pointer-events-none", big ? "fixed bottom-1 left-1/2 size-0" : "absolute inset-0")} />
+              </PopoverAnchor>
               {fab}
             </div>
           </PopoverTrigger>
           <PopoverContent
             data-pd-panel=""
             side="top"
-            align="start"
+            align={big ? "center" : "start"}
             sideOffset={PANEL_GAP}
             onInteractOutside={(e) => {
               // A dialog, sheet or toast opened from the panel is on top of it: not a dismiss.
@@ -385,7 +394,10 @@ export function FloatingPerfectDayButton() {
               if (target?.closest(OVERLAY_SELECTOR) || document.querySelector(OVERLAY_SELECTOR)) e.preventDefault();
             }}
             // Fixed height, not min/max: the panel must not resize between tabs. min() keeps it inside short viewports.
-            className="flex h-[min(520px,80vh)] w-120 flex-col rounded-2xl border-border/60 bg-background p-0 shadow-2xl"
+            className={cn(
+              "flex flex-col rounded-2xl border-border/60 bg-background p-0 shadow-2xl",
+              big ? "h-[calc(100vh-2rem)] max-h-[56rem] w-[60rem]" : "h-[min(520px,80vh)] w-120",
+            )}
           >
             {panel}
           </PopoverContent>

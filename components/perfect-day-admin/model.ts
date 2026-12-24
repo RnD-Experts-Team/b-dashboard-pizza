@@ -123,6 +123,8 @@ export interface ItemForm {
 export interface StepForm {
   key: string;
   id?: number;
+  /** The yes/no step this one waits for (shown only). */
+  only_if_yes_step_id?: number | null;
   title: string;
   slug: string;
   /** Once the slug is typed by hand, the title no longer rewrites it. */
@@ -296,6 +298,7 @@ function stepToForm(s: TaskStep): StepForm {
   return {
     key: uid(),
     id: s.id,
+    only_if_yes_step_id: s.only_if_yes_step_id,
     title: s.title,
     slug: s.slug,
     slugTouched: true,

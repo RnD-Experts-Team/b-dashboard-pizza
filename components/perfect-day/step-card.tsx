@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { isValueValid, itemsValid } from "@/lib/perfect-day/draft";
@@ -82,23 +83,24 @@ export function useSummaryText(step: Step, employees: EmployeeList): string {
   return [answerText, proofText].filter(Boolean).join(" · ");
 }
 
-/** The classes of a step's number mark, by what the step is: done, needing attention or plain. */
+/** The classes of a step's number mark, by what the step is: done, needing attention, the open one or plain. */
 const MARK_CLASS = {
   done: `${TONES.done.frame} ${TONES.done.tag}`,
   alert: "border-destructive text-destructive",
+  current: "border-foreground bg-foreground text-background",
   plain: "border-border text-muted-foreground",
 } as const;
-/** Which look wins when a step is both done and in need of attention: the first that applies. */
-const MARK_PRIORITY = ["done", "alert"] as const;
+/** Which look wins when several apply: the first. */
+const MARK_PRIORITY = ["done", "alert", "current"] as const;
 
-function StepMark({ index, done, alert }: { index: number; done: boolean; alert: boolean }) {
-  const look = MARK_PRIORITY.find((key) => ({ done, alert })[key]) ?? "plain";
+export function StepMark({ index, done, alert, current }: { index: number; done: boolean; alert: boolean; current: boolean }) {
+  const look = MARK_PRIORITY.find((key) => ({ done, alert, current })[key]) ?? "plain";
   return (
     <span
       aria-hidden="true"
-      className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px] tabular-nums", MARK_CLASS[look])}
+      className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium tabular-nums", MARK_CLASS[look])}
     >
-      {done ? <Check className="size-2.5" /> : index + 1}
+      {done ? <Check className="size-3.5" /> : index + 1}
     </span>
   );
 }
@@ -121,6 +123,11 @@ interface StepCardProps {
   /** The task opened this step. A step with an error is open whatever this says. */
   open: boolean;
   onToggle: () => void;
+  /** Another step is the open one: with room for the list of steps beside it, this card steps aside. */
+  aside?: boolean;
+  /** To the step before and after this one, when there is one. */
+  onBack?: () => void;
+  onNext?: () => void;
   /** What the server said this step still needs, after a refused "Done". */
   refused: MissingItem["needs"] | null;
   employees: EmployeeList;
@@ -148,6 +155,9 @@ export function StepCard({
   readOnly,
   open,
   onToggle,
+  aside = false,
+  onBack,
+  onNext,
   refused,
   employees,
   subjectName,
@@ -252,7 +262,11 @@ export function StepCard({
     <li
       ref={liRef}
       data-step-id={step.id}
-      className={cn("scroll-mb-20 scroll-mt-2", expanded && "bg-muted/30")}
+      className={cn(
+        "scroll-mb-24 scroll-mt-3 rounded-xl border bg-card",
+        expanded ? "border-foreground/25 shadow-sm" : "border-border",
+        aside && "@2xl/task:hidden",
+      )}
       onBlur={(e) => {
         const pending = advanceLater.current;
         if (!pending || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
@@ -261,26 +275,21 @@ export function StepCard({
         if (!e.relatedTarget) onStepComplete(step.id, pending);
       }}
     >
-      <div className="flex items-center gap-2 px-2.5 py-1.5">
+      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-4", expanded ? "pb-2 pt-4" : "py-3")}>
         <button
           type="button"
           aria-expanded={expanded}
           onClick={onToggle}
-          className="-my-1 flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-start hover:text-foreground"
+          className="-my-1 flex min-w-0 flex-1 gap-3 rounded-md py-1 text-start hover:text-foreground"
         >
-          <StepMark index={index} done={state === "done"} alert={hasError} />
-          <OverflowText
-            className={cn(
-              "min-w-0 text-xs leading-snug",
-              !expanded && "truncate",
-              !expanded && state === "done" ? "text-muted-foreground" : "font-medium",
-            )}
-            fullText={expanded ? undefined : step.title}
-          >
-            {step.title}
-          </OverflowText>
-          {!expanded && summary && <OverflowText className="min-w-0 max-w-[55%] shrink truncate text-xs tabular-nums">{summary}</OverflowText>}
-          {!expanded && refusedText && <OverflowText className="min-w-0 shrink truncate text-[11px] text-destructive">{refusedText}</OverflowText>}
+          <StepMark index={index} done={state === "done"} alert={hasError} current={expanded} />
+          {/* The whole title, over what was answered: nothing is cut, and the answers line up down the list. */}
+          <span className="min-w-0 flex-1 pt-0.5">
+            <span className={cn("block break-words leading-snug", expanded ? "text-sm font-semibold" : "text-[13px]", !expanded && state === "done" && "text-muted-foreground")}>
+              {step.title}
+            </span>
+            {!expanded && summary && <span className="mt-0.5 block break-words text-xs font-medium tabular-nums">{summary}</span>}
+          </span>
         </button>
         <div role="status" className="flex shrink-0 items-center text-[11px]">
           {header}
@@ -288,7 +297,7 @@ export function StepCard({
       </div>
 
       {step.changes > 0 && (
-        <div className="pe-2.5 pb-1.5 ps-[2.125rem]">
+        <div className="pb-3 pe-4 ps-[3.25rem]">
           <button
             type="button"
             onClick={onShowHistory}
@@ -301,19 +310,19 @@ export function StepCard({
       )}
 
       {expanded && (
-        <div className="space-y-2 pe-2.5 ps-[2.125rem] pb-2.5">
+        <div className="space-y-4 px-4 pb-4 pt-1">
           {step.tip && (
-            <p className="flex items-start gap-1 text-[11px] leading-snug text-muted-foreground">
-              <HelpIcon className="mt-px size-3 shrink-0" aria-hidden="true" />
+            <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+              <HelpIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>{step.tip}</span>
             </p>
           )}
-          {imageHint && <p className="text-[11px] leading-snug text-muted-foreground">{imageHint}</p>}
+          {imageHint && <p className="text-xs leading-relaxed text-muted-foreground">{imageHint}</p>}
 
           <HelpItems items={step.help} />
 
           {!readOnly || saved ? (
-            <div className="space-y-2">
+            <div className="space-y-4">
               <AnswerField
                 step={step}
                 draft={draft}
@@ -351,7 +360,7 @@ export function StepCard({
                   aria-label={t("note")}
                   disabled={readOnly}
                   rows={2}
-                  className="min-h-0 text-xs"
+                  className="min-h-0 text-sm"
                 />
               )}
               <AttachmentField draft={draft} onChange={patch} saved={result?.attachments ?? []} disabled={readOnly} locked={saving} />
@@ -369,14 +378,31 @@ export function StepCard({
             </p>
           )}
 
-          {!readOnly && !showNote && (
-            <button
-              type="button"
-              onClick={() => setNoteOpen(true)}
-              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-            >
-              {t("addNote")}
-            </button>
+          {!readOnly && (
+            <div className="flex items-center gap-2 border-t border-border/60 pt-3">
+              {!showNote && (
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen(true)}
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  {t("addNote")}
+                </button>
+              )}
+              <span className="flex-1" />
+              {onBack && (
+                <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground" onClick={onBack}>
+                  <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+                  {t("back")}
+                </Button>
+              )}
+              {onNext && (
+                <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-3 text-xs" onClick={onNext}>
+                  {t("next")}
+                  <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}

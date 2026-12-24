@@ -153,6 +153,8 @@ export interface TaskStepItem {
 
 export interface TaskStep {
   id?: number;
+  /** Asked only when this yes/no step is answered Yes. Set by the catalog; shown here, never sent. */
+  only_if_yes_step_id?: number | null;
   position: number;
   slug: string;
   title: string;

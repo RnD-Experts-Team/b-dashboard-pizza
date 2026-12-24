@@ -1,6 +1,7 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
+import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,7 +44,7 @@ interface AnswerFieldProps {
 
 // Even pills that share the row (and wrap evenly on narrow panels); quiet until picked.
 const CHOICE_BASE =
-  "rounded-md border px-2.5 py-1.5 text-center text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
+  "flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
 const CHOICE_ON = "border-primary bg-primary text-primary-foreground";
 const CHOICE_OFF = "border-border bg-muted/40 text-foreground hover:bg-muted";
 const INVALID = "border-destructive focus-visible:ring-destructive/30";
@@ -62,7 +63,7 @@ function ChoiceButtons({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-1.5">
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
       {options.map((option) => (
         <button
           key={option.id}
@@ -73,6 +74,8 @@ function ChoiceButtons({
           onClick={() => onPick(option.id)}
           className={cn(CHOICE_BASE, selected === option.id ? CHOICE_ON : CHOICE_OFF)}
         >
+          {/* A single button is a "Done": ticked once it is pressed. */}
+          {options.length === 1 && selected === option.id && <Check className="size-4 shrink-0" aria-hidden="true" />}
           <OverflowText className="block truncate">{option.label}</OverflowText>
         </button>
       ))}
@@ -107,7 +110,7 @@ function EmployeeField({
         placeholder={t("employeeName")}
         aria-label={label}
         disabled={disabled}
-        className="h-8 text-xs"
+        className="h-10 text-sm"
       />
     );
   }
@@ -117,12 +120,12 @@ function EmployeeField({
       onValueChange={(value) => onChange({ employeeId: Number(value), employeeName: "" }, "now")}
       disabled={disabled || isLoading}
     >
-      <SelectTrigger className="h-8 w-full text-xs" aria-label={label}>
+      <SelectTrigger className="h-10 w-full text-sm" aria-label={label}>
         <SelectValue placeholder={isLoading ? t("loadingEmployees") : t("pickEmployee")} />
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (
-          <SelectItem key={option.value} value={String(option.value)} className="text-xs">
+          <SelectItem key={option.value} value={String(option.value)} className="text-sm">
             {option.label}
           </SelectItem>
         ))}
@@ -205,7 +208,7 @@ export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved,
         aria-label={label}
         disabled={disabled}
         rows={2}
-        className="min-h-0 text-xs"
+        className="min-h-0 text-sm"
       />
     );
   }
@@ -214,7 +217,7 @@ export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved,
   return (
     <div className="relative">
       {step.answer_type === "money" && (
-        <span className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
+        <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
       )}
       <Input
         type="text"
@@ -226,7 +229,7 @@ export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved,
         aria-label={label}
         aria-invalid={invalid || undefined}
         disabled={disabled}
-        className={cn("h-8 text-xs tabular-nums", step.answer_type === "money" && "ps-6", invalid && INVALID)}
+        className={cn("h-10 text-sm tabular-nums", step.answer_type === "money" && "ps-7", invalid && INVALID)}
       />
     </div>
   );
