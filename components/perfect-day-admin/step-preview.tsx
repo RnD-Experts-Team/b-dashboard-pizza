@@ -52,7 +52,7 @@ export function StepPreview({ step, index }: Props) {
   return (
     <aside aria-label={t("previewTitle")} className="flex min-w-0 flex-col gap-1.5 lg:sticky lg:top-4 lg:self-start">
       <p className="text-xs font-semibold text-muted-foreground">{t("previewTitle")}</p>
-      <div inert className="select-none overflow-hidden rounded-lg border border-border bg-card">
+      <div inert className="select-none">
         <ul>
           <StepCard
             key={cardKey}

@@ -229,6 +229,7 @@ function toStepItem(raw: Raw, index: number): TaskStepItem & { position: number 
 function toStep(raw: Raw, index: number): TaskStep {
   return {
     id: numOrNull(raw.id) ?? undefined,
+    only_if_yes_step_id: numOrNull(raw.only_if_yes_step_id),
     position: num(raw.position, index + 1),
     slug: text(raw.slug),
     title: text(raw.title),

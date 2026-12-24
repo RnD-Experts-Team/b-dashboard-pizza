@@ -12,7 +12,7 @@ import { MS_PER_MINUTE, REASON_MAX_LENGTH, REASON_MIN_LENGTH, SNOOZE_MINUTES } f
 import { ACTION_ICON, STATUS_ICON } from "@/lib/perfect-day/icons";
 import { timeMs } from "@/lib/perfect-day/status";
 import { playSfx } from "@/lib/uisfx/play";
-import { completionReadiness, nextUnfinished, stepState } from "@/lib/perfect-day/readiness";
+import { askedSteps, completionReadiness, nextUnfinished, stepState } from "@/lib/perfect-day/readiness";
 import { anyOfRoles } from "@/lib/perfect-day/roles";
 import { clockTime } from "@/lib/perfect-day/when";
 import type { StoreTasks } from "@/lib/hooks/use-store-tasks";
@@ -27,6 +27,7 @@ import { ExceptionSource } from "./detail/exception-source";
 import { TaskHeader } from "./detail/task-header";
 import { SlotStrip } from "./slot-strip";
 import { StepCard } from "./step-card";
+import { StepNav } from "./step-nav";
 import { StepHistoryDialog } from "./step-history-dialog";
 import { useDurationText } from "./use-when-text";
 import { OverflowText } from "./overflow-text";
@@ -134,7 +135,7 @@ export function TaskDetail(props: TaskDetailProps) {
  */
 function footerClass(compact: boolean | undefined, narrow: boolean | undefined): string {
   if (compact) return "pt-1";
-  if (narrow) return "-mx-3 -mb-3 rounded-b-xl border-t border-border bg-card px-3 pt-3 pb-3 lg:sticky lg:-bottom-3 lg:z-10";
+  if (narrow) return "-mx-3 -mb-3 rounded-b-xl border-t border-border bg-card px-3 pt-3 pb-3 lg:sticky lg:bottom-0 lg:z-10";
   return "rounded-xl border border-border bg-card px-3 py-3 lg:sticky lg:bottom-0 lg:z-10";
 }
 
@@ -163,7 +164,7 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
   /** The step open on screen; undefined until the first open step is picked. */
   const [openId, setOpenId] = useState<number | null | undefined>(undefined);
 
-  const steps = useMemo(() => [...(task.steps ?? [])].sort(byPosition), [task.steps]);
+  const steps = useMemo(() => askedSteps(task.steps ?? []).sort(byPosition), [task.steps]);
   const readiness = useMemo(() => completionReadiness({ steps }), [steps]);
   const editable = !readOnly && !decide && !!tasks && EDITABLE.includes(status);
   const locale = useLocale();
@@ -186,6 +187,8 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
   }
   if (openId === undefined && editable && steps.length > 0) setOpenId(nextUnfinished(steps)?.id ?? null);
   const open = openId ?? null;
+  /** With room beside it, the open step stands alone next to the list of steps (only while there is work to do). */
+  const guided = editable && steps.length > 1 && open !== null;
 
   const openRef = useRef(open);
   useEffect(() => {
@@ -213,7 +216,7 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
   const advance = useCallback(
     (stepId: number, latest: Step[]) => {
       if (openRef.current !== stepId) return;
-      const next = nextUnfinished([...latest].sort(byPosition), stepId);
+      const next = nextUnfinished(askedSteps(latest).sort(byPosition), stepId);
       setOpenId(next?.id ?? null);
       if (next) reveal(next.id);
     },
@@ -357,8 +360,14 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
   const description = task.template.description?.trim() || null;
   const tip = task.template.tip?.trim() || null;
 
+  /** Goes to a step the person picked. */
+  const goTo = (stepId: number) => {
+    setOpenId(stepId);
+    reveal(stepId);
+  };
+
   return (
-    <div className="space-y-3">
+    <div className="@container/task space-y-4">
       {!compact && <TaskHeader task={task} status={status} now={clock} steps={{ done: doneCount, total: steps.length }} narrow={narrow} />}
       {task.exception && <ExceptionSource exception={task.exception} onOpenTask={onOpenTask} />}
       {slots.length > 1 && <SlotStrip slots={slots} nowMs={nowMs} currentId={task.id} onOpen={onOpenTask} />}
@@ -370,7 +379,6 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
       {description && <p className="text-xs leading-snug text-muted-foreground">{description}</p>}
       {tip && !repeats(tip, description) && <HowTo tip={tip} />}
       <HelpItems items={task.template.help} />
-      {task.context && <CashContextCard context={task.context} />}
 
       {status === "upcoming" && <p className="text-[11px] text-muted-foreground">{t("notYet")}</p>}
       {/* The header says who finished it, or why it was skipped; without a header it is said here. */}
@@ -402,31 +410,43 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
         </div>
       )}
 
-      {steps.length > 0 && (
-        <ol
-          ref={listRef}
-          className="divide-y divide-border rounded-lg border border-border [&>li:first-child]:rounded-t-lg [&>li:last-child]:rounded-b-lg"
-        >
-          {steps.map((step, index) => (
-            <StepCard
-              key={step.id}
-              step={step}
-              index={index}
-              readOnly={!editable}
-              open={open === step.id}
-              onToggle={() => setOpenId(open === step.id ? null : step.id)}
-              refused={refusedByStep.get(step.id) ?? null}
-              employees={employees}
-              subjectName={task.subject_name}
-              onSave={saveStep}
-              onStepComplete={advance}
-              registerFlush={registerFlush}
-              onOpenTask={onOpenTask}
-              onShowHistory={() => setHistoryStep(step)}
-            />
-          ))}
-        </ol>
-      )}
+      <div className={cn("space-y-4", guided && "@2xl/task:grid @2xl/task:grid-cols-[15rem_minmax(0,1fr)] @2xl/task:items-start @2xl/task:gap-5 @2xl/task:space-y-0")}>
+        {(guided || task.context) && (
+          <div className="flex flex-col gap-4">
+            {task.context && <CashContextCard context={task.context} />}
+            {guided && (
+              <div className="hidden @2xl/task:order-first @2xl/task:block">
+                <StepNav steps={steps} openId={open} refused={refusedByStep} employees={employees} onPick={goTo} />
+              </div>
+            )}
+          </div>
+        )}
+        {steps.length > 0 && (
+          <ol ref={listRef} className="space-y-2.5">
+            {steps.map((step, index) => (
+              <StepCard
+                key={step.id}
+                step={step}
+                index={index}
+                readOnly={!editable}
+                open={open === step.id}
+                aside={guided && open !== step.id}
+                onToggle={() => setOpenId(open === step.id ? null : step.id)}
+                onBack={steps[index - 1] && (() => goTo(steps[index - 1].id))}
+                onNext={steps[index + 1] && (() => goTo(steps[index + 1].id))}
+                refused={refusedByStep.get(step.id) ?? null}
+                employees={employees}
+                subjectName={task.subject_name}
+                onSave={saveStep}
+                onStepComplete={advance}
+                registerFlush={registerFlush}
+                onOpenTask={onOpenTask}
+                onShowHistory={() => setHistoryStep(step)}
+              />
+            ))}
+          </ol>
+        )}
+      </div>
 
       {error && (
         <p role="alert" className="text-xs text-destructive">
@@ -440,9 +460,6 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
         <div
           className={cn(
             "flex flex-col gap-1.5",
-            // Side by side: the card's solid footer; -bottom-3 pins it over the card's own bottom padding,
-            // so nothing scrolls by underneath. Stacked (Screens panel, phones): a plain row on the panel's
-            // own background, no box of its own.
             footerClass(compact, narrow),
           )}
         >

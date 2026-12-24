@@ -96,6 +96,7 @@ export function StepsTab({ steps, onChange, templates }: Props) {
         <StepItem
           key={step.key}
           step={step}
+          askedAfter={step.only_if_yes_step_id ? steps.find((s) => s.id === step.only_if_yes_step_id)?.title : undefined}
           index={index}
           count={steps.length}
           open={step.key === openKey}
@@ -119,6 +120,8 @@ export function StepsTab({ steps, onChange, templates }: Props) {
 
 interface StepItemProps {
   step: StepForm;
+  /** The yes/no step that must be answered Yes for this one to be asked. */
+  askedAfter?: string;
   index: number;
   count: number;
   open: boolean;
@@ -129,7 +132,7 @@ interface StepItemProps {
   templates: TemplateOption[];
 }
 
-function StepItem({ step, index, count, open, onToggle, onChange, onMove, onRemove, templates }: StepItemProps) {
+function StepItem({ step, askedAfter, index, count, open, onToggle, onChange, onMove, onRemove, templates }: StepItemProps) {
   const t = useTranslations("perfectDayAdmin");
   const hasAnswer = step.answer_type !== "none";
   const hasProof = step.proof_type !== "none";
@@ -178,7 +181,7 @@ function StepItem({ step, index, count, open, onToggle, onChange, onMove, onRemo
 
       {open && (
         <div className={`grid gap-4 border-t p-3 ${EDITOR_GRID}`}>
-          <StepEditor step={step} onChange={onChange} templates={templates} />
+          <StepEditor step={step} askedAfter={askedAfter} onChange={onChange} templates={templates} />
           <StepPreview step={step} index={index} />
         </div>
       )}
@@ -190,6 +193,7 @@ function StepItem({ step, index, count, open, onToggle, onChange, onMove, onRemo
 
 interface StepEditorProps {
   step: StepForm;
+  askedAfter?: string;
   onChange: (patch: Partial<StepForm>) => void;
   templates: TemplateOption[];
 }
@@ -201,7 +205,7 @@ const CHECK_AUDIENCE: Record<CheckType, "numbers" | "lists"> = {
   percent_of_target: "lists",
 };
 
-function StepEditor({ step, onChange, templates }: StepEditorProps) {
+function StepEditor({ step, askedAfter, onChange, templates }: StepEditorProps) {
   const t = useTranslations("perfectDayAdmin");
   const id = `pd-step-${useId()}`;
   const [answersOpen, setAnswersOpen] = useState(false);
@@ -261,7 +265,7 @@ function StepEditor({ step, onChange, templates }: StepEditorProps) {
     <div className="min-w-0">
       <FieldRow label={t("steps.title")} htmlFor={`${id}-title`} required first>
         <Input id={`${id}-title`} className={`${COMPACT_INPUT} w-full`} value={step.title} onChange={(e) => setTitle(e.target.value)} />
-        <HelpLine>{t("steps.titleHelp")}</HelpLine>
+        <HelpLine>{askedAfter ? t("steps.askedAfter", { title: askedAfter }) : t("steps.titleHelp")}</HelpLine>
       </FieldRow>
 
       <FieldRow label={t("steps.tip")} htmlFor={`${id}-tip`}>
