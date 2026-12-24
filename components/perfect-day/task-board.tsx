@@ -11,6 +11,7 @@ import { cleaningCounts } from "@/lib/perfect-day/cleaning";
 import { todayIso } from "@/lib/perfect-day/dates";
 import { buildDayStory } from "@/lib/perfect-day/day-story";
 import { areasBehind, buildGroups, filterItems, type BoardFilter } from "@/lib/perfect-day/groups";
+import { introStory } from "@/lib/perfect-day/intro";
 import { foldSlots, slotsOf } from "@/lib/perfect-day/slots";
 import { toGroupedTasks, type GroupedTask } from "@/lib/perfect-day/sort";
 import { countsAsDone, displayStatus } from "@/lib/perfect-day/status";
@@ -20,10 +21,12 @@ import { cn } from "@/lib/utils";
 import type { ApprovalTask, ApprovalsApi, DisplayStatus, TaskCategory, TaskInstance } from "@/types/perfect-day.types";
 import { AreaChips, BoardToolbar } from "./board-toolbar";
 import { CleaningDetail } from "./cleaning-detail";
+import { DayIntro, useBuildIn, useDayIntro } from "./intro";
 import { DayOverviewMini } from "./overview/day-overview";
 import { DayPanel } from "./overview/day-panel";
 import { NicknameReveal, useDayNickname } from "./nickname";
 import { LeaveTaskView, useAfterLeaveWrite } from "./leave-task";
+import { scrollParentOf } from "./scroll-parent";
 import { SomethingHappenedView } from "./something-happened/something-happened";
 import { TaskDetail } from "./task-detail";
 import { TaskGroup } from "./task-group";
@@ -37,8 +40,6 @@ const DETAIL_BOTTOM_GAP_PX = 16;
 /** Rows shown by the loading skeleton, per card. */
 const SKELETON_ROWS = 3;
 const SKELETON_CARDS = 3;
-/** `overflow-y` values of an element that scrolls. */
-const SCROLLING = ["auto", "scroll"];
 
 /**
  * Keeps the right pane inside the window: its height is the room from where it
@@ -77,12 +78,6 @@ function useShowOpened(el: HTMLDivElement | null, openId: number | null): void {
     const still = window.matchMedia(REDUCED_MOTION_QUERY).matches;
     el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
   }, [el, openId]);
-}
-
-/** The nearest ancestor that scrolls vertically (the panel's body around the stacked board). */
-function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
-  if (!el) return null;
-  return SCROLLING.includes(getComputedStyle(el).overflowY) ? el : scrollParentOf(el.parentElement);
 }
 
 /**
@@ -166,6 +161,12 @@ interface TaskBoardProps {
    * split: the page: the toolbar, the list on the start side, "How the day is going" or the open task on the other.
    */
   layout: "stacked" | "split";
+  /**
+   * The floating panel: the opening scene the first time a store is entered each day (and in
+   * place of the nickname card), and a list that builds itself as it
+   * is scrolled. Needs a `data-pd-stage` ancestor for the scene to cover. Looks only; nothing else changes.
+   */
+  animated?: boolean;
   className?: string;
 }
 
@@ -174,7 +175,7 @@ interface TaskBoardProps {
  * Used by the Screens panel, the floating panel and the Perfect Day page. The area filter and the search
  * live here: the day panel's areas and the toolbar's chips set the same area.
  */
-export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, className }: TaskBoardProps) {
+export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, animated = false, className }: TaskBoardProps) {
   const t = useTranslations("perfectDay");
   const tb = useTranslations("perfectDay.board");
   const { tasks: list, nowMs, cleaning } = tasks;
@@ -268,14 +269,23 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
   const firstLoad = tasks.loading && list.length === 0;
   const failed = !!tasks.error && list.length === 0;
   const isToday = tasks.date === todayIso();
-  const nickname = useDayNickname({
+  const busy = selected !== null || leaving || reporting;
+  const day = {
     rows: allItems,
     store,
     date: tasks.date,
     isToday,
     ready: !firstLoad && !failed && (!cleaning.allowed || cleaning.updatedAt !== null || !!cleaning.error),
-    busy: selected !== null || leaving || reporting,
-  });
+  };
+  // A task to approve may still be on its way when the panel opens on it. An id found nowhere (another store's, yesterday's) opens nothing.
+  const opening = selectedId !== null && !!approvals?.loading;
+  const form = leaving ? "leaving" : reporting ? "reporting" : null;
+  const intro = useDayIntro({ ...day, view: form ?? (selected ? `task:${selected.id}` : null), opening, enabled: animated });
+  const introOn = intro.phase === "playing" || intro.phase === "landing";
+  const scene = introOn ? "record" : intro.phase === "skipped" ? "wait" : undefined;
+  const nickname = useDayNickname({ ...day, busy, scene, onShow: animated ? intro.play : undefined });
+  const listLoading = firstLoad || intro.holding;
+  useBuildIn(boardEl, animated && !listLoading && !intro.covering);
   const oldestLate = nickname.revealed ? buildDayStory(list, nowMs).why.oldest : null;
   const openLate = oldestLate ? () => onSelect(oldestLate.task.id) : undefined;
   const reveal = nickname.revealed && (
@@ -284,13 +294,13 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
   const overview = {
     tasks: list,
     now,
-    state: overviewStateOf(firstLoad, failed),
+    state: overviewStateOf(listLoading, failed),
     onRetry: () => void tasks.refetch(),
     area,
     onAreaChange: setArea,
     onOpenTask: (id: number) => onSelect(id),
     cleaning: cleaningDay,
-    nickname: nickname.name ? { name: nickname.name, late: summary.late, onReveal: nickname.reveal } : undefined,
+    nickname: nickname.name ? { name: nickname.name, late: summary.late, onReveal: () => (animated && nickname.name ? intro.play(nickname.name) : nickname.reveal()) } : undefined,
   };
 
   if (stacked && leaving && store) {
@@ -335,7 +345,7 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
   const hasAnything = items.length > 0 || approvalRows.length > 0;
 
   const listBody = () => {
-    if (firstLoad) {
+    if (listLoading) {
       return (
         <div className="space-y-3" aria-busy="true">
           {Array.from({ length: SKELETON_CARDS }, (_, card) => (
@@ -403,8 +413,25 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
 
   if (stacked) {
     return (
-      <div ref={setRoot} style={stick} className={className}>
+      <div ref={setRoot} style={stick} className={cn(className, intro.covering && "invisible")}>
         {reveal}
+        {introOn && intro.name && boardEl && (
+          <DayIntro
+            name={intro.name}
+            // The whole day, whatever the list is filtered to.
+            story={introStory(buildGroups(items.filter((item) => !approvalIds.has(item.id)), approvalRows, nowMs))}
+            late={summary.late}
+            now={now}
+            landing={intro.phase === "landing"}
+            board={boardEl}
+            onLand={intro.land}
+            onEnd={intro.end}
+            onOpenTask={(id) => {
+              intro.close();
+              onSelect(id);
+            }}
+          />
+        )}
         {selected && (
           <div className="space-y-3">
             <Button type="button" variant="ghost" size="xs" className="-ms-2 gap-1 text-muted-foreground" onClick={() => onSelect(null)}>
@@ -415,7 +442,9 @@ export function TaskBoard({ tasks, approvals, selectedId, onSelect, layout, clas
           </div>
         )}
         <div className={cn("space-y-3", selected && "hidden")}>
-          <DayOverviewMini {...overview} onSomethingHappened={openReport} onLeaveTask={store ? () => setLeaving(true) : undefined} />
+          <div data-build="card">
+            <DayOverviewMini {...overview} onSomethingHappened={openReport} onLeaveTask={store ? () => setLeaving(true) : undefined} />
+          </div>
           <AreaChips areas={behind} active={area} onChange={setArea} />
           {staleNotice}
           {cleaningNotice}

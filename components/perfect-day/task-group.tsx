@@ -100,7 +100,7 @@ export function TaskGroup({ view, nowMs, selectedId, stacked, freshIds, onSelect
   const renderEntry = (entry: GroupEntry): ReactNode => {
     if (entry.kind === "hour") {
       return (
-        <li key={entry.key} className="flex items-center gap-2 bg-muted/30 px-3 py-0.5 text-[10px] tabular-nums tracking-wide text-muted-foreground">
+        <li key={entry.key} data-build="row" className="flex items-center gap-2 bg-muted/30 px-3 py-0.5 text-[10px] tabular-nums tracking-wide text-muted-foreground">
           <span>{entry.time || t("anytime")}</span>
           <span className="ms-auto">{t("hourTasks", { count: entry.tasks })}</span>
         </li>
@@ -109,7 +109,7 @@ export function TaskGroup({ view, nowMs, selectedId, stacked, freshIds, onSelect
     if (entry.kind === "bundle") {
       const open = opened.has(entry.key) || entry.members.some((member) => member.id === selectedId);
       return (
-        <li key={entry.key}>
+        <li key={entry.key} data-build="row">
           <BundleRow members={entry.members} group={view.key === "approve" ? "late" : view.key} now={now} narrow={stacked} open={open} onToggle={() => toggleBundle(entry.key)} />
           {open && (
             <ul className="divide-y divide-border/60 border-t border-border/60 bg-muted/20">
@@ -123,14 +123,14 @@ export function TaskGroup({ view, nowMs, selectedId, stacked, freshIds, onSelect
     }
     const fresh = freshIds?.has(entry.item.id) ?? false;
     return (
-      <li key={entry.key} className={cn(fresh && "animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none")}>
+      <li key={entry.key} data-build="row" className={cn(fresh && "animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none")}>
         {renderItem(entry.item, false)}
       </li>
     );
   };
 
   return (
-    <section aria-label={t(`groups.${view.key}`)} className={cn("overflow-clip rounded-xl border border-s-2 bg-card", tone.frame, tone.accent)}>
+    <section aria-label={t(`groups.${view.key}`)} data-build="card" className={cn("overflow-clip rounded-xl border border-s-2 bg-card", tone.frame, tone.accent)}>
       {/* bg-card under the wash: the sticky header must stay opaque over the rows scrolling beneath it. */}
       <h3 className="sticky top-[var(--group-stick,0px)] z-10 border-b border-border/60 bg-card">
         <span className={cn("flex items-center gap-2 px-3 py-2", tone.wash)}>

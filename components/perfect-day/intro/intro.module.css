@@ -1,0 +1,55 @@
+/*
+ * The opening scene, in two beats:
+ *   0.0 – 1.9s  the character pops up in the middle with its name;
+ *   1.9 – 3.6s  it hops to the corner, says its line, and what needs attention comes in.
+ * `--dir` is 1, or -1 right-to-left. The stage is the size container of every cqw / cqh here.
+ * The bar's own run (`bar`) is the scene's clock: day-intro.tsx moves on when it ends.
+ */
+.stage { container-type: size; }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes hero {
+  0% { opacity: 0; transform: translate(var(--cx), var(--cy)) scale(0) rotate(-30deg); }
+  20% { opacity: 1; transform: translate(var(--cx), var(--cy)) scale(1.75) rotate(7deg); animation-timing-function: ease-in-out; }
+  28% { transform: translate(var(--cx), var(--cy)) scale(1.4) rotate(-4deg); animation-timing-function: ease-in-out; }
+  35% { transform: translate(var(--cx), var(--cy)) scale(1.5); }
+  74% { transform: translate(var(--cx), var(--cy)) scale(1.5); animation-timing-function: cubic-bezier(0.6, -0.25, 0.25, 1.15); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes big-name {
+  0% { opacity: 0; transform: translateY(18px) scale(0.85); }
+  22%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.95); }
+}
+@keyframes rays-turn { to { transform: rotate(360deg); } }
+@keyframes bubble { 0% { opacity: 0; transform: scale(0.4); } 65% { opacity: 1; transform: scale(1.05); } 100% { transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(26px) scale(0.96); } }
+@keyframes run { from { transform: scaleX(0); } }
+
+.hero {
+  /* From its corner (16px in, 112px wide) to the middle of the stage, a little above centre. */
+  --cx: calc((50cqw - 72px) * var(--dir));
+  --cy: calc(38cqh - 72px);
+  animation: hero 2.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.rays { animation: fade 0.5s 0.5s ease-out both, rays-turn 26s linear infinite; }
+.bigName { top: calc(38cqh + 100px); animation: big-name 1.45s 0.55s ease-out both; }
+.bubble { transform-origin: calc(50% - 50% * var(--dir)) 50%; animation: bubble 0.45s 2.5s ease-out both; }
+.headline { animation: rise 0.4s 2.85s ease-out both; }
+.row { animation: rise 0.45s calc(3s + var(--i) * 0.14s) cubic-bezier(0.2, 1.1, 0.35, 1) both; }
+.footer { animation: fade 0.3s 0.4s ease-out both; }
+.bar { transform-origin: calc(50% - 50% * var(--dir)) 50%; animation: run 8.5s linear both; }
+/* Somebody is reading or about to open a row: the scene waits for them. */
+.stage:has(.row:hover, .row:focus-within) .bar { animation-play-state: paused; }
+
+/* Landing: everything but the character clears away over the list that is building underneath. */
+.fades { transition: opacity 0.28s ease-out; }
+.landing .fades { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero, .bubble, .headline, .row, .footer { animation: fade 0.2s both; }
+  .rays { animation: none; }
+  .bigName { display: none; }
+  /* Still the clock, just not drawn. */
+  .bar { opacity: 0; }
+}

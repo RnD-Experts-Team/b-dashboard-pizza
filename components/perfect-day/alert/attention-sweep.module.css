@@ -1,0 +1,47 @@
+/* One ten-second moment on the floating button, on a single clock:
+     0-1 s   the shining border lights up and starts to turn
+     1-3 s   a red gradient washes in from the start edge, with a soft front
+     3-7.5 s it holds, the reds drifting under the label
+     7.5-9 s it drains away at the other end
+     9-10 s  the border fades out
+   The border itself is the announcements' ring (.ann-ring in app/globals.css): only its fade in and out is here.
+   The wash is a mask, not a moving box, so the words stay still and readable the whole time. The mask is four
+   buttons wide: clear, soft edge, solid, soft edge, clear. The edge is a quarter of the button: wider, and the
+   letters under it go pale where the button itself is white (dark theme). */
+@keyframes frame {
+  0%, 100% { opacity: 0; }
+  8%, 91% { opacity: 1; }
+}
+@keyframes wash {
+  0%, 8% { mask-position: 100% 0; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
+  31%, 74% { mask-position: 50% 0; animation-timing-function: cubic-bezier(0.55, 0, 0.45, 1); }
+  92%, 100% { mask-position: 0% 0; }
+}
+@keyframes wash-rtl {
+  0%, 8% { mask-position: 0% 0; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
+  31%, 74% { mask-position: 50% 0; animation-timing-function: cubic-bezier(0.55, 0, 0.45, 1); }
+  92%, 100% { mask-position: 100% 0; }
+}
+/* The gradient is two buttons wide and repeats, so two full turns end where they began. */
+@keyframes drift {
+  from { background-position: 400% 0; }
+  to { background-position: 0% 0; }
+}
+@keyframes drift-rtl {
+  from { background-position: 0% 0; }
+  to { background-position: 400% 0; }
+}
+
+.frame { animation: frame 10s ease-in-out both; }
+.wash {
+  background-size: 200% 100%;
+  mask-image: linear-gradient(90deg, transparent 25%, #000 31%, #000 69%, transparent 75%);
+  mask-size: 400% 100%;
+  animation: wash 10s linear both, drift 10s linear both;
+}
+.wash:dir(rtl) { animation-name: wash-rtl, drift-rtl; }
+
+/* No movement: the red and its border fade in, stay, and fade out (globals.css already stills the ring). */
+@media (prefers-reduced-motion: reduce) {
+  .wash, .wash:dir(rtl) { mask-image: none; animation: frame 10s ease-in-out both; }
+}

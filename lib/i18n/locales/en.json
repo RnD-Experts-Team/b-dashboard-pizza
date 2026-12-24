@@ -11627,6 +11627,14 @@
         "cancelled": "Cancelled"
       }
     },
+    "intro": {
+      "label": "Your day at a glance",
+      "needs": "{count, plural, one {# thing needs you now} other {# things need you now}}",
+      "next": "Nothing is waiting. Coming up next:",
+      "clear": "Nothing is waiting for you",
+      "more": "+{count} more in your list",
+      "go": "Go to my day"
+    },
     "nickname": {
       "names": {
         "legend": "Perfect Day legend",

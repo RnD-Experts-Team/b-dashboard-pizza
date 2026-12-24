@@ -33,7 +33,7 @@ export function NicknameBadge({ name, late, onReveal, size = "md" }: NicknameBad
       onClick={onReveal}
       className="group flex w-full min-w-0 items-center gap-2.5 rounded-xl text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span key={name} className={cn("grid shrink-0 place-items-center", sizes.tile, look.tile, styles.settle)}>
+      <span key={name} data-nickname-tile="" className={cn("grid shrink-0 place-items-center", sizes.tile, look.tile, styles.settle)}>
         <NicknameArt name={name} className={cn("transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none", sizes.art)} />
       </span>
       <span className="min-w-0">

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DebriefNotepad } from "@/components/layout/debrief-notepad";
+import { AttentionSweep } from "@/components/perfect-day/alert/attention-sweep";
 import { DashboardTaskAlert } from "@/components/perfect-day/alert/dashboard-task-alert";
 import { TaskBoard } from "@/components/perfect-day/task-board";
 import { useAuthStore } from "@/lib/auth/auth.store";
@@ -28,6 +29,9 @@ import type { ApprovalsApi } from "@/types/perfect-day.types";
  *  Two tabs: Tasks (the Perfect Day board of the chosen store, with the
  *  approvals waiting for the caller) and the device-only Notepad.
  *  Hidden on the Screens routes: there the chip carries the tasks.
+ *  While it has a number on it, a red wash with a shining border
+ *  crosses it for ten seconds every 30 seconds
+ *  (AttentionSweep); the first visit to each store of the day plays the opening scene.
  *  It also carries the dashboard-wide due alert (DashboardTaskAlert) on the
  *  same list and poll, so a due or late task reaches the manager on any page.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -224,30 +228,33 @@ function PanelContent({ stores, storeNumber, onStoreChange, tab, onTabChange, se
         </div>
       </div>
 
-      <div role="tablist" className="flex shrink-0 border-b border-border/40">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => onTabChange(id)}
-            className={cn(TAB_CLASS, tab === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
-          >
-            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{label}</span>
-          </button>
-        ))}
-      </div>
+      {/* The stage the opening scene covers: everything under the title bar, so the store and the close button stay in reach. */}
+      <div data-pd-stage="" className="relative flex min-h-0 flex-1 flex-col">
+        <div role="tablist" className="flex shrink-0 border-b border-border/40">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => onTabChange(id)}
+              className={cn(TAB_CLASS, tab === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+            >
+              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
+        </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* Keyed on the tab so switching replays a pure fade (a slide would grow the scroll area for a frame). */}
-        <div key={tab} className="animate-in fade-in-0 p-3 duration-200 ease-out motion-reduce:animate-none">
-          {tab === "notepad" && <DebriefNotepad />}
-          {tab === "tasks" && storeNumber === null && <p className="py-10 text-center text-xs text-muted-foreground">{t("noStore")}</p>}
-          {tab === "tasks" && storeNumber !== null && (
-            <TaskBoard tasks={tasks} approvals={approvals} layout="stacked" selectedId={selectedTaskId} onSelect={onSelectTask} />
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* Keyed on the tab so switching replays a pure fade (a slide would grow the scroll area for a frame). */}
+          <div key={tab} className="animate-in fade-in-0 p-3 duration-200 ease-out motion-reduce:animate-none">
+            {tab === "notepad" && <DebriefNotepad />}
+            {tab === "tasks" && storeNumber === null && <p className="py-10 text-center text-xs text-muted-foreground">{t("noStore")}</p>}
+            {tab === "tasks" && storeNumber !== null && (
+              <TaskBoard tasks={tasks} approvals={approvals} layout="stacked" animated selectedId={selectedTaskId} onSelect={onSelectTask} />
+            )}
+          </div>
         </div>
       </div>
     </>
@@ -324,12 +331,18 @@ export function FloatingPerfectDayButton() {
       onClose={() => setIsOpen(false)}
     />
   );
+  const label = (
+    <>
+      <TriggerIcon className="size-4" />
+      <span className="hidden xs:inline sm:inline">{t("title")}</span>
+    </>
+  );
   const fab = (
     <>
       <Button
         aria-label={t("open")}
         className={cn(
-          "h-11 cursor-grab select-none touch-none gap-2 rounded-full border px-4 text-xs font-medium shadow-lg transition-all duration-300 ease-in-out active:cursor-grabbing sm:px-5",
+          "relative h-11 cursor-grab select-none touch-none gap-2 rounded-full border px-4 text-xs font-medium shadow-lg transition-all duration-300 ease-in-out active:cursor-grabbing sm:px-5",
           // A neutral focus ring: the shared Button one follows the theme's --ring, which is blue in some themes.
           "focus-visible:ring-gray-500/30 dark:focus-visible:ring-gray-400/30",
           isOpen
@@ -338,8 +351,8 @@ export function FloatingPerfectDayButton() {
         )}
         size="sm"
       >
-        <TriggerIcon className="size-4" />
-        <span className="hidden xs:inline sm:inline">{t("title")}</span>
+        {label}
+        {!isOpen && alerts + waiting > 0 && <AttentionSweep className="gap-2">{label}</AttentionSweep>}
       </Button>
       {!isOpen && <FabBadge alerts={alerts} approvals={waiting} />}
     </>
