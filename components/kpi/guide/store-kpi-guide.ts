@@ -30,7 +30,7 @@ export function useStoreKpiGuide(): KpiGuideEntry[] {
           icon: Rows3,
           title: t("weeks.title"),
           description: t("weeks.body"),
-          bullets: [t("weeks.b1"), t("weeks.b2")],
+          bullets: [t("weeks.b1"), t("weeks.b2"), t("weeks.b3"), t("weeks.b4")],
           placement: "bottom",
         },
       },

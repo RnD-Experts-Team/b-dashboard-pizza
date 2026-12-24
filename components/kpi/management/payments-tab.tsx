@@ -13,13 +13,14 @@ import { useKpiErrorText } from "@/lib/hooks/use-kpi-error-text";
 import { useKpiWrite } from "@/lib/hooks/use-kpi-write";
 import { toKpiError } from "@/lib/kpi/errors";
 import { momentDay, points, shortDay } from "@/lib/kpi/format";
+import { laborOf } from "@/lib/kpi/labor";
 import { changesSince, paidSummary, type PaidChange } from "@/lib/kpi/managers";
 import { playSfx } from "@/lib/uisfx/play";
 import { cn } from "@/lib/utils";
 import type { KpiPayment, PeriodKpiResponse } from "@/types/kpi.types";
 import { KpiDialogContent } from "../shared/kpi-dialog";
 import { KpiErrorState, KpiLoading, KpiMessage, KpiRowsSkeleton } from "../shared/kpi-states";
-import { KPI_CONTROL, KPI_ENTER, KpiCard, KpiDelta, KpiNotice } from "../shared/kpi-ui";
+import { KPI_CONTROL, KPI_ENTER, KPI_TEXT, KpiCard, KpiDelta, KpiNotice } from "../shared/kpi-ui";
 import { useKpiManagement, useRefreshableList } from "./context";
 import { usePositionName } from "./managers-tab";
 
@@ -86,23 +87,26 @@ function SaveCard({
   // Until the version just saved has been loaded, what is on screen still compares with the
   // one before it: that would offer to save the same thing twice.
   const unseen = justSaved !== null && justSaved > seen;
-  const moved = useMemo(() => (unseen ? [] : changesSince(data.managers, latest)), [unseen, data.managers, latest]);
-  const canSave = ready && !unseen && (version === null || moved.length > 0);
+  // Compared with estimates nearly everybody "changed", and the server refuses to save them.
+  const estimated = data.final_labor_unavailable;
+  const moved = useMemo(() => (unseen || estimated ? [] : changesSince(data.managers, latest)), [unseen, estimated, data.managers, latest]);
+  const canSave = ready && !unseen && !estimated && (version === null || moved.length > 0);
   // Newer numbers can show that there is nothing left to save.
   if (asking && !canSave) setAsking(false);
 
   return (
     <>
       <KpiCard
-        key={canSave ? "save" : "same"}
+        key={estimated ? "estimated" : canSave ? "save" : "same"}
         aria-label={t("save")}
         data-guide-id="kpi-save"
         className={cn("flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 sm:p-5", KPI_ENTER)}
       >
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="flex items-center gap-2 font-heading text-xl leading-tight font-semibold text-balance">
-            {version !== null && moved.length === 0 && <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
-            {version === null ? t("never") : moved.length > 0 ? t("changed", { count: moved.length, version }) : t("same", { version })}
+            {estimated && <TriangleAlert className={cn("size-5 shrink-0", KPI_TEXT.amber)} aria-hidden />}
+            {!estimated && version !== null && moved.length === 0 && <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
+            {estimated ? t("estimated") : version === null ? t("never") : moved.length > 0 ? t("changed", { count: moved.length, version }) : t("same", { version })}
           </h2>
           {moved.length > 0 && version !== null ? (
             <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5">
@@ -114,7 +118,7 @@ function SaveCard({
               {moved.length > NAMES_SHOWN && <li className="text-muted-foreground">{t("more", { count: moved.length - NAMES_SHOWN })}</li>}
             </ul>
           ) : (
-            <p className="mt-1 text-pretty text-muted-foreground">{version === null ? (ready ? t("neverBody") : t("notReady")) : t("sameBody")}</p>
+            <p className="mt-1 text-pretty text-muted-foreground">{estimated ? t("estimatedBody") : version === null ? (ready ? t("neverBody") : t("notReady")) : t("sameBody")}</p>
           )}
         </div>
         {canSave && (
@@ -163,7 +167,7 @@ function ConfirmSave({
   const lastDay = data.weeks[data.weeks.length - 1]?.week_end ?? "";
   const waiting = data.stores.reduce((sum, s) => sum + s.weeks.reduce((n, w) => n + w.disputes.filter((d) => d.status === "pending").length, 0), 0);
   // Only weeks that already have a score: a running week has its own warning.
-  const noLabor = data.stores.filter((s) => s.weeks.some((w) => w.final_score !== null && !w.has_final_labor)).length;
+  const noLabor = data.stores.filter((s) => s.weeks.some((w) => w.final_score !== null && laborOf(w) !== "final")).length;
   // Not reasons to refuse: things worth knowing before a version that can't be deleted.
   const warnings = [
     running && t("warnRunning", { date: shortDay(lastDay, locale) }),

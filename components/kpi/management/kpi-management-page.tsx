@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import type { PeriodKpiResponse, ScoreDispute } from "@/types/kpi.types";
 import { KpiGuide } from "../guide/kpi-guide";
 import { PANEL_GUIDE_ID, useManagementGuide } from "../guide/management-guide";
+import { EstimateNotice } from "../shared/estimate-notice";
 import { KpiPage, KpiPageHeader } from "../shared/kpi-page";
 import { KpiErrorState, KpiLoading, KpiMessage, KpiRowsSkeleton } from "../shared/kpi-states";
 import { KPI_ENTER } from "../shared/kpi-ui";
@@ -176,16 +177,16 @@ function ManagementContent() {
 
           <div data-guide-id={PANEL_GUIDE_ID} className="min-w-0">
             <Panel name="managers">
-              <WithPeriod>{(data) => <ManagersTab data={data} />}</WithPeriod>
+              <WithPeriod scores>{(data) => <ManagersTab data={data} />}</WithPeriod>
             </Panel>
             <Panel name="stores">
-              <WithPeriod>{(data) => <StoresTab data={data} />}</WithPeriod>
+              <WithPeriod scores>{(data) => <StoresTab data={data} />}</WithPeriod>
             </Panel>
             <Panel name="disputes">
               <DisputesTab />
             </Panel>
             <Panel name="flex">
-              <WithPeriod>{(data) => <FlexTab key={periodKey(period)} data={data} />}</WithPeriod>
+              <WithPeriod scores>{(data) => <FlexTab key={periodKey(period)} data={data} />}</WithPeriod>
             </Panel>
             <Panel name="setup">
               <WithPeriod>{(data) => <SetupTab key={periodKey(period)} data={data} />}</WithPeriod>
@@ -208,8 +209,11 @@ function Panel({ name, children }: { name: KpiTab; children: ReactNode }) {
   );
 }
 
-/** Five tabs read the same load: while it runs or fails, they say so in the same way. */
-function WithPeriod({ children }: { children: (data: PeriodKpiResponse) => ReactNode }) {
+/**
+ * Five tabs read the same load: while it runs or fails, they say so in the same way.
+ * `scores`: the tab shows points, so it also says when they are estimates (Payments says it itself).
+ */
+function WithPeriod({ scores = false, children }: { scores?: boolean; children: (data: PeriodKpiResponse) => ReactNode }) {
   const t = useTranslations("kpi.management");
   return (
     <KpiManagementContext.Consumer>
@@ -227,6 +231,7 @@ function WithPeriod({ children }: { children: (data: PeriodKpiResponse) => React
         }
         return (
           <div className={cn("min-w-0 transition-opacity duration-300", kpi.refreshing && "opacity-80")} aria-busy={kpi.refreshing}>
+            {scores && kpi.data.final_labor_unavailable && <EstimateNotice className="mb-4" />}
             {children(kpi.data)}
           </div>
         );

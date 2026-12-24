@@ -10,7 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { kpiService } from "@/lib/api/services/kpi.service";
 import type { DraftShelf } from "@/lib/hooks/use-draft";
-import { usePeriodKpi, useScoreDisputes } from "@/lib/hooks/use-kpi";
+import { useScoreDisputes } from "@/lib/hooks/use-kpi";
 import { useKpiErrorText } from "@/lib/hooks/use-kpi-error-text";
 import { useKpiWrite } from "@/lib/hooks/use-kpi-write";
 import { useWide } from "@/lib/hooks/use-wide";
@@ -29,10 +29,9 @@ import {
   type DisputeFacts,
 } from "@/lib/kpi/disputes";
 import { momentDay, points, shortDay } from "@/lib/kpi/format";
-import { currentPeriod, samePeriod, usualPeriodOf, type PeriodRef } from "@/lib/kpi/periods";
 import { playSfx } from "@/lib/uisfx/play";
 import { cn } from "@/lib/utils";
-import type { DecisionInput, PeriodKpiResponse, ScoreDispute } from "@/types/kpi.types";
+import type { DecisionInput, ScoreDispute, StoreKpiWeek } from "@/types/kpi.types";
 import { DisputeFiles } from "../shared/dispute-files";
 import { KpiSelect } from "../shared/kpi-picker";
 import { KpiErrorState, KpiLoading } from "../shared/kpi-states";
@@ -43,27 +42,12 @@ import { DetailSheet } from "./detail-sheet";
 const SIDE_BY_SIDE = 860;
 const STEP = 5;
 
-/**
- * A dispute names its line by key and carries no points, so both come from the KPI
- * of the week it is about: the period already loaded when that week is in it, else
- * the period it belongs to. That is loaded whole, once, and then answers for every
- * other dispute of it, where asking store by store would cost a request for each.
- */
-function useDisputeFacts(dispute: ScoreDispute | null): { facts: DisputeFacts | null; loading: boolean } {
+/** What a dispute is about, from itself or from the period on screen. Never asks for anything. */
+function useDisputeFacts(): (dispute: ScoreDispute) => DisputeFacts | null {
   const { kpi } = useKpiManagement();
-  const [older, setOlder] = useState<PeriodRef | null>(null);
-  const weekIn = (data: PeriodKpiResponse | null) =>
-    dispute ? data?.stores.find((s) => s.store === dispute.store)?.weeks.find((w) => w.week_start === dispute.week_start) : undefined;
-
-  const loaded = weekIn(kpi.data);
-  const wanted = dispute && !loaded && !kpi.loading ? usualPeriodOf(dispute.week_start) : null;
-  // Kept once asked for: the next dispute is often from the same period.
-  if (wanted && !samePeriod(wanted, older)) setOlder(wanted);
-  const other = usePeriodKpi(older ?? currentPeriod(), older !== null);
-
-  if (!dispute) return { facts: null, loading: false };
-  const week = loaded ?? weekIn(other.data);
-  return { facts: factsFor(week, dispute.line), loading: !week && (kpi.loading || (wanted !== null && other.loading)) };
+  const weekOf = ({ store, week_start }: ScoreDispute): StoreKpiWeek | undefined =>
+    kpi.data?.stores.find((item) => item.store === store)?.weeks.find((week) => week.week_start === week_start);
+  return (dispute) => factsFor(dispute, weekOf(dispute));
 }
 
 function useLineName(): (line: string, facts: DisputeFacts | null) => string {
@@ -101,7 +85,8 @@ export function DisputesTab() {
   // arriving at the top must not take its place under somebody's half-written note.
   if (wide && picked === null && rows.length > 0) setPicked(rows[0]);
   const selected = picked && (rows.find((row) => row.id === picked.id) ?? picked);
-  const facts = useDisputeFacts(selected);
+  const factsOf = useDisputeFacts();
+  const facts = selected && factsOf(selected);
 
   const show = (nextPending: boolean) => {
     setPending(nextPending);
@@ -274,7 +259,7 @@ export function DisputesTab() {
             data-guide-id="kpi-decision"
             className="flex-1 p-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
           >
-            <Decision key={decisionKey(selected)} dispute={selected} onDecided={onDecided} drafts={drafts} {...facts} />
+            <Decision key={decisionKey(selected)} dispute={selected} onDecided={onDecided} drafts={drafts} facts={facts} />
           </KpiCard>
         ) : (
           !list.loading &&
@@ -288,7 +273,7 @@ export function DisputesTab() {
 
       {wide === false && (
         <DetailSheet open={sheetOpen && picked !== null} onClose={() => setSheetOpen(false)} title={t("decision")}>
-          {selected && <Decision key={decisionKey(selected)} dispute={selected} onDecided={onDecided} drafts={drafts} {...facts} />}
+          {selected && <Decision key={decisionKey(selected)} dispute={selected} onDecided={onDecided} drafts={drafts} facts={facts} />}
         </DetailSheet>
       )}
     </div>
@@ -308,10 +293,9 @@ function DisputeRow({
 }) {
   const t = useTranslations("kpi.disputes");
   const locale = useLocale();
-  const { kpi, storeName } = useKpiManagement();
+  const { storeName } = useKpiManagement();
   const lineName = useLineName();
-  // Only from what is already loaded: a list must not start a request per row.
-  const week = kpi.data?.stores.find((s) => s.store === dispute.store)?.weeks.find((w) => w.week_start === dispute.week_start);
+  const factsOf = useDisputeFacts();
   return (
     <li className="border-b last:border-b-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300">
       <button
@@ -324,7 +308,7 @@ function DisputeRow({
         )}
       >
         <strong className="wrap-anywhere">
-          {t("rowTitle", { line: lineName(dispute.line, factsFor(week, dispute.line)), date: shortDay(dispute.week_start, locale) })}
+          {t("rowTitle", { line: lineName(dispute.line, factsOf(dispute)), date: shortDay(dispute.week_start, locale) })}
         </strong>
         <span className="wrap-anywhere">{storeName(dispute.store)}</span>
         <span className="text-xs text-muted-foreground">
@@ -349,13 +333,11 @@ interface DecisionForm {
 function Decision({
   dispute,
   facts,
-  loading,
   onDecided,
   drafts,
 }: {
   dispute: ScoreDispute;
   facts: DisputeFacts | null;
-  loading: boolean;
   onDecided: (before: ScoreDispute, updated: ScoreDispute) => void;
   /** Keeps a half-made decision while another dispute or tab is open. */
   drafts: DraftShelf;
@@ -430,17 +412,13 @@ function Decision({
             {tDispute("sent", { name: dispute.submitted_by ?? tDispute("somebody"), date: momentDay(dispute.submitted_at, locale) })}
           </p>
         </div>
-        {loading ? (
-          <Skeleton className="h-11 w-16" />
-        ) : (
-          facts && (
-            <div className="text-end tabular-nums motion-safe:animate-in motion-safe:fade-in-0">
-              <p className={cn("font-heading text-[26px] leading-tight font-semibold", facts.lost > 0 ? KPI_TEXT.red : "text-muted-foreground")}>
-                {facts.lost > 0 ? points(-facts.lost) : "0"}
-              </p>
-              <p className="text-xs text-muted-foreground">{facts.max === null ? t("lost") : t("lostOf", { max: points(facts.max) })}</p>
-            </div>
-          )
+        {facts && (
+          <div className="text-end tabular-nums motion-safe:animate-in motion-safe:fade-in-0">
+            <p className={cn("font-heading text-[26px] leading-tight font-semibold", facts.lost > 0 ? KPI_TEXT.red : "text-muted-foreground")}>
+              {facts.lost > 0 ? points(-facts.lost) : "0"}
+            </p>
+            <p className="text-xs text-muted-foreground">{facts.max === null ? t("lost") : t("lostOf", { max: points(facts.max) })}</p>
+          </div>
         )}
       </div>
 

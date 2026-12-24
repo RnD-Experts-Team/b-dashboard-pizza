@@ -14,12 +14,14 @@ import {
   needsMoreDisputes,
   readPercent,
   readableKey,
+  weekDisputeStatus,
   withDispute,
   withoutDispute,
 } from "./disputes";
 import { KpiError, kpiErrorFromHttp } from "./errors";
 import { kindOf, problemWith, safeFileUrl } from "./files";
 import { points, share, shortDay, signedPoints } from "./format";
+import { laborOf } from "./labor";
 import { changedSincePaid, changesSince, paidSummary, recordedFlexDays, ranKey, sortManagers, whoRan } from "./managers";
 import { savedIds, savedWeeks, toDisputePage, toNumber, toPayments, toPeriodKpiResponse, toStoreKpiResponse, toSuggestions } from "./normalize";
 import {
@@ -165,6 +167,34 @@ describe("reading the answers", () => {
     assert.equal(withFlag(undefined), true);
   });
 
+  it("calls the scores estimates when Hiring didn't answer, wherever the flag is", () => {
+    const [week] = STORE_ANSWER.store.weeks;
+    const flagged = { ...STORE_ANSWER.store, weeks: [{ ...week, final_labor_unavailable: true }] };
+    assert.equal(toStoreKpiResponse(STORE_ANSWER).final_labor_unavailable, false);
+    assert.equal(toStoreKpiResponse({ ...STORE_ANSWER, final_labor_unavailable: true }).final_labor_unavailable, true);
+    assert.equal(toStoreKpiResponse({ ...STORE_ANSWER, store: flagged }).final_labor_unavailable, true);
+    assert.equal(toPeriodKpiResponse(PERIOD_ANSWER).final_labor_unavailable, false);
+    assert.equal(toPeriodKpiResponse({ ...PERIOD_ANSWER, final_labor_unavailable: true }).final_labor_unavailable, true);
+    assert.equal(toPeriodKpiResponse({ ...PERIOD_ANSWER, stores: [flagged] }).final_labor_unavailable, true);
+  });
+
+  it("tells an estimated labor from one that isn't in yet", () => {
+    assert.equal(laborOf({ has_final_labor: true, final_labor_unavailable: false }), "final");
+    assert.equal(laborOf({ has_final_labor: false, final_labor_unavailable: false }), "waiting");
+    assert.equal(laborOf({ has_final_labor: false, final_labor_unavailable: true }), "estimated");
+    assert.equal(laborOf({ has_final_labor: true, final_labor_unavailable: true }), "estimated");
+  });
+
+  it("reads a dispute's own line name and points, and their absence", () => {
+    const read = (extra: object) => {
+      const { label, lost, max } = toDisputePage({ data: [{ ...DISPUTE, ...extra }] }).data[0];
+      return { label, lost, max };
+    };
+    assert.deepEqual(read({ label: "Labor", lost: 20, max: 30 }), { label: "Labor", lost: 20, max: 30 });
+    assert.deepEqual(read({ label: null, lost: null, max: null }), { label: null, lost: null, max: null });
+    assert.deepEqual(read({}), { label: null, lost: null, max: null });
+  });
+
   it("reads a dispute page, and an empty one", () => {
     const page = toDisputePage({ data: [DISPUTE], current_page: 1, last_page: 3, per_page: 20, total: 41 });
     assert.equal(page.total, 41);
@@ -260,11 +290,25 @@ describe("disputes", () => {
   });
 
   it("finds the points a dispute is about", () => {
-    assert.deepEqual(factsFor(week, "labor"), { label: "Labor", lost: 20, max: 30 });
-    assert.deepEqual(factsFor(week, "non_negotiable"), { label: null, lost: 25, max: null });
-    assert.equal(factsFor(week, "gone"), null);
-    assert.equal(factsFor(null, "labor"), null);
+    const about = (line: string, own: { label?: string; lost?: number; max?: number } = {}) => ({ line, label: null, lost: null, max: null, ...own });
+    // Its own numbers win, and need no week.
+    assert.deepEqual(factsFor(about("labor", { label: "Labor", lost: 12, max: 35 }), week), { label: "Labor", lost: 12, max: 35 });
+    assert.deepEqual(factsFor(about("non_negotiable", { label: "Non-negotiable", lost: 25 })), { label: "Non-negotiable", lost: 25, max: null });
+    assert.deepEqual(factsFor(about("labor", { label: "Labor", lost: 0, max: 35 }), week), { label: "Labor", lost: 0, max: 35 });
+    // Without them: the week, when it is loaded.
+    assert.deepEqual(factsFor(about("labor"), week), { label: "Labor", lost: 20, max: 30 });
+    assert.deepEqual(factsFor(about("non_negotiable"), week), { label: null, lost: 25, max: null });
+    assert.equal(factsFor(about("gone"), week), null);
+    assert.equal(factsFor(about("labor"), null), null);
     assert.equal(readableKey("food_cost"), "Food cost");
+  });
+
+  it("marks a disputed week, and one still waiting before one that was answered", () => {
+    const having = (...statuses: string[]) => weekDisputeStatus({ disputes: toDisputePage({ data: statuses.map((status) => ({ ...DISPUTE, status })) }).data });
+    assert.equal(having(), null);
+    assert.equal(having("rejected"), "rejected");
+    assert.equal(having("rejected", "approved"), "approved");
+    assert.equal(having("approved", "rejected", "pending"), "pending");
   });
 
   it("holds a percent inside its category's limit", () => {

@@ -49,6 +49,12 @@ export interface ScoreDispute {
   week_start: string;
   /** A line's `key`, or `non_negotiable` for the penalty. */
   line: string;
+  /** The line's own name and points as they are now, all null when the week no longer has that line. */
+  label: string | null;
+  /** What the line is missing, before any dispute. For the penalty: the penalty. */
+  lost: number | null;
+  /** Always null for the penalty. */
+  max: number | null;
   category: string;
   reason: string;
   status: DisputeStatus;
@@ -69,6 +75,8 @@ export interface StoreKpiWeek {
   final_score: number | null;
   /** false = Hiring has no labor for the week yet, so the score may still change. */
   has_final_labor: boolean;
+  /** true = Hiring didn't answer, so the labor in this score is an estimate. */
+  final_labor_unavailable: boolean;
   lines: KpiLine[];
   non_negotiable: KpiPenalty;
   disputes: ScoreDispute[];
@@ -88,6 +96,8 @@ export interface StoreKpiResponse {
   period: number;
   weeks: KpiWeek[];
   is_store_of_month: boolean;
+  /** true = Hiring didn't answer: these scores use an estimated labor. */
+  final_labor_unavailable: boolean;
   store: StoreKpi;
 }
 
@@ -140,6 +150,8 @@ export interface PeriodKpiResponse {
   period: number;
   weeks: KpiWeek[];
   store_of_month: string | null;
+  /** true = Hiring didn't answer: these scores use an estimated labor, and a payment can't be saved. */
+  final_labor_unavailable: boolean;
   stores: StoreKpi[];
   managers: ManagerKpi[];
   /**

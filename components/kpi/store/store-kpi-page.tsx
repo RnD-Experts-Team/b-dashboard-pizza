@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import type { KpiWeek, ScoreDispute, StoreKpiResponse } from "@/types/kpi.types";
 import { KpiGuide } from "../guide/kpi-guide";
 import { useStoreKpiGuide } from "../guide/store-kpi-guide";
+import { EstimateNotice } from "../shared/estimate-notice";
 import { KpiPage, KpiPageHeader } from "../shared/kpi-page";
 import { KpiErrorState, KpiLoading, KpiMessage, KpiRowsSkeleton } from "../shared/kpi-states";
 import { KPI_CONTROL } from "../shared/kpi-ui";
@@ -157,6 +158,7 @@ function StoreKpiContent() {
           className={cn("flex min-w-0 flex-col gap-5 transition-opacity duration-300", kpi.refreshing && "opacity-80")}
           aria-busy={kpi.refreshing}
         >
+          {data.final_labor_unavailable && <EstimateNotice />}
           <WeeksSummary kpi={data} selected={week.week_start} onSelect={(start) => update({ week: start })} />
           {hasScore ? (
             <>

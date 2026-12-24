@@ -2,7 +2,7 @@
  * The dispute rules the screens need, in one place. The server stays the
  * referee: these only decide what to offer before asking it.
  */
-import type { DisputePage, KpiLine, ScoreDispute, StoreKpiWeek } from "@/types/kpi.types";
+import type { DisputePage, DisputeStatus, KpiLine, ScoreDispute, StoreKpiWeek } from "@/types/kpi.types";
 
 /** The `line` of a dispute about the penalty (it belongs to the whole week). */
 export const PENALTY_LINE = "non_negotiable";
@@ -36,24 +36,34 @@ export const canDisputeLine = (week: StoreKpiWeek, line: KpiLine): boolean => li
 export const canDisputePenalty = (week: StoreKpiWeek): boolean =>
   week.non_negotiable.penalty > 0 && !disputeFor(week, PENALTY_LINE);
 
-/** "food_cost" → "Food cost", for a line whose week isn't loaded. */
+/** One answer for a week with several disputes: still waiting comes first, then given back. null = none. */
+export function weekDisputeStatus({ disputes }: Pick<StoreKpiWeek, "disputes">): DisputeStatus | null {
+  const has = (status: DisputeStatus) => disputes.some((dispute) => dispute.status === status);
+  return (["pending", "approved", "rejected"] as const).find(has) ?? null;
+}
+
+/** "food_cost" → "Food cost", for a line that came without its name. */
 export function readableKey(key: string): string {
   const words = key.replace(/[_-]+/g, " ").trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
 }
 
 export interface DisputeFacts {
-  /** The line's own label, null when the week isn't loaded. */
+  /** The line's own label, null when nobody told us. */
   label: string | null;
   lost: number;
   max: number | null;
 }
 
-/** A dispute doesn't carry its points, so they are read from the week it is about. */
-export function factsFor(week: StoreKpiWeek | null | undefined, lineKey: string): DisputeFacts | null {
+/**
+ * What a dispute is about. It carries its own label and points; when it came without
+ * them they are read from its week, if that happens to be loaded. Never worth a request.
+ */
+export function factsFor(dispute: Pick<ScoreDispute, "line" | "label" | "lost" | "max">, week?: StoreKpiWeek | null): DisputeFacts | null {
+  if (dispute.lost !== null) return { label: dispute.label, lost: dispute.lost, max: dispute.max };
   if (!week) return null;
-  if (lineKey === PENALTY_LINE) return { label: null, lost: week.non_negotiable.penalty, max: null };
-  const line = week.lines.find((item) => item.key === lineKey);
+  if (dispute.line === PENALTY_LINE) return { label: null, lost: week.non_negotiable.penalty, max: null };
+  const line = week.lines.find((item) => item.key === dispute.line);
   return line ? { label: line.label, lost: line.lost, max: line.max } : null;
 }
 

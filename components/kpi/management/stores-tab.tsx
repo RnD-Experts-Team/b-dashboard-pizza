@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Star, Store, TriangleAlert } from "lucide-react";
 import { NO_NUMBER, points, shortDay } from "@/lib/kpi/format";
+import { laborOf } from "@/lib/kpi/labor";
 import { hasBegun } from "@/lib/kpi/periods";
 import { cn } from "@/lib/utils";
 import type { KpiWeek, PeriodKpiResponse, StoreKpi, StoreKpiWeek } from "@/types/kpi.types";
@@ -130,12 +131,14 @@ function WeekScore({ week, scored }: { week: KpiWeek; scored: StoreKpiWeek | und
     );
   }
   const changed = scored.score !== null && scored.score !== scored.final_score;
+  const labor = laborOf(scored);
+  const laborNote = labor === "final" ? null : labor === "estimated" ? t("laborEstimate") : t("laborNote");
   return (
     <span className="inline-flex max-w-full flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums @[700px]/kpi:justify-end">
-      {!scored.has_final_labor && (
-        <span title={t("laborNote")} className={cn("relative z-1 self-center", KPI_TEXT.amber)}>
+      {laborNote && (
+        <span title={laborNote} className={cn("relative z-1 self-center", KPI_TEXT.amber)}>
           <TriangleAlert className="size-3" aria-hidden />
-          <span className="sr-only">{t("laborNote")} </span>
+          <span className="sr-only">{laborNote} </span>
         </span>
       )}
       {changed && <span className="text-[11px] text-muted-foreground @[700px]/kpi:text-xs">{t("was", { score: points(scored.score) })}</span>}

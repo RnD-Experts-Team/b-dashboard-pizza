@@ -1,25 +1,61 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { MessageSquareWarning } from "lucide-react";
+import { weekDisputeStatus } from "@/lib/kpi/disputes";
 import { NO_NUMBER, points, shortDay } from "@/lib/kpi/format";
+import { laborOf } from "@/lib/kpi/labor";
 import { hasBegun } from "@/lib/kpi/periods";
 import { cn } from "@/lib/utils";
-import type { KpiWeek, StoreKpiResponse, StoreKpiWeek } from "@/types/kpi.types";
+import type { DisputeStatus, KpiWeek, StoreKpiResponse, StoreKpiWeek } from "@/types/kpi.types";
 import { KPI_TEXT, KpiCard, KpiNumber, StoreOfMonthChip } from "../shared/kpi-ui";
 
-/** What a week button says under its score, the thing worth knowing first. */
-function useWeekNote(): (week: KpiWeek, scored: StoreKpiWeek | undefined) => { text: string; warn: boolean } {
+interface WeekNote {
+  /** Under the score: the thing worth knowing first. */
+  text: string;
+  warn: boolean;
+  /** The week was disputed. Its own mark, because the note may be about something else. */
+  dispute: { status: DisputeStatus; text: string } | null;
+}
+
+const DISPUTE_NOTE = { pending: "waiting", approved: "approved", rejected: "rejected" } as const;
+
+function useWeekNote(): (week: KpiWeek, scored: StoreKpiWeek | undefined) => WeekNote {
   const t = useTranslations("kpi.store.week");
   return (week, scored) => {
-    if (!scored || scored.final_score === null) return { text: week.is_over ? t("noScore") : hasBegun(week) ? t("running") : t("ahead"), warn: false };
-    const waiting = scored.disputes.filter((d) => d.status === "pending").length;
-    if (!scored.has_final_labor) return { text: t("laborNotFinal"), warn: true };
-    if (waiting > 0) return { text: t("waiting", { count: waiting }), warn: false };
-    const approved = scored.disputes.filter((d) => d.status === "approved").length;
-    if (approved > 0) return { text: t("approved", { count: approved }), warn: false };
-    if (scored.disputes.length > 0) return { text: t("rejected", { count: scored.disputes.length }), warn: false };
-    return { text: t("noDisputes"), warn: false };
+    const status = scored ? weekDisputeStatus(scored) : null;
+    const count = scored?.disputes.filter((dispute) => dispute.status === status).length ?? 0;
+    const dispute = status && { status, text: t(DISPUTE_NOTE[status], { count }) };
+    if (!scored || scored.final_score === null) return { text: week.is_over ? t("noScore") : hasBegun(week) ? t("running") : t("ahead"), warn: false, dispute };
+    const labor = laborOf(scored);
+    if (labor !== "final") return { text: labor === "estimated" ? t("laborEstimated") : t("laborNotFinal"), warn: true, dispute };
+    return { text: dispute?.text ?? t("noDisputes"), warn: false, dispute };
   };
+}
+
+/** Solid, because the badge sits across the week's border. */
+const MARK: Record<DisputeStatus, string> = {
+  pending: "bg-amber-400 text-amber-950",
+  approved: "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-emerald-950",
+  rejected: "bg-neutral-500 text-white dark:bg-neutral-400 dark:text-neutral-950",
+};
+
+/** "You disputed something here": the same bubble on every such week, its colour says how it went. */
+function DisputeMark({ status, text, spoken }: { status: DisputeStatus; text: string; spoken: boolean }) {
+  return (
+    <span
+      key={status}
+      title={text}
+      className={cn(
+        "absolute -end-1.5 -top-2 grid size-5 place-items-center rounded-full ring-2 ring-card @[860px]/kpi:end-2.5 @[860px]/kpi:-top-2.5 @[860px]/kpi:size-6",
+        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-50 motion-safe:duration-300",
+        MARK[status],
+      )}
+    >
+      <MessageSquareWarning className="size-3 @[860px]/kpi:size-3.5" aria-hidden />
+      {spoken && <span className="sr-only">{text}</span>}
+    </span>
+  );
 }
 
 /** The first thing on the page: the period's one number, then its weeks. */
@@ -78,7 +114,7 @@ export function WeeksSummary({
               aria-pressed={on}
               onClick={() => onSelect(week.week_start)}
               className={cn(
-                "flex min-w-0 flex-col items-center gap-0.5 rounded-lg border-2 px-1 py-2 text-center outline-none transition-[border-color,background-color,scale] duration-200 motion-safe:active:scale-[0.98]",
+                "relative flex min-w-0 flex-col items-center gap-0.5 rounded-lg border-2 px-1 py-2 text-center outline-none transition-[border-color,background-color,scale] duration-200 motion-safe:active:scale-[0.98]",
                 "@[860px]/kpi:min-h-27 @[860px]/kpi:items-start @[860px]/kpi:gap-1 @[860px]/kpi:px-3.5 @[860px]/kpi:py-3 @[860px]/kpi:text-start",
                 "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                 on ? "border-primary bg-card" : "border-border bg-muted/50 hover:border-foreground/30 hover:bg-card",
@@ -109,6 +145,7 @@ export function WeeksSummary({
               <span className={cn("sr-only text-xs text-balance @[860px]/kpi:not-sr-only @[860px]/kpi:mt-auto", note.warn ? KPI_TEXT.amber : "text-muted-foreground")}>
                 {note.text}
               </span>
+              {note.dispute && <DisputeMark {...note.dispute} spoken={note.dispute.text !== note.text} />}
               {note.warn && <span aria-hidden className="size-1.5 rounded-full bg-amber-500 @[860px]/kpi:hidden" />}
             </button>
           );

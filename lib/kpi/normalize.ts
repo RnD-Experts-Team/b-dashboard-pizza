@@ -75,6 +75,9 @@ export function toDispute(value: unknown): ScoreDispute {
     store: text(raw.store),
     week_start: day(raw.week_start),
     line: text(raw.line),
+    label: textOrNull(raw.label),
+    lost: toNumber(raw.lost),
+    max: toNumber(raw.max),
     category: text(raw.category),
     reason: text(raw.reason),
     status: STATUSES.includes(status) ? status : "pending",
@@ -126,11 +129,16 @@ function toStoreWeek(raw: Raw): StoreKpiWeek {
     final_score: toNumber(raw.final_score),
     // Only an explicit `false` warns: a missing flag is not a reason to doubt a score.
     has_final_labor: raw.has_final_labor !== false,
+    final_labor_unavailable: raw.final_labor_unavailable === true,
     lines: list(raw.lines).map(toLine),
     non_negotiable: toPenalty(raw.non_negotiable),
     disputes: list(raw.disputes).map(toDispute),
   };
 }
+
+/** The flag comes at the top and on each week: either one is enough to call the scores estimates. */
+const isEstimated = (raw: Raw, stores: readonly StoreKpi[]): boolean =>
+  raw.final_labor_unavailable === true || stores.some((store) => store.weeks.some((week) => week.final_labor_unavailable));
 
 export function toStoreKpi(value: unknown): StoreKpi {
   const raw = obj(value);
@@ -140,12 +148,14 @@ export function toStoreKpi(value: unknown): StoreKpi {
 export function toStoreKpiResponse(value: unknown): StoreKpiResponse {
   const raw = obj(value);
   if (!isObj(raw.store)) throw new KpiError("SERVER");
+  const store = toStoreKpi(raw.store);
   return {
     year: count(raw.year),
     period: count(raw.period),
     weeks: toWeeks(raw.weeks),
     is_store_of_month: raw.is_store_of_month === true,
-    store: toStoreKpi(raw.store),
+    final_labor_unavailable: isEstimated(raw, [store]),
+    store,
   };
 }
 
@@ -199,12 +209,14 @@ function toManager(raw: Raw): ManagerKpi {
 export function toPeriodKpiResponse(value: unknown): PeriodKpiResponse {
   const raw = obj(value);
   if (!Array.isArray(raw.stores) || !Array.isArray(raw.managers)) throw new KpiError("SERVER");
+  const stores = list(raw.stores).map(toStoreKpi);
   return {
     year: count(raw.year),
     period: count(raw.period),
     weeks: toWeeks(raw.weeks),
     store_of_month: textOrNull(raw.store_of_month),
-    stores: list(raw.stores).map(toStoreKpi),
+    final_labor_unavailable: isEstimated(raw, stores),
+    stores,
     managers: list(raw.managers).map(toManager),
   };
 }

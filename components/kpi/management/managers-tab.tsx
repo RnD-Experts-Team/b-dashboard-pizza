@@ -59,7 +59,8 @@ export function ManagersTab({ data }: { data: PeriodKpiResponse }) {
 
   return (
     <div ref={ref} className="flex min-w-0 flex-col gap-4">
-      {summary.changed.length > 0 && (
+      {/* Against estimates nearly everybody "changed": that would be a false alarm. */}
+      {summary.changed.length > 0 && !data.final_labor_unavailable && (
         <KpiNotice
           tone="warning"
           icon={TriangleAlert}

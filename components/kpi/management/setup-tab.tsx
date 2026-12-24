@@ -562,6 +562,11 @@ function WhoRanForm({
         </>
       }
     >
+      {!cell.week.is_over && (
+        <KpiNotice tone="warning" icon={TriangleAlert} className="mb-4">
+          <strong>{t("notOver.title")}</strong> {t("notOver.body", { date: shortDay(cell.week.week_end, locale) })}
+        </KpiNotice>
+      )}
       <div className="flex min-w-0 flex-col gap-1.5 pb-2">
         <label htmlFor={`${id}-people`} className="font-semibold">
           {t("people")}

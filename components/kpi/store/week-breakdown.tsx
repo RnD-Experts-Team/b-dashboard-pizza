@@ -6,6 +6,7 @@ import { ChevronDown, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PENALTY_LINE, canDisputeLine, canDisputePenalty, disputeFor } from "@/lib/kpi/disputes";
 import { points, shortDay, signedPoints } from "@/lib/kpi/format";
+import { laborOf } from "@/lib/kpi/labor";
 import { cn } from "@/lib/utils";
 import type { KpiLine, KpiWeek, ScoreDispute, StoreKpiWeek } from "@/types/kpi.types";
 import { DisputeChip, KPI_CONTROL, KPI_TEXT, KpiCard, KpiCardHeader, PointsBar, PointsLegend, type BarPart } from "../shared/kpi-ui";
@@ -47,6 +48,7 @@ export function WeekBreakdown({
   );
   // With nothing lost there is nothing to fold behind.
   const folded = !showFull && short.length > 0 && full.length > 0;
+  const labor = laborOf(scored);
   const changed = scored.score !== null && scored.final_score !== null && scored.score !== scored.final_score;
 
   const row = (line: KpiLine, hiddenOnPhone: boolean) => (
@@ -73,10 +75,10 @@ export function WeekBreakdown({
         <PointsLegend highlight={highlight} onHighlight={setHighlight} />
       </KpiCardHeader>
 
-      {!scored.has_final_labor && (
+      {labor !== "final" && (
         <p className="flex items-start gap-2 border-b bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900 sm:px-5 dark:bg-amber-400/10 dark:text-amber-200">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          {t("laborNote")}
+          {labor === "estimated" ? t("laborEstimate") : t("laborNote")}
         </p>
       )}
 

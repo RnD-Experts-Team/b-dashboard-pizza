@@ -48,12 +48,6 @@ export function currentPeriod(today: Date = new Date()): PeriodRef {
   return { year, period };
 }
 
-/** The period a week NORMALLY belongs to. A hand-moved week can be in another one. */
-export function usualPeriodOf(weekStart: string): PeriodRef | null {
-  const date = parseDay(weekStart);
-  return date ? currentPeriod(date) : null;
-}
-
 const toIndex = ({ year, period }: PeriodRef) => year * PERIODS_PER_YEAR + (period - 1);
 
 const fromIndex = (index: number): PeriodRef => ({

@@ -1,6 +1,6 @@
 # Store and manager KPI
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-24_
 
 Two pages on the Data API (`DATA_API_URL`):
 
@@ -10,7 +10,7 @@ Two pages on the Data API (`DATA_API_URL`):
 | KPI management | `/dashboard/kpi-management` | The KPI Specialist: Managers, Stores, Disputes, Flex days, Setup, Payments |
 
 People are paid on these numbers. The backend does every calculation; the pages only show them.
-Points the backend still has to confirm are in [KPI-QUESTIONS.md](KPI-QUESTIONS.md).
+What the backend confirmed about them is in [KPI-QUESTIONS.md](KPI-QUESTIONS.md).
 
 ## 1. Where things are
 
@@ -23,7 +23,8 @@ components/kpi/{store,management,shared,guide}
 ```
 
 - `lib/kpi/**` is pure logic with tests (`npm test`): reading answers (`normalize.ts`), fiscal periods
-  (`periods.ts`), what can be disputed (`disputes.ts`), managers and "changed since paid" (`managers.ts`).
+  (`periods.ts`), what can be disputed (`disputes.ts`), managers and "changed since paid" (`managers.ts`),
+  how sure a week's labor is (`labor.ts`).
 - Types are in `types/kpi.types.ts`, texts in the `kpi` namespace of `en.json` and `ar.json`.
 
 **Environment:** `DATA_API_URL`, the same variable the other Data pages use. Testing is
@@ -53,6 +54,18 @@ The rules are in `lib/kpi/access.ts` and `lib/hooks/use-kpi-access.ts`. The serv
   "nothing saved" must never be shown because a field was missing.
 - `non_negotiable.downtime` and `other` are COUNTS. `penalty` is the points. It is off the whole week, not one line.
 - `score` is before disputes and `final_score` after. Both are shown when they differ.
+- **Labor has three states** (`laborOf`): final, not in yet (`has_final_labor: false`), and an estimate
+  (`final_labor_unavailable: true`, at the top of the answer and on each week). The last one means Hiring didn't answer:
+  - every screen that shows points says "These scores are estimates" above them (`EstimateNotice`);
+  - Payments can't save, because `POST payments` answers 503 then, and nobody is called "changed since paid",
+    because nearly everybody would be.
+- A week with a dispute carries a bubble on its button (`DisputeMark`). It shows one status: waiting before approved
+  before rejected (`weekDisputeStatus`).
+- A dispute carries its own `label`, `lost` and `max`. `lost` is what the line misses NOW, before any dispute. All three
+  are `null` when the week no longer has that line, and absent until the Data service is updated: then they are read
+  from the week if it is already loaded, else no points are shown. Never load a period for them (`factsFor`).
+- Correcting who ran a store in a week that isn't over fixes it: the backend stops filling that store and week in. The
+  dialog warns about it.
 - Weeks start on Tuesday and are plain dates (`YYYY-MM-DD`): never `new Date(string)`.
 - `PUT weeks`, `doublers` and `managers` REPLACE the whole list, so the page always sends the full one. To never
   drop somebody by accident (`lib/kpi/setup.ts`, `useSaveSetting`):
@@ -82,6 +95,7 @@ The two KPI reads allow about 20 loads a minute per user, and a period's first l
 - Every answer is kept for two minutes (people: ten), so going back to a tab or period asks nothing
   (`lib/kpi/cache.ts`). A write drops only what it can have moved.
 - One period load serves Managers, Stores, Flex, Setup and Payments.
+- A dispute from an older period asks for nothing more: it brings its own line name and points.
 - The first page of waiting disputes serves both the tab's badge and its list.
 - **A decision costs one request.** The lists are corrected on screen, more disputes are asked for only when
   the page runs low, and the period loads again once, when a tab that shows numbers opens (`numbersMoved`).

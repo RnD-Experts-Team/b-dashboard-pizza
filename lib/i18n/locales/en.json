@@ -13313,6 +13313,10 @@
       "done": "Up to date",
       "failed": "Couldn't refresh"
     },
+    "estimate": {
+      "title": "These scores are estimates.",
+      "body": "Hiring isn't answering, so labor is estimated. The scores can change once the real labor is in. Press Refresh later to check."
+    },
     "legend": {
       "earned": "Earned",
       "returned": "Given back",
@@ -13460,6 +13464,7 @@
         "running": "Still running",
         "ahead": "Not started",
         "laborNotFinal": "Labor not final yet",
+        "laborEstimated": "Labor is an estimate",
         "waiting": "{count, plural, one {# dispute waiting} other {# disputes waiting}}",
         "approved": "{count, plural, one {# dispute approved} other {# disputes approved}}",
         "rejected": "{count, plural, one {# dispute rejected} other {# disputes rejected}}",
@@ -13470,6 +13475,7 @@
       "changed": "Was {score}, now {final}",
       "unchanged": "Score {score}",
       "laborNote": "Final labor for this week isn't in yet, so this score may still change.",
+      "laborEstimate": "Labor for this week is an estimate, so this score may still change.",
       "col": {
         "line": "Line",
         "points": "Points",
@@ -13608,6 +13614,7 @@
       "running": "Still running",
       "ahead": "Not started",
       "laborNote": "Labor isn't final yet, so this may still change.",
+      "laborEstimate": "Labor is an estimate, so this may still change.",
       "footnote": "“Was” means a dispute changed that week. The triangle means labor isn't final yet. Open a store to see its lines."
     },
     "disputes": {
@@ -13738,6 +13745,10 @@
         "people": "Managers that week",
         "searchPeople": "Search a name",
         "emptyMeans": "Leave it empty if nobody ran it.",
+        "notOver": {
+          "title": "This week isn't over yet.",
+          "body": "Once you save, this store and week are no longer filled in for you. It is better to correct it after {date}."
+        },
         "saved": "Correction saved"
       }
     },
@@ -13745,6 +13756,8 @@
       "save": "Save payment",
       "never": "This period hasn't been saved yet",
       "neverBody": "Save it when it is time to pay. Later changes show as a difference.",
+      "estimated": "Payments can't be saved right now",
+      "estimatedBody": "Hiring isn't answering, so today's scores are estimates. Press Refresh later: saving opens again once the real labor is in.",
       "notReady": "There are no KPIs to save yet.",
       "changed": "{count, plural, one {# person} other {# people}} changed since version {version}",
       "newHere": "not in it yet",
@@ -13813,7 +13826,9 @@
           "title": "The weeks",
           "body": "Press a week to see where its points went.",
           "b1": "“Was” is the score before a dispute changed it.",
-          "b2": "Labor not final: that score may still change."
+          "b2": "A bubble on a week means it was disputed: yellow is waiting, green is approved, grey is rejected.",
+          "b3": "Labor not final: that score may still change.",
+          "b4": "If the page says the scores are estimates, wait for the real labor before you count on them."
         },
         "breakdown": {
           "title": "Where the points went",
@@ -13855,7 +13870,8 @@
           "title": "Managers",
           "body": "Everyone's KPI and what it is made of. Press a person to see the weeks and flex days behind it.",
           "b1": "Since paid: how much the KPI moved after the last save.",
-          "b2": "Press a column title to sort."
+          "b2": "Press a column title to sort.",
+          "b3": "If a yellow note says the scores are estimates, Hiring isn't answering and they can still change."
         },
         "stores": {
           "title": "Stores",
@@ -13879,13 +13895,15 @@
           "title": "Setup",
           "body": "The weeks, the store of the month, the Doublers, and who ran each store.",
           "b1": "Nothing changes until you press Save. An unsaved edit waits while you look at another tab.",
-          "b2": "Adding a week here takes it out of its other period."
+          "b2": "Adding a week here takes it out of its other period.",
+          "b3": "Correct who ran a store after the week ends. Before that, your correction stops it from being filled in for you."
         },
         "payments": {
           "title": "Payments",
           "body": "Save a version when it is time to pay. It keeps what everyone was paid on.",
           "b1": "A saved version can't be deleted. If the connection drops while saving, the page checks the versions before you can save again.",
-          "b2": "If someone changes later, you see it here by name."
+          "b2": "If someone changes later, you see it here by name.",
+          "b3": "Saving waits while the scores are estimates."
         }
       }
     }

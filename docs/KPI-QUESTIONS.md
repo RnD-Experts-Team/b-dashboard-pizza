@@ -1,6 +1,29 @@
 # KPI: questions for the backend
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-24_
+
+**All 12 are answered (2026-12-24).** The short answers:
+
+| # | Answer |
+|---|---|
+| 1 | Fixed in the Data code. When Hiring is down the KPI answers 200 with an estimated labor and `final_labor_unavailable: true`, at the top and on each week. Only `POST payments` still answers 503 then |
+| 2 | Yes: every Doubler, and everybody of a running or future week, is always in `managers`. Saving who ran a store for a week that isn't over fixes that store and week: it is no longer filled in automatically |
+| 3 | File links are public and never expire. A missing file answers 403 |
+| 4 | `dispute store score` (per store) and `manage kpi` (global), with the new global role `KPI Specialist`. The seeders must be run on testing. Not on production yet |
+| 5 | A day is left out when nobody covered it or it is already recorded as a flex day |
+| 6 | No: a dispute is always in its week's `disputes` |
+| 7 | Yes: every dispute now has `label`, `lost` and `max`. All three are `null` when the week no longer has the line |
+| 8 | No: one dispute per line and week. The KPI Specialist changes the decision instead |
+| 9 | No: managers don't see their own KPI |
+| 10 | Yes, paying early is allowed. Keep the warning |
+| 11 | labor 30, overtime_hours 10, portal 10, hnr_plus 20, transfer_in 7.5, items_turned_off 7.5, orders_vs_sales 15. Older weeks can have normal_hours and hnr |
+| 12 | Yes: the next period answers 200, with its managers |
+
+**Waiting on the backend:** 1 and 7 on testing, the seeders of 4 on testing and then production.
+
+The questions as they were sent:
+
+---
 
 Hi! The two KPI pages in the dashboard are built: **Store KPI** and **KPI management**. While building them from
 the "Store and manager KPI: frontend guide", we found 12 things the guide doesn't say clearly.

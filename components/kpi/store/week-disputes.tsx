@@ -32,7 +32,7 @@ function DisputeItem({ dispute, week, isNew }: { dispute: ScoreDispute; week: St
   const tDispute = useTranslations("kpi.dispute");
   const locale = useLocale();
   const categoryName = useCategoryName();
-  const name = dispute.line === PENALTY_LINE ? t("penalty.title") : (factsFor(week, dispute.line)?.label ?? readableKey(dispute.line));
+  const name = dispute.line === PENALTY_LINE ? t("penalty.title") : (factsFor(dispute, week)?.label ?? readableKey(dispute.line));
   const decidedOn = momentDay(dispute.decided_at, locale);
 
   return (
