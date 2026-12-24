@@ -34,6 +34,12 @@ export function stepNeeds(step: Step): Need[] {
   return needs;
 }
 
+/** The steps the person is asked: one that depends on a Yes is left out until that Yes is given. */
+export function askedSteps(steps: Step[]): Step[] {
+  const yes = new Set(steps.filter((s) => s.result?.value_boolean === true).map((s) => s.id));
+  return steps.filter((s) => !s.only_if_yes_step_id || yes.has(s.only_if_yes_step_id));
+}
+
 /**
  * Where a step stands in the checklist:
  * `done` it holds a result and needs nothing more, `todo` the server would refuse "Done" for it,
@@ -56,7 +62,7 @@ export function nextUnfinished(steps: Step[], afterId?: number): Step | null {
 
 /** The same list the server answers with on a 422, worked out locally. */
 export function taskMissing(task: Pick<TaskInstance, "steps">): MissingItem[] {
-  return (task.steps ?? [])
+  return askedSteps(task.steps ?? [])
     .map((step) => ({ step_id: step.id, needs: stepNeeds(step) }))
     .filter((item) => item.needs.length > 0);
 }

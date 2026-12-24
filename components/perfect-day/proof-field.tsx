@@ -76,7 +76,7 @@ function Thumb({
         target="_blank"
         rel="noreferrer noopener"
         title={label}
-        className="flex h-8 w-11 items-center justify-center overflow-hidden rounded-md border border-border bg-muted"
+        className="flex h-14 w-20 items-center justify-center overflow-hidden rounded-md border border-border bg-muted"
       >
         {isImage(mime) ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -218,8 +218,8 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
 
   const screenshotButton = (
     // The label is never cut: when the two buttons do not fit side by side the second wraps onto its own row.
-    <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs" disabled={busy || locked} onClick={() => void takeScreenshot()}>
-      {busy ? <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden="true" /> : <SnapIcon className="size-3 shrink-0" aria-hidden="true" />}
+    <Button type="button" variant="outline" size="sm" className="h-9 gap-2 px-3 text-xs" disabled={busy || locked} onClick={() => void takeScreenshot()}>
+      {busy ? <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <SnapIcon className="size-3.5 shrink-0" aria-hidden="true" />}
       {screenshotLabel}
     </Button>
   );
@@ -229,19 +229,19 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
       type="button"
       variant={capture ? "outline" : "secondary"}
       size="sm"
-      className="h-7 gap-1.5 px-2 text-xs"
+      className="h-9 gap-2 px-3 text-xs"
       disabled={locked}
       onClick={() => inputRef.current?.click()}
     >
-      {isImageStep ? <ImagePlus className="size-3 shrink-0" aria-hidden="true" /> : <Upload className="size-3 shrink-0" aria-hidden="true" />}
+      {isImageStep ? <ImagePlus className="size-3.5 shrink-0" aria-hidden="true" /> : <Upload className="size-3.5 shrink-0" aria-hidden="true" />}
       {isImageStep ? t("attachImage") : t("upload")}
     </Button>
   );
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {/* Screenshot and attach share a row while they fit and wrap onto their own rows when they do not (the 400 px panel). */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {!disabled && (
           <>
             {isImageStep && capture && screenshotButton}
@@ -261,7 +261,7 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
           </>
         )}
         {(kept.length > 0 || draft.newProofs.length > 0) && (
-          <ul className="flex flex-wrap items-center gap-1.5" aria-label={t("attached")}>
+          <ul className="flex flex-wrap items-center gap-2" aria-label={t("attached")}>
             {kept.map((proof) => (
               <Thumb
                 key={`saved-${proof.id}`}

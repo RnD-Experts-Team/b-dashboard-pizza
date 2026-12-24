@@ -11172,7 +11172,9 @@
         "targetMissing": "Target missing",
         "rows": "{count, plural, one {# row} other {# rows}}",
         "flagged": "{count, plural, one {# flagged} other {# flagged}}"
-      }
+      },
+      "next": "Next step",
+      "back": "Back"
     },
     "skip": {
       "title": "Skip with reason",
@@ -11239,7 +11241,8 @@
       "answeredBy": "{name} at {time}",
       "matches": "Matches",
       "snooze": "Snooze",
-      "snoozed": "Snoozed for {minutes} min"
+      "snoozed": "Snoozed for {minutes} min",
+      "stepsNav": "Steps of this task"
     },
     "reportIt": {
       "button": "Something happened"
@@ -11324,7 +11327,9 @@
     },
     "panel": {
       "title": "Your Perfect Day",
-      "close": "Close Your Perfect Day"
+      "close": "Close Your Perfect Day",
+      "bigger": "Bigger view",
+      "smaller": "Smaller view"
     },
     "alert": {
       "title": "DUE: {name}",
@@ -12011,6 +12016,7 @@
       "exceptionNone": "None",
       "exceptionHint": "The task you pick opens at the store when a row is flagged or the check fails.",
       "titleHelp": "An instruction the manager reads first.",
+      "askedAfter": "Asked only when \"{title}\" is answered Yes.",
       "tipHelp": "Optional. One line of how-to under the title.",
       "required": "Required",
       "requiredOn": "Required: the step can't be finished without it.",
