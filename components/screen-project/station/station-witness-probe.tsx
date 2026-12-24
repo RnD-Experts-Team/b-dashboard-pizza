@@ -65,6 +65,7 @@ import {
 import { cameraLiveNow, useDeadMic, useDeviceCensus, useTrackHealth, type DeviceCensus } from "./device-health";
 import { readMonitor, type MonitorReading } from "./monitor";
 import { setKitCameraReader, useKitFacts, type KitFactsReading } from "./kit-link";
+import { useSendStallHeal } from "./send-stall-heal";
 import { managerUserIdOf, useManagerMedia, type ManagerMediaDebug } from "./manager-media";
 import { broadcastLiveRows } from "./live-rows";
 import {
@@ -586,6 +587,8 @@ export function StationWitnessProbe({
   }, [linkKey, device]);
 
   const onlineId = useWitnessSegment(connected, "online");
+  // In the call but no media leaving: re-join, and tell the kit (send-stall-heal.ts).
+  useSendStallHeal(room, connected);
 
   // Which manager is connected: every other segment is filed under them by the backend.
   const manager = useConnectedManager();
