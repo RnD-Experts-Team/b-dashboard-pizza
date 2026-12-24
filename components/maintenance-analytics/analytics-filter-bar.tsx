@@ -57,20 +57,20 @@ export function AnalyticsFilterBar({ filters }: { filters: AnalyticsFilters }) {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1.5">
-              <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 max-sm:w-full">
+              <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
               <span className="sr-only">{t("from")}</span>
               <DatePicker
                 value={filters.from}
                 onChange={(v) => v && filters.setRange(v, v > filters.to ? v : filters.to)}
-                className="w-36"
+                className="w-36 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
               />
-              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
               <span className="sr-only">{t("to")}</span>
               <DatePicker
                 value={filters.to}
                 onChange={(v) => v && filters.setRange(v < filters.from ? v : filters.from, v)}
-                className="w-36"
+                className="w-36 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
               />
             </div>
           </>

@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DebriefNotepad } from "@/components/layout/debrief-notepad";
-import { AttentionSweep } from "@/components/perfect-day/alert/attention-sweep";
 import { DashboardTaskAlert } from "@/components/perfect-day/alert/dashboard-task-alert";
 import { PanelSizeButton } from "@/components/perfect-day/panel-size-button";
 import { TaskBoard } from "@/components/perfect-day/task-board";
@@ -31,9 +30,7 @@ import type { ApprovalsApi } from "@/types/perfect-day.types";
  *  Two tabs: Tasks (the Perfect Day board of the chosen store, with the
  *  approvals waiting for the caller) and the device-only Notepad.
  *  Hidden on the Screens routes: there the chip carries the tasks.
- *  While it has a number on it, a red wash with a shining border
- *  crosses it for ten seconds every 30 seconds
- *  (AttentionSweep); the first visit to each store of the day plays the opening scene.
+ *  The first visit to each store of the day plays the opening scene.
  *  It also carries the dashboard-wide due alert (DashboardTaskAlert) on the
  *  same list and poll, so a due or late task reaches the manager on any page.
  * ────────────────────────────────────────────────────────────────────────── */
@@ -335,18 +332,12 @@ export function FloatingPerfectDayButton() {
       onClose={() => setIsOpen(false)}
     />
   );
-  const label = (
-    <>
-      <TriggerIcon className="size-4" />
-      <span className="hidden xs:inline sm:inline">{t("title")}</span>
-    </>
-  );
   const fab = (
     <>
       <Button
         aria-label={t("open")}
         className={cn(
-          "relative h-11 cursor-grab select-none touch-none gap-2 rounded-full border px-4 text-xs font-medium shadow-lg transition-all duration-300 ease-in-out active:cursor-grabbing sm:px-5",
+          "h-11 cursor-grab select-none touch-none gap-2 rounded-full border px-4 text-xs font-medium shadow-lg transition-all duration-300 ease-in-out active:cursor-grabbing sm:px-5",
           // A neutral focus ring: the shared Button one follows the theme's --ring, which is blue in some themes.
           "focus-visible:ring-gray-500/30 dark:focus-visible:ring-gray-400/30",
           isOpen
@@ -355,8 +346,8 @@ export function FloatingPerfectDayButton() {
         )}
         size="sm"
       >
-        {label}
-        {!isOpen && alerts + waiting > 0 && <AttentionSweep className="gap-2">{label}</AttentionSweep>}
+        <TriggerIcon className="size-4" />
+        <span className="hidden xs:inline sm:inline">{t("title")}</span>
       </Button>
       {!isOpen && <FabBadge alerts={alerts} approvals={waiting} />}
     </>

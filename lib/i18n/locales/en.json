@@ -5054,6 +5054,26 @@
       "customTypes": "Custom types"
     }
   },
+  "pwa": {
+    "description": "Stores, tasks, schedules and reports in one place.",
+    "download": "Download app",
+    "title": "Get the Area 14 app",
+    "subtitle": "Add it to your home screen. It opens full screen, without the browser bar.",
+    "steps": {
+      "ios": {
+        "open": "Tap the Share button. If you don't see it, tap the three dots first.",
+        "choose": "Choose \"Add to Home Screen\".",
+        "confirm": "Tap \"Add\".",
+        "missing": "Can't find it? Open this page in Safari and try again."
+      },
+      "other": {
+        "open": "Open your browser's menu (three dots or lines).",
+        "choose": "Choose \"Install app\" or \"Add to Home screen\".",
+        "confirm": "Confirm with \"Install\" or \"Add\".",
+        "missing": "Can't find it? Open this page in Chrome and try again. If the app is already installed, open it from your home screen."
+      }
+    }
+  },
   "bottomNav": {
     "editTrigger": "Customize quick links",
     "editTitle": "Choose your quick links",
@@ -13934,6 +13954,78 @@
       "form": "Form",
       "score": "Score",
       "rating": "Rating"
+    }
+  },
+  "hiringRequests": {
+    "title": "Hiring Request #{id}",
+    "description": "Full details of the selected hiring request.",
+    "progress": "{hired} of {needed} hired",
+    "peopleHired": "{count, plural, one {# person} other {# people}}",
+    "status": {
+      "pending": "Pending",
+      "completed": "Completed",
+      "rejected": "Rejected"
+    },
+    "decisions": {
+      "hired": "Hired",
+      "rejected": "Rejected",
+      "closed": "Closed early",
+      "completed": "Completed"
+    },
+    "rejection": {
+      "title": "Reason for rejection",
+      "noReason": "No reason was given."
+    },
+    "overview": "Overview",
+    "requestDate": "Date of Request",
+    "employeesNeeded": "Employees Needed",
+    "notes": "Notes",
+    "requestedBy": "Requested By",
+    "name": "Name",
+    "email": "Email",
+    "candidates": "Candidates ({count})",
+    "noCandidates": "No candidates.",
+    "positions": "Positions ({count})",
+    "noPositions": "No positions.",
+    "positionNote": "Note: {note}",
+    "availability": {
+      "weekday": "Weekday",
+      "weekend": "Weekends",
+      "weekends": "Weekends",
+      "open_availability": "Open Availability"
+    },
+    "history": "Decisions",
+    "hire": {
+      "title": "Hire for this request",
+      "select": "Select employees",
+      "selected": "({selected} selected, {remaining} still needed)",
+      "search": "Search by name…",
+      "loading": "Loading employees…",
+      "none": "No employees found.",
+      "noMatch": "No employees match your search.",
+      "action": "{count, plural, =0 {Hire} one {Hire # person} other {Hire # people}}",
+      "success": "{count, plural, one {# person hired.} other {# people hired.}}"
+    },
+    "reject": {
+      "action": "Reject request",
+      "title": "Reject this hiring request?",
+      "description": "This is final and cannot be undone. The store manager will see your reason.",
+      "reason": "Reason",
+      "confirm": "Reject request",
+      "success": "Hiring request rejected."
+    },
+    "close": {
+      "action": "Close early",
+      "title": "Close this request early?",
+      "description": "{hired} of {needed} hired so far. No one else can be hired for this request after you close it, and this cannot be undone.",
+      "reason": "Reason (optional)",
+      "confirm": "Close early",
+      "success": "Hiring request closed."
+    },
+    "submitting": "Submitting…",
+    "cancel": "Cancel",
+    "errors": {
+      "unconfirmed": "We could not confirm that this was saved. Check the request before you try again."
     }
   }
 }

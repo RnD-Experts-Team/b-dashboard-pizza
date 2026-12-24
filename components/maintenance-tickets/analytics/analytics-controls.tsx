@@ -72,20 +72,20 @@ export function AnalyticsControls({
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <div className="flex items-center gap-1.5 max-sm:w-full">
+        <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
         <span className="sr-only">{t("analytics.from")}</span>
         <DatePicker
           value={startDate}
           onChange={(value) => value && onRangeChange(value, value > endDate ? value : endDate)}
-          className="w-36"
+          className="w-36 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
         />
-        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="sr-only">{t("analytics.to")}</span>
         <DatePicker
           value={endDate}
           onChange={(value) => value && onRangeChange(value < startDate ? value : startDate, value)}
-          className="w-36"
+          className="w-36 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
         />
       </div>
 

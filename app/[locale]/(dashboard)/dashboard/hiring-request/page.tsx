@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -48,14 +49,9 @@ import { useSelectedStoreStore } from "@/lib/store/selected-store.store";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useHiringActionStore } from "@/lib/store/hiring-action.store";
 import { StoreMultiSelect } from "@/components/hiring/store-multi-select";
+import { hiringProgress, wasClosedEarly } from "@/lib/hiring/request-progress";
 import { cn } from "@/lib/utils";
 import type { StoreRequest } from "@/types/hiring.types";
-
-const AVAILABILITY_LABELS: Record<string, string> = {
-  weekday: "Weekday",
-  weekends: "Weekends",
-  open_availability: "Open Availability",
-};
 
 const MIN_INITIAL_SKELETON_MS = 300;
 
@@ -80,6 +76,20 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+/** "1 of 3 hired", counting every decision and not only the last one. */
+function ProgressText({ request }: { request: StoreRequest }) {
+  const t = useTranslations("hiringRequests");
+  const { hired, needed } = hiringProgress(request);
+  return (
+    <span className="whitespace-nowrap text-sm tabular-nums">
+      {needed > 0 ? t("progress", { hired, needed }) : "—"}
+      {wasClosedEarly(request) && (
+        <span className="ms-1.5 text-muted-foreground">({t("decisions.closed")})</span>
+      )}
+    </span>
+  );
+}
+
 function StatusIndicator({ color }: { color: "green" | "red" | "none" }) {
   return (
     <span
@@ -100,7 +110,7 @@ function TableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {["ID", "Date of Request", "Desired Start", "Status", "Decision"].map(
+            {["Date of Request", "Store #", "Status", "Decision"].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -110,7 +120,7 @@ function TableSkeleton() {
         <TableBody>
           {Array.from({ length: 4 }).map((_, i) => (
             <TableRow key={i}>
-              {Array.from({ length: 6 }).map((_, j) => (
+              {Array.from({ length: 4 }).map((_, j) => (
                 <TableCell key={j}>
                   <Skeleton className="h-4 w-full" />
                 </TableCell>
@@ -127,7 +137,7 @@ export default function HiringRequestPage() {
   const [activeTab, setActiveTab] = useState("hiring");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState<import("@/types/hiring.types").StoreRequest | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<StoreRequest | null>(null);
   const { selectedStore } = useSelectedStoreStore();
   const { canAccessRoute, hasAnyRole, isSuperAdmin, overviewStores } = useAuthStore();
   const effectiveStoreId = selectedStore?.id ?? overviewStores?.[0]?.id;
@@ -227,12 +237,13 @@ export default function HiringRequestPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingHiringAction, validStoreIds, clearPendingHiringAction]);
 
+  /** The rows of that page, or null when they could not be loaded. */
   const fetchData = useCallback(
-    async (targetPage: number) => {
+    async (targetPage: number): Promise<StoreRequest[] | null> => {
       const ids = selectedStoreIds;
       if (ids.length === 0) {
         setIsLoading(false);
-        return;
+        return null;
       }
 
       abortRef.current?.abort();
@@ -253,11 +264,13 @@ export default function HiringRequestPage() {
         setRows(res.data);
         setTotalPages(res.last_page);
         setPage(res.current_page);
+        return res.data;
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === "CanceledError") return;
+        if (err instanceof Error && err.name === "CanceledError") return null;
         setError(
           err instanceof Error ? err.message : "Failed to load hiring requests.",
         );
+        return null;
       } finally {
         setIsLoading(false);
       }
@@ -322,6 +335,15 @@ export default function HiringRequestPage() {
       }, 1500);
     }
   }, [rows, pendingHighlightId, isInitialLoadComplete, isLoading]);
+
+  // The open sheet follows the list, so it shows the new numbers after a decision.
+  const openRequest =
+    rows.find((row) => row.id === selectedRequest?.id) ?? selectedRequest;
+
+  async function refreshOpenRequest(): Promise<boolean> {
+    const fresh = await fetchData(page);
+    return fresh?.some((row) => row.id === selectedRequest?.id) ?? false;
+  }
 
   const hasStore = selectedStoreIds.length > 0;
   const shouldShowSkeleton = activeTab === "hiring" && !isInitialLoadComplete;
@@ -433,7 +455,6 @@ export default function HiringRequestPage() {
                     <TableRow>
                       <TableHead className="hidden sm:table-cell">Date of Request</TableHead>
                       <TableHead className="hidden md:table-cell">Store #</TableHead>
-                      <TableHead className="hidden md:table-cell">Desired Start</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="hidden lg:table-cell">Decision</TableHead>
                       {/* <TableHead className="w-12">
@@ -462,29 +483,15 @@ export default function HiringRequestPage() {
                         <TableCell className="whitespace-nowrap font-mono text-xs hidden md:table-cell">
                           {req.hiring_request?.store?.store_number ?? "—"}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap hidden md:table-cell">
-                          {req.hiring_request?.desired_start_date
-                            ? new Date(req.hiring_request.desired_start_date).toLocaleDateString()
-                            : "—"}
-                        </TableCell>
                         <TableCell>
                           <StatusBadge status={req.workflow_status} />
+                          {/* The Decision column is hidden on small screens. */}
+                          <div className="mt-1 lg:hidden">
+                            <ProgressText request={req} />
+                          </div>
                         </TableCell>
                         <TableCell className="hidden lg:table-cell">
-                          {req.latest_decision ? (
-                            <div className="text-sm">
-                              <span className="capitalize font-medium">
-                                {req.latest_decision.decision}
-                              </span>
-                              {req.latest_decision.number_hired != null && (
-                                <span className="text-muted-foreground ms-1">
-                                  ({req.latest_decision.number_hired} hired)
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
+                          <ProgressText request={req} />
                         </TableCell>
                         {/* <TableCell onClick={(e) => e.stopPropagation()}>
                           <DropdownMenu>
@@ -599,10 +606,10 @@ export default function HiringRequestPage() {
       />
 
       <HiringRequestSheet
-        request={selectedRequest}
+        request={openRequest}
         open={sheetOpen}
         onOpenChange={setSheetOpen}
-        onSuccess={() => fetchData(page)}
+        onRefresh={refreshOpenRequest}
       />
 
         </>

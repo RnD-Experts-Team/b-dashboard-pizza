@@ -26,7 +26,8 @@ export interface CreateHiringRequestPayload {
 
 /* ── New v1 create-hiring-request types ── */
 
-export type AvailabilityType = "weekday" | "weekend" | "open_availability";
+/** What a new request may ask for. Old requests can still carry `open_availability`. */
+export type AvailabilityType = "weekday" | "weekend";
 export type ShiftType = "AM" | "PM" | "OP";
 
 export interface HiringRequestPositionInput {
@@ -42,8 +43,6 @@ export interface HiringRequestCandidateInput {
 }
 
 export interface CreateHiringRequestPayloadV1 {
-  /** Full-date string (YYYY-MM-DD) per RFC 3339 §5.6 */
-  desired_start_date: string;
   /** Total positions to fill (min: 1) */
   employees_needed: number;
   /** Position details — count must equal employees_needed - candidates.length */
@@ -317,7 +316,9 @@ export interface DecisionEmployeeRecord {
 
 export interface StoreRequestLatestDecision {
   id: number;
+  /** Hiring: `hired` while more people are needed, `completed` once full OR closed early, `rejected`. */
   decision: string;
+  notes?: string | null;
   decided_by_user_id: number;
   decided_at: string;
   completed_at: string | null;
@@ -403,13 +404,16 @@ export interface StoreRequestSeparationDetail {
 export interface HiringRequestDecisionRecord {
   id: number;
   hiring_request_id: number;
-  decided_by_user_id: number;
+  user_id: number;
+  /** `hired`, `rejected` or `closed` (closed early). Not the same words as `latest_decision`. */
   decision: string;
-  decided_at: string;
+  notes: string | null;
   completed_at: string | null;
   number_hired: number | null;
+  /** When the decision was made. */
   created_at: string;
   updated_at: string;
+  user?: { id: number; name: string };
   employees?: DecisionEmployeeRecord[];
 }
 
@@ -418,7 +422,8 @@ export interface StoreRequestHiringDetail {
   store_id: number;
   user_id: number;
   employees_needed: number;
-  desired_start_date: string;
+  /** Only old requests have one. */
+  desired_start_date: string | null;
   final_notes: string | null;
   created_at: string;
   updated_at: string;
@@ -435,7 +440,13 @@ export interface StoreRequest {
   store_id: number;
   requested_by_user_id: number;
   requested_at: string;
+  /** Hiring: `pending` (nobody or only some hired), `completed`, `rejected`. */
   workflow_status: string;
+  /** Hiring rows only; separation rows don't have these three. */
+  employees_needed?: number;
+  total_hired?: number;
+  /** Can stay above 0 on a completed request: use `workflow_status` to tell if it is open. */
+  remaining?: number;
   latest_decision: StoreRequestLatestDecision | null;
   separation_request: StoreRequestSeparationDetail | null;
   hiring_request: StoreRequestHiringDetail | null;

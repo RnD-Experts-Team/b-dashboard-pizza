@@ -23,6 +23,12 @@ import type {
   RequestsByTypeResponse,
 } from "@/types/hiring.types";
 
+/** Reject and close are final. Reject only before anyone is hired, close only after. */
+export type HiringDecisionPayload =
+  | { decision: "hired"; number_hired: number; employee_ids: number[] }
+  | { decision: "rejected"; notes: string }
+  | { decision: "closed"; notes?: string };
+
 const EMPTY_PAGINATOR: RequestsPaginator = {
   current_page: 1,
   data: [],
@@ -322,13 +328,13 @@ export const hiringService = {
   },
 
   /**
-   * Submit a hiring decision (complete hiring).
+   * Submit a hiring decision: hire some or all of the people, reject, or close early.
    * Proxied through POST /api/v1/stores/[storeId]/hiring-requests/[requestId]/decision
    */
   async submitHiringDecision(
     storeId: string,
     requestId: number,
-    payload: { employee_ids: number[]; number_hired: number },
+    payload: HiringDecisionPayload,
   ): Promise<void> {
     await axios.post(
       `/api/v1/stores/${encodeURIComponent(storeId)}/hiring-requests/${requestId}/decision`,

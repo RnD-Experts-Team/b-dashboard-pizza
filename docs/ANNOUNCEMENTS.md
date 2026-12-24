@@ -168,7 +168,7 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 
 ### 1.4b Must-read and attached files (backend update, 2026-12-16)
 
-- **`settings.require_reading`** (boolean, default true; missing = true). Sent inside `settings` on create / update. Off: the forced popup has no lock at all, "Got it" works at once.
+- **`settings.require_reading`** (boolean, default true; missing = true: a post with no stored value keeps its reading rules). The composer starts a NEW post with it OFF (user-requested 2026-12-24) and always sends the value. Sent inside `settings` on create / update. Off: the forced popup has no lock at all, "Got it" works at once.
 - **`POST /announcements/media/document`**: multipart field `file` (pdf, doc, docx, xls, xlsx, csv; 25 MB by default) → 201 `{ path, url, name, mime_type, size_bytes }`. Local route: `app/api/announcements/media/document/route.ts`.
 - **`attachments`** on every announcement: `[{ id, name, mime_type, size_bytes, download_required, url }]` in display order (missing on old data = `[]`).
 - Create / update take `attachments` = the COMPLETE list in order; each item is `{ id, download_required }` (existing) or `{ path, name, download_required }` (new upload). On update, leaving the key out keeps the files; the app sends the full list whenever anything about them changed (`buildUpdatePayload`).

@@ -121,7 +121,7 @@ export function BusyDaysView() {
       </PageHeader>
 
       {/* Add: the one action of this page */}
-      <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_11rem_1.5fr_auto] sm:items-end">
+      <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 sm:items-end lg:grid-cols-[1fr_11rem_1.5fr_auto]">
         <div className="space-y-2">
           <Label htmlFor="pd-busy-scope">{t("busy.scope")}</Label>
           <Select value={scope} onValueChange={setScope}>

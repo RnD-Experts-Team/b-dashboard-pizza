@@ -59,10 +59,10 @@ describe("require_reading", () => {
     assert.equal(normalizeSettings({ require_reading: 0 }).require_reading, false);
   });
 
-  it("is on in a new form and is sent on create", () => {
+  it("is OFF in a new form and is sent (as false) on create", () => {
     const form = emptyFormState();
-    assert.equal(form.settings.require_reading, true);
-    assert.equal(buildCreatePayload({ ...form, title: "t", body: "<p>b</p>" }).settings?.require_reading, true);
+    assert.equal(form.settings.require_reading, false);
+    assert.equal(buildCreatePayload({ ...form, title: "t", body: "<p>b</p>" }).settings?.require_reading, false);
   });
 
   it("is sent on update only when it changed", () => {

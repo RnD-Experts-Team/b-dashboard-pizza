@@ -60,7 +60,6 @@ interface CreateHiringRequestDialogProps {
 const AVAILABILITY_OPTIONS: { value: AvailabilityType; label: string }[] = [
   { value: "weekday", label: "Weekday" },
   { value: "weekend", label: "Weekend" },
-  { value: "open_availability", label: "Open Availability" },
 ];
 
 const SHIFT_OPTIONS: { value: ShiftType; label: string }[] = [
@@ -70,7 +69,7 @@ const SHIFT_OPTIONS: { value: ShiftType; label: string }[] = [
 ];
 
 const emptyPosition = (): HiringRequestPositionInput => ({
-  availability_type: "open_availability",
+  availability_type: "weekday",
   shift_type: "AM",
   notes: "",
 });
@@ -88,7 +87,6 @@ export function CreateHiringRequestDialog({
 }: CreateHiringRequestDialogProps) {
   const { selectedStore } = useSelectedStoreStore();
 
-  const [desiredStartDate, setDesiredStartDate] = useState("");
   const [employeesNeeded, setEmployeesNeeded] = useState<number>(1);
   const [positions, setPositions] = useState<HiringRequestPositionInput[]>([emptyPosition()]);
   const [candidates, setCandidates] = useState<HiringRequestCandidateInput[]>([]);
@@ -110,14 +108,12 @@ export function CreateHiringRequestDialog({
   }, [employeesNeeded, candidates.length]);
 
   const isDirty =
-    desiredStartDate !== "" ||
     employeesNeeded !== 1 ||
     positions.some((p) => p.notes !== "") ||
     candidates.length > 0 ||
     finalNotes !== "";
 
   function resetForm() {
-    setDesiredStartDate("");
     setEmployeesNeeded(1);
     setPositions([emptyPosition()]);
     setCandidates([]);
@@ -175,7 +171,6 @@ export function CreateHiringRequestDialog({
   const positionsCountOk = positions.length === employeesNeeded - candidates.length;
 
   const isFormValid =
-    desiredStartDate.trim() !== "" &&
     employeesNeeded >= 1 &&
     positionsCountOk &&
     positions.every(
@@ -200,7 +195,6 @@ export function CreateHiringRequestDialog({
 
     try {
       await hiringService.createHiringRequest(selectedStore.storeId, {
-        desired_start_date: desiredStartDate,
         employees_needed: employeesNeeded,
         positions: positions.map((p) => ({
           availability_type: p.availability_type,
@@ -270,22 +264,8 @@ export function CreateHiringRequestDialog({
                 </Alert>
               )}
 
-              {/* â”€â”€ Desired Start Date + Employees Needed â”€â”€ */}
+              {/* â”€â”€ Employees Needed â”€â”€ */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="desired_start_date">
-                    Desired Start Date{" "}
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="desired_start_date"
-                    type="date"
-                    value={desiredStartDate}
-                    onChange={(e) => setDesiredStartDate(e.target.value)}
-                    required
-                  />
-                </div>
-
                 <div className="space-y-2">
                   <Label htmlFor="employees_needed">
                     Employees Needed{" "}

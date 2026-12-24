@@ -236,7 +236,10 @@ export function emptyFormState(): AnnouncementFormState {
     colorEnd: "",
     actionLabel: "",
     actionUrl: "",
-    settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS },
+    // "Must be read before Got it" starts OFF on a new post (user-requested 2026-12-24).
+    // The shared default stays `true`: that is what a post with NO stored value means,
+    // so older posts keep their reading rules.
+    settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, require_reading: false },
     attachments: [],
     poll: null,
     mentions: [],

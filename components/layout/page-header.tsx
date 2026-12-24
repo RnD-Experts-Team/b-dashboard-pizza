@@ -22,13 +22,14 @@ export function PageHeader({
         className
       )}
     >
-      <div className="space-y-1">
+      {/* The title gives way first (down to 10rem); only then do the controls wrap. */}
+      <div className="space-y-1 md:min-w-40 md:shrink-[9999]">
         <h1 className="font-heading text-2xl font-bold tracking-tight">{title}</h1>
         {description && (
           <p className="text-muted-foreground">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 md:justify-end">{children}</div>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { locales, localeDirections, type Locale } from "@/lib/i18n/config";
 import { createFOUCPreventionScript } from "@/lib/theme";
 import { isFeatureEnabled } from "@/lib/config";
+import { createInstallPromptScript } from "@/lib/pwa/config";
 import "../globals.css";
 // Self-hosted (not next/font/google) — see the header of this file for why.
 import "../fonts/noto-sans-arabic.css";
@@ -118,6 +119,10 @@ export default async function LocaleLayout({ children, params }: Props) {
         {/* Font preference FOUC prevention */}
         <script
           dangerouslySetInnerHTML={{ __html: createFontPreferenceScript() }}
+        />
+        {/* Keeps the browser's install offer for the top bar's download button */}
+        <script
+          dangerouslySetInnerHTML={{ __html: createInstallPromptScript() }}
         />
       </head>
       <body
