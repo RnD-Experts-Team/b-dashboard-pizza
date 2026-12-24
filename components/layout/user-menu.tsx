@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { User, Settings, LogOut, LayoutGrid, Type, Palette } from "lucide-react";
+import { User, Settings, LogOut, LayoutGrid, Loader2, Type, Palette } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,6 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LogoutDebriefDialog } from "@/components/perfect-day/debrief/logout-debrief-dialog";
+import { useLogoutDebrief } from "@/lib/hooks/use-logout-debrief";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { LayoutSwitcher } from "./layout-switcher";
 import { FontSwitcher } from "./font-switcher";
@@ -35,9 +37,21 @@ export function UserMenu({ collapsed = false }: UserMenuProps) {
   const [fontOpen, setFontOpen] = useState(false);
   const [themeEditorOpen, setThemeEditorOpen] = useState(false);
 
-  const handleLogout = () => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [debriefStores, setDebriefStores] = useState<string[]>([]);
+  const { check, checking } = useLogoutDebrief();
+
+  const leave = () => {
     logout();
     router.push(`/${locale}/auth/login`);
+  };
+
+  // A store manager writes their own debrief first.
+  const handleLogout = async () => {
+    const owed = await check();
+    if (owed.length === 0) return leave();
+    setMenuOpen(false);
+    setDebriefStores(owed);
   };
 
   const initials = user?.name
@@ -50,7 +64,7 @@ export function UserMenu({ collapsed = false }: UserMenuProps) {
 
   return (
     <>
-    <DropdownMenu>
+    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -131,15 +145,21 @@ export function UserMenu({ collapsed = false }: UserMenuProps) {
         </DropdownMenuItem> */}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={handleLogout}
+          onSelect={(e) => {
+            // The menu stays open, spinning, while the debrief is checked.
+            e.preventDefault();
+            void handleLogout();
+          }}
+          disabled={checking}
           className="cursor-pointer text-destructive focus:text-destructive"
         >
-          <LogOut className="me-2 h-4 w-4" />
+          {checking ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <LogOut className="me-2 h-4 w-4" />}
           {t("logout")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
 
+    {debriefStores.length > 0 && <LogoutDebriefDialog stores={debriefStores} onClose={() => setDebriefStores([])} onLogout={leave} />}
     <LayoutSwitcher open={layoutOpen} onOpenChange={setLayoutOpen} />
     <FontSwitcher open={fontOpen} onOpenChange={setFontOpen} />
     {/* <ThemeEditor open={themeEditorOpen} onOpenChange={setThemeEditorOpen} /> */}

@@ -11,7 +11,7 @@ export interface TileChoice {
   /** The station's display name. */
   name: string;
   /** Which of making / landing / boh / register it is, when its name says so. */
-  tile: Exclude<CameraTile, "any"> | null;
+  tile: Exclude<CameraTile, "any" | "all"> | null;
   isMain: boolean;
 }
 

@@ -177,7 +177,7 @@ function TaskDetailBody({ task, status, nowMs, tasks, readOnly = false, onOpenTa
   // What the server refused per step; a card shows only what its step still lacks, so a fixed step is not marked.
   const refusedByStep = useMemo(() => new Map((refused ?? []).map((item) => [item.step_id, item.needs])), [refused]);
   // One list of the store's employees for every employee step of the task (and its collapsed lines).
-  const employees = useInventoryEmployees(steps.some((s) => s.answer_type === "employee") ? task.store_id : null);
+  const employees = useInventoryEmployees(steps.some((s) => s.answer_type === "employee" || s.item_source === "employees") ? task.store_id : null);
 
   // The first step still to do is the one open; when the task stops being editable everything folds.
   const [wasEditable, setWasEditable] = useState(editable);

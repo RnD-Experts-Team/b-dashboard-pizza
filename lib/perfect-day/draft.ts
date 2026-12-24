@@ -62,6 +62,9 @@ export const newRowKey = (): string => {
   return `new-${typedRowSeq}`;
 };
 
+/** A row of a list of employees: picked by id, or a typed name. */
+export const employeeItem = (id: number | null, name: string): DraftItem => ({ ...blankItem(), refKey: id === null ? null : String(id), label: name });
+
 /** An empty typed row of a free list. */
 export const blankItem = (): DraftItem => ({
   key: newRowKey(),
@@ -103,6 +106,7 @@ const fromResultItem = (item: ResultItem, asked: boolean): DraftItem => ({
 export function itemsFromStep(step: Step): DraftItem[] {
   const saved = step.result?.items ?? [];
   const asked = step.items ?? [];
+  if (step.item_source === "employees") return saved.map((item) => fromResultItem(item, false));
   if (step.item_source === "free" || asked.length === 0) {
     return saved.length > 0 ? saved.map((item) => fromResultItem(item, false)) : [blankItem()];
   }
@@ -122,6 +126,7 @@ const numberOrNull = (text: string): number | null => {
 
 /** How the server recognises a row: a fixed row by its id, a source row by its key, a typed row by its name. */
 function identityOf(row: DraftItem): ItemInput {
+  if (!row.asked && row.refKey !== null) return { ref_key: row.refKey, label: row.label };
   if (!row.asked) return { label: row.label.trim(), unit: row.unit.trim() || null };
   return row.stepItemId !== null ? { step_item_id: row.stepItemId } : { ref_key: row.refKey };
 }
@@ -219,7 +224,8 @@ export function hasSomethingToSave(step: Step, draft: StepDraft): boolean {
     none: true,
     choice: draft.choiceId !== null,
     employee: draft.employeeId !== null || draft.employeeName.trim() !== "",
-    item_list: draft.items.some(rowHasInput),
+    // Taking the last employee off the list is a change to send too.
+    item_list: draft.items.some(rowHasInput) || (step.item_source === "employees" && (step.result?.items ?? []).length > 0),
   };
   const answered = answeredByType[step.answer_type] ?? draft.value.trim() !== "";
   const files =

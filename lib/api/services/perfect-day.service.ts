@@ -168,6 +168,8 @@ function valueField(value: NonNullable<StepSaveInput["value"]>): string {
 
 /** An item row's fields as multipart (`items[0][value]`); null fields are left out, booleans are 1 / 0. */
 function appendItems(form: FormData, items: StepSaveInput["items"]): void {
+  // A form has no empty list: a blank field clears the saved rows.
+  if (items?.length === 0) form.append("items", "");
   (items ?? []).forEach((item, index) => {
     Object.entries(item)
       .filter(([, value]) => value !== null && value !== undefined)

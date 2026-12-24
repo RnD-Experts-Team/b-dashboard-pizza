@@ -139,7 +139,8 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
   const accept = isImageStep ? "image/*" : UPLOAD_ACCEPT[step.proof_type as keyof typeof UPLOAD_ACCEPT];
 
   const kept = savedProofs.filter((proof) => draft.keepProofIds.includes(proof.id));
-  const wantedTile: CameraTile | null = step.camera_tile;
+  // Every screen, but the store's screens are not known: any one will do.
+  const wantedTile: CameraTile | null = step.camera_tile === "all" ? "any" : step.camera_tile;
   const screenshotLabel = wantedTile && wantedTile !== "any" ? t("screenshotTile", { tile: t(`tiles.${wantedTile}`) }) : t("screenshot");
 
   /** One proof only: a new one replaces what is there. */
@@ -179,7 +180,7 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
       setMessage(t("needScreens"));
       return;
     }
-    const wanted = step.camera_tile ?? "any";
+    const wanted = wantedTile ?? "any";
     let room = pickedRoom;
     if (wanted === "any" && !room) {
       const choices = capture.listTiles();

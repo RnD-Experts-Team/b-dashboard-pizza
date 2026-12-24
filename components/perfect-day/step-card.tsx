@@ -22,6 +22,7 @@ import { useShiftText } from "./fields/pick-fields";
 import { TargetReadout } from "./fields/target-readout";
 import { HelpItems } from "./help-items";
 import { AttachmentField, ProofField } from "./proof-field";
+import { ScreensProofField } from "./screens-proof-field";
 import { useStepAutosave, type SaveStatus } from "./use-step-autosave";
 import { OverflowText } from "./overflow-text";
 import { TONES } from "@/lib/perfect-day/palette";
@@ -186,7 +187,8 @@ export function StepCard({
         const followUp = res.follow_up_id;
         toast.success(t("followUpCreated"), { action: { label: t("open"), onClick: () => onOpenTask(followUp) } });
       }
-      if (!completed) return;
+      // More than one employee can be picked: the person moves on with Next step.
+      if (!completed || step.item_source === "employees") return;
       const steps = res.task.steps ?? [];
       if (isTypingIn(liRef.current)) advanceLater.current = steps;
       else onStepComplete(step.id, steps);
@@ -214,7 +216,7 @@ export function StepCard({
 
   // The tile only suggests where the screenshot comes from; an attached image counts the same.
   // A step with its own tip already says what to capture; the hint would only repeat it.
-  const hintFor = (tile: CameraTile) => (tile === "any" ? tProof("hintAny") : tProof("hintTile", { tile: tProof(`tiles.${tile}`) }));
+  const hintFor = (tile: CameraTile) => (tile === "any" || tile === "all" ? tProof("hintAny") : tProof("hintTile", { tile: tProof(`tiles.${tile}`) }));
   const wantsHint = !readOnly && !step.tip?.trim() && IMAGE_PROOF_TYPES.includes(step.proof_type);
   const imageHint = wantsHint && step.camera_tile ? hintFor(step.camera_tile) : null;
 
@@ -336,7 +338,11 @@ export function StepCard({
                 disabled={readOnly}
               />
               <TargetReadout step={step} />
-              <ProofField step={step} draft={draft} onChange={patch} savedProofs={result?.proofs ?? []} disabled={readOnly} locked={saving} />
+              {(step.screens ?? []).length > 0 ? (
+                <ScreensProofField step={step} draft={draft} onChange={patch} savedProofs={result?.proofs ?? []} disabled={readOnly} locked={saving} />
+              ) : (
+                <ProofField step={step} draft={draft} onChange={patch} savedProofs={result?.proofs ?? []} disabled={readOnly} locked={saving} />
+              )}
             </div>
           ) : null}
 
@@ -346,7 +352,7 @@ export function StepCard({
 
           {showNote && (
             <div className="space-y-1">
-              {(noteReason !== null || (needsNow.includes("note") && !refusedText)) && (
+              {(noteReason !== null || (failedCheck && needsNow.includes("note") && !refusedText)) && (
                 <p role="alert" className="text-[11px] text-destructive">
                   {noteReason || t("noteRequired")}
                 </p>
