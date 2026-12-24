@@ -7,10 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { MultiSelectOption } from "@/components/shared/multi-select";
+import { DEBRIEF_SLUG } from "@/lib/perfect-day/debrief";
 import { cn } from "@/lib/utils";
 import type { StepDraft } from "@/lib/perfect-day/draft";
 import type { Step } from "@/types/perfect-day.types";
+import { PasteNoteButton } from "./debrief/paste-note-button";
 import type { Pace } from "./use-step-autosave";
+import { EmployeesField } from "./fields/employees-field";
 import { ItemListField } from "./fields/item-list-field";
 import { DateField, ShiftField, StoreField } from "./fields/pick-fields";
 import { RatingField } from "./fields/rating-field";
@@ -182,6 +185,10 @@ export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved,
     );
   }
 
+  if (step.item_source === "employees") {
+    return <EmployeesField items={draft.items} employees={employees} onChange={(items) => onChange({ items }, "now")} label={label} disabled={disabled} />;
+  }
+
   if (step.answer_type === "item_list") {
     return <ItemListField step={step} items={draft.items} onChange={(items, pace) => onChange({ items }, pace)} onCommit={onCommit} disabled={disabled} />;
   }
@@ -201,15 +208,18 @@ export function AnswerField({ step, draft, onChange, onCommit, onConfirm, saved,
 
   if (step.answer_type === "text") {
     return (
-      <Textarea
-        value={draft.value}
-        onChange={(e) => onChange({ value: e.target.value })}
-        onBlur={onCommit}
-        aria-label={label}
-        disabled={disabled}
-        rows={2}
-        className="min-h-0 text-sm"
-      />
+      <div className="space-y-2">
+        <Textarea
+          value={draft.value}
+          onChange={(e) => onChange({ value: e.target.value })}
+          onBlur={onCommit}
+          aria-label={label}
+          disabled={disabled}
+          rows={step.slug === DEBRIEF_SLUG ? 7 : 2}
+          className="min-h-0 text-sm"
+        />
+        {step.slug === DEBRIEF_SLUG && !disabled && <PasteNoteButton text={draft.value} onPaste={(value) => onChange({ value }, "now")} />}
+      </div>
     );
   }
 

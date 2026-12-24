@@ -41,7 +41,7 @@ export type AnswerType = (typeof ANSWER_TYPES)[number];
 export const PROOF_TYPES = ["none", "camera", "photo", "video", "file", "camera_or_photo"] as const;
 export type ProofType = (typeof PROOF_TYPES)[number];
 
-export const CAMERA_TILES = ["making", "landing", "boh", "register", "any"] as const;
+export const CAMERA_TILES = ["making", "landing", "boh", "register", "any", "all"] as const;
 export type CameraTile = (typeof CAMERA_TILES)[number];
 
 /** `percent_of_target` is for item_list steps only; the other two for number answers. */
@@ -55,7 +55,7 @@ export const CHOICE_ACTIONS = ["operations_call_off", "operations_no_show", "mai
 export type ChoiceAction = (typeof CHOICE_ACTIONS)[number];
 
 /** Where an item_list step's rows come from (`fixed` = the rows typed on the step). */
-export const ITEM_SOURCES = ["fixed", "free", "dough_sauce", "pressed_dough", "hnr_items"] as const;
+export const ITEM_SOURCES = ["fixed", "free", "employees", "dough_sauce", "pressed_dough", "hnr_items"] as const;
 export type ItemSource = (typeof ITEM_SOURCES)[number];
 
 /** When an item_list row is flagged (null = never). */

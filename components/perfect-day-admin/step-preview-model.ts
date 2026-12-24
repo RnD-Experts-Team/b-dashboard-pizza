@@ -80,7 +80,7 @@ function askedRows(form: StepForm, samples: PreviewSamples): AskedRow[] {
       expected: null,
     }));
   }
-  if (form.item_source === null || form.item_source === "free") return [];
+  if (form.item_source === null || form.item_source === "free" || form.item_source === "employees") return [];
   return samples.rows.slice(0, SAMPLE_ROW_COUNT).map((label, index) => ({
     stepItemId: null,
     refKey: `sample-${index}`,

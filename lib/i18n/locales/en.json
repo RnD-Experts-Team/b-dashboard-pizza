@@ -11071,6 +11071,8 @@
     },
     "answer": {
       "employeeName": "Employee name",
+      "addEmployee": "Add another employee",
+      "removeEmployee": "Remove {name}",
       "loadingEmployees": "Loading employees...",
       "pickEmployee": "Pick an employee",
       "yes": "Yes",
@@ -11123,7 +11125,14 @@
       "attachedFiles": "Attached files",
       "file": "File",
       "upload": "Upload",
-      "pickCamera": "Which camera?"
+      "pickCamera": "Which camera?",
+      "takeAll": "Take all screenshots",
+      "takeMissing": "Take the missing ones",
+      "takeAllAgain": "Take all again",
+      "retake": "Take {name} again",
+      "screensDone": "{done} of {total} screens",
+      "noPictureShort": "No picture",
+      "screensOff": "No picture from {names}. Turn it on and try again, or write a note that says why."
     },
     "absence": {
       "callOffTitle": "Record a call-off",
@@ -11410,6 +11419,23 @@
       "absenceNotice": "called off {notice} ahead",
       "absenceImported": "imported"
     },
+    "debrief": {
+      "tab": "Debrief",
+      "placeholder": "What happened, what is still open, what the next manager needs to know…",
+      "paste": "Paste from notepad",
+      "noteEmpty": "Your notepad is empty.",
+      "save": "Save debrief",
+      "saved": "Debrief saved",
+      "failed": "Not saved. {reason}",
+      "today": "Today",
+      "count": "{done} of {total} done",
+      "none": "No debrief yet today.",
+      "logoutTitle": "Write your debrief first",
+      "logoutHint": "Tell the next manager how your shift went. You are logged out once it is saved.",
+      "store": "Store",
+      "saveAndLogout": "Save and log out",
+      "logoutAnyway": "Log out anyway"
+    },
     "floating": {
       "title": "Your Perfect Day",
       "open": "Open Your Perfect Day",
@@ -11418,6 +11444,7 @@
       "noStore": "Pick a store",
       "tabs": {
         "tasks": "Your Perfect Day",
+        "debrief": "Debrief",
         "notepad": "Notepad"
       },
       "badge": {
@@ -12149,7 +12176,8 @@
       "landing": "Landing",
       "boh": "Back of house",
       "register": "Register",
-      "any": "Any camera"
+      "any": "Any camera",
+      "all": "Every screen"
     },
     "checkType": {
       "equals_setting": {
@@ -12655,6 +12683,10 @@
       "free": {
         "label": "Typed by the employee",
         "hint": "The employee names each row while filling the task."
+      },
+      "employees": {
+        "label": "Employees",
+        "hint": "The employee picks one or more people of the store."
       },
       "dough_sauce": {
         "label": "Dough & sauce",

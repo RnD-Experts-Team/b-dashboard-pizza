@@ -3,19 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { StickyNote, X } from "lucide-react";
+import { ClipboardList, StickyNote, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DebriefNotepad } from "@/components/layout/debrief-notepad";
 import { AttentionSweep } from "@/components/perfect-day/alert/attention-sweep";
 import { DashboardTaskAlert } from "@/components/perfect-day/alert/dashboard-task-alert";
+import { DebriefTab } from "@/components/perfect-day/debrief/debrief-tab";
 import { PanelSizeButton } from "@/components/perfect-day/panel-size-button";
 import { TaskBoard } from "@/components/perfect-day/task-board";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useCanAccessRoute } from "@/lib/auth/use-auth";
 import { useApprovals } from "@/lib/hooks/use-approvals";
 import { useStoreTasks } from "@/lib/hooks/use-store-tasks";
+import { debriefTemplate } from "@/lib/perfect-day/debrief";
 import { PLACE_ICON } from "@/lib/perfect-day/icons";
 import { displayStatus } from "@/lib/perfect-day/status";
 import { useFabPositionStore } from "@/lib/store/fab-position.store";
@@ -28,8 +30,9 @@ import type { ApprovalsApi } from "@/types/perfect-day.types";
 /* ──────────────────────────────────────────────────────────────────────────
  *  FloatingPerfectDayButton: the draggable round button on every dashboard
  *  page and the panel it opens above itself (a bottom sheet on phones).
- *  Two tabs: Tasks (the Perfect Day board of the chosen store, with the
- *  approvals waiting for the caller) and the device-only Notepad.
+ *  Three tabs: Tasks (the Perfect Day board of the chosen store, with the
+ *  approvals waiting for the caller), Debrief (where the store has that
+ *  task) and the device-only Notepad.
  *  Hidden on the Screens routes: there the chip carries the tasks.
  *  While it has a number on it, a red wash with a shining border
  *  crosses it for ten seconds every 30 seconds
@@ -201,8 +204,12 @@ function PanelContent({ stores, storeNumber, onStoreChange, tab, onTabChange, se
   const t = useTranslations("perfectDay.floating");
   const tNotepad = useTranslations("notepad");
   const TasksIcon = PLACE_ICON.perfectDay;
+  const canDebrief = storeNumber !== null && debriefTemplate(tasks.reportIt) !== undefined;
+  // A store without the debrief has no such tab: the panel falls back to its tasks.
+  const shown = tab === "debrief" && !canDebrief ? "tasks" : tab;
   const tabs: Array<{ id: PerfectDayPanelTab; label: string; icon: typeof TasksIcon }> = [
     { id: "tasks", label: t("tabs.tasks"), icon: TasksIcon },
+    ...(canDebrief ? [{ id: "debrief" as const, label: t("tabs.debrief"), icon: ClipboardList }] : []),
     { id: "notepad", label: tNotepad("tab"), icon: StickyNote },
   ];
   return (
@@ -239,9 +246,9 @@ function PanelContent({ stores, storeNumber, onStoreChange, tab, onTabChange, se
               key={id}
               type="button"
               role="tab"
-              aria-selected={tab === id}
+              aria-selected={shown === id}
               onClick={() => onTabChange(id)}
-              className={cn(TAB_CLASS, tab === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+              className={cn(TAB_CLASS, shown === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{label}</span>
@@ -251,10 +258,11 @@ function PanelContent({ stores, storeNumber, onStoreChange, tab, onTabChange, se
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {/* Keyed on the tab so switching replays a pure fade (a slide would grow the scroll area for a frame). */}
-          <div key={tab} className="animate-in fade-in-0 p-3 duration-200 ease-out motion-reduce:animate-none">
-            {tab === "notepad" && <DebriefNotepad />}
-            {tab === "tasks" && storeNumber === null && <p className="py-10 text-center text-xs text-muted-foreground">{t("noStore")}</p>}
-            {tab === "tasks" && storeNumber !== null && (
+          <div key={shown} className="animate-in fade-in-0 p-3 duration-200 ease-out motion-reduce:animate-none">
+            {shown === "notepad" && <DebriefNotepad />}
+            {shown === "debrief" && storeNumber !== null && <DebriefTab store={storeNumber} tasks={tasks} />}
+            {shown === "tasks" && storeNumber === null && <p className="py-10 text-center text-xs text-muted-foreground">{t("noStore")}</p>}
+            {shown === "tasks" && storeNumber !== null && (
               <TaskBoard tasks={tasks} approvals={approvals} layout="stacked" animated selectedId={selectedTaskId} onSelect={onSelectTask} />
             )}
           </div>

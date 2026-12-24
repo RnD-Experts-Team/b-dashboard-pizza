@@ -1,6 +1,6 @@
 import type { CameraTile } from "@/types/perfect-day.types";
 
-type SpecificTile = Exclude<CameraTile, "any">;
+type SpecificTile = Exclude<CameraTile, "any" | "all">;
 
 /**
  * Which tile a station is, from its display name ("Making", "Landing",

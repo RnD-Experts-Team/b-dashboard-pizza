@@ -1,4 +1,4 @@
-import type { AnswerType, MissingItem, Step, StepResult, TaskInstance } from "@/types/perfect-day.types";
+import type { AnswerType, MissingItem, Step, StepResult, StoreScreen, TaskInstance } from "@/types/perfect-day.types";
 
 type Need = MissingItem["needs"][number];
 
@@ -24,13 +24,27 @@ const ANSWERED: Record<AnswerType, (result: StepResult) => boolean> = {
   item_list: (r) => (r.items ?? []).length > 0 && (r.items ?? []).every((item) => item.value !== null && item.value !== undefined && item.value !== ""),
 };
 
+/** A list of employees has names and no numbers. */
+const isAnswered = (step: Step, result: StepResult): boolean =>
+  step.item_source === "employees" ? (result.items ?? []).length > 0 : ANSWERED[step.answer_type](result);
+
+/** The screens of an "every screen" step that no screenshot is from. */
+export const screensWithout = (step: Pick<Step, "screens">, proofs: ReadonlyArray<{ camera_tile: string | null }>): StoreScreen[] =>
+  (step.screens ?? []).filter((screen) => !proofs.some((proof) => proof.camera_tile === screen.room));
+
 /** What a step still needs before the task can be marked done. */
 export function stepNeeds(step: Step): Need[] {
   const result = step.result;
   const needs: Need[] = [];
-  if (step.answer_required && step.answer_type !== "none" && !(result && ANSWERED[step.answer_type](result))) needs.push("answer");
-  if (step.proof_required && step.proof_type !== "none" && !(result && result.proofs.length > 0)) needs.push("proof");
-  if (result && result.check_passed === false && !hasText(result.note)) needs.push("note");
+  if (step.answer_required && step.answer_type !== "none" && !(result && isAnswered(step, result))) needs.push("answer");
+  const noted = hasText(result?.note);
+  const everyScreen = step.camera_tile === "all";
+  if (step.proof_required && step.proof_type !== "none") {
+    // Every screen: a note stands in for the ones that have no picture.
+    if (!result?.proofs.length) needs.push(...(everyScreen && noted ? [] : (["proof"] as const)));
+    else if (everyScreen && !noted && screensWithout(step, result.proofs).length > 0) needs.push("note");
+  }
+  if (result?.check_passed === false && !noted && !needs.includes("note")) needs.push("note");
   return needs;
 }
 
