@@ -1,4 +1,5 @@
 import axios from "axios";
+import { format } from "date-fns";
 import { maintenanceAnalyticsService } from "@/lib/api/services/maintenance-analytics.service";
 import { maintenanceTicketsService } from "@/lib/api/services/maintenance-tickets.service";
 import { schedulingService } from "@/lib/api/services/scheduling.service";
@@ -144,10 +145,11 @@ export const businessReportsService = {
   /** Each store's latest GOER review in the range, and what they have in common. */
   getGoerReviews: (p: BusinessReportsParams, s?: AbortSignal) =>
     postSection<GoerReviewsSection>("goer-reviews", p, s),
-  /** One store's latest GOER review up to a date, in full. */
-  async getGoerReview(store: string, date: string, signal?: AbortSignal): Promise<GoerReviewInsights> {
-    const { goer_review } = await getJson<{ goer_review: GoerReviewInsights }>(
-      `/api/reports/goer-review/${store}/${date}`,
+  /** One GOER review of a store in full: the one asked for, or its latest. Null when it has none. */
+  async getGoerReview(store: string, reportNumber: number | null, signal?: AbortSignal): Promise<GoerReviewInsights | null> {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const { goer_review } = await getJson<{ goer_review: GoerReviewInsights | null }>(
+      `/api/reports/goer-review/${store}/${today}${reportNumber === null ? "" : `?report_number=${reportNumber}`}`,
       signal,
     );
     return goer_review;

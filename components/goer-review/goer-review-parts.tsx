@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
+import type { GoerPastReview } from "@/types/goer-review.types";
 
 /* ──────────────────────────────────────────────────────────────────────────
  *  Parts shared by the GOER review card of Dashboard V1, the one of Business
@@ -20,6 +21,7 @@ export const fmtScore = (n: number | null): string => (n === null ? "—" : `${N
 export const fmtReviewDate = (iso: string): string => format(parseISO(iso.slice(0, 10)), "MMM d, yyyy");
 
 export const ratingTone = (rating: string): string => (rating === "FAIL" ? GOER_BAD : GOER_GOOD);
+const ratingBar = (rating: string): string => (rating === "FAIL" ? "bg-red-500/70" : "bg-emerald-500/70");
 
 const CATEGORY_GOOD = 80;
 const CATEGORY_FAIR = 60;
@@ -28,6 +30,13 @@ export function categoryTone(score: number | null): string {
   if (score === null) return "text-muted-foreground";
   if (score >= CATEGORY_GOOD) return GOER_GOOD;
   return score >= CATEGORY_FAIR ? FAIR : GOER_BAD;
+}
+
+/** The same three levels as a cell's background, for the table over time. */
+export function categoryCell(score: number | null): string {
+  if (score === null) return "text-muted-foreground";
+  if (score >= CATEGORY_GOOD) return "bg-emerald-500/15";
+  return score >= CATEGORY_FAIR ? "bg-amber-500/20" : "bg-red-500/20";
 }
 
 /** "▲ 5.2" / "▼ 3" in percentage points; nothing without an earlier review. */
@@ -46,6 +55,56 @@ export function AutoFailBadge() {
     <span className="shrink-0 whitespace-nowrap rounded bg-red-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-red-600 dark:text-red-400">
       Auto fail
     </span>
+  );
+}
+
+const SHORT_RATING = "text-[10px] font-bold uppercase";
+
+/** One review in a list: its date and rating, then the share of points earned as a bar, and the change. */
+export function GoerPastReviewLine({ review }: { review: GoerPastReview }) {
+  return (
+    <>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-[12px] font-medium">{fmtReviewDate(review.review_date)}</span>
+        <span className={cn(SHORT_RATING, ratingTone(review.rating))}>{review.rating}</span>
+      </span>
+      <span className="mt-1 flex items-center gap-2 text-[11px] tabular-nums">
+        <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted-foreground/20">
+          <span
+            className={cn("block h-full rounded-full", ratingBar(review.rating))}
+            style={{ width: `${review.points_score}%` }}
+          />
+        </span>
+        <span className="w-12 text-end font-semibold">{fmtScore(review.points_score)}</span>
+        <span className="w-12 text-end">
+          <GoerChange value={review.change} />
+        </span>
+      </span>
+    </>
+  );
+}
+
+/** The latest reviews side by side, oldest to newest: how the score has been moving. */
+export function GoerTrend({ history, count = 5 }: { history: GoerPastReview[]; count?: number }) {
+  return (
+    <div className="flex items-end gap-1">
+      {history
+        .slice(0, count)
+        .reverse()
+        .map((r) => (
+          <div key={r.report_number} className="min-w-0 flex-1 text-center tabular-nums">
+            <p className="text-[10px] font-semibold">{Math.round(r.points_score)}</p>
+            <div className="flex h-12 items-end rounded-sm bg-muted-foreground/10">
+              <div className={cn("w-full rounded-sm", ratingBar(r.rating))} style={{ height: `${r.points_score}%` }} />
+            </div>
+            <p className="text-[9px] leading-tight text-muted-foreground">
+              {format(parseISO(r.review_date), "MMM")}
+              <br />
+              {format(parseISO(r.review_date), "yyyy")}
+            </p>
+          </div>
+        ))}
+    </div>
   );
 }
 

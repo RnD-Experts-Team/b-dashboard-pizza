@@ -810,7 +810,7 @@ export function DashboardV1({
 
       {/* ── Quality & Voice of Customer ──────────────────────────────────── */}
       <V1Section category="quality" weekLabel={weekLabel} gridClassName="gap-[7px]" guideId="v1-quality">
-        <V1GoerReviewCard data={goer_review} />
+        <V1GoerReviewCard key={filtering.store} store={filtering.store} data={goer_review} />
         {/* The QA ratings card was removed here (2026-11-07). Full width keeps the rows even. */}
         <V1MaintenanceCard span={4} />
         {canSeeComplaints && (
