@@ -27,7 +27,7 @@ import type { GoerQuestion, GoerReviewInsights } from "@/types/goer-review.types
  *  the store's whole review history.
  * ────────────────────────────────────────────────────────────────────────── */
 
-const TITLE = "GOER Review";
+const TITLE = "LC Audits";
 const CARD_HEIGHT = 320;
 /** Rows per column; the dialog has them all. */
 const ROWS = 4;
@@ -73,7 +73,7 @@ export function V1GoerReviewCard({ store, data }: { store: string; data: GoerRev
         headerNote="See all reviews"
         onExpand={() => setOpen(true)}
       >
-        <V1Empty icon={ClipboardCheck}>No GOER review for this store up to this date.</V1Empty>
+        <V1Empty icon={ClipboardCheck}>No LC Audit for this store up to this date.</V1Empty>
         {open && <GoerReviewDialog store={store} title={TITLE} onClose={() => setOpen(false)} />}
       </V1Card>
     );
