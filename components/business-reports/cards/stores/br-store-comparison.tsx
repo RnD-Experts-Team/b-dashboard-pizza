@@ -231,7 +231,7 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
       {
         // An auto fail makes the official score 0, so the points earned stand beside it.
         key: "goer",
-        header: "GOER (w/o auto fails)",
+        header: "LC Audit (w/o auto fails)",
         numeric: true,
         // Opens the store's reviews, also when none falls in the range.
         render: (r) =>
@@ -297,7 +297,7 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
       {reviewsOf && (
         <GoerReviewDialog
           store={reviewsOf.store}
-          title={`GOER Review · ${storeName(reviewsOf.store)}`}
+          title={`LC Audits · ${storeName(reviewsOf.store)}`}
           reportNumber={reviewsOf.review?.report_number}
           onClose={() => setReviewsOf(null)}
         />

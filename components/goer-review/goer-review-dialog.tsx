@@ -390,7 +390,7 @@ export function GoerReviewDialog({
     businessReportsService
       .getGoerReview(store, picked, controller.signal)
       .then((data) => {
-        if (!data) return setProblem("No GOER review for this store yet.");
+        if (!data) return setProblem("No LC Audit for this store yet.");
         setLoaded((all) => [...all, data]);
         setPicked(data.review.report_number);
       })
