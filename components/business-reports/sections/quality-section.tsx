@@ -9,16 +9,14 @@ import { BrMaintenanceTicketsCard } from "@/components/business-reports/cards/qu
 import { BrComplaintsCard } from "@/components/business-reports/cards/quality/br-complaints";
 import { BrFeedbacksCard } from "@/components/business-reports/cards/quality/br-feedbacks";
 import { BrCleaningReviewCard } from "@/components/business-reports/cards/quality/br-cleaning-review";
-import { BrGoerReviewsCard } from "@/components/business-reports/cards/quality/br-goer-reviews";
 import { BrCustomerServiceCard } from "@/components/business-reports/cards/quality/br-customer-service";
 
 const HALF: V1Span = 2;
-const GOER_SPANS: V1Span[] = [4];
 const TICKET_SPANS: V1Span[] = [HALF];
 const FEEDBACK_SPANS: V1Span[] = [HALF, HALF];
 const QUALITY_SPANS: V1Span[] = [HALF, HALF];
 
-/** Quality & Voice of Customer over the range: GOER reviews, maintenance, complaints, feedback, cleaning, customer service. */
+/** Quality & Voice of Customer over the range: maintenance, complaints, feedback, cleaning, customer service. */
 export function QualitySection() {
   const { rangeLabel, params } = useReport();
   // Complaints and employee feedback: `view complaints`, held globally or at every loaded store.
@@ -30,13 +28,9 @@ export function QualitySection() {
   const tickets = useSection("tickets");
   const feedback = useSection("feedback");
   const quality = useSection("quality");
-  const goerReviews = useSection("goerReviews");
 
   return (
     <V1Section category="quality" weekLabel={rangeLabel} gridClassName="gap-[7px]">
-      <SectionSlot state={goerReviews} spans={GOER_SPANS} label="GOER reviews">
-        {(data) => <BrGoerReviewsCard data={data} />}
-      </SectionSlot>
       <SectionSlot state={tickets} spans={TICKET_SPANS} label="Maintenance tickets">
         {(data) => <BrMaintenanceTicketsCard data={data} />}
       </SectionSlot>

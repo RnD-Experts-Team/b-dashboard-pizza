@@ -31,7 +31,7 @@ import type {
 } from "@/types/goer-review.types";
 
 /* ──────────────────────────────────────────────────────────────────────────
- *  GOER Reviews — each store's latest review in the range, compared with its
+ *  LC Audits — the GOER reviews: each store's latest review in the range, compared with its
  *  review before that: what the stores fail most, what went down, what went
  *  up, and the categories to focus on. The dialog also lists every review the
  *  stores ever had; a store or a review opens in full.
@@ -309,7 +309,7 @@ function GoerReviewsDialog({ data, onClose }: { data: GoerReviewsSection; onClos
       <ReportDialog
         open
         onOpenChange={(o) => !o && onClose()}
-        title="GOER Reviews"
+        title="LC Audits"
         category="quality"
         stats={[
           { label: "Reviews", value: fmtNum(summary.reviews) },
@@ -324,7 +324,7 @@ function GoerReviewsDialog({ data, onClose }: { data: GoerReviewsSection; onClos
       {picked && (
         <GoerReviewDialog
           store={picked.store}
-          title={`GOER Review · ${storeName(picked.store)}`}
+          title={`LC Audits · ${storeName(picked.store)}`}
           reportNumber={picked.reportNumber}
           onClose={() => setPicked(null)}
         />
@@ -354,7 +354,7 @@ export function BrGoerReviewsCard({ data }: { data: GoerReviewsSection }) {
     return (
       <V1Card
         reportId="br-goer-reviews"
-        title="GOER Reviews"
+        title="LC Audits"
         category="quality"
         period="R"
         span={4}
@@ -362,7 +362,7 @@ export function BrGoerReviewsCard({ data }: { data: GoerReviewsSection }) {
         headerNote={past > 0 ? `See all ${fmtNum(past)} reviews` : undefined}
         onExpand={past > 0 ? () => setOpen(true) : undefined}
       >
-        <V1Empty icon={ClipboardCheck}>No GOER reviews in this range.</V1Empty>
+        <V1Empty icon={ClipboardCheck}>No LC Audits in this range.</V1Empty>
         {open && <GoerReviewsDialog data={data} onClose={() => setOpen(false)} />}
       </V1Card>
     );
@@ -371,7 +371,7 @@ export function BrGoerReviewsCard({ data }: { data: GoerReviewsSection }) {
   return (
     <V1Card
       reportId="br-goer-reviews"
-      title="GOER Reviews"
+      title="LC Audits"
       category="quality"
       period="R"
       span={4}

@@ -708,6 +708,8 @@ export function DashboardV1({
         */}
         {/* Top priority: Boots on the Ground, Sales/Guests/Channels, then Perfect Day. */}
         <V1BootsOnTheGroundCard stores={storeId ? [storeId] : []} day={toApiDate(selectedDate)} span={1} />
+        {/* LC Audits: in the first section because it is among the most important things on the page. */}
+        <V1GoerReviewCard key={filtering.store} store={filtering.store} data={goer_review} />
         <V1SalesGuestsChannelsCard
           customers={wbrData?.["customer-count-and-sales"]}
           channels={wbrData?.["phone-and-adjusted-sales"]}
@@ -810,7 +812,6 @@ export function DashboardV1({
 
       {/* ── Quality & Voice of Customer ──────────────────────────────────── */}
       <V1Section category="quality" weekLabel={weekLabel} gridClassName="gap-[7px]" guideId="v1-quality">
-        <V1GoerReviewCard key={filtering.store} store={filtering.store} data={goer_review} />
         {/* The QA ratings card was removed here (2026-11-07). Full width keeps the rows even. */}
         <V1MaintenanceCard span={4} />
         {canSeeComplaints && (
