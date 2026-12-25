@@ -16,8 +16,8 @@ const M: V1Span = 2;
 const L: V1Span = 4;
 
 const V1_LAYOUT: { category: CategoryKey; spans: V1Span[] }[] = [
-  // Weekly Sales, Store Score, Perfect Day, Customer & Sales, Phone, Hourly, Orders vs Sales, Channel Sales, Sales History
-  { category: "sales", spans: [M, S, S, S, S, M, M, M, L] },
+  // Weekly Sales, Store Score, Boots on the Ground, LC Audits, Sales/Guests/Channels, Perfect Day, Hourly, Orders vs Sales, Channel Sales, Sales History
+  { category: "sales", spans: [M, S, S, L, S, S, M, M, M, L] },
   // Portal, HNR, Labor, Go-To, Portal & HNR Weekly, Non-Negotiable, HNR+
   { category: "operations", spans: [S, S, S, S, M, M, L] },
   // Top Items, Top Ingredients, Promos, LTO
@@ -26,8 +26,8 @@ const V1_LAYOUT: { category: CategoryKey; spans: V1Span[] }[] = [
   { category: "people", spans: [M, M, M, M] },
   // Cash Control, Transfers, Money Owed
   { category: "finance", spans: [S, S, M] },
-  // GOER Review, Maintenance, Complaints, Feedback, Cleaning, Customer Service, Portioning
-  { category: "quality", spans: [L, L, M, M, M, M, L] },
+  // Maintenance, Complaints, Feedback, Cleaning, Customer Service, Portioning
+  { category: "quality", spans: [L, M, M, M, M, L] },
 ];
 
 const SUMMARY_TILES = 8;
