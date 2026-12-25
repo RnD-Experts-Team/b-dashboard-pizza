@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
 import { useServerNow } from "@/lib/hooks/use-store-tasks";
 import { todayIso } from "@/lib/perfect-day/dates";
 import { CATEGORY_ICON, STATUS_ICON } from "@/lib/perfect-day/icons";
-import type { ReportInput, ReportItTemplate, TaskInstance } from "@/types/perfect-day.types";
+import type { ReportInput, ReportItTemplate, TaskCategory, TaskInstance } from "@/types/perfect-day.types";
 import { SEARCH_KEY, TYPING_TAGS } from "./constants";
 import { errorText, filterTemplates, firstMatchPick, groupByArea, pickKey, pickLabel, recentPicks, reportsNewestFirst, type ReportPick } from "./logic";
 import { ReportCard, ReportIcon } from "./report-card";
@@ -21,6 +23,9 @@ import { AreaTile } from "../area-tile";
 
 const StampIcon = STATUS_ICON.waiting_approval;
 const NO_CLOCK_OFFSET = 0;
+
+/** The two tabs of the picker: what to report, and what was reported today. */
+type PickerTab = "report" | "today";
 
 export interface PickerProps {
   tasks: TaskInstance[];
@@ -48,19 +53,23 @@ const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (TYPING_TAGS.includes(target.tagName) || target.isContentEditable);
 
 /**
- * The picker itself, shared by the dialog and the panel view: search, recent chips, one framed section
- * per area, the stamp legend and today's reports. Picking creates the report (`report`), calls `onDone`,
+ * The picker itself, shared by the dialog and the panel view. "Report" has the search, the recent chips and
+ * every report, one framed section per area (side by side in the dialog; one column with area filters in the
+ * panel and on a phone). "Reported today" has the day's reports. Picking creates the report (`report`), calls `onDone`,
  * `onCreated`, and shows the Undo toast.
  */
 export function PickerBody({ tasks, reportIt, focusTemplateId, storeId, report, cancel, onCreated, onDone, narrow, searchRef }: PickerProps) {
   const t = useTranslations("perfectDay.happened");
+  const [tab, setTab] = useState<PickerTab>("report");
   const [query, setQuery] = useState("");
+  const [area, setArea] = useState<TaskCategory | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [localFocus, setLocalFocus] = useState<FocusTarget | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const nowMs = useServerNow(NO_CLOCK_OFFSET);
   const locale = useLocale();
+  const dir = useLocaleDir();
 
   const store = storeId ?? tasks[0]?.store_id ?? null;
   const today = tasks[0]?.business_date ?? todayIso();
@@ -69,8 +78,10 @@ export function PickerBody({ tasks, reportIt, focusTemplateId, storeId, report, 
   const reportedToday = useMemo(() => reportsNewestFirst(tasks), [tasks]);
 
   const matches = useMemo(() => filterTemplates(reportIt, query), [reportIt, query]);
-  const areas = useMemo(() => groupByArea(matches), [matches]);
+  const matchedAreas = useMemo(() => groupByArea(matches), [matches]);
   const searching = query.trim() !== "";
+  // A search looks everywhere, whatever area was picked.
+  const areas = area === null || searching ? matchedAreas : matchedAreas.filter(({ category }) => category === area);
   const hasStamp = matches.some((template) => template.types.some((type) => (type.approval_roles ?? []).length > 0));
 
   const propFocus = useMemo<FocusTarget | null>(() => (focusTemplateId == null ? null : { id: focusTemplateId }), [focusTemplateId]);
@@ -117,28 +128,43 @@ export function PickerBody({ tasks, reportIt, focusTemplateId, storeId, report, 
     else listRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   };
 
-  return (
-    <>
-      <div className="flex flex-col gap-3 px-4.5 pb-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKey}
-            placeholder={narrow ? t("searchShort") : t("search")}
-            aria-label={t("searchLabel")}
-            className="h-9 ps-9"
-          />
-          {!searching && (
-            <kbd className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 text-[10px] text-muted-foreground">
-              {SEARCH_KEY}
-            </kbd>
-          )}
-        </div>
+  const reportAgain = (templateId: number) => {
+    setTab("report");
+    setQuery("");
+    setArea(null);
+    setLocalFocus({ id: templateId });
+  };
 
+  return (
+    <Tabs value={tab} onValueChange={(next) => setTab(next as PickerTab)} dir={dir} className="gap-3 px-4.5 pb-4">
+      <div className={narrow ? "flex flex-col gap-3" : "flex flex-wrap items-center gap-3"}>
+        <TabsList className={cn("grid grid-cols-2", narrow ? "w-full" : "w-80")}>
+          <TabsTrigger value="report">{t("tabs.report")}</TabsTrigger>
+          <TabsTrigger value="today">{t("tabs.today", { count: reportedToday.length })}</TabsTrigger>
+        </TabsList>
+        {tab === "report" && (
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onSearchKey}
+              placeholder={narrow ? t("searchShort") : t("search")}
+              aria-label={t("searchLabel")}
+              className="h-9 ps-9"
+            />
+            {!searching && (
+              <kbd className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 text-[10px] text-muted-foreground">
+                {SEARCH_KEY}
+              </kbd>
+            )}
+          </div>
+        )}
+      </div>
+
+      <TabsContent value="report" className="flex flex-col gap-3">
         {error && (
           <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             {error}
@@ -166,25 +192,33 @@ export function PickerBody({ tasks, reportIt, focusTemplateId, storeId, report, 
           </div>
         )}
 
-        <div ref={listRef} className="flex flex-col gap-3">
+        {!searching && matchedAreas.length > 1 && (
+          <div role="group" aria-label={t("filterLabel")} className={cn("flex flex-wrap gap-1.5", !narrow && "sm:hidden")}>
+            <AreaFilter label={t("all")} count={matches.length} on={area === null} onClick={() => setArea(null)} />
+            {matchedAreas.map(({ category, templates }) => (
+              <AreaFilter key={category} area={category} label={t(`areas.${category}`)} count={templates.length} on={area === category} onClick={() => setArea(category)} />
+            ))}
+          </div>
+        )}
+
+        <div ref={listRef} className={narrow ? "flex flex-col gap-3" : "gap-3 sm:columns-2 lg:columns-3"}>
           {areas.map((area) => {
             const AreaIcon = CATEGORY_ICON[area.category];
             const colors = areaColors(area.category);
             return (
-              <section key={area.category} className={cn("overflow-hidden rounded-xl bg-card", colors.frame)}>
-                <header className={cn("flex items-center gap-2 border-b border-border/60 px-3 py-2", colors.wash)}>
+              <section key={area.category} className={cn("break-inside-avoid overflow-hidden rounded-xl bg-card", !narrow && "mb-3", colors.frame)}>
+                <header className={cn("flex items-center gap-2 border-b border-border/60 px-3 py-1.5", colors.wash)}>
                   <AreaTile area={area.category} icon={AreaIcon} size="xs" />
                   <h3 className={cn("text-xs font-semibold", colors.headerText)}>{t(`areas.${area.category}`)}</h3>
                   <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums", colors.tile)}>
                     {area.templates.length}
                   </span>
                 </header>
-                <div className={narrow ? "grid grid-cols-1 gap-2 p-2.5" : "grid gap-2 p-2.5 sm:grid-cols-2"}>
+                <div className="divide-y divide-border/60">
                   {area.templates.map((template) => (
                     <ReportCard
                       key={template.id}
                       template={template}
-                      narrow={narrow}
                       busy={busy}
                       highlighted={template.id === highlightedId}
                       onPick={(item) => void pick(item)}
@@ -207,22 +241,41 @@ export function PickerBody({ tasks, reportIt, focusTemplateId, storeId, report, 
             {narrow ? t("legendShort") : t("legend")}
           </p>
         )}
-      </div>
+      </TabsContent>
 
-      {reportedToday.length > 0 && (
-        <div className="border-t border-border bg-muted/30 px-4.5 py-3">
-          <ReportedToday
-            reports={reportedToday}
-            reportIt={reportIt}
-            narrow={narrow}
-            nowMs={nowMs}
-            onAgain={(templateId) => {
-              setQuery("");
-              setLocalFocus({ id: templateId });
-            }}
-          />
-        </div>
+      <TabsContent value="today">
+        <ReportedToday reports={reportedToday} reportIt={reportIt} narrow={narrow} nowMs={nowMs} onAgain={reportAgain} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+interface AreaFilterProps {
+  /** Left out for "All". */
+  area?: TaskCategory;
+  label: string;
+  count: number;
+  on: boolean;
+  onClick: () => void;
+}
+
+/** One area of the panel's filter: its icon, its name and how many reports it has. */
+function AreaFilter({ area, label, count, on, onClick }: AreaFilterProps) {
+  const colors = area ? areaColors(area) : null;
+  const Icon = area ? CATEGORY_ICON[area] : null;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs transition-colors",
+        on ? cn("border-transparent font-semibold", colors?.tile ?? "bg-foreground text-background") : "border-input bg-background hover:bg-muted",
       )}
-    </>
+    >
+      {Icon && <Icon className={cn("size-3 shrink-0", colors?.text)} aria-hidden="true" />}
+      {label}
+      <span className="tabular-nums opacity-70">{count}</span>
+    </button>
   );
 }

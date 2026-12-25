@@ -20,11 +20,11 @@ interface WhenPickerProps {
   onChange: (change: Partial<LeaveFormState>) => void;
 }
 
-const CHIP_BASE = "flex flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-ring";
+const CHIP_BASE = "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-ring";
 const CHIP_ON = "border-primary bg-primary/10 text-foreground";
 const CHIP_OFF = "border-border bg-card text-foreground hover:bg-muted";
 
-/** "When": the store's quick times as chips (hidden when Data has no time for them) and a day and time by hand. */
+/** "When": the store's quick times, one per line (hidden when Data has no time for them) and a day and time by hand. */
 export function WhenPicker({ state, clock, minDate, error, onChange }: WhenPickerProps) {
   const t = useTranslations("perfectDay.leaveTask.when");
   const locale = useLocale();
@@ -40,14 +40,14 @@ export function WhenPicker({ state, clock, minDate, error, onChange }: WhenPicke
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 text-sm font-medium">{t("label")}</legend>
-      <div role="radiogroup" aria-label={t("label")} className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" aria-label={t("label")} className="grid gap-1.5">
         {chips.map(({ key, iso }) => (
           <button key={key} type="button" role="radio" aria-checked={state.when === key} className={optionClass(state.when === key)} onClick={() => choose(key)}>
             <span className="text-[13px] font-medium">{t(key)}</span>
             <span className="text-xs tabular-nums text-muted-foreground">{formatChipTime(iso, zone, locale)}</span>
           </button>
         ))}
-        <button type="button" role="radio" aria-checked={state.when === "pick"} className={cn(optionClass(state.when === "pick"), chips.length === 0 && "col-span-2")} onClick={() => choose("pick")}>
+        <button type="button" role="radio" aria-checked={state.when === "pick"} className={optionClass(state.when === "pick")} onClick={() => choose("pick")}>
           <span className="text-[13px] font-medium">{t("pick")}</span>
         </button>
       </div>

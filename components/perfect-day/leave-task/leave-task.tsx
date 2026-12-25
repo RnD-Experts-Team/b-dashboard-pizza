@@ -15,12 +15,12 @@ export interface LeaveTaskViewProps extends LeaveTaskBodyProps {
   onBack: () => void;
 }
 
-/** "Leave a task" as a small dialog (the Perfect Day page). */
+/** "Leave a task" as a dialog (the Perfect Day page). */
 export function LeaveTaskDialog({ open, onOpenChange, store, onChanged }: LeaveTaskDialogProps) {
   const t = useTranslations("perfectDay.leaveTask");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[440px]">
+      <DialogContent showCloseButton={false} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[720px]">
         <div className="flex items-start gap-3 px-4 pb-3 pt-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
             <ClipboardPen className="size-5" aria-hidden="true" />

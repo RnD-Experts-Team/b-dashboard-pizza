@@ -1,7 +1,7 @@
 import { timeMs } from "@/lib/perfect-day/status";
 import type { ReportItTemplate, ReportType, TaskCategory, TaskInstance } from "@/types/perfect-day.types";
 import { REPORT_SOURCE_TYPE } from "@/lib/perfect-day/constants";
-import { RECENT_LIMIT, WIDE_TYPE_COUNT } from "./constants";
+import { RECENT_LIMIT } from "./constants";
 
 /** What one click creates: a report, under one of its types when it has any. */
 export interface ReportPick {
@@ -9,7 +9,7 @@ export interface ReportPick {
   type: ReportType | null;
 }
 
-/** The reports of one area (category), in the server's order, the wide cards last. */
+/** The reports of one area (category), in the server's order. */
 export interface Area {
   category: TaskCategory;
   templates: ReportItTemplate[];
@@ -46,12 +46,7 @@ export const filterTemplates = (templates: ReportItTemplate[], query: string): R
 /** One framed section per category, in the order the server lists the reports. */
 export function groupByArea(templates: ReportItTemplate[]): Area[] {
   const categories = [...new Set(templates.map((template) => template.category))];
-  // Cards that span both columns go last, so the half-width ones pair up instead of leaving gaps.
-  const isWide = (template: ReportItTemplate): number => (template.types.length >= WIDE_TYPE_COUNT ? 1 : 0);
-  return categories.map((category) => ({
-    category,
-    templates: templates.filter((template) => template.category === category).sort((a, b) => isWide(a) - isWide(b)),
-  }));
+  return categories.map((category) => ({ category, templates: templates.filter((template) => template.category === category) }));
 }
 
 /**

@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { Clock, Loader2, Pencil, Store, Trash2, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { TaskInstance } from "@/types/perfect-day.types";
-import { TOUCH_TARGET } from "./constants";
 import { formatRowTime } from "./store-time";
 
 interface LeftTasksListProps {
@@ -51,24 +50,35 @@ export function LeftTasksList({ tasks, zone, onEdit, onWithdraw }: LeftTasksList
 
   return (
     <>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {tasks.map((task) => (
-          <li key={task.id} className="space-y-2 rounded-xl border border-border bg-card p-3">
-            <div className="min-w-0">
+          <li key={task.id} className="flex items-start gap-3 px-3 py-2.5">
+            <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-medium">{titleOf(task)}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t("shows", { time: formatRowTime(task.appears_at, zone, locale) })}</p>
-              <p className="text-xs text-muted-foreground">{task.left_for ? t("forName", { name: task.left_for.name }) : t("forStore")}</p>
+              {task.details && <p className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{task.details}</p>}
+              <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="size-3 shrink-0" aria-hidden="true" />
+                  {t("shows", { time: formatRowTime(task.appears_at, zone, locale) })}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  {task.left_for ? <UserRound className="size-3 shrink-0" aria-hidden="true" /> : <Store className="size-3 shrink-0" aria-hidden="true" />}
+                  {task.left_for ? t("forName", { name: task.left_for.name }) : t("forStore")}
+                </span>
+              </p>
             </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" className={`${TOUCH_TARGET} flex-1 gap-1.5`} onClick={() => onEdit(task)}>
-                <Pencil aria-hidden="true" />
-                {t("edit")}
-                <span className="sr-only">{titleOf(task)}</span>
+            <div className="flex shrink-0 gap-1">
+              <Button type="button" variant="ghost" size="icon" className="size-10" onClick={() => onEdit(task)}>
+                <Pencil className="size-4" aria-hidden="true" />
+                <span className="sr-only">
+                  {t("edit")} {titleOf(task)}
+                </span>
               </Button>
-              <Button type="button" variant="outline" className={`${TOUCH_TARGET} flex-1 gap-1.5`} onClick={() => setConfirming(task)}>
-                <Trash2 aria-hidden="true" />
-                {t("withdraw")}
-                <span className="sr-only">{titleOf(task)}</span>
+              <Button type="button" variant="ghost" size="icon" className="size-10" onClick={() => setConfirming(task)}>
+                <Trash2 className="size-4" aria-hidden="true" />
+                <span className="sr-only">
+                  {t("withdraw")} {titleOf(task)}
+                </span>
               </Button>
             </div>
           </li>
