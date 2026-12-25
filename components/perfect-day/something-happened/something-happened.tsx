@@ -41,7 +41,7 @@ export interface SomethingHappenedViewProps extends SomethingHappenedProps {
 }
 
 /**
- * "Something happened" as a 720 px dialog (the page). Two clicks: the button that opened it, then a type chip
+ * "Something happened" as a wide dialog (the page), so every report shows without a long scroll. Two clicks: the button that opened it, then a type chip
  * or a type-less card, which creates the task, closes the dialog, calls `onCreated` and toasts with an Undo.
  */
 export function SomethingHappenedDialog({ open, onOpenChange, ...picker }: SomethingHappenedDialogProps) {
@@ -53,7 +53,7 @@ export function SomethingHappenedDialog({ open, onOpenChange, ...picker }: Somet
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[720px]"
+        className="flex h-[min(54rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-3xl lg:max-w-5xl"
         onOpenAutoFocus={(e) => {
           if (keepFocusOnCard) return;
           e.preventDefault();

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { perfectDayService } from "@/lib/api/services/perfect-day.service";
+import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
 import { usePerfectDayPanelStore } from "@/lib/store/perfect-day-panel.store";
 import type { TaskInstance } from "@/types/perfect-day.types";
 import { TOUCH_TARGET, type LeaveTab } from "./constants";
@@ -49,6 +50,7 @@ function LoadingBody() {
 /** The form and the list of "Leave a task", one component for both shells. */
 export function LeaveTaskBody({ store, onChanged }: LeaveTaskBodyProps) {
   const t = useTranslations("perfectDay.leaveTask");
+  const dir = useLocaleDir();
   const { data, error, loading, reload, retry } = useHandovers(store);
   const [tab, setTab] = useState<LeaveTab>("leave");
   const [editing, setEditing] = useState<TaskInstance | null>(null);
@@ -98,7 +100,7 @@ export function LeaveTaskBody({ store, onChanged }: LeaveTaskBodyProps) {
   }
 
   return (
-    <Tabs value={tab} onValueChange={(next) => setTab(next as LeaveTab)} className="gap-4">
+    <Tabs value={tab} onValueChange={(next) => setTab(next as LeaveTab)} dir={dir} className="@container/leave gap-4">
       <TabsList className="grid h-10 w-full grid-cols-2">
         <TabsTrigger value="leave">{t("tabs.leave")}</TabsTrigger>
         <TabsTrigger value="mine">{t("tabs.mine", { count: data.handovers.length })}</TabsTrigger>
@@ -114,7 +116,7 @@ export function LeaveTaskBody({ store, onChanged }: LeaveTaskBodyProps) {
           onCancelEdit={() => setEditing(null)}
         />
       </TabsContent>
-      <TabsContent value="mine">
+      <TabsContent value="mine" className="@xl/leave:min-h-98">
         <LeftTasksList tasks={data.handovers} zone={clock.zone} onEdit={edit} onWithdraw={withdraw} />
       </TabsContent>
     </Tabs>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState, type FormEvent } from "react";
-import { Loader2, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { CalendarClock, Loader2, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,7 @@ import { FieldError } from "./field-error";
 import { appearsAtOf, emptyState, hasProblems, stateFromTask, toInput, toPatch, validate, type FormProblems, type LeaveFormState, type StoreClock } from "./form-state";
 import { PhotoField } from "./photo-field";
 import { failureOf, fieldText, hasUnplacedFailure, type Failure } from "./server-errors";
-import { zonedToday } from "./store-time";
+import { formatRowTime, zonedToday } from "./store-time";
 import { WhenPicker } from "./when-picker";
 
 /** The button's words: new or edit, at rest or while the write is running. */
@@ -37,9 +37,13 @@ export interface LeaveTaskFormProps {
   onCancelEdit: () => void;
 }
 
-/** "Leave a task": what to do, details, one picture, when, and for whom. Creates a task, or edits one already left. */
+/**
+ * "Leave a task": what to do, details and one picture; beside them (below in the panel) when and for whom. The
+ * footer says in words what will happen. Creates a task, or edits one already left.
+ */
 export function LeaveTaskForm({ store, clock, managers, editing, onSaved, onCancelEdit }: LeaveTaskFormProps) {
   const t = useTranslations("perfectDay.leaveTask");
+  const locale = useLocale();
   const id = useId();
   const [state, setState] = useState<LeaveFormState>(() => (editing ? stateFromTask(editing, clock) : emptyState(clock, Date.now())));
   const [minDate] = useState(() => zonedToday(Date.now(), clock.zone));
@@ -85,6 +89,10 @@ export function LeaveTaskForm({ store, clock, managers, editing, onSaved, onCanc
   const titleError = problems.title ? t(`errors.${problems.title}`) : fieldText(fields, ["title"]);
   const generalError = failure && (hasUnplacedFailure(failure) || Object.keys(failure.fields).length === 0) ? failure.message || t("errors.generic") : null;
 
+  const appearsAt = appearsAtOf(state, clock);
+  const forManager = managers.find((manager) => String(manager.id) === state.forUser)?.name;
+  const time = appearsAt ? formatRowTime(appearsAt, clock.zone, locale) : null;
+
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       {editing && (
@@ -96,66 +104,78 @@ export function LeaveTaskForm({ store, clock, managers, editing, onSaved, onCanc
           </Button>
         </div>
       )}
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-title`} className="text-sm font-medium">
-          {t("fields.title")}
-        </Label>
-        <Input
-          id={`${id}-title`}
-          className="h-10"
-          value={state.title}
-          maxLength={TITLE_MAX}
-          placeholder={t("fields.titlePlaceholder")}
-          aria-invalid={!!titleError}
-          aria-describedby={titleError ? `${id}-title-error` : undefined}
-          onChange={(e) => change({ title: e.target.value })}
-        />
-        <FieldError id={`${id}-title-error`} message={titleError} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-details`} className="text-sm font-medium">
-          {t("fields.details")} <span className="text-xs font-normal text-muted-foreground">{t("optional")}</span>
-        </Label>
-        <Textarea
-          id={`${id}-details`}
-          rows={DETAILS_MIN_ROWS}
-          value={state.details}
-          placeholder={t("fields.detailsPlaceholder")}
-          aria-invalid={!!fieldText(fields, ["details"])}
-          onChange={(e) => change({ details: e.target.value })}
-        />
-        <FieldError id={`${id}-details-error`} message={fieldText(fields, ["details"])} />
-      </div>
-      {!editing && <PhotoField file={state.photo} error={fieldText(fields, ["files"])} onChange={(photo) => change({ photo })} />}
-      <WhenPicker state={state} clock={clock} minDate={minDate} error={whenError} onChange={change} />
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-for`} className="text-sm font-medium">
-          {t("fields.for")}
-        </Label>
-        <Select value={state.forUser} onValueChange={(forUser) => change({ forUser })}>
-          <SelectTrigger id={`${id}-for`} className={`${TOUCH_TARGET} w-full`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={WHOLE_STORE}>{t("fields.wholeStore")}</SelectItem>
-            {managers.map((manager) => (
-              <SelectItem key={manager.id} value={String(manager.id)}>
-                {manager.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <FieldError id={`${id}-for-error`} message={fieldText(fields, ["for_user_id"])} />
+      <div className="grid gap-4 @xl/leave:grid-cols-2 @xl/leave:gap-6">
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-title`} className="text-sm font-medium">
+              {t("fields.title")}
+            </Label>
+            <Input
+              id={`${id}-title`}
+              className="h-10"
+              value={state.title}
+              maxLength={TITLE_MAX}
+              placeholder={t("fields.titlePlaceholder")}
+              aria-invalid={!!titleError}
+              aria-describedby={titleError ? `${id}-title-error` : undefined}
+              onChange={(e) => change({ title: e.target.value })}
+            />
+            <FieldError id={`${id}-title-error`} message={titleError} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-details`} className="text-sm font-medium">
+              {t("fields.details")} <span className="text-xs font-normal text-muted-foreground">{t("optional")}</span>
+            </Label>
+            <Textarea
+              id={`${id}-details`}
+              rows={DETAILS_MIN_ROWS}
+              value={state.details}
+              placeholder={t("fields.detailsPlaceholder")}
+              aria-invalid={!!fieldText(fields, ["details"])}
+              onChange={(e) => change({ details: e.target.value })}
+            />
+            <FieldError id={`${id}-details-error`} message={fieldText(fields, ["details"])} />
+          </div>
+          {!editing && <PhotoField file={state.photo} error={fieldText(fields, ["files"])} onChange={(photo) => change({ photo })} />}
+        </div>
+        <div className="space-y-4">
+          <WhenPicker state={state} clock={clock} minDate={minDate} error={whenError} onChange={change} />
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-for`} className="text-sm font-medium">
+              {t("fields.for")}
+            </Label>
+            <Select value={state.forUser} onValueChange={(forUser) => change({ forUser })}>
+              <SelectTrigger id={`${id}-for`} className={`${TOUCH_TARGET} w-full`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={WHOLE_STORE}>{t("fields.wholeStore")}</SelectItem>
+                {managers.map((manager) => (
+                  <SelectItem key={manager.id} value={String(manager.id)}>
+                    {manager.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError id={`${id}-for-error`} message={fieldText(fields, ["for_user_id"])} />
+          </div>
+        </div>
       </div>
       {generalError && (
         <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {generalError}
         </p>
       )}
-      <Button type="submit" className={`${TOUCH_TARGET} w-full gap-2`} disabled={pending} aria-busy={pending}>
-        {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
-        {t(SUBMIT_KEY[editing ? "edit" : "new"][pending ? "busy" : "idle"])}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+        <p className="flex min-w-48 flex-1 items-center gap-2 text-xs text-muted-foreground">
+          <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
+          {time ? (forManager ? t("summary.person", { time, name: forManager }) : t("summary.store", { time })) : t("summary.pickTime")}
+        </p>
+        <Button type="submit" className={`${TOUCH_TARGET} min-w-40 flex-1 gap-2 @xl/leave:flex-none`} disabled={pending} aria-busy={pending}>
+          {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
+          {t(SUBMIT_KEY[editing ? "edit" : "new"][pending ? "busy" : "idle"])}
+        </Button>
+      </div>
     </form>
   );
 }

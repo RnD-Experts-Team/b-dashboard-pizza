@@ -11554,6 +11554,11 @@
         "confirmBody": "لن تظهر «{title}» لأي أحد.",
         "confirm": "سحب",
         "keep": "أبقها"
+      },
+      "summary": {
+        "store": "تظهر {time} لكل المتجر.",
+        "person": "تظهر {time} لـ {name}.",
+        "pickTime": "اختر يومًا ووقتًا."
       }
     },
     "happened": {
@@ -11586,11 +11591,16 @@
       "undo": "تراجع",
       "undone": "أُلغي البلاغ: {name}",
       "undoFailed": "تعذّر إلغاء هذا البلاغ.",
-      "todayTitle": "بلاغات اليوم في هذا المتجر",
-      "todayMeta": "لتجنّب التسجيل المكرر",
       "waitingRole": "بانتظار · {role}",
       "rejectedBy": "مرفوض · {name}",
-      "reportAgain": "أبلغ مجدداً"
+      "reportAgain": "أبلغ مجدداً",
+      "tabs": {
+        "report": "تقديم بلاغ",
+        "today": "بلاغات اليوم ({count})"
+      },
+      "all": "الكل",
+      "filterLabel": "عرض قسم واحد",
+      "todayEmpty": "لم يُبلَّغ عن شيء اليوم."
     },
     "board": {
       "groups": {

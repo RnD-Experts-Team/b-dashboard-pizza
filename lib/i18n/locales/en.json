@@ -11555,6 +11555,11 @@
         "confirmBody": "“{title}” will not show up for anyone.",
         "confirm": "Withdraw",
         "keep": "Keep it"
+      },
+      "summary": {
+        "store": "Shows up {time} for the whole store.",
+        "person": "Shows up {time} for {name}.",
+        "pickTime": "Pick a day and a time."
       }
     },
     "happened": {
@@ -11587,11 +11592,16 @@
       "undo": "Undo",
       "undone": "{name} cancelled",
       "undoFailed": "Could not cancel this report.",
-      "todayTitle": "Reported today at this store",
-      "todayMeta": "Stops double filing",
       "waitingRole": "Waiting · {role}",
       "rejectedBy": "Rejected · {name}",
-      "reportAgain": "Report again"
+      "reportAgain": "Report again",
+      "tabs": {
+        "report": "Report",
+        "today": "Reported today ({count})"
+      },
+      "all": "All",
+      "filterLabel": "Show one area",
+      "todayEmpty": "Nothing has been reported today."
     },
     "board": {
       "groups": {

@@ -46,17 +46,14 @@ function ReportedRow({ task, now, narrow, canAgain, onAgain }: RowProps) {
   );
 }
 
-/** "Reported today at this store": a framed list at the bottom of the picker, so nobody files twice. */
+/** "Reported today": the day's reports of this store, so nobody files twice. */
 export function ReportedToday({ reports, reportIt, narrow, nowMs, onAgain }: ReportedTodayProps) {
   const t = useTranslations("perfectDay.happened");
-  if (reports.length === 0) return null;
+  if (reports.length === 0) {
+    return <p className="rounded-xl border border-dashed border-border px-3 py-10 text-center text-xs text-muted-foreground">{t("todayEmpty")}</p>;
+  }
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <header className="flex items-center gap-2 border-b border-border bg-muted/50 px-3 py-2">
-        <h3 className="text-xs font-semibold">{t("todayTitle")}</h3>
-        <span className="rounded-full bg-muted px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">{reports.length}</span>
-        <span className="ms-auto text-[11px] text-muted-foreground">{t("todayMeta")}</span>
-      </header>
       <ul className="divide-y divide-border">
         {reports.map((task) => (
           <ReportedRow
