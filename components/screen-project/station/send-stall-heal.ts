@@ -7,11 +7,20 @@
  *    10 s later with a fresh token and fresh media connections;
  *  - the kit is told "not in call" (kit-link.ts) until packets are seen moving again, so the kit's
  *    page-health guard restarts the browser if re-joining does not help (after 5 minutes).
- * Reads only the browser's own WebRTC stats: no server request.
+ * Unreadable stats, or a published track the server does not list for the station (seen at Store
+ * 20 after a Wi-Fi drop: the page held its tracks, the server had none), count as nothing leaving.
+ * Reads only the browser's own WebRTC stats and what the server last told it: no server request.
  */
 import { useEffect } from "react";
 import { ConnectionState, type Room } from "livekit-client";
-import { NO_SEND_STATE, SEND_CHECK_MS, nextSendState, packetsSentOf, type SendState } from "@/lib/station-witness/send-stall";
+import {
+  NO_SEND_STATE,
+  SEND_CHECK_MS,
+  nextSendState,
+  packetsSentOf,
+  unknownToServer,
+  type SendState,
+} from "@/lib/station-witness/send-stall";
 import { selfHealAllowed } from "@/lib/screen-project/tile-recovery";
 import { setKitSendStalled } from "./kit-link";
 
@@ -20,6 +29,21 @@ let lastHealAt: number | null = null;
 
 function ownPublications(room: Room) {
   return [...room.localParticipant.trackPublications.values()].filter((pub) => pub.track && !pub.isMuted);
+}
+
+/** What the server last said about this station's own participant (kept by livekit-client, not public). */
+interface ServerView {
+  participantInfo?: { tracks?: ReadonlyArray<{ sid?: string }> };
+}
+
+/** Track ids the server lists for this station; null when it has not said yet. */
+function serverTrackSids(room: Room): string[] | null {
+  try {
+    const tracks = (room.localParticipant as unknown as ServerView).participantInfo?.tracks;
+    return tracks ? tracks.map((t) => t.sid ?? "") : null;
+  } catch {
+    return null;
+  }
 }
 
 async function packetsSent(room: Room): Promise<number | null> {
@@ -40,9 +64,13 @@ export function useSendStallHeal(room: Room, enabled: boolean) {
       const watched = room.remoteParticipants.size > 0;
       const packets = publishing && watched ? await packetsSent(room) : null;
       if (disposed) return;
+      const unknown = unknownToServer(
+        ownPublications(room).map((pub) => pub.trackSid),
+        serverTrackSids(room),
+      );
       const prev = state;
       const now = Date.now();
-      state = nextSendState(prev, { now, connected, publishing, watched, packets });
+      state = nextSendState(prev, { now, connected, publishing, watched, packets, unknownToServer: unknown });
       const moved = prev.packets !== null && state.packets !== null && state.packets > prev.packets;
       // Cleared only by proof (packets moving) or when it cannot be judged for nobody watching;
       // a re-join's fresh start alone does not clear it.
@@ -51,7 +79,7 @@ export function useSendStallHeal(room: Room, enabled: boolean) {
       setKitSendStalled(state.stalledSince);
       if (!selfHealAllowed(lastHealAt, now)) return;
       lastHealAt = now;
-      console.warn("[station] in the call but no media leaving for 30 s: re-joining the room");
+      console.warn("[station] in the call but no media leaving for 30 s (or the server lists none of its tracks): re-joining the room");
       void room.disconnect();
     };
     const timer = setInterval(() => void check(), SEND_CHECK_MS);

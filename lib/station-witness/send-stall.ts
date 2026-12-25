@@ -9,6 +9,12 @@
  * else in the room (with nobody subscribed, LiveKit may pause video on purpose). Packets that do
  * not move for STALL_MS under those conditions = stalled.
  *
+ * No proof of sending counts as not sending (Store 20 Register, 2026-12-25): after a Wi-Fi drop the
+ * page re-joined still holding its camera and microphone publications, but the server listed the
+ * station with no tracks at all, and the tracks had no sender stats to read. So unreadable stats,
+ * or a published track the server does not list, keep the stall clock running instead of
+ * resetting it.
+ *
  * Pure, so it is unit tested.
  */
 
@@ -25,8 +31,10 @@ export interface SendLook {
   publishing: boolean;
   /** Anyone else in the room. */
   watched: boolean;
-  /** Packets sent so far over all own published tracks; null = stats unreadable. */
+  /** Packets sent so far over all own published tracks; null = stats unreadable (no sender). */
   packets: number | null;
+  /** An own published track the server does not list for this station (true = not really published). */
+  unknownToServer: boolean;
 }
 
 export interface SendState {
@@ -41,17 +49,18 @@ export const NO_SEND_STATE: SendState = { packets: null, movedAt: null, stalledS
 
 export function nextSendState(prev: SendState, look: SendLook): SendState {
   // Nothing to judge: start over (a new track or a new connection starts its own count).
-  if (!look.connected || !look.publishing || !look.watched || look.packets === null) return NO_SEND_STATE;
-  // First look, packets moved, or the count went down (track replaced): sending.
-  if (prev.packets === null || prev.movedAt === null || look.packets !== prev.packets) {
-    const moved = prev.packets !== null && look.packets > prev.packets;
-    return {
-      packets: look.packets,
-      movedAt: look.now,
-      // Only real movement clears a stall; a reset count alone is a fresh start.
-      stalledSince: moved || prev.packets === null ? null : prev.stalledSince,
-    };
+  if (!look.connected || !look.publishing || !look.watched) return NO_SEND_STATE;
+  // A count only proves something when the server also knows the tracks it is counting.
+  const count = look.unknownToServer ? null : look.packets;
+  // First look: the clock starts.
+  if (prev.movedAt === null) return { packets: count, movedAt: look.now, stalledSince: null };
+  // The count changed: a rise is sending (clears a stall); a drop (track replaced) or a first
+  // readable count restarts the clock without clearing a stall.
+  if (count !== null && count !== prev.packets) {
+    const moved = prev.packets !== null && count > prev.packets;
+    return { packets: count, movedAt: look.now, stalledSince: moved ? null : prev.stalledSince };
   }
+  // Flat, unreadable or unknown to the server: no proof of sending.
   if (look.now - prev.movedAt >= SEND_STALL_MS) {
     return { ...prev, stalledSince: prev.stalledSince ?? look.now };
   }
@@ -70,4 +79,13 @@ export function packetsSentOf(reports: ReadonlyArray<{ forEach(cb: (value: unkno
     return found;
   });
   return counts.length ? counts.reduce((sum, n) => sum + n, 0) : null;
+}
+
+/**
+ * Own published track ids the server does not list for this participant. `serverSids` null = the
+ * server's view is not known yet: nothing is judged unknown.
+ */
+export function unknownToServer(ownSids: ReadonlyArray<string>, serverSids: ReadonlyArray<string> | null): boolean {
+  if (serverSids === null) return false;
+  return ownSids.some((sid) => sid !== "" && !serverSids.includes(sid));
 }
