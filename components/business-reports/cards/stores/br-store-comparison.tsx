@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { V1Card } from "@/components/dashboard-v1/v1-card";
 import { DASH } from "@/components/labor/labor-format";
 import { PagedTable, type PagedColumn } from "@/components/business-reports/paged-table";
@@ -16,8 +16,9 @@ import {
   perStoreDay,
 } from "@/components/business-reports/report-format";
 import { cn } from "@/lib/utils";
+import { GoerReviewDialog } from "@/components/goer-review/goer-review-dialog";
 import { ratingTone } from "@/components/goer-review/goer-review-parts";
-import type { GoerReviewHead } from "@/types/goer-review.types";
+import type { GoerStoreRow } from "@/types/goer-review.types";
 import type { OperationsMetrics, SalesMetrics, SalesSection } from "@/types/business-reports.types";
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -42,8 +43,8 @@ interface Row {
   score: number | null;
   scoreLabel: string | null;
   labor: { value: number | null; isFinal: boolean };
-  /** The latest GOER review in the range. */
-  goer: GoerReviewHead | null;
+  /** The latest GOER review in the range, and whether the store has any at all. */
+  goer: GoerStoreRow | null;
   /** Maintenance spent at the store over the range (payments, refunds netted). */
   maintenance: number | null;
 }
@@ -76,10 +77,11 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
     );
   }, [maintenanceCosts.data]);
   const goerByStore = useMemo(
-    () => new Map(goerReviews.data?.stores.map((s) => [s.store, s.review])),
+    () => new Map(goerReviews.data?.stores.map((s) => [s.store, s])),
     [goerReviews.data],
   );
   const multiStore = params.stores.length > 1;
+  const [reviewsOf, setReviewsOf] = useState<GoerStoreRow | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const ranked = params.stores
@@ -231,16 +233,30 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
         key: "goer",
         header: "GOER (w/o auto fails)",
         numeric: true,
+        // Opens the store's reviews, also when none falls in the range.
         render: (r) =>
-          r.goer ? (
-            <>
-              <span className={cn("font-semibold", ratingTone(r.goer.rating))}>{fmtPct(r.goer.score)}</span>{" "}
-              <span className="text-muted-foreground">({fmtPct(r.goer.points_score)})</span>
-            </>
+          r.goer?.last_review_date ? (
+            <button
+              type="button"
+              className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReviewsOf(r.goer);
+              }}
+            >
+              {r.goer.review ? (
+                <>
+                  <span className={cn("font-semibold", ratingTone(r.goer.review.rating))}>{fmtPct(r.goer.review.score)}</span>{" "}
+                  <span className="text-muted-foreground">({fmtPct(r.goer.review.points_score)})</span>
+                </>
+              ) : (
+                <span className="text-muted-foreground">Past reviews</span>
+              )}
+            </button>
           ) : (
             <span className="text-muted-foreground">{goerReviews.loading ? PENDING : DASH}</span>
           ),
-        sortValue: (r) => r.goer?.points_score ?? null,
+        sortValue: (r) => r.goer?.review?.points_score ?? null,
       },
       {
         key: "score",
@@ -278,6 +294,14 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
         onRowClick={multiStore ? (r) => focusStore(r.store) : undefined}
         footerNote={multiStore ? "click a store to focus it" : undefined}
       />
+      {reviewsOf && (
+        <GoerReviewDialog
+          store={reviewsOf.store}
+          title={`GOER Review · ${storeName(reviewsOf.store)}`}
+          reportNumber={reviewsOf.review?.report_number}
+          onClose={() => setReviewsOf(null)}
+        />
+      )}
     </V1Card>
   );
 }

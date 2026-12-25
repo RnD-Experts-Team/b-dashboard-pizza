@@ -15,6 +15,7 @@ import {
   GoerChange,
   GoerColumn,
   GoerLine,
+  GoerTrend,
   ratingTone,
 } from "@/components/goer-review/goer-review-parts";
 import type { GoerQuestion, GoerReviewInsights } from "@/types/goer-review.types";
@@ -22,7 +23,8 @@ import type { GoerQuestion, GoerReviewInsights } from "@/types/goer-review.types
 /* ──────────────────────────────────────────────────────────────────────────
  *  V1GoerReviewCard — the store's latest GOER review up to the picked date
  *  (reviews come weeks apart): the score, the categories to focus on, and
- *  what went down, keeps failing and went up since the review before.
+ *  what went down, keeps failing and went up since the review before. It opens
+ *  the store's whole review history.
  * ────────────────────────────────────────────────────────────────────────── */
 
 const TITLE = "GOER Review";
@@ -55,14 +57,24 @@ function Questions({ questions, detail, empty }: { questions: GoerQuestion[]; de
     ));
 }
 
-export function V1GoerReviewCard({ data }: { data: GoerReviewInsights | null | undefined }) {
+export function V1GoerReviewCard({ store, data }: { store: string; data: GoerReviewInsights | null | undefined }) {
   const [open, setOpen] = useState(false);
   // Not sent at all: a Data service that does not have reviews yet.
   if (data === undefined) return null;
   if (data === null) {
     return (
-      <V1Card title={TITLE} category="quality" period="D" showPeriodBadge={false} span={4} height={96}>
-        <V1Empty icon={ClipboardCheck}>No GOER review for this store yet.</V1Empty>
+      <V1Card
+        title={TITLE}
+        category="quality"
+        period="D"
+        showPeriodBadge={false}
+        span={4}
+        height={96}
+        headerNote="See all reviews"
+        onExpand={() => setOpen(true)}
+      >
+        <V1Empty icon={ClipboardCheck}>No GOER review for this store up to this date.</V1Empty>
+        {open && <GoerReviewDialog store={store} title={TITLE} onClose={() => setOpen(false)} />}
       </V1Card>
     );
   }
@@ -78,7 +90,7 @@ export function V1GoerReviewCard({ data }: { data: GoerReviewInsights | null | u
       showPeriodBadge={false}
       span={4}
       height={CARD_HEIGHT}
-      headerNote={`Latest review: ${fmtReviewDate(review.review_date)}, ${daysAgo(review.days_ago)}`}
+      headerNote={`Latest review: ${fmtReviewDate(review.review_date)}, ${daysAgo(review.days_ago)} · See all ${data.history.length} reviews`}
       onExpand={() => setOpen(true)}
       className="max-lg:!h-auto"
     >
@@ -102,6 +114,7 @@ export function V1GoerReviewCard({ data }: { data: GoerReviewInsights | null | u
                 <GoerChange value={review.points_score - previous.points_score} />
               </p>
             )}
+            <GoerTrend history={data.history} />
           </div>
         </GoerColumn>
 
@@ -137,7 +150,7 @@ export function V1GoerReviewCard({ data }: { data: GoerReviewInsights | null | u
           </GoerColumn>
         )}
       </div>
-      <GoerReviewDialog open={open} onOpenChange={setOpen} title={TITLE} data={data} />
+      {open && <GoerReviewDialog store={store} title={TITLE} initial={data} onClose={() => setOpen(false)} />}
     </V1Card>
   );
 }

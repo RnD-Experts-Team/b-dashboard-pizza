@@ -8,6 +8,15 @@ export interface GoerReviewHead {
   rating: string;
   /** The share of points earned, before the auto-fail rule. */
   points_score: number;
+  /** Answers that failed the review by themselves. */
+  auto_fails: number;
+}
+
+/** A past review, with its change since the one before it on the same form. */
+export interface GoerPastReview extends GoerReviewHead {
+  change: number | null;
+  form_name: string;
+  auditor: string;
 }
 
 export interface GoerQuestion {
@@ -41,7 +50,7 @@ export interface GoerCategory {
   auto_fails: number;
 }
 
-/** A store's latest review, compared with the one before it on the same form. */
+/** One review of a store, compared with the one before it on the same form. */
 export interface GoerReviewInsights {
   review: GoerReviewHead & {
     days_ago: number;
@@ -60,11 +69,12 @@ export interface GoerReviewInsights {
   still_failing: GoerQuestion[];
   /** Failing now, not scored last time. */
   not_compared: GoerQuestion[];
-  /** Every review of the store up to the date, newest first, this one included. */
-  history: GoerReviewHead[];
+  /** Every review of the store, newest first, whatever the date asked for. */
+  history: Array<GoerPastReview & { categories: Array<Pick<GoerCategory, "name" | "score">> }>;
 }
 
 export type GoerStoreRow =
+  /** Not reviewed in the range; the date is of its latest review at any time. */
   | { store: string; review: null; last_review_date: string | null }
   | {
       store: string;
@@ -117,4 +127,6 @@ export interface GoerReviewsSection {
   form_stores: number;
   categories: GoerCategorySummary[];
   questions: GoerQuestionSummary[];
+  /** Every review of the stores, whatever the range. */
+  history: Array<GoerPastReview & { store: string }>;
 }

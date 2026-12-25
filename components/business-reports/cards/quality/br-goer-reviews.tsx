@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { V1Card } from "@/components/dashboard-v1/v1-card";
@@ -22,11 +22,10 @@ import {
   GoerLine,
   ratingTone,
 } from "@/components/goer-review/goer-review-parts";
-import { businessReportsService } from "@/lib/api/services/business-reports.service";
 import type {
   GoerCategorySummary,
+  GoerPastReview,
   GoerQuestionSummary,
-  GoerReviewInsights,
   GoerReviewsSection,
   GoerStoreRow,
 } from "@/types/goer-review.types";
@@ -34,7 +33,8 @@ import type {
 /* ──────────────────────────────────────────────────────────────────────────
  *  GOER Reviews — each store's latest review in the range, compared with its
  *  review before that: what the stores fail most, what went down, what went
- *  up, and the categories to focus on. A store's row opens its full review.
+ *  up, and the categories to focus on. The dialog also lists every review the
+ *  stores ever had; a store or a review opens in full.
  * ────────────────────────────────────────────────────────────────────────── */
 
 const CARD_HEIGHT = 320;
@@ -43,12 +43,14 @@ const ROWS = 4;
 const DASH = "—";
 
 const stores = (n: number): string => `${fmtNum(n)} store${n === 1 ? "" : "s"}`;
+type StorePastReview = GoerPastReview & { store: string };
 /** Stores that got worse on it, less the ones that got better. */
 const netDown = (q: GoerQuestionSummary): number => q.went_down - q.went_up;
 
 const ROW_KEYS = {
   store: (r: GoerStoreRow) => r.store,
   question: (q: GoerQuestionSummary) => `${q.section}|${q.question}`,
+  past: (r: StorePastReview) => r.report_number,
 };
 const questionSearch = (q: GoerQuestionSummary) => `${q.question} ${q.section} ${q.category ?? ""}`;
 
@@ -189,38 +191,55 @@ function useStoreColumns(): PagedColumn<GoerStoreRow>[] {
   }, [storeName]);
 }
 
-/** One store's full review, loaded when its row is clicked. */
-function StoreReview({ store, onClose }: { store: string; onClose: () => void }) {
-  const { params, storeName } = useReport();
-  const [data, setData] = useState<GoerReviewInsights | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    businessReportsService
-      .getGoerReview(store, params.endDate, controller.signal)
-      .then(setData)
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [store, params.endDate]);
-
-  return (
-    <GoerReviewDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={`GOER Review · ${storeName(store)}`}
-      data={data}
-      message={failed ? "Couldn't load this review. Close it and try again." : "Loading…"}
-    />
+function usePastReviewColumns(): PagedColumn<StorePastReview>[] {
+  const { storeName } = useReport();
+  return useMemo(
+    () => [
+      {
+        key: "date",
+        header: "Reviewed",
+        sortValue: (r) => r.review_date,
+        render: (r) => <span className="font-medium">{fmtReviewDate(r.review_date)}</span>,
+      },
+      { key: "store", header: "Store", sortValue: (r) => storeName(r.store), render: (r) => storeName(r.store) },
+      {
+        key: "score",
+        header: "Score",
+        numeric: true,
+        sortValue: (r) => r.score,
+        render: (r) => (
+          <span className={cn("font-semibold", ratingTone(r.rating))}>
+            {fmtScore(r.score)} {r.rating}
+          </span>
+        ),
+      },
+      { key: "points", header: "W/o auto fails", numeric: true, sortValue: (r) => r.points_score, render: (r) => fmtScore(r.points_score) },
+      {
+        key: "change",
+        header: "Change",
+        numeric: true,
+        sortValue: (r) => r.change,
+        render: (r) => (r.change === null ? DASH : <GoerChange value={r.change} />),
+      },
+      {
+        key: "auto",
+        header: "Auto fails",
+        numeric: true,
+        sortValue: (r) => r.auto_fails,
+        render: (r) => <span className={r.auto_fails > 0 ? cn("font-semibold", GOER_BAD) : undefined}>{r.auto_fails}</span>,
+      },
+      { key: "form", header: "Form", sortValue: (r) => r.form_name, render: (r) => r.form_name },
+      { key: "auditor", header: "Auditor", sortValue: (r) => r.auditor, render: (r) => r.auditor },
+    ],
+    [storeName],
   );
 }
 
 function GoerReviewsDialog({ data, onClose }: { data: GoerReviewsSection; onClose: () => void }) {
   const { storeName } = useReport();
-  const [store, setStore] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ store: string; reportNumber?: number } | null>(null);
   const storeColumns = useStoreColumns();
+  const pastColumns = usePastReviewColumns();
   const { summary } = data;
 
   const tabs: ReportTab[] = [
@@ -237,8 +256,26 @@ function GoerReviewsDialog({ data, onClose }: { data: GoerReviewsSection; onClos
           initialSort="points"
           initialDir="asc"
           searchText={(r) => `${storeName(r.store)} ${r.store}`}
-          onRowClick={(r) => r.review && setStore(r.store)}
-          footerNote="click a store to open its review"
+          onRowClick={(r) => r.last_review_date && setPicked({ store: r.store, reportNumber: r.review?.report_number })}
+          footerNote="click a store to open its reviews"
+        />
+      ),
+    },
+    {
+      key: "history",
+      label: `All reviews (${fmtNum(data.history.length)})`,
+      content: (
+        <PagedTable
+          key="history"
+          size="lg"
+          rows={data.history}
+          columns={pastColumns}
+          rowKey={ROW_KEYS.past}
+          initialSort="date"
+          searchText={(r) => `${storeName(r.store)} ${r.store} ${r.auditor} ${r.form_name} ${r.rating} ${fmtReviewDate(r.review_date)}`}
+          searchPlaceholder="Search store, date, auditor…"
+          onRowClick={(r) => setPicked({ store: r.store, reportNumber: r.report_number })}
+          footerNote="every review of these stores, whatever the range · click one to open it"
         />
       ),
     },
@@ -284,7 +321,14 @@ function GoerReviewsDialog({ data, onClose }: { data: GoerReviewsSection; onClos
         ]}
         tabs={tabs}
       />
-      {store && <StoreReview key={store} store={store} onClose={() => setStore(null)} />}
+      {picked && (
+        <GoerReviewDialog
+          store={picked.store}
+          title={`GOER Review · ${storeName(picked.store)}`}
+          reportNumber={picked.reportNumber}
+          onClose={() => setPicked(null)}
+        />
+      )}
     </>
   );
 }
@@ -299,6 +343,7 @@ function QuestionColumn({ questions, detail, empty }: { questions: GoerQuestionS
 export function BrGoerReviewsCard({ data }: { data: GoerReviewsSection }) {
   const [open, setOpen] = useState(false);
   const { summary } = data;
+  const past = data.history.length;
   const lists = useMemo(() => {
     const by = (value: (q: GoerQuestionSummary) => number) =>
       data.questions.filter((q) => value(q) > 0).sort((a, b) => value(b) - value(a));
@@ -307,8 +352,18 @@ export function BrGoerReviewsCard({ data }: { data: GoerReviewsSection }) {
 
   if (summary.reviews === 0) {
     return (
-      <V1Card reportId="br-goer-reviews" title="GOER Reviews" category="quality" period="R" span={4} height={96}>
+      <V1Card
+        reportId="br-goer-reviews"
+        title="GOER Reviews"
+        category="quality"
+        period="R"
+        span={4}
+        height={96}
+        headerNote={past > 0 ? `See all ${fmtNum(past)} reviews` : undefined}
+        onExpand={past > 0 ? () => setOpen(true) : undefined}
+      >
         <V1Empty icon={ClipboardCheck}>No GOER reviews in this range.</V1Empty>
+        {open && <GoerReviewsDialog data={data} onClose={() => setOpen(false)} />}
       </V1Card>
     );
   }
@@ -321,7 +376,7 @@ export function BrGoerReviewsCard({ data }: { data: GoerReviewsSection }) {
       period="R"
       span={4}
       height={CARD_HEIGHT}
-      headerNote={`Each store's latest review in the range, against its review before · ${data.form}`}
+      headerNote={`Each store's latest review in the range, against its review before · ${data.form} · See all ${fmtNum(past)} reviews`}
       onExpand={() => setOpen(true)}
       className="max-lg:!h-auto"
     >
