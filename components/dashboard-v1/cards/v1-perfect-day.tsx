@@ -158,7 +158,7 @@ export function V1PerfectDayCard({ span = 1, className }: { span?: V1Span; class
   })();
 
   return (
-    <V1Card title={t("v1.title")} category="operations" period="D" showPeriodBadge={false} span={span} className={className} headerNote={t("v1.today")}>
+    <V1Card title={t("v1.title")} category="sales" period="D" showPeriodBadge={false} span={span} className={className} headerNote={t("v1.today")}>
       {empty ?? (
         <>
           <V1MetricGrid cols={2}>
