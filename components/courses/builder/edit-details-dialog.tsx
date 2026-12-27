@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CoverPicker, type CoverChoice } from "@/components/courses/shared/cover-picker";
 import { CourseTypeSelect } from "@/components/courses/shared/course-type-select";
+import { PublicFields } from "@/components/courses/shared/public-fields";
 import { Field, FormError } from "@/components/workbooks/dialog-shell";
 import {
   DESCRIPTION_MAX,
@@ -36,7 +37,10 @@ interface EditDetailsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Only the editable fields are read, so a list row works as well as the full course. */
-  course: Pick<Course, "title" | "description" | "cover_url" | "course_type">;
+  course: Pick<
+    Course,
+    "title" | "description" | "cover_url" | "course_type" | "status" | "is_public" | "public_in_order"
+  >;
   /** `POST courses/{id}`; resolves when saved, rejects with a `CourseError`. */
   onSave: (payload: UpdateCoursePayload) => Promise<unknown>;
 }
@@ -50,6 +54,7 @@ interface EditDetailsDialogProps {
 export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDetailsDialogProps) {
   const t = useTranslations("courses.builder.details");
   const tType = useTranslations("courses.types");
+  const tPublic = useTranslations("courses.publicFields");
   const errorText = useCourseErrorText();
   const titleId = useId();
   const descriptionId = useId();
@@ -59,6 +64,10 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
   const [description, setDescription] = useState(course.description ?? "");
   const [courseTypeId, setCourseTypeId] = useState<number | null>(course.course_type?.id ?? null);
   const [cover, setCover] = useState<CoverChoice>(NO_COVER);
+  // Absent on a server without public courses: then there are no switches.
+  const publicSupported = course.is_public !== undefined;
+  const [isPublic, setIsPublic] = useState(course.is_public ?? false);
+  const [inOrder, setInOrder] = useState(course.public_in_order ?? true);
   const [errors, setErrors] = useState<CourseFormErrors>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,6 +79,8 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
     setDescription(course.description ?? "");
     setCourseTypeId(course.course_type?.id ?? null);
     setCover(NO_COVER);
+    setIsPublic(course.is_public ?? false);
+    setInOrder(course.public_in_order ?? true);
     setErrors({});
     setServerErrors({});
     setFormError(null);
@@ -78,8 +89,13 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
   }, [open]);
 
   const payload = useMemo(
-    () => changedFields(course, { title, description, courseTypeId }, cover),
-    [course, title, description, courseTypeId, cover],
+    () =>
+      changedFields(
+        course,
+        { title, description, courseTypeId, ...(publicSupported ? { isPublic, publicInOrder: inOrder } : {}) },
+        cover,
+      ),
+    [course, title, description, courseTypeId, cover, publicSupported, isPublic, inOrder],
   );
   const dirty = hasChanges(payload);
 
@@ -102,7 +118,7 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
       const err = parseCourseError(e);
       if (err.code === "VALIDATION" && Object.keys(err.fieldErrors).length > 0) {
         setServerErrors(err.fieldErrors);
-        const known = new Set(["title", "description", "cover", "remove_cover", "course_type_id"]);
+        const known = new Set(["title", "description", "cover", "remove_cover", "course_type_id", "is_public", "public_in_order"]);
         const other = Object.entries(err.fieldErrors).find(([field]) => !known.has(field));
         if (other) setFormError(other[1]);
       } else {
@@ -184,6 +200,24 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
                 serverError={serverErrors.cover}
               />
             </Field>
+
+            {publicSupported && (
+              <PublicFields
+                isPublic={isPublic}
+                inOrder={inOrder}
+                onPublicChange={setIsPublic}
+                onInOrderChange={setInOrder}
+                disabled={saving}
+                notice={
+                  course.is_public
+                    ? null
+                    : course.status === "published"
+                      ? { text: tPublic("notifyNow"), warn: true }
+                      : { text: tPublic("notifyOnPublish") }
+                }
+                error={serverErrors.is_public ?? serverErrors.public_in_order}
+              />
+            )}
           </div>
 
           <DialogFooter className="shrink-0 items-center border-t px-5 py-3">

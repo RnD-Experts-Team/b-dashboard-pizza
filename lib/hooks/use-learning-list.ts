@@ -6,8 +6,8 @@ import { CourseError, parseCourseError } from "@/lib/courses/errors";
 import type { LearningList } from "@/types/courses.types";
 
 /**
- * "My courses" (`GET course-learning`): `to_do` already sorted by the server
- * (overdue first, then the nearest due date) and `completed`. Never re-sorted
+ * "My courses" (`GET course-learning`): `to_do` (assigned) already sorted by the server
+ * (overdue first, then the nearest due date), `self_started` and `completed`. Never re-sorted
  * here. `refresh()` re-reads quietly (no skeleton).
  */
 export function useLearningList() {
@@ -35,7 +35,11 @@ export function useLearningList() {
     try {
       const result = await courseLearningService.list(controller.signal);
       if (id !== requestId.current) return;
-      setData({ to_do: result.to_do ?? [], completed: result.completed ?? [] });
+      setData({
+        to_do: result.to_do ?? [],
+        self_started: result.self_started ?? [],
+        completed: result.completed ?? [],
+      });
       setError(null);
     } catch (e) {
       if (id !== requestId.current) return;

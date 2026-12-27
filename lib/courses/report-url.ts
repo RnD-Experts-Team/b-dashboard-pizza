@@ -1,4 +1,5 @@
 import type {
+  EnrollmentSource,
   ReportQuery,
   ReportSort,
   ReportStatusFilter,
@@ -43,6 +44,8 @@ export const REPORT_DEFAULT_PER_PAGE = 25;
 export const REPORT_MAX_PER_PAGE = 200;
 
 export interface ReportFilters {
+  /** One kind of learner at a time: assigned people, or those who started it themselves. */
+  source: EnrollmentSource;
   /** `null` = everyone. */
   status: ReportStatusFilter | null;
   search: string;
@@ -56,6 +59,7 @@ export interface ReportFilters {
 }
 
 export const EMPTY_REPORT_FILTERS: ReportFilters = {
+  source: "assigned",
   status: null,
   search: "",
   store: null,
@@ -77,6 +81,7 @@ export function reportFiltersFromParams(params: URLSearchParams): ReportFilters 
   const store = (params.get("store") ?? "").trim();
   const validSort = REPORT_SORTS.find((s) => s === sort) ?? null;
   return {
+    source: params.get("source") === "self" ? "self" : "assigned",
     status: REPORT_STATUSES.find((s) => s === status) ?? null,
     search: params.get("q") ?? "",
     store: store || null,
@@ -91,6 +96,7 @@ export function reportFiltersFromParams(params: URLSearchParams): ReportFilters 
 export function reportFiltersToParams(filters: ReportFilters, base?: URLSearchParams): URLSearchParams {
   const out = new URLSearchParams(base);
   const set = (key: string, value: string | null) => (value ? out.set(key, value) : out.delete(key));
+  set("source", filters.source === "self" ? "self" : null);
   set("status", filters.status);
   set("store", filters.store);
   set("q", filters.search.trim());
@@ -112,11 +118,14 @@ export function reportFiltersToQuery(filters: ReportFilters): ReportQuery {
  */
 export function reportFiltersToExportQuery(filters: ReportFilters): Omit<ReportQuery, "page" | "per_page"> {
   const query: Omit<ReportQuery, "page" | "per_page"> = {};
-  if (filters.status) query.status = filters.status;
+  // A self-started course has no due date: `status=overdue` is refused (422) there.
+  const self = filters.source === "self";
+  if (self) query.source = "self";
+  if (filters.status && !(self && filters.status === "overdue")) query.status = filters.status;
   if (filters.store) query.store = filters.store;
   const search = filters.search.trim();
   if (search) query.search = search;
-  if (filters.sort) {
+  if (filters.sort && !(self && filters.sort === "due_date")) {
     query.sort = filters.sort;
     query.direction = filters.direction;
   }

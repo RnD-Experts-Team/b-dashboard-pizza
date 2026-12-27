@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, FormError } from "@/components/workbooks/dialog-shell";
 import { CoverPicker, type CoverChoice } from "@/components/courses/shared/cover-picker";
 import { CourseTypeSelect } from "@/components/courses/shared/course-type-select";
+import { PublicFields } from "@/components/courses/shared/public-fields";
 import { coursesService } from "@/lib/api/services/courses.service";
 import {
   DESCRIPTION_MAX,
@@ -34,6 +35,8 @@ interface CreateCourseDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The new course (always a draft); the page opens its builder. */
   onCreated: (course: CourseDetail) => void;
+  /** The server knows public courses: offer the switches. */
+  publicSupported: boolean;
 }
 
 const NO_COVER: CoverChoice = { file: null, remove: false };
@@ -44,9 +47,10 @@ const NO_COVER: CoverChoice = { file: null, remove: false };
  * cover is picked (the service decides). The dialog keeps itself open and
  * locked while saving, and starts empty every time it opens.
  */
-export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCourseDialogProps) {
+export function CreateCourseDialog({ open, onOpenChange, onCreated, publicSupported }: CreateCourseDialogProps) {
   const t = useTranslations("courses.create");
   const tType = useTranslations("courses.types");
+  const tPublic = useTranslations("courses.publicFields");
   const errorText = useCourseErrorText();
   const titleId = useId();
   const descriptionId = useId();
@@ -56,6 +60,8 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
   const [description, setDescription] = useState("");
   const [courseTypeId, setCourseTypeId] = useState<number | null>(null);
   const [cover, setCover] = useState<CoverChoice>(NO_COVER);
+  const [isPublic, setIsPublic] = useState(false);
+  const [inOrder, setInOrder] = useState(true);
   const [errors, setErrors] = useState<CourseFormErrors>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -67,6 +73,8 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
     setDescription("");
     setCourseTypeId(null);
     setCover(NO_COVER);
+    setIsPublic(false);
+    setInOrder(true);
     setErrors({});
     setServerErrors({});
     setFormError(null);
@@ -89,6 +97,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
         ...(description.trim() ? { description: description.trim() } : {}),
         ...(courseTypeId ? { course_type_id: courseTypeId } : {}),
         ...(cover.file ? { cover: cover.file } : {}),
+        ...(publicSupported && isPublic ? { is_public: true, public_in_order: inOrder } : {}),
       });
       toast.success(t("created"));
       onOpenChange(false);
@@ -98,7 +107,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
       if (err.code === "VALIDATION" && Object.keys(err.fieldErrors).length > 0) {
         setServerErrors(err.fieldErrors);
         // A message for a field this form doesn't have still has to be said somewhere.
-        const known = new Set(["title", "description", "cover", "course_type_id"]);
+        const known = new Set(["title", "description", "cover", "course_type_id", "is_public", "public_in_order"]);
         const other = Object.entries(err.fieldErrors).find(([field]) => !known.has(field));
         if (other) setFormError(other[1]);
       } else {
@@ -169,6 +178,19 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated }: CreateCour
             <Field label={t("fieldCover")}>
               <CoverPicker value={cover} onChange={setCover} disabled={busy} serverError={serverErrors.cover} />
             </Field>
+
+            {publicSupported && (
+              <PublicFields
+                isPublic={isPublic}
+                inOrder={inOrder}
+                onPublicChange={setIsPublic}
+                onInOrderChange={setInOrder}
+                disabled={busy}
+                // A new course is a draft: nothing is sent until it is published.
+                notice={{ text: tPublic("notifyOnPublish") }}
+                error={serverErrors.is_public ?? serverErrors.public_in_order}
+              />
+            )}
           </div>
 
           <DialogFooter className="shrink-0 border-t px-5 py-3">

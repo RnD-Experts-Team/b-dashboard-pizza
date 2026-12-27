@@ -12,6 +12,8 @@
 export type CourseStatus = "draft" | "published" | "archived";
 /** `cancelled` (unassigned) only appears in a person's history. */
 export type EnrollmentStatus = "not_started" | "in_progress" | "completed" | "cancelled";
+/** `assigned` by HQ (has a due date), or `self`: started by the learner from the course library (none). */
+export type EnrollmentSource = "assigned" | "self";
 export type LessonType = "video" | "quiz";
 export type QuestionType = "single" | "multiple";
 export type AssignAudience = "stores" | "store_roles" | "people";
@@ -40,13 +42,18 @@ export interface Paginator<T> {
 
 /* ── Courses (HQ) ───────────────────────────────────────────────────────────── */
 
-/** `overdue` overlaps the other counts: an open enrollment past its due date. */
+/**
+ * `overdue` overlaps the other counts: an open enrollment past its due date.
+ * Every number counts ASSIGNED people only, except `self_started`.
+ */
 export interface CourseCounts {
   assigned: number;
   not_started: number;
   in_progress: number;
   completed: number;
   overdue: number;
+  /** People who started it from the course library. */
+  self_started: number;
 }
 
 /** One entry of the HQ-kept course Type list (Meeting, Training, …). */
@@ -69,6 +76,10 @@ export interface Course {
   /** False for an archived course: hide every edit control. */
   is_editable: boolean;
   lessons_count: number;
+  /** In the course library: anyone signed in can start it. */
+  is_public: boolean;
+  /** For self-started learners: lessons unlock in order (`false` = all open from the start). */
+  public_in_order: boolean;
   created_by: UserRef | null;
   created_at: string;
   updated_at: string;
@@ -173,6 +184,8 @@ export interface CourseListQuery {
   store?: string;
   /** Only courses of this type. */
   course_type_id?: number;
+  /** `1` only public, `0` only private. */
+  public?: 0 | 1;
   per_page?: number;
   page?: number;
 }
@@ -182,6 +195,10 @@ export interface CreateCoursePayload {
   description?: string;
   cover?: File;
   course_type_id?: number;
+  /** Server default `false`. */
+  is_public?: boolean;
+  /** Server default `true`. */
+  public_in_order?: boolean;
 }
 
 export interface UpdateCoursePayload {
@@ -192,6 +209,8 @@ export interface UpdateCoursePayload {
   course_type_id?: number | null;
   /** Ignored by the server when `cover` is sent. */
   remove_cover?: boolean;
+  is_public?: boolean;
+  public_in_order?: boolean;
   /** Must be in `allowed_transitions`. */
   status?: Extract<CourseStatus, "published" | "archived">;
   /** EVERY lesson id of the course, in the new order. */
@@ -342,8 +361,10 @@ export interface Enrollment {
   user: UserRef;
   store_code: string | null;
   status: EnrollmentStatus;
+  source: EnrollmentSource;
   is_overdue: boolean;
-  due_date: string;
+  /** `null` for a self-started course. */
+  due_date: string | null;
   required_total: number;
   required_done: number;
   progress_percent: number;
@@ -382,6 +403,8 @@ export type ReportSort =
 export type SortDirection = "asc" | "desc";
 
 export interface ReportQuery {
+  /** One kind of learner at a time; the server's default is `assigned`. `overdue` is refused for `self`. */
+  source?: EnrollmentSource;
   status?: ReportStatusFilter;
   store?: string;
   search?: string;
@@ -399,10 +422,12 @@ export interface CourseRef {
 }
 
 /** Follows the `store` filter only — not `status` or `search`. */
-export interface ReportSummary extends CourseCounts {
+export interface ReportSummary extends Omit<CourseCounts, "overdue" | "self_started"> {
+  /** `overdue`, `completed_on_time`, `on_time_percent` are `null` for `source=self` (no due date). */
+  overdue: number | null;
   completion_percent: number;
-  completed_on_time: number;
-  on_time_percent: number;
+  completed_on_time: number | null;
+  on_time_percent: number | null;
   average_quiz_score: number | null;
 }
 
@@ -411,8 +436,9 @@ export interface ReportPersonRow {
   user: PersonRef;
   store_code: string | null;
   status: EnrollmentStatus;
+  source: EnrollmentSource;
   is_overdue: boolean;
-  due_date: string;
+  due_date: string | null;
   progress_percent: number;
   required_done: number;
   required_total: number;
@@ -429,6 +455,10 @@ export interface ReportPersonRow {
 
 export interface CourseReport {
   course: CourseRef;
+  /** Whose numbers these are. */
+  source: EnrollmentSource;
+  /** People per tab (follows `store` only). */
+  source_counts: Record<EnrollmentSource, number>;
   summary: ReportSummary;
   people: Paginator<ReportPersonRow>;
 }
@@ -487,9 +517,10 @@ export interface PersonHistoryCourse {
   course: CourseRef;
   enrollment_id: number;
   status: EnrollmentStatus;
+  source: EnrollmentSource;
   is_overdue: boolean;
   store_code: string | null;
-  due_date: string;
+  due_date: string | null;
   progress_percent: number;
   quiz_score: number | null;
   completed_at: string | null;
@@ -511,12 +542,15 @@ export interface LearnerCourseRef {
   cover_url: string | null;
   lessons_count: number;
   course_type?: CourseType | null;
+  is_public?: boolean;
 }
 
 export interface LearnerEnrollment {
   id: number;
+  source: EnrollmentSource;
   status: EnrollmentStatus;
-  due_date: string;
+  /** `null` for a self-started course: show no due date and no "overdue". */
+  due_date: string | null;
   is_overdue: boolean;
   progress_percent: number;
   required_done: number;
@@ -532,8 +566,10 @@ export interface LearnerCourseItem {
 }
 
 export interface LearningList {
-  /** Already sorted: overdue first, then the nearest due date. */
+  /** ASSIGNED courses, already sorted: overdue first, then the nearest due date. */
   to_do: LearnerCourseItem[];
+  /** Started from the library and not finished. */
+  self_started: LearnerCourseItem[];
   completed: LearnerCourseItem[];
 }
 
@@ -597,7 +633,31 @@ export interface LearnerCourse {
   enrollment: LearnerEnrollment;
   /** True once the whole course is completed: every lesson open, no seek/speed limits. */
   free_mode: boolean;
+  /** Every lesson is open (self-started, any order). Lesson `state` already says so. */
+  any_order: boolean;
   lessons: LearnerLesson[];
+}
+
+/* ── Course library (any signed-in user) ────────────────────────────────────── */
+
+export interface CourseLibraryItem {
+  course: LearnerCourseRef;
+  /** `null` = not started (show Start). May be `assigned` if it was also assigned to them. */
+  enrollment: LearnerEnrollment | null;
+}
+
+export interface CourseLibraryQuery {
+  search?: string;
+  course_type_id?: number;
+  page?: number;
+  /** 1–100. */
+  per_page?: number;
+}
+
+export interface StartCourseResult {
+  /** `false`: they already had it (any source). */
+  created: boolean;
+  enrollment: LearnerEnrollment;
 }
 
 export interface CourseProgressSummary {

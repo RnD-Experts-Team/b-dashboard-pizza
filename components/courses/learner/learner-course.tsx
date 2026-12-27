@@ -16,6 +16,7 @@ import { useCourseBreadcrumb } from "@/lib/hooks/use-course-breadcrumb";
 import { useLearnerCourse } from "@/lib/hooks/use-learner-course";
 import type { LearnerCourse as LearnerCourseData, LearnerLesson } from "@/types/courses.types";
 import { DueChip } from "./due-chip";
+import { JoinCourse } from "./join-course";
 import { ENROLLMENT_VISUALS, isEnrollmentStatus } from "./enrollment-status";
 import { LessonStateIcon, LessonTypeIcon, lessonHref } from "./lesson-state-icon";
 
@@ -36,8 +37,14 @@ export function LearnerCourse() {
   if (courseId === null) return <NotAvailable backHref={backHref} />;
   if (loading && !course) return <CourseSkeleton />;
   if (error && !course) {
+    // No enrollment answers 404 too: a public course can still be started from here.
     return error.code === "NOT_FOUND" ? (
-      <NotAvailable backHref={backHref} />
+      <JoinCourse
+        courseId={courseId}
+        onStarted={() => void reload()}
+        back={<BackLink href={backHref} />}
+        unavailable={<NotAvailable backHref={backHref} />}
+      />
     ) : (
       <div className="space-y-4">
         <BackLink href={backHref} />

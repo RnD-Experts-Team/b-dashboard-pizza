@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CourseStatusBadge } from "@/components/courses/shared/course-status-badge";
+import { PublicBadge } from "@/components/courses/shared/public-badge";
 import { RelativeTime } from "@/components/toolbox-tickets";
 import { formatDueDate } from "@/lib/courses/dates";
 import { formatDuration } from "@/lib/courses/format";
@@ -49,7 +50,8 @@ interface BuilderHeaderProps {
 /** The one thing to do next, in words: build → publish → assign. `null` once it is all done. */
 function nextStep(course: CourseDetail): "addLesson" | "publish" | "assign" | null {
   if (course.status === "draft") return course.lessons_count === 0 ? "addLesson" : "publish";
-  if (course.status === "published" && course.assignments.length === 0) return "assign";
+  // A public course is already open to everyone: assigning it is optional.
+  if (course.status === "published" && course.assignments.length === 0 && !course.is_public) return "assign";
   return null;
 }
 
@@ -83,7 +85,7 @@ function Kpi({
  * box — the cover shows in the course list and is edited in the Edit details popup.
  * The status buttons are EXACTLY the course's `allowed_transitions` (the server says
  * what it would honour), never worked out here. Archiving asks first (the page
- * does); publishing and restoring are one click.
+ * does); so is publishing a public course, which notifies everyone; the rest is one click.
  */
 export function BuilderHeader({ course, busyAction, onTransition, onEditDetails, onRefresh, refreshing }: BuilderHeaderProps) {
   const t = useTranslations("courses.builder");
@@ -117,6 +119,7 @@ export function BuilderHeader({ course, busyAction, onTransition, onEditDetails,
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 className="min-w-0 font-heading text-2xl font-bold tracking-tight break-words">{course.title}</h1>
             <CourseStatusBadge status={course.status} label={course.status_label} />
+            <PublicBadge isPublic={course.is_public} />
           </div>
 
           {course.description ? (

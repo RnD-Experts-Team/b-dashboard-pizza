@@ -24,6 +24,7 @@ import {
 import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
 import { useCourseStores } from "@/lib/hooks/use-course-stores";
 import { useCoursesList } from "@/lib/hooks/use-courses-list";
+import { usePublicCourses } from "@/lib/hooks/use-public-courses";
 import { CourseFilters } from "./course-filters";
 import { CoursesTable, courseHref } from "./courses-table";
 import { CreateCourseDialog } from "./create-course-dialog";
@@ -68,6 +69,7 @@ export function ManageTab() {
   }, [beyondEnd, lastPage]);
 
   const filtered = activeFilterCount(filters) > 0;
+  const publicSupported = usePublicCourses() === "yes";
 
   // The Progress filter is applied here (the API has none): the query asked for a
   // full page, so what is left is every course that has someone in that state.
@@ -107,6 +109,7 @@ export function ManageTab() {
   return (
     <div className="space-y-4">
       <CourseFilters
+        showVisibility={publicSupported}
         filters={filters}
         onChange={setFilters}
         stores={stores}
@@ -163,6 +166,7 @@ export function ManageTab() {
       )}
 
       <CreateCourseDialog
+        publicSupported={publicSupported}
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={(course) => router.push(courseHref(locale, course.id))}

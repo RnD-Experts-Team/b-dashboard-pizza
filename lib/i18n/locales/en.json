@@ -9840,7 +9840,7 @@
   },
   "courses": {
     "title": "Courses",
-    "description": "Training courses: finish the ones assigned to you. HQ builds, assigns and follows them.",
+    "description": "Training courses: finish the ones assigned to you, or start one from the course library.",
     "types": {
       "title": "Course types",
       "description": "The list courses are filed under (Meeting, Training, ...). A rename shows on every course that uses the type.",
@@ -9894,7 +9894,8 @@
       "learn": "My courses",
       "manage": "Manage",
       "reports": "Reports",
-      "people": "People"
+      "people": "People",
+      "library": "Course library"
     },
     "errors": {
       "COURSE_NOT_PUBLISHED": "This course is not published yet. Publish it first.",
@@ -9993,7 +9994,11 @@
         "reset": "Clear all",
         "progressLabel": "Progress",
         "allProgress": "All progress",
-        "progressPartial": "Progress is checked on the first {count} courses only. Narrow the search to be sure of the rest."
+        "progressPartial": "Progress is checked on the first {count} courses only. Narrow the search to be sure of the rest.",
+        "visibilityLabel": "Visibility",
+        "allVisibility": "All visibility",
+        "public": "Public",
+        "private": "Private"
       },
       "empty": {
         "title": "No courses yet",
@@ -10013,7 +10018,8 @@
           "not_started": "Not started",
           "in_progress": "In progress",
           "completed": "Completed",
-          "overdue": "Overdue"
+          "overdue": "Overdue",
+          "self_started": "Self-started"
         },
         "progress": "Progress",
         "actions": "Actions",
@@ -10025,7 +10031,8 @@
         "actionArchive": "Archive",
         "actionAssign": "Assign",
         "assignLabel": "Assign {title}",
-        "editLabel": "Edit {title}"
+        "editLabel": "Edit {title}",
+        "selfStarted": "{count} self-started"
       }
     },
     "create": {
@@ -10359,6 +10366,10 @@
         "latest": "Latest",
         "nextDueLabel": "Next due",
         "noDue": "No due date yet"
+      },
+      "publishPublicConfirm": {
+        "title": "Publish to everyone?",
+        "description": "“{title}” is public: everyone gets a new announcement notification, and this cannot be undone."
       }
     },
     "assign": {
@@ -10464,7 +10475,8 @@
         "reactivate": "Coming back",
         "reactivateHint": "Were unassigned before. They return with their old progress.",
         "stale": "Out of date: you changed the form. Preview again before assigning.",
-        "updating": "Checking…"
+        "updating": "Checking…",
+        "selfHint": "Anyone who already started it keeps their progress and gets this due date."
       },
       "done": {
         "title": "Course assigned",
@@ -10526,11 +10538,13 @@
       "refresh": "Refresh",
       "sections": {
         "todo": "To do",
-        "completed": "Completed"
+        "completed": "Completed",
+        "selfStarted": "Started by me"
       },
       "empty": {
-        "title": "Nothing assigned to you yet",
-        "body": "Courses assigned to you will show here, with what is due first."
+        "title": "No courses yet",
+        "body": "Courses assigned to you, and the ones you start from the library, show here.",
+        "bodyAssigned": "Courses assigned to you show here."
       },
       "caughtUp": {
         "title": "You're all caught up",
@@ -10562,13 +10576,14 @@
         "continue": "Continue",
         "review": "Review"
       },
-      "overdueCount": "{count} overdue"
+      "overdueCount": "{count} overdue",
+      "browse": "Browse the library"
     },
     "course": {
       "back": "Back to my courses",
       "notAvailable": {
         "title": "This course is not available",
-        "body": "It may have been unassigned or archived, or it isn't assigned to you.",
+        "body": "It may have been unassigned or archived, or it isn't open to you.",
         "action": "Go to my courses"
       },
       "progress": "{done} of {total} required lessons done",
@@ -10601,6 +10616,10 @@
       "facts": {
         "lessons": "{count, plural, one {# lesson} other {# lessons}}",
         "video": "{duration} of video"
+      },
+      "join": {
+        "start": "Start course",
+        "hint": "There is no due date. Learn at your own pace."
       }
     },
     "lesson": {
@@ -10635,7 +10654,7 @@
       },
       "unavailable": {
         "title": "This lesson is not available",
-        "body": "It may have been removed, or it isn't part of a course assigned to you.",
+        "body": "It may have been removed, or it isn't part of one of your courses.",
         "action": "Back"
       },
       "previous": "Previous lesson",
@@ -10777,8 +10796,10 @@
           "assigned": "Everyone this course is assigned to (in the chosen store, if one is picked).",
           "overdue": "People who have not finished and are past the due date.",
           "onTime": "Of the people who have finished, the share who finished by the due date. People who are overdue have not finished, so they are not in this number.",
-          "quiz": "The average quiz score of everyone who has taken the quiz."
-        }
+          "quiz": "The average quiz score of everyone who has taken the quiz.",
+          "selfStarted": "People who started this course from the library. They have no due date."
+        },
+        "selfStarted": "Self-started"
       },
       "table": {
         "progressLabel": "Progress of {name}",
@@ -10904,7 +10925,8 @@
           "unassignDescription": "{name} will no longer see this course. If they never started it, it is removed. If they started or finished it, their progress is kept in the report as history.",
           "unassignConfirm": "Unassign",
           "unassignedDeleted": "Removed. They had not started the course.",
-          "unassignedCancelled": "Unassigned. Their progress stays in the report as history."
+          "unassignedCancelled": "Unassigned. Their progress stays in the report as history.",
+          "unassignSelfDescription": "This removes the course from {name}'s courses. It stays in the course library, so they can start it again."
         },
         "notAvailable": {
           "title": "This person's report is not available",
@@ -10999,8 +11021,49 @@
         },
         "backToCourses": "All courses",
         "count": "{count, plural, one {# course} other {# courses}}"
+      },
+      "source": {
+        "assigned": "Assigned",
+        "self": "Self-started"
+      },
+      "emptySelf": {
+        "title": "No one has started it yet",
+        "body": "People who start this course from the library show up here."
       }
-    }
+    },
+    "library": {
+      "search": "Search the library",
+      "clearSearch": "Clear search",
+      "searchTypes": "Search types",
+      "noTypes": "No matches",
+      "refresh": "Refresh",
+      "clear": "Clear filters",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "startCourse": "Start {title}",
+      "gone": "This course is no longer in the library.",
+      "empty": {
+        "title": "No courses in the library yet",
+        "body": "Public courses will show here. You can start any of them whenever you like."
+      },
+      "noMatches": {
+        "title": "No courses match",
+        "body": "Try other words, or clear the filters."
+      },
+      "unavailable": {
+        "title": "The course library isn't available yet",
+        "body": "Please try again later."
+      }
+    },
+    "publicFields": {
+      "badge": "Public",
+      "public": "Public (in the course library)",
+      "publicHint": "Anyone signed in can find it and start it. No due date.",
+      "inOrder": "Lessons in order for self-started learners",
+      "inOrderHint": "Off: every lesson is open from the start.",
+      "notifyOnPublish": "When the course is published, everyone is notified once.",
+      "notifyNow": "This course is already published: saving notifies everyone now. This cannot be undone."
+    },
+    "descriptionAssigned": "Training courses: finish the ones assigned to you."
   },
   "scheduling": {
     "absence": {

@@ -145,9 +145,11 @@ export function ReportPeopleDialog({
                     </span>
                     <span className="flex w-32 shrink-0 flex-col items-end gap-0.5">
                       <EnrollmentStatusCell status={row.status} isOverdue={row.is_overdue} />
-                      <span className="text-[11px] text-muted-foreground">
-                        {t("due")} <DueDateText value={row.due_date} />
-                      </span>
+                      {row.due_date && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {t("due")} <DueDateText value={row.due_date} />
+                        </span>
+                      )}
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" aria-hidden />
                   </button>

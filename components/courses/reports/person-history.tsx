@@ -15,6 +15,7 @@ import { useCourseResource } from "@/lib/hooks/use-course-resource";
 import type { PersonHistoryCourse } from "@/types/courses.types";
 import { DueDateText, EnrollmentStatusCell, OnTimeText, ProgressCell, ScoreText, TimestampText } from "./report-cells";
 import { personReportHref } from "./report-cells";
+import { SelfStartedBadge } from "./self-started-badge";
 
 /**
  * Every course of one person (`GET course-people/{userId}`), newest first as the
@@ -127,9 +128,12 @@ function HistoryList({ courses, userId, locale }: { courses: PersonHistoryCourse
                     className={cn("group border-t transition-colors hover:bg-muted/40", cancelled && "text-muted-foreground")}
                   >
                     <td className="max-w-0 min-w-48 px-3 py-2.5">
-                      <Link href={href} className="block truncate font-medium outline-none group-hover:underline focus-visible:underline">
-                        <span dir="auto">{row.course.title}</span>
-                      </Link>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Link href={href} className="truncate font-medium outline-none group-hover:underline focus-visible:underline">
+                          <span dir="auto">{row.course.title}</span>
+                        </Link>
+                        <SelfStartedBadge source={row.source} />
+                      </div>
                     </td>
                     <td className="px-3 py-2.5">
                       <EnrollmentStatusCell status={row.status} isOverdue={row.is_overdue} />
@@ -182,11 +186,16 @@ function HistoryList({ courses, userId, locale }: { courses: PersonHistoryCourse
                 </p>
                 <EnrollmentStatusCell status={row.status} isOverdue={row.is_overdue} />
               </div>
+              <SelfStartedBadge source={row.source} />
               <ProgressCell percent={row.progress_percent} label={t("progressLabel", { title: row.course.title })} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>
-                  {t("columns.due")}: <DueDateText value={row.due_date} />
-                </span>
+                {row.due_date ? (
+                  <span>
+                    {t("columns.due")}: <DueDateText value={row.due_date} />
+                  </span>
+                ) : (
+                  <span />
+                )}
                 <ScoreText score={row.quiz_score} />
               </div>
             </Link>

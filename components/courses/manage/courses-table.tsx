@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/toolbox-tickets/admin/confirm-dialog
 import { CourseCover } from "@/components/courses/shared/course-cover";
 import { CourseStatusBadge } from "@/components/courses/shared/course-status-badge";
 import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
+import { PublicBadge } from "@/components/courses/shared/public-badge";
 import { useEverTrue } from "@/lib/hooks/use-ever-true";
 import { coursesService } from "@/lib/api/services/courses.service";
 import { parseCourseError } from "@/lib/courses/errors";
@@ -147,7 +148,10 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
                     )}
                   </td>
                   <td className="px-3 py-2.5">
-                    <CourseStatusBadge status={course.status} label={course.status_label} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <CourseStatusBadge status={course.status} label={course.status_label} />
+                      <PublicBadge isPublic={course.is_public} />
+                    </div>
                   </td>
                   <td className="px-3 py-2.5 text-end tabular-nums">{course.lessons_count}</td>
                   <td className="px-3 py-2.5">
@@ -198,6 +202,7 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <CourseStatusBadge status={course.status} label={course.status_label} />
                   <CourseTypeBadge type={course.course_type} />
+                  <PublicBadge isPublic={course.is_public} />
                 </div>
               </div>
               <CourseRowActions

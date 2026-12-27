@@ -47,11 +47,14 @@ export function ReportCharts({
   rows,
   summary,
   stores,
+  self,
   onPick,
 }: {
   rows: ReportPersonRow[];
   summary: ReportSummary;
   stores: AudienceStore[] | null;
+  /** The self-started tab: the first card counts those people, not assigned ones. */
+  self?: boolean;
   onPick: (selection: PeopleSelection) => void;
 }) {
   const t = useTranslations("courses.reports.charts");
@@ -215,28 +218,39 @@ export function ReportCharts({
     tooltip: { ...base.tooltip, shared: true, intersect: false, y: { formatter: (v) => t("peopleCount", { count: v }) } },
   };
 
-  const kpis: { key: string; icon: LucideIcon; label: string; value: string; hint?: string; help: string; alert?: boolean; onClick?: () => void }[] = [
-    { key: "assigned", icon: Users, label: ts("assigned"), value: number.format(summary.assigned), help: ts("help.assigned") },
+  type Kpi = { key: string; icon: LucideIcon; label: string; value: string; hint?: string; help: string; alert?: boolean; onClick?: () => void };
+  const overdueKpi = (count: number): Kpi => ({
+    key: "overdue",
+    icon: AlertTriangle,
+    label: ts("overdue"),
+    value: number.format(count),
+    hint: count > 0 ? t("seeWho") : ts("overdueHint"),
+    help: ts("help.overdue"),
+    alert: count > 0,
+    onClick: count > 0 ? () => onPick({ title: ts("overdue"), people: overdue }) : undefined,
+  });
+  // Of the people who FINISHED, how many did so by the due date. It is not about
+  // the overdue ones (they have not finished), so the label and hint say so.
+  const onTimeKpi = (percent: number, onTime: number): Kpi => ({
+    key: "onTime",
+    icon: Clock,
+    label: ts("onTime"),
+    value: summary.completed > 0 ? `${Math.round(percent)}%` : "—",
+    hint: summary.completed > 0 ? ts("onTimeHint", { count: onTime, total: summary.completed }) : ts("onTimeNone"),
+    help: ts("help.onTime"),
+  });
+
+  const kpis: Kpi[] = [
     {
-      key: "overdue",
-      icon: AlertTriangle,
-      label: ts("overdue"),
-      value: number.format(summary.overdue),
-      hint: summary.overdue > 0 ? t("seeWho") : ts("overdueHint"),
-      help: ts("help.overdue"),
-      alert: summary.overdue > 0,
-      onClick: summary.overdue > 0 ? () => onPick({ title: ts("overdue"), people: overdue }) : undefined,
+      key: "assigned",
+      icon: Users,
+      label: ts(self ? "selfStarted" : "assigned"),
+      value: number.format(summary.assigned),
+      help: ts(self ? "help.selfStarted" : "help.assigned"),
     },
-    {
-      // Of the people who FINISHED, how many did so by the due date. It is not about
-      // the overdue ones (they have not finished), so the label and hint say so.
-      key: "onTime",
-      icon: Clock,
-      label: ts("onTime"),
-      value: summary.completed > 0 ? `${Math.round(summary.on_time_percent)}%` : "—",
-      hint: summary.completed > 0 ? ts("onTimeHint", { count: summary.completed_on_time, total: summary.completed }) : ts("onTimeNone"),
-      help: ts("help.onTime"),
-    },
+    // No due date (self-started): the server sends `null`, and neither card exists.
+    ...(summary.overdue === null ? [] : [overdueKpi(summary.overdue)]),
+    ...(summary.on_time_percent === null ? [] : [onTimeKpi(summary.on_time_percent, summary.completed_on_time ?? 0)]),
     {
       key: "quiz",
       icon: GraduationCap,
@@ -271,7 +285,7 @@ export function ReportCharts({
 
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <dl className={cn("grid grid-cols-2 gap-2", kpis.length > 2 && "lg:grid-cols-4")}>
         {kpis.map((k) => {
           const inner = (
             <>

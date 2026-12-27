@@ -32,8 +32,14 @@ export function CourseProgress({
   const t = useTranslations("courses.manage.list");
 
   if (!counts) return <span className="text-muted-foreground">—</span>;
+  // People who started it from the library are not in any assigned number.
+  const selfStarted = counts.self_started ?? 0;
   if (counts.assigned === 0) {
-    return <span className={cn("text-xs text-muted-foreground", className)}>{t("notAssigned")}</span>;
+    return (
+      <span className={cn("text-xs text-muted-foreground", className)}>
+        {selfStarted > 0 ? t("selfStarted", { count: selfStarted }) : t("notAssigned")}
+      </span>
+    );
   }
 
   const total = counts.assigned;
@@ -64,6 +70,7 @@ export function CourseProgress({
             {t("overdueCount", { count: counts.overdue })}
           </span>
         )}
+        {selfStarted > 0 && <span className="tabular-nums">{t("selfStarted", { count: selfStarted })}</span>}
       </div>
       <ul
         className={cn("flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] leading-tight text-muted-foreground", compact && "hidden")}

@@ -21,6 +21,7 @@ import { useCoursesAccess } from "@/lib/hooks/use-courses-access";
 import { useQuizText } from "@/lib/hooks/use-quiz-text";
 import type { PersonLessonReport } from "@/types/courses.types";
 import { DueDateDialog } from "./due-date-dialog";
+import { SelfStartedBadge } from "./self-started-badge";
 import { PersonLessons } from "./person-lessons";
 import { PersonOverview } from "./person-overview";
 
@@ -150,9 +151,12 @@ export function PersonReport({
         {!embedded && <BackLink href={reportHref} label={t("backTo", { title: data.course.title })} />}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <h1 dir="auto" className={cn("font-heading font-bold tracking-tight break-words", embedded ? "text-xl" : "text-2xl")}>
-              {enrollment.user.name}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 dir="auto" className={cn("font-heading font-bold tracking-tight break-words", embedded ? "text-xl" : "text-2xl")}>
+                {enrollment.user.name}
+              </h1>
+              <SelfStartedBadge source={enrollment.source} />
+            </div>
             <p className="text-sm text-muted-foreground">
               <span dir="auto">{enrollment.user.email}</span>
               {enrollment.store_code && <> · {t("store", { code: enrollment.store_code })}</>}
@@ -184,10 +188,13 @@ export function PersonReport({
             )}
             {access.canManageEnrollments && active && (
               <>
-                <Button variant="outline" size="sm" onClick={() => setDueOpen(true)}>
-                  <CalendarClock className="me-1.5 h-4 w-4" aria-hidden />
-                  {t("actions.moveDue")}
-                </Button>
+                {/* A self-started course has no due date to move (the server answers 422). */}
+                {enrollment.due_date && (
+                  <Button variant="outline" size="sm" onClick={() => setDueOpen(true)}>
+                    <CalendarClock className="me-1.5 h-4 w-4" aria-hidden />
+                    {t("actions.moveDue")}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -228,13 +235,15 @@ export function PersonReport({
         onGrantAttempt={setGrant}
       />
 
-      <DueDateDialog
-        open={dueOpen}
-        onOpenChange={setDueOpen}
-        name={enrollment.user.name}
-        current={enrollment.due_date}
-        onSave={saveDueDate}
-      />
+      {enrollment.due_date && (
+        <DueDateDialog
+          open={dueOpen}
+          onOpenChange={setDueOpen}
+          name={enrollment.user.name}
+          current={enrollment.due_date}
+          onSave={saveDueDate}
+        />
+      )}
 
       <ConfirmDialog
         open={grant !== null}
@@ -249,7 +258,9 @@ export function PersonReport({
         open={unassignOpen}
         onOpenChange={setUnassignOpen}
         title={t("actions.unassignTitle")}
-        description={t("actions.unassignDescription", { name: enrollment.user.name })}
+        description={t(enrollment.source === "self" ? "actions.unassignSelfDescription" : "actions.unassignDescription", {
+          name: enrollment.user.name,
+        })}
         confirmLabel={t("actions.unassignConfirm")}
         destructive
         onConfirm={unassign}
