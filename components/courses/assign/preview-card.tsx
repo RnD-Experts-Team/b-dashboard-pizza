@@ -14,6 +14,8 @@ interface PreviewCardProps {
   loading: boolean;
   /** "Send an announcement" is on: say what the people will get. */
   announce: boolean;
+  /** The server knows self-started courses: say what assigning does to them. */
+  selfHint?: boolean;
 }
 
 function Stat({
@@ -48,7 +50,7 @@ function Stat({
  * When the form changes, the numbers stay but are marked out of date, because the
  * Assign button only follows a preview made for the inputs on screen.
  */
-export function PreviewCard({ result, stale, loading, announce }: PreviewCardProps) {
+export function PreviewCard({ result, stale, loading, announce, selfHint }: PreviewCardProps) {
   const t = useTranslations("courses.assign.preview");
 
   return (
@@ -82,6 +84,7 @@ export function PreviewCard({ result, stale, loading, announce }: PreviewCardPro
           <Stat icon={UserPlus} value={result.new} label={t("new")} hint={t("newHint")} />
           <Stat icon={UserCheck} value={result.already} label={t("already")} hint={t("alreadyHint")} />
           <Stat icon={RotateCcw} value={result.reactivate} label={t("reactivate")} hint={t("reactivateHint")} />
+          {selfHint && <p className="px-1 text-xs text-muted-foreground">{t("selfHint")}</p>}
           <p className="flex items-start gap-2 px-1 pt-1 text-xs text-muted-foreground">
             <Megaphone className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             {t(announce ? "announceOn" : "announceOff")}

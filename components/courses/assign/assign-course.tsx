@@ -386,7 +386,7 @@ export function AssignCourse() {
         </div>
 
         <div className="lg:sticky lg:top-4">
-          <PreviewCard result={assign.preview} stale={!fresh} loading={assign.status === "previewing"} announce={draft.announce} />
+          <PreviewCard result={assign.preview} stale={!fresh} loading={assign.status === "previewing"} announce={draft.announce} selfHint={course.is_public !== undefined} />
         </div>
       </div>
     </div>

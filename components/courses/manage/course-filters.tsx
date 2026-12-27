@@ -37,6 +37,8 @@ interface CourseFiltersProps {
   actions?: ReactNode;
   /** Offer the Progress filter (Manage only: the reports tab has no use for it). */
   showProgress?: boolean;
+  /** Offer All / Public / Private (only when the server knows public courses). */
+  showVisibility?: boolean;
 }
 
 /**
@@ -45,7 +47,7 @@ interface CourseFiltersProps {
  * choices because that is what `GET courses` accepts. The store filter changes
  * what the counts mean (only that store's people), not which courses are listed.
  */
-export function CourseFilters({ filters, onChange, stores, storesLoading, actions, showProgress }: CourseFiltersProps) {
+export function CourseFilters({ filters, onChange, stores, storesLoading, actions, showProgress, showVisibility }: CourseFiltersProps) {
   const t = useTranslations("courses.manage.filters");
   const statusLabel = useCourseStatusLabel();
   const searchId = useId();
@@ -80,6 +82,14 @@ export function CourseFilters({ filters, onChange, stores, storesLoading, action
       ...COURSE_PROGRESS_FILTERS.map((p) => ({ value: p, label: tCounts(p) })),
     ],
     [t, tCounts],
+  );
+  const visibilityOptions = useMemo<SearchableSelectOption<string>[]>(
+    () => [
+      { value: ALL, label: t("allVisibility") },
+      { value: "public", label: t("public") },
+      { value: "private", label: t("private") },
+    ],
+    [t],
   );
   const typeOptions = useMemo<SearchableSelectOption<number>[]>(
     () => [{ value: ALL_TYPES, label: tTypes("all") }, ...types.map((x) => ({ value: x.id, label: x.name }))],
@@ -130,6 +140,18 @@ export function CourseFilters({ filters, onChange, stores, storesLoading, action
           ariaLabel={t("statusLabel")}
         />
       </div>
+      {(showVisibility || filters.visibility) && (
+        <div className="w-full sm:w-40">
+          <SearchableSelect<string>
+            options={visibilityOptions}
+            value={filters.visibility ?? ALL}
+            onChange={(value) => set({ visibility: value === ALL ? null : (value as "public" | "private") })}
+            searchPlaceholder={t("searchIn")}
+            emptyText={t("noMatches")}
+            ariaLabel={t("visibilityLabel")}
+          />
+        </div>
+      )}
       <div className="flex w-full items-center gap-1 sm:w-48">
         <div className="min-w-0 flex-1">
           <SearchableSelect<number>

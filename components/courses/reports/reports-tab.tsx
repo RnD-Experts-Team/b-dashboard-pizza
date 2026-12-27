@@ -18,6 +18,7 @@ import {
   CoursesListSkeleton,
 } from "@/components/courses/shared/courses-states";
 import { CourseFilters } from "@/components/courses/manage/course-filters";
+import { usePublicCourses } from "@/lib/hooks/use-public-courses";
 import {
   EMPTY_COURSE_FILTERS,
   activeFilterCount,
@@ -56,6 +57,7 @@ export function ReportsTab() {
   const params = useParams();
   const locale = (params?.locale as string) || "en";
   const errorText = useCourseErrorText();
+  const publicSupported = usePublicCourses() === "yes";
 
   const filters = useMemo(() => filtersFromParams(new URLSearchParams(searchParams.toString())), [searchParams]);
   const list = useCoursesList(useMemo(() => filtersToQuery(filters), [filters]));
@@ -104,6 +106,7 @@ export function ReportsTab() {
         stores={stores}
         storesLoading={storesLoading}
         actions={actions}
+        showVisibility={publicSupported}
       />
 
       {(list.loading && !list.page) || beyondEnd ? (
@@ -145,15 +148,27 @@ export function ReportsTab() {
   );
 }
 
+/** Assigned people, then (a server with public courses) those who started it themselves. */
 const COUNT_KEYS = ["assigned", "not_started", "in_progress", "completed", "overdue"] as const;
 
-type SortKey = "title" | (typeof COUNT_KEYS)[number] | "completion";
+type CountKey = (typeof COUNT_KEYS)[number] | "self_started";
+type SortKey = "title" | CountKey | "completion";
+
+/** Nobody assigned but people started it: "0%" would read as "nobody finished". */
+function noAssignedOnly(course: Course): boolean {
+  return (course.counts?.assigned ?? 0) === 0 && (course.counts?.self_started ?? 0) > 0;
+}
 /** `null` = the default order (see `sortCourses`). */
 type SortState = { key: SortKey; dir: "asc" | "desc" } | null;
 
+/** For ordering only: a course nobody was assigned to but people started counts as past 100%. */
+function completionRank(course: Course): number {
+  return noAssignedOnly(course) ? 101 : completionOf(course);
+}
+
 function sortValue(course: Course, key: SortKey): number | string {
   if (key === "title") return course.title.toLocaleLowerCase();
-  if (key === "completion") return completionOf(course);
+  if (key === "completion") return completionRank(course);
   return course.counts?.[key] ?? 0;
 }
 
@@ -172,7 +187,7 @@ function sortCourses(rows: Course[], sort: SortState, locale: string): Course[] 
       (a, b) =>
         archived(a) - archived(b) ||
         (b.counts?.overdue ?? 0) - (a.counts?.overdue ?? 0) ||
-        completionOf(a) - completionOf(b) ||
+        completionRank(a) - completionRank(b) ||
         byTitle(a, b),
     );
   }
@@ -190,6 +205,9 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
   const tm = useTranslations("courses.manage.list");
   const [sort, setSort] = useState<SortState>(null);
   const sorted = useMemo(() => sortCourses(rows, sort, locale), [rows, sort, locale]);
+  const countKeys: readonly CountKey[] = rows.some((c) => c.counts?.self_started !== undefined)
+    ? [...COUNT_KEYS, "self_started"]
+    : COUNT_KEYS;
 
   // Names first, numbers next, a third click goes back to the default order.
   const toggleSort = (key: SortKey) =>
@@ -210,7 +228,7 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
               <tr>
                 <SortHead label={tm("course")} sortKey="title" sort={sort} onSort={toggleSort} />
                 <th className="px-3 py-2 text-start">{tm("status")}</th>
-                {COUNT_KEYS.map((key) => (
+                {countKeys.map((key) => (
                   <SortHead key={key} label={tm(`counts.${key}`)} sortKey={key} sort={sort} onSort={toggleSort} end />
                 ))}
                 <SortHead label={t("completion")} sortKey="completion" sort={sort} onSort={toggleSort} />
@@ -233,7 +251,7 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
                   <td className="px-3 py-2.5">
                     <CourseStatusBadge status={course.status} label={course.status_label} />
                   </td>
-                  {COUNT_KEYS.map((key) => (
+                  {countKeys.map((key) => (
                     <td key={key} className="px-3 py-2.5 text-end">
                       <Count value={course.counts?.[key]} alert={key === "overdue"} />
                     </td>
@@ -241,7 +259,9 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
                   <td className="min-w-32 px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <ProgressBar value={completionOf(course)} label={t("completionLabel", { title: course.title })} className="h-1.5 flex-1" />
-                      <span className="w-9 shrink-0 text-end text-xs tabular-nums">{completionOf(course)}%</span>
+                      <span className="w-9 shrink-0 text-end text-xs tabular-nums">
+                        {noAssignedOnly(course) ? "—" : `${completionOf(course)}%`}
+                      </span>
                     </div>
                   </td>
                   <td className="px-3 py-2.5 text-end">
@@ -276,10 +296,12 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
               </div>
               <div className="flex items-center gap-2">
                 <ProgressBar value={completionOf(course)} label={t("completionLabel", { title: course.title })} className="h-1.5 flex-1" />
-                <span className="w-9 shrink-0 text-end text-xs tabular-nums">{completionOf(course)}%</span>
+                <span className="w-9 shrink-0 text-end text-xs tabular-nums">
+                  {noAssignedOnly(course) ? "—" : `${completionOf(course)}%`}
+                </span>
               </div>
-              <dl className="grid grid-cols-5 gap-1 border-t pt-2 text-center">
-                {COUNT_KEYS.map((key) => (
+              <dl className={cn("grid gap-1 border-t pt-2 text-center", countKeys.length > 5 ? "grid-cols-3" : "grid-cols-5")}>
+                {countKeys.map((key) => (
                   <div key={key} className="flex min-w-0 flex-col justify-between gap-0.5">
                     <dt className="text-[9px] font-semibold uppercase leading-tight text-muted-foreground">
                       {tm(`counts.${key}`)}

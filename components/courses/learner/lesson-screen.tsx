@@ -63,7 +63,8 @@ export function LessonScreen() {
   if (loading && !course) return <LessonSkeleton />;
   if (error && !course) {
     return error.code === "NOT_FOUND" ? (
-      <Unavailable href={`/${locale}/dashboard/courses`} />
+      // The course page offers Start when this is a public course not joined yet.
+      <Unavailable href={courseHref} />
     ) : (
       <div className="space-y-4">
         <BackToCourse href={courseHref} />
