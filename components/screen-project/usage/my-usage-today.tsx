@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMyScreenUsageToday, type MyUsageNow, type MyUsageToday } from "@/lib/hooks/use-my-screen-usage";
 import { formatDuration, percent, share, USAGE_COLORS } from "@/lib/screen-usage/format";
+import { lostOf } from "@/lib/screen-usage/not-counting";
 import { checkingMinutes } from "@/lib/screen-usage/settled";
 
 /**
@@ -63,13 +64,21 @@ const MIC_TONE: Record<MyUsageNow["mic"], Tone> = {
   off: "off",
 };
 
-/** The status line: not connected outranks whatever the camera says. */
-function nowKey(now: MyUsageNow): "notConnected" | MyUsageNow["camera"] {
-  return now.connected ? now.camera : "notConnected";
+type NowKey = "notConnected" | "unconfirmed" | MyUsageNow["camera"];
+
+/**
+ * The status line: not connected outranks whatever the camera says, and a face the station's
+ * side is not confirming is not "counted as present" (lib/screen-usage/not-counting.ts).
+ */
+function nowKey({ now, notCounting }: Pick<MyUsageToday, "now" | "notCounting">): NowKey {
+  if (!now.connected) return "notConnected";
+  return now.camera === "visible" && notCounting ? "unconfirmed" : now.camera;
 }
 
-function nowTone(now: MyUsageNow): Tone {
-  return now.connected ? CAMERA_TONE[now.camera] : "off";
+function nowTone(today: Pick<MyUsageToday, "now" | "notCounting">): Tone {
+  const key = nowKey(today);
+  if (key === "notConnected") return "off";
+  return key === "unconfirmed" ? "attention" : CAMERA_TONE[key];
 }
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -87,7 +96,8 @@ export function MyUsageTodayChip() {
 function TodayChip({ today }: { today: MyUsageToday }) {
   const t = useTranslations("screenMonitoring.mine");
   const { counted, now } = today;
-  const tone = nowTone(now);
+  const tone = nowTone(today);
+  const status = nowKey(today);
 
   return (
     <Popover>
@@ -95,7 +105,7 @@ function TodayChip({ today }: { today: MyUsageToday }) {
         <button
           type="button"
           aria-label={t("chipAria", {
-            status: t(`now.${nowKey(now)}`),
+            status: t(`now.${status}`),
             present: formatDuration(counted.present),
             talking: formatDuration(counted.talking),
           })}
@@ -107,7 +117,7 @@ function TodayChip({ today }: { today: MyUsageToday }) {
           </span>
           {/* Not counted while connected: say why, it's the one thing to fix. */}
           {now.connected && tone !== "good" && (
-            <span className={cn("font-medium", TONE_TEXT[tone])}>{t(`nowShort.${now.camera}`)}</span>
+            <span className={cn("font-medium", TONE_TEXT[tone])}>{t(`nowShort.${status === "notConnected" ? now.camera : status}`)}</span>
           )}
           <span className="hidden text-white/50 sm:inline">{t("chipLabel")}</span>
           <span className="font-semibold tabular-nums text-white">{formatDuration(counted.present)}</span>
@@ -129,7 +139,9 @@ function TodayChip({ today }: { today: MyUsageToday }) {
 function TodayCard({ today }: { today: MyUsageToday }) {
   const t = useTranslations("screenMonitoring.mine");
   const { totals, counted, now } = today;
-  const tone = nowTone(now);
+  const tone = nowTone(today);
+  // A face on camera that did not count, for a reason on the station's side: with it the parts add up.
+  const notConfirmed = lostOf(totals);
   // The live split's own whole: its parts add up to it.
   const liveWhole = totals.connected;
   const checking = counted.until === null ? 0 : checkingMinutes(counted.until, counted.until + counted.checkingMs);
@@ -140,6 +152,8 @@ function TodayCard({ today }: { today: MyUsageToday }) {
     { key: "covered", seconds: totals.covered, color: USAGE_COLORS.problem },
     // Only when it happened: most people never see it.
     ...(totals.unverified > 0 ? [{ key: "unverified", seconds: totals.unverified, color: USAGE_COLORS.unverified }] : []),
+    // Only when it happened.
+    ...(notConfirmed > 0 ? [{ key: "notConfirmed", seconds: notConfirmed, color: USAGE_COLORS.blocked }] : []),
     { key: "cameraOff", seconds: totals.cameraOff, color: USAGE_COLORS.off },
   ];
   const micParts = [
@@ -164,7 +178,7 @@ function TodayCard({ today }: { today: MyUsageToday }) {
         {/* Right now: what is being counted this second. */}
         <div className={cn("flex items-center gap-2 rounded-lg border px-2.5 py-2", TONE_BANNER[tone])}>
           <span className={cn("h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])} aria-hidden="true" />
-          <span className="flex-1 font-medium">{t(`now.${nowKey(now)}`)}</span>
+          <span className="flex-1 font-medium">{t(`now.${nowKey(today)}`)}</span>
           {now.connected && (
             <span className="inline-flex shrink-0 items-center gap-1 text-white/70">
               <Mic className="h-3 w-3" aria-hidden="true" />
@@ -222,6 +236,7 @@ function TodayCard({ today }: { today: MyUsageToday }) {
           {today.nextPushAt !== null && <> · {t("nextSave", { in: countdown(today.nextPushAt - today.at) })}</>}
         </p>
         <p>{t("sameAsReport")}</p>
+        <p>{t("audioNotice")}</p>
       </footer>
     </div>
   );
