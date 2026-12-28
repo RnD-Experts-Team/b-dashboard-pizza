@@ -2091,6 +2091,28 @@
     "openLink": "All stores"
   },
   "screenMonitoring": {
+    "playback": {
+      "title": "Suspected playback",
+      "unit": "flags",
+      "hint": "Talking that ran a minute or more with almost no pauses, as music or a recording does. Listen to the sample to decide; counted time is not changed. Samples are kept {days} days.",
+      "hintNoDays": "Talking that ran a minute or more with almost no pauses, as music or a recording does. Listen to the sample to decide; counted time is not changed.",
+      "loadError": "Couldn't load the suspected playback.",
+      "empty": "No suspected playback in these days.",
+      "listen": "Listen",
+      "clipFailed": "Couldn't load. Try again",
+      "noClip": "No sample",
+      "clipAria": "Mic sample of {name}",
+      "talkAll": "Talk to All",
+      "columns": {
+        "when": "When",
+        "manager": "Manager",
+        "store": "Store",
+        "station": "Station",
+        "length": "Length",
+        "quiet": "Pauses",
+        "clip": "Sample"
+      }
+    },
     "kit": {
       "title": "Stations kit",
       "hint": "{problems} of {total} stations need attention · current kit {version}. Screen, speaker and microphone are what Windows reported last.",
@@ -2703,14 +2725,16 @@
         "covered": "Not counted: your camera is covered",
         "off": "Not counted: your camera is off",
         "notConnected": "Not connected to a station: nothing is counted",
-        "unverified": "Not counted: your camera can't be checked for a face. Reload the page"
+        "unverified": "Not counted: your camera can't be checked for a face. Reload the page",
+        "unconfirmed": "Not counted right now: the station isn't confirming your video"
       },
       "nowShort": {
         "visible": "Present",
         "no_face": "No face",
         "covered": "Covered",
         "off": "Camera off",
-        "unverified": "Not verified"
+        "unverified": "Not verified",
+        "unconfirmed": "Not confirmed"
       },
       "nowMic": {
         "talking": "Talking",
@@ -2736,7 +2760,9 @@
       "countedUpTo": "Counted up to {time}",
       "checking": "Checking the last {minutes} min",
       "estimateOnly": "Estimate: counted on this page, the report may differ.",
-      "liveEstimate": "Live estimate"
+      "liveEstimate": "Live estimate",
+      "notConfirmed": "Not confirmed",
+      "audioNotice": "Talking for a long time with no pauses can save a short sample of your mic for review."
     },
     "ofPresent": "{share} of present",
     "ofTalking": "{share} of talking",
