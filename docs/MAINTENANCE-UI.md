@@ -308,4 +308,8 @@ has no linked issues); beside it details, photos by kind and the stays.
 Edit · Move to another store · Mark as replaced (then offers to add the new
 one) · Delete (entered by mistake). Changes only from the store it is at.
 
-Which issues an equipment type has is edited in **Issue catalog → Equipment**.
+**Extra fields** belong to the equipment type: **Add a field** in the equipment
+form gives it to every unit of that type, in every store, each with its own value.
+
+Which issues and extra fields an equipment type has is edited in **Issue catalog
+→ Equipment** (rename, remove).

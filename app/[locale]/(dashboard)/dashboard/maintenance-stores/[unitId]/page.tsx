@@ -109,6 +109,7 @@ function EquipmentUnitPage() {
     [t("storeProfile.location"), unit.locationInStore],
     [t("storeProfile.installedOn"), unit.installedOn && formatDateOnly(unit.installedOn)],
     [t("storeProfile.warrantyUntil"), unit.warrantyUntil && formatDateOnly(unit.warrantyUntil)],
+    ...unit.details.map((d): [string, string | null] => [d.name, d.value]),
   ];
 
   return (
@@ -170,8 +171,8 @@ function EquipmentUnitPage() {
           <section className="rounded-xl border bg-card p-4 shadow-sm">
             <h2 className="mb-3 font-heading text-base font-semibold">{t("storeProfile.details")}</h2>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              {details.map(([label, value]) => (
-                <div key={label} className="min-w-0">
+              {details.map(([label, value], i) => (
+                <div key={i} className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
                   <dd className="break-words">{value || "—"}</dd>
                 </div>
