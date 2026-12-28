@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/shared/searchable-select";
 import { CourseCover } from "@/components/courses/shared/course-cover";
-import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
 import {
   CoursesEmptyState,
   CoursesErrorState,
@@ -35,6 +34,7 @@ import { useStartCourse } from "@/lib/hooks/use-start-course";
 import { useCourseTypesStore } from "@/lib/store/course-types.store";
 import type { CourseLibraryItem, CourseLibraryQuery } from "@/types/courses.types";
 import { learnerCourseHref } from "./course-card";
+import { CourseListCard, LEARNER_COLUMNS } from "./course-list";
 import { DueChip } from "./due-chip";
 
 /** The type select's "every type" (its values are ids). */
@@ -48,6 +48,7 @@ const ALL_TYPES = 0;
  */
 export function LibraryTab() {
   const t = useTranslations("courses.library");
+  const tLearn = useTranslations("courses.learn");
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -138,22 +139,21 @@ export function LibraryTab() {
         )
       ) : (
         <>
-          <ul
-            aria-busy={list.loading}
-            className={cn("divide-y overflow-hidden rounded-lg border bg-card", list.loading && "opacity-60")}
+          <CourseListCard
+            columns={[tLearn("columns.course"), tLearn("columns.due"), tLearn("columns.progress")]}
+            className={cn(list.loading && "opacity-60")}
           >
             {list.page.data.map((item) => (
-              <li key={item.course.id}>
-                <LibraryRow
-                  item={item}
-                  href={learnerCourseHref(locale, item.course.id)}
-                  starting={startingId === item.course.id}
-                  disabled={startingId !== null}
-                  onStart={() => void open(item.course.id)}
-                />
-              </li>
+              <LibraryRow
+                key={item.course.id}
+                item={item}
+                href={learnerCourseHref(locale, item.course.id)}
+                starting={startingId === item.course.id}
+                disabled={startingId !== null}
+                onStart={() => void open(item.course.id)}
+              />
             ))}
-          </ul>
+          </CourseListCard>
           {needsPager(list.page.total) && (
             <TicketsPagination
               page={toPagerPage(list.page)}
@@ -205,7 +205,7 @@ function LibraryToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-48 flex-1">
+      <div className="relative w-full sm:w-auto sm:min-w-48 sm:max-w-sm sm:flex-1">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
           id={searchId}
@@ -227,7 +227,7 @@ function LibraryToolbar({
         )}
       </div>
       {types.length > 0 && (
-        <div className="w-full sm:w-48">
+        <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
           <SearchableSelect<number>
             options={typeOptions}
             value={filters.courseTypeId ?? ALL_TYPES}
@@ -242,7 +242,7 @@ function LibraryToolbar({
         type="button"
         variant="outline"
         size="icon"
-        className="h-9 w-9"
+        className="ms-auto h-9 w-9"
         aria-label={t("refresh")}
         title={t("refresh")}
         disabled={disabled}
@@ -254,7 +254,7 @@ function LibraryToolbar({
   );
 }
 
-const ACTION = "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 sm:min-w-24 sm:px-3 text-xs font-medium transition-colors";
+const ACTION = "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-3 text-xs font-medium transition-colors";
 
 /** One course: what it is, how far the caller is, and what the button does. */
 function LibraryRow({
@@ -283,42 +283,48 @@ function LibraryRow({
       )
     : 0;
 
+  const progress = enrollment && !completed && (
+    <span className="flex items-center gap-2">
+      <ProgressBar value={pct} label={tLearn("card.progressLabel", { title: course.title })} className="h-1.5" />
+      <span className="w-9 shrink-0 text-end text-xs tabular-nums text-muted-foreground">{pct}%</span>
+    </span>
+  );
+  const none = <span className="text-xs text-muted-foreground">—</span>;
+
   const body = (
     <>
-      <CourseCover url={course.cover_url} size="sm" className="h-10 w-14 sm:h-14 sm:w-24" />
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 dir="auto" className="font-heading line-clamp-2 min-w-0 break-words text-sm font-semibold leading-snug">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <CourseCover url={course.cover_url} />
+        <div className="min-w-0">
+          <h3 dir="auto" className="truncate text-sm font-medium">
             {course.title}
           </h3>
-          <CourseTypeBadge type={course.course_type} />
-        </div>
-        {course.description && (
-          // Its own direction (so the ellipsis falls at its end), on the page's side.
-          <p dir="auto" className={cn("truncate text-xs text-muted-foreground", pageDir === "rtl" ? "text-right" : "text-left")}>
-            {course.description}
+          <p className="truncate text-xs text-muted-foreground">
+            {[course.course_type?.name, t("lessons", { count: course.lessons_count })].filter(Boolean).join(" · ")}
           </p>
-        )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {t("lessons", { count: course.lessons_count })}
-          </span>
-          {enrollment && <DueChip enrollment={enrollment} />}
-          {enrollment && !completed && (
-            <span className="flex w-32 items-center gap-2">
-              <ProgressBar value={pct} label={tLearn("card.progressLabel", { title: course.title })} className="h-1.5" />
-              <span className="text-[11px] font-medium tabular-nums text-muted-foreground">{pct}%</span>
-            </span>
+          {course.description && (
+            // Its own direction (so the ellipsis falls at its end), on the page's side.
+            <p dir="auto" className={cn("truncate text-xs text-muted-foreground", pageDir === "rtl" ? "text-right" : "text-left")}>
+              {course.description}
+            </p>
+          )}
+          {enrollment && (
+            <div className="mt-1 space-y-1 @[640px]:hidden">
+              <DueChip enrollment={enrollment} />
+              {progress}
+            </div>
           )}
         </div>
       </div>
+      <div className="hidden min-w-0 text-xs text-muted-foreground empty:before:content-['—'] @[640px]:block">{enrollment && <DueChip enrollment={enrollment} />}</div>
+      <div className="hidden @[640px]:block">{progress || none}</div>
     </>
   );
 
   // Not started: the row is not a link (there is no course page without an enrollment yet).
   if (!enrollment) {
     return (
-      <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
+      <div className={cn("flex items-center gap-3 px-3 py-2.5", LEARNER_COLUMNS)}>
         {body}
         <button
           type="button"
@@ -337,7 +343,10 @@ function LibraryRow({
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3 px-3 py-3 sm:px-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className={cn(
+        "group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        LEARNER_COLUMNS,
+      )}
     >
       {body}
       <span className={cn(ACTION, "group-hover:bg-muted")}>

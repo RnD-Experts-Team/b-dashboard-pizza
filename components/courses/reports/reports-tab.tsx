@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowDown, ArrowUp, BookOpenCheck, BookOpen, ChevronRight, ChevronsUpDown, RefreshCw, SearchX, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpenCheck, ChevronRight, ChevronsUpDown, RefreshCw, SearchX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -148,10 +148,10 @@ export function ReportsTab() {
   );
 }
 
-/** Assigned people, then (a server with public courses) those who started it themselves. */
-const COUNT_KEYS = ["assigned", "not_started", "in_progress", "completed", "overdue"] as const;
+/** The table keeps the three numbers that need a look; each course's report has the rest. */
+const COUNT_KEYS = ["assigned", "completed", "overdue"] as const;
 
-type CountKey = (typeof COUNT_KEYS)[number] | "self_started";
+type CountKey = (typeof COUNT_KEYS)[number];
 type SortKey = "title" | CountKey | "completion";
 
 /** Nobody assigned but people started it: "0%" would read as "nobody finished". */
@@ -205,9 +205,6 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
   const tm = useTranslations("courses.manage.list");
   const [sort, setSort] = useState<SortState>(null);
   const sorted = useMemo(() => sortCourses(rows, sort, locale), [rows, sort, locale]);
-  const countKeys: readonly CountKey[] = rows.some((c) => c.counts?.self_started !== undefined)
-    ? [...COUNT_KEYS, "self_started"]
-    : COUNT_KEYS;
 
   // Names first, numbers next, a third click goes back to the default order.
   const toggleSort = (key: SortKey) =>
@@ -227,8 +224,7 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
             <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <SortHead label={tm("course")} sortKey="title" sort={sort} onSort={toggleSort} />
-                <th className="px-3 py-2 text-start">{tm("status")}</th>
-                {countKeys.map((key) => (
+                {COUNT_KEYS.map((key) => (
                   <SortHead key={key} label={tm(`counts.${key}`)} sortKey={key} sort={sort} onSort={toggleSort} end />
                 ))}
                 <SortHead label={t("completion")} sortKey="completion" sort={sort} onSort={toggleSort} />
@@ -240,23 +236,27 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
             <tbody>
               {sorted.map((course) => (
                 <tr key={course.id} className="group border-t transition-colors hover:bg-muted/40">
-                  <td className="max-w-0 min-w-56 px-3 py-2.5">
+                  <td className="w-full max-w-0 min-w-56 px-3 py-2.5">
                     <Link href={reportHref(locale, course.id)} className="flex min-w-0 items-center gap-3 outline-none">
                       <CourseCover url={course.cover_url} />
-                      <span dir="auto" className="min-w-0 truncate font-medium group-hover:underline">
-                        {course.title}
+                      <span className="min-w-0">
+                        <span dir="auto" className="block truncate font-medium group-hover:underline">
+                          {course.title}
+                        </span>
+                        <SelfStarted course={course} />
                       </span>
+                      {/* Published is the normal case: only the others are worth a badge. */}
+                      {course.status !== "published" && (
+                        <CourseStatusBadge status={course.status} label={course.status_label} />
+                      )}
                     </Link>
                   </td>
-                  <td className="px-3 py-2.5">
-                    <CourseStatusBadge status={course.status} label={course.status_label} />
-                  </td>
-                  {countKeys.map((key) => (
+                  {COUNT_KEYS.map((key) => (
                     <td key={key} className="px-3 py-2.5 text-end">
                       <Count value={course.counts?.[key]} alert={key === "overdue"} />
                     </td>
                   ))}
-                  <td className="min-w-32 px-3 py-2.5">
+                  <td className="min-w-28 px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <ProgressBar value={completionOf(course)} label={t("completionLabel", { title: course.title })} className="h-1.5 flex-1" />
                       <span className="w-9 shrink-0 text-end text-xs tabular-nums">
@@ -289,9 +289,12 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
             >
               <div className="flex items-start gap-3">
                 <CourseCover url={course.cover_url} />
-                <p dir="auto" className="min-w-0 flex-1 text-sm font-medium leading-snug break-words">
-                  {course.title}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <p dir="auto" className="text-sm font-medium leading-snug break-words">
+                    {course.title}
+                  </p>
+                  <SelfStarted course={course} />
+                </div>
                 <CourseStatusBadge status={course.status} label={course.status_label} />
               </div>
               <div className="flex items-center gap-2">
@@ -300,8 +303,8 @@ function CoursesOverview({ rows, total, locale }: { rows: Course[]; total: numbe
                   {noAssignedOnly(course) ? "—" : `${completionOf(course)}%`}
                 </span>
               </div>
-              <dl className={cn("grid gap-1 border-t pt-2 text-center", countKeys.length > 5 ? "grid-cols-3" : "grid-cols-5")}>
-                {countKeys.map((key) => (
+              <dl className="grid grid-cols-3 gap-1 border-t pt-2 text-center">
+                {COUNT_KEYS.map((key) => (
                   <div key={key} className="flex min-w-0 flex-col justify-between gap-0.5">
                     <dt className="text-[9px] font-semibold uppercase leading-tight text-muted-foreground">
                       {tm(`counts.${key}`)}
@@ -360,9 +363,8 @@ function SortHead({
 }
 
 /**
- * The totals of the courses on screen, above the table: how many courses, how many
- * assignments, how many people are overdue and in how many courses. Red only for
- * overdue, and only when there is some.
+ * The totals of the courses on screen, in ONE card split in three: courses,
+ * assignments, overdue people (and in how many courses). Red only for overdue.
  */
 function OverviewSummary({ rows, total }: { rows: Course[]; total: number }) {
   const t = useTranslations("courses.reports.overview.summary");
@@ -373,31 +375,45 @@ function OverviewSummary({ rows, total }: { rows: Course[]; total: number }) {
   const withOverdue = rows.filter((c) => (c.counts?.overdue ?? 0) > 0).length;
 
   const items = [
-    { key: "courses", icon: BookOpen, label: t("courses"), value: number.format(rows.length), alert: false },
-    { key: "assigned", icon: Users, label: t("assigned"), value: number.format(assigned), hint: t("assignedHint"), alert: false },
-    { key: "overdue", icon: AlertTriangle, label: t("overdue"), value: number.format(overdue), alert: overdue > 0 },
-    { key: "withOverdue", icon: AlertTriangle, label: t("withOverdue"), value: number.format(withOverdue), alert: withOverdue > 0 },
+    { key: "courses", label: t("courses"), value: number.format(rows.length) },
+    { key: "assigned", label: t("assigned"), value: number.format(assigned) },
+    {
+      key: "overdue",
+      label: t("overdue"),
+      value: number.format(overdue),
+      alert: overdue > 0,
+      hint: withOverdue > 0 ? t("inCourses", { count: withOverdue }) : undefined,
+    },
   ];
 
   return (
     <div className="space-y-1.5">
-      <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-3 divide-x rounded-xl border bg-card">
         {items.map((k) => (
-          <div key={k.key} className="min-w-0 rounded-lg border bg-card px-3 py-2.5">
-            <dt className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <k.icon className="h-3 w-3" aria-hidden />
+          <div key={k.key} className="min-w-0 px-3 py-2.5">
+            <dt className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {k.label}
             </dt>
-            <dd className={cn("mt-1.5 font-heading text-2xl font-bold leading-none tabular-nums", k.alert && "text-destructive")}>
-              {k.value}
+            <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className={cn("font-heading text-xl font-bold tabular-nums", k.alert && "text-destructive")}>
+                {k.value}
+              </span>
+              {k.hint && <span className="text-xs text-muted-foreground">{k.hint}</span>}
             </dd>
-            {k.hint && <p className="mt-1 truncate text-xs text-muted-foreground">{k.hint}</p>}
           </div>
         ))}
       </dl>
       {total > rows.length && <p className="text-xs text-muted-foreground">{t("partial", { count: rows.length })}</p>}
     </div>
   );
+}
+
+/** People who began it from the library; they are not in the assigned numbers. */
+function SelfStarted({ course }: { course: Course }) {
+  const t = useTranslations("courses.manage.list");
+  const count = course.counts?.self_started ?? 0;
+  if (count === 0) return null;
+  return <span className="block text-xs text-muted-foreground">{t("selfStarted", { count })}</span>;
 }
 
 /** One number. A zero is quiet; overdue is the only red one, and only when there is some. */

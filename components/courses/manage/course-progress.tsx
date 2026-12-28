@@ -47,7 +47,7 @@ export function CourseProgress({
   const parts = SEGMENTS.filter((s) => counts[s.key] > 0);
 
   return (
-    <div className={cn("min-w-40 space-y-1.5", className)} data-slot="course-progress">
+    <div className={cn("min-w-36 space-y-1.5", className)} data-slot="course-progress">
       <div
         role="img"
         aria-label={`${summary}. ${parts.map((s) => `${counts[s.key]} ${t(`counts.${s.key}`)}`).join(", ")}${

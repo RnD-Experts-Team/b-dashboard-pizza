@@ -64,7 +64,6 @@ interface CoursesTableProps {
 export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, onChanged }: CoursesTableProps) {
   const t = useTranslations("courses.manage.list");
   const tb = useTranslations("courses.builder");
-  const tType = useTranslations("courses.types");
   const errorText = useCourseErrorText();
   const params = useParams();
   const locale = (params?.locale as string) || "en";
@@ -114,38 +113,35 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
             <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-start">{t("course")}</th>
-                <th className="px-3 py-2 text-start">{tType("column")}</th>
                 <th className="px-3 py-2 text-start">{t("status")}</th>
-                <th className="px-3 py-2 text-end">{t("lessons")}</th>
-                <th className="px-3 py-2 text-start">{t("progress")}</th>
-                <th className="px-3 py-2 text-end">{t("updated")}</th>
-                <th className="px-3 py-2 text-end">{t("actions")}</th>
+                <th className="w-52 px-3 py-2 text-start">{t("progress")}</th>
+                <th className="px-3 py-2 text-start">{t("updated")}</th>
+                <th className="w-12 px-3 py-2">
+                  <span className="sr-only">{t("actions")}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((course) => (
                 <tr key={course.id} className="group border-t transition-colors hover:bg-muted/40">
-                  <td className="max-w-0 min-w-64 px-3 py-2.5">
+                  <td className="max-w-0 min-w-72 px-3 py-2.5">
                     <Link href={courseHref(locale, course.id)} className="flex min-w-0 items-center gap-3 outline-none">
                       <CourseCover url={course.cover_url} />
                       <span className="min-w-0">
-                        <span className="block truncate font-medium group-hover:underline">{course.title}</span>
-                        {course.created_by && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {t("by", { name: course.created_by.name })}
-                          </span>
-                        )}
+                        <span className="block truncate font-medium group-hover:underline group-focus-within:underline">
+                          {course.title}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {[
+                            course.course_type?.name,
+                            t("lessonsCount", { count: course.lessons_count }),
+                            course.created_by && t("by", { name: course.created_by.name }),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
                     </Link>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {course.course_type ? (
-                      <CourseTypeBadge type={course.course_type} />
-                    ) : (
-                      <span className="text-xs text-muted-foreground" aria-label={tType("noType")}>
-                        &mdash;
-                      </span>
-                    )}
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -153,12 +149,11 @@ export function CoursesTable({ page, refreshing, onPageChange, onPerPageChange, 
                       <PublicBadge isPublic={course.is_public} />
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 text-end tabular-nums">{course.lessons_count}</td>
                   <td className="px-3 py-2.5">
                     <CourseProgress counts={course.counts} compact />
                   </td>
                   <td
-                    className="px-3 py-2.5 text-end text-xs whitespace-nowrap text-muted-foreground"
+                    className="px-3 py-2.5 text-xs whitespace-nowrap text-muted-foreground"
                     title={formatTimestamp(course.updated_at, locale)}
                   >
                     <RelativeTime value={course.updated_at} />
