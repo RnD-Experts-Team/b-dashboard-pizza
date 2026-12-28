@@ -14142,5 +14142,25 @@
     "errors": {
       "unconfirmed": "We could not confirm that this was saved. Check the request before you try again."
     }
+  },
+  "separationRequests": {
+    "attachments": {
+      "hint": "PDF, JPG, PNG, DOC, DOCX or ZIP. Max {max} MB each. To send a folder, compress it to a ZIP first.",
+      "refusedTitle": "{count, plural, one {This file was not added:} other {These files were not added:}}",
+      "refused": {
+        "type": "this file type is not allowed.",
+        "size": "larger than {max} MB."
+      }
+    },
+    "upload": {
+      "label": "Upload progress",
+      "uploading": "Uploading… {percent}%.",
+      "saving": "Files sent. Saving the request…",
+      "keepOpen": "Keep this window open until it finishes."
+    },
+    "errors": {
+      "unconfirmed": "We could not confirm that this request was saved. Check the list before you send it again.",
+      "tooLarge": "These files are too large to send together. Send fewer or smaller files."
+    }
   }
 }

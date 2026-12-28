@@ -9,6 +9,13 @@ import type {
   SeparationReviewPayload,
 } from "@/types/separation.types";
 
+/**
+ * Creating a request uploads its files. The proxy route waits 3 minutes for the
+ * hiring service, and only starts counting once it has received the files, so the
+ * browser waits longer: giving up first would hide a request that was saved.
+ */
+const CREATE_TIMEOUT_MS = 300_000;
+
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
   const raw = localStorage.getItem("auth-token");
@@ -126,10 +133,14 @@ export const separationService = {
    * Create a separation request for a store (multipart/form-data).
    * Proxied through POST /api/v1/stores/[storeId]/separation-requests
    * → POST {HIRING_BASE_URL}/v1/stores/{storeId}/separation-requests
+   *
+   * `onUploadProgress` gets 0–100. At 100 the files have left the browser; the
+   * request is saved only when this resolves.
    */
   async createSeparationRequest(
     storeId: string,
     payload: CreateSeparationRequestPayload,
+    onUploadProgress?: (percent: number) => void,
   ): Promise<void> {
     const formData = new FormData();
     formData.append("employee_id", String(payload.employee_id));
@@ -171,7 +182,10 @@ export const separationService = {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
         },
-        timeout: 30_000,
+        timeout: CREATE_TIMEOUT_MS,
+        onUploadProgress: ({ loaded, total }) => {
+          if (total) onUploadProgress?.(Math.min(100, Math.floor((loaded / total) * 100)));
+        },
       },
     );
   },
