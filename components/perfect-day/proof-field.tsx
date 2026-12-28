@@ -12,6 +12,9 @@ import type { Attachment, CameraTile, Proof, ProofKind, Step } from "@/types/per
 import { useCaptureApi } from "./capture-context";
 import type { Pace } from "./use-step-autosave";
 import { OverflowText } from "./overflow-text";
+import { PASTE_AREA, PasteHint } from "./paste-hint";
+import { usePasteFiles } from "./use-paste-files";
+import { cn } from "@/lib/utils";
 
 const SnapIcon = ACTION_ICON.snap;
 const AttachIcon = ACTION_ICON.attach;
@@ -66,7 +69,7 @@ function Thumb({
   disabled?: boolean;
   /** A save is out: the button stays, but waits. */
   locked?: boolean;
-  /** Just captured from a camera: a white flash fades off the thumbnail. */
+  /** Just captured or pasted: a white flash fades off the thumbnail. */
   flash?: boolean;
 }) {
   return (
@@ -131,12 +134,21 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [tiles, setTiles] = useState<TileChoice[] | null>(null);
-  /** The thumbnail of the latest camera capture, which flashes once. */
+  /** The thumbnail of the latest capture or paste, which flashes once. */
   const [flashKey, setFlashKey] = useState<string | null>(null);
 
-  if (step.proof_type === "none") return null;
+  const takesProof = step.proof_type !== "none";
   const isImageStep = IMAGE_PROOF_TYPES.includes(step.proof_type);
-  const accept = isImageStep ? "image/*" : UPLOAD_ACCEPT[step.proof_type as keyof typeof UPLOAD_ACCEPT];
+  const accept = isImageStep ? "image/*" : (UPLOAD_ACCEPT[step.proof_type as keyof typeof UPLOAD_ACCEPT] ?? "");
+  const areaRef = usePasteFiles<HTMLDivElement>({
+    accept,
+    disabled: disabled || !takesProof,
+    locked,
+    onFiles: (files) => setFlashKey(onFiles(files)),
+    onNothing: () => setMessage(t(isImageStep ? "pasteNoPicture" : "pasteNoFile")),
+  });
+
+  if (!takesProof) return null;
 
   const kept = savedProofs.filter((proof) => draft.keepProofIds.includes(proof.id));
   // Every screen, but the store's screens are not known: any one will do.
@@ -144,34 +156,34 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
   const screenshotLabel = wantedTile && wantedTile !== "any" ? t("screenshotTile", { tile: t(`tiles.${wantedTile}`) }) : t("screenshot");
 
   /** One proof only: a new one replaces what is there. */
-  const attach = (items: StepDraft["newProofs"]) => {
+  function attach(items: StepDraft["newProofs"]) {
     if (step.proof_multiple) {
       onChange({ newProofs: [...draft.newProofs, ...items] }, "now");
       return;
     }
     onChange({ newProofs: items.slice(-1), keepProofIds: [] }, "now");
-  };
+  }
 
-  const onFiles = (files: FileList | null) => {
+  /** Answers the key of the last one added, or null when nothing was. */
+  function onFiles(list: File[]): string | null {
     setMessage(null);
-    const list = Array.from(files ?? []);
-    if (list.length === 0) return;
+    if (list.length === 0) return null;
     if (list.some((file) => file.size > MAX_PROOF_BYTES)) {
       setMessage(t("tooBig", { mb: MAX_PROOF_MB }));
-      return;
+      return null;
     }
-    attach(
-      list.map((file) => ({
-        key: nextKey(),
-        file,
-        kind: kindOfFile(file),
-        tile: null,
-        capturedAt: new Date(file.lastModified).toISOString(),
-        previewUrl: URL.createObjectURL(file),
-      })),
-    );
+    const added = list.map((file) => ({
+      key: nextKey(),
+      file,
+      kind: kindOfFile(file),
+      tile: null,
+      capturedAt: new Date(file.lastModified).toISOString(),
+      previewUrl: URL.createObjectURL(file),
+    }));
+    attach(added);
     if (inputRef.current) inputRef.current.value = "";
-  };
+    return added[added.length - 1].key;
+  }
 
   const takeScreenshot = async (pickedRoom?: string) => {
     setMessage(null);
@@ -240,7 +252,7 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
   );
 
   return (
-    <div className="space-y-2">
+    <div ref={areaRef} className={cn("space-y-2", !disabled && PASTE_AREA)}>
       {/* Screenshot and attach share a row while they fit and wrap onto their own rows when they do not (the 400 px panel). */}
       <div className="flex flex-wrap items-center gap-2">
         {!disabled && (
@@ -257,7 +269,7 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
               className="sr-only"
               tabIndex={-1}
               aria-hidden="true"
-              onChange={(e) => onFiles(e.target.files)}
+              onChange={(e) => onFiles(Array.from(e.target.files ?? []))}
             />
           </>
         )}
@@ -291,6 +303,7 @@ export function ProofField({ step, draft, onChange, savedProofs, disabled, locke
           </ul>
         )}
       </div>
+      {!disabled && <PasteHint />}
 
       {tiles && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("pickCamera")}>
@@ -378,11 +391,11 @@ export function AttachmentField({ draft, onChange, saved, disabled, locked }: At
 
   const kept = saved.filter((attachment) => draft.keepAttachmentIds.includes(attachment.id));
   const hasAny = kept.length > 0 || draft.newAttachments.length > 0;
+  const areaRef = usePasteFiles<HTMLDivElement>({ accept: ATTACHMENT_ACCEPT, disabled, locked, onFiles, onNothing: () => setMessage(t("pasteNoFile")) });
   if (disabled && !hasAny) return null;
 
-  const onFiles = (files: FileList | null) => {
+  function onFiles(list: File[]) {
     setMessage(null);
-    const list = Array.from(files ?? []);
     if (list.length === 0) return;
     if (list.some((file) => file.size > MAX_PROOF_BYTES)) {
       setMessage(t("tooBig", { mb: MAX_PROOF_MB }));
@@ -395,11 +408,11 @@ export function AttachmentField({ draft, onChange, saved, disabled, locked }: At
       "now",
     );
     if (inputRef.current) inputRef.current.value = "";
-  };
+  }
 
   return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div ref={areaRef} className={cn("space-y-1", !disabled && [PASTE_AREA, "px-2.5 py-1.5"])}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {hasAny && (
           <ul className="flex flex-wrap items-center gap-1.5" aria-label={t("attachedFiles")}>
             {kept.map((attachment) => (
@@ -437,6 +450,7 @@ export function AttachmentField({ draft, onChange, saved, disabled, locked }: At
               <AttachIcon className="size-3" aria-hidden="true" />
               {t("attachFile")}
             </button>
+            <PasteHint />
             <input
               ref={inputRef}
               type="file"
@@ -445,7 +459,7 @@ export function AttachmentField({ draft, onChange, saved, disabled, locked }: At
               className="sr-only"
               tabIndex={-1}
               aria-hidden="true"
-              onChange={(e) => onFiles(e.target.files)}
+              onChange={(e) => onFiles(Array.from(e.target.files ?? []))}
             />
           </>
         )}
