@@ -18,6 +18,12 @@ import {
   pollFormFromPoll,
   type PollFormState,
 } from "./poll-form";
+import {
+  buildQuestionCreate,
+  buildQuestionUpdate,
+  questionFormFromQuestion,
+  type QuestionFormState,
+} from "./question-form";
 import { htmlToText } from "./text";
 
 /**
@@ -213,6 +219,8 @@ export interface AnnouncementFormState {
   attachments: FormAttachment[];
   /** null = no poll. */
   poll: PollFormState | null;
+  /** null = no question (always required of the reader when there is one). */
+  question: QuestionFormState | null;
   /**
    * People picked with @ in the body (the editor adds them). Only the ones
    * whose `@Name` is still in the text are sent.
@@ -242,6 +250,7 @@ export function emptyFormState(): AnnouncementFormState {
     settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, require_reading: false },
     attachments: [],
     poll: null,
+    question: null,
     mentions: [],
   };
 }
@@ -286,6 +295,7 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
       downloadRequired: f.download_required,
     })),
     poll: a.poll ? pollFormFromPoll(a.poll) : null,
+    question: a.question ? questionFormFromQuestion(a.question) : null,
     mentions: a.mentions.map((m) => ({ ...m })),
   };
 }
@@ -354,6 +364,7 @@ export function buildCreatePayload(form: AnnouncementFormState): CreateAnnouncem
   payload.settings = { ...form.settings };
   if (form.attachments.length) payload.attachments = attachmentInputs(form.attachments);
   if (form.poll) payload.poll = buildPollCreate(form.poll);
+  if (form.question) payload.question = buildQuestionCreate(form.question);
   const mentions = bodyMentions(form);
   if (mentions.length) payload.mention_user_ids = mentions.map((m) => m.id);
   return payload;
@@ -430,6 +441,9 @@ export function buildUpdatePayload(
 
   const poll = buildPollUpdate(original.poll, form.poll, isPollLocked(original));
   if (poll !== undefined) payload.poll = poll;
+
+  const question = buildQuestionUpdate(original.question, form.question);
+  if (question !== undefined) payload.question = question;
 
   // Mentions: the FULL list, and only when the set changed (leaving it out
   // keeps them). Untouched body + untouched picks = send nothing, even if the

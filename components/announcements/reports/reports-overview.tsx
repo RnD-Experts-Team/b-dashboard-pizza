@@ -74,6 +74,7 @@ export function ReportsOverview() {
     { key: "likes", value: data.engagement.likes },
     { key: "comments", value: data.engagement.comments },
     { key: "pollVoters", value: data.engagement.poll_voters },
+    { key: "questionAnswers", value: data.engagement.question_answers },
     { key: "mentions", value: data.engagement.mentions },
   ] as const;
 

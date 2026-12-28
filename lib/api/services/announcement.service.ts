@@ -3,6 +3,7 @@ import type {
   Announcement,
   AnnouncementMention,
   AnnouncementPoll,
+  AnnouncementQuestion,
   CreateAnnouncementPayload,
   LikeResult,
   PageResult,
@@ -17,6 +18,7 @@ import {
   normalizePage,
   normalizePoll,
   normalizePollVoter,
+  normalizeQuestion,
 } from "@/lib/announcements/normalize";
 
 export const VOTERS_PAGE_SIZE = 25;
@@ -212,6 +214,20 @@ export const announcementService = {
       signal,
     });
     return normalizePoll(data);
+  },
+
+  /**
+   * Answer the post's question (or replace the earlier answer). The reply is the
+   * updated question, with `my_answer` and `answered_at` filled in.
+   * PUT /api/announcements/:id/question/answer
+   */
+  async answerQuestion(id: number, answer: string, signal?: AbortSignal): Promise<AnnouncementQuestion | null> {
+    const { data } = await axios.put<unknown>(
+      `/api/announcements/${id}/question/answer`,
+      { answer },
+      { headers: buildHeaders(), timeout: REQUEST_TIMEOUT_MS, signal },
+    );
+    return normalizeQuestion(data);
   },
 
   /**

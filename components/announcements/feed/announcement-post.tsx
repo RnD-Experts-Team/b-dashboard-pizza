@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
+import { questionNeedsAnswer } from "@/lib/announcements/question-form";
 import { useAnnouncementCommentSummary } from "@/lib/hooks/use-announcement-comment-summary";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
@@ -18,6 +19,7 @@ import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
 import { PollCard } from "../display/poll-card";
+import { QuestionCard } from "../display/question-card";
 import { ReactionsBar } from "../display/reactions-bar";
 import { CommentPreview } from "../comments/comment-preview";
 import { CommentThread } from "../comments/comment-thread";
@@ -51,6 +53,7 @@ export type AnnouncementPostData = Pick<
   | "created_at"
   | "settings"
   | "poll"
+  | "question"
   | "mentions"
   | "attachments"
 > &
@@ -130,20 +133,25 @@ function AnnouncementPostBase({
 
   const staggered = !preview && index !== undefined && index < STAGGER_COUNT;
   const unread = !preview && announcement.seen === false;
-  // An open poll must be answered before the post can be marked as read.
+  // An open poll must be voted on, and a question answered, before the post can be marked as read.
   const voteFirst = unread && pollNeedsVote(announcement.poll);
+  const answerFirst = unread && !voteFirst && !preview && questionNeedsAnswer(announcement);
 
-  // "Mark as read" pressed before voting: bring the poll into view and ring it once.
+  // "Mark as read" pressed too early: bring what is missing into view and ring it once.
   const pollRef = useRef<HTMLDivElement>(null);
-  const [pollNudge, setPollNudge] = useState(false);
+  const questionRef = useRef<HTMLDivElement>(null);
+  const [nudge, setNudge] = useState<"poll" | "question" | null>(null);
   useEffect(() => {
-    if (!pollNudge) return;
-    const timer = window.setTimeout(() => setPollNudge(false), 1600);
+    if (!nudge) return;
+    const timer = window.setTimeout(() => setNudge(null), 1600);
     return () => window.clearTimeout(timer);
-  }, [pollNudge]);
-  const nudgePoll = () => {
-    pollRef.current?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
-    setPollNudge(true);
+  }, [nudge]);
+  const nudgeMissing = () => {
+    const target = voteFirst ? "poll" : "question";
+    const box = target === "poll" ? pollRef.current : questionRef.current;
+    box?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    box?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+    setNudge(target);
   };
 
   return (
@@ -250,10 +258,26 @@ function AnnouncementPostBase({
               ref={pollRef}
               className={cn(
                 "scroll-mt-24 rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
-                pollNudge && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
+                nudge === "poll" && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
               )}
             >
               <PollCard announcementId={announcement.id} poll={announcement.poll} preview={preview} />
+            </div>
+          )}
+
+          {announcement.question && (
+            <div
+              ref={questionRef}
+              className={cn(
+                "scroll-mt-24 rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
+                nudge === "question" && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
+              )}
+            >
+              <QuestionCard
+                announcementId={announcement.id}
+                question={announcement.question}
+                preview={preview}
+              />
             </div>
           )}
 
@@ -288,8 +312,8 @@ function AnnouncementPostBase({
             seen={preview ? undefined : announcement.seen}
             onMarkSeen={() => void markSeen([announcement.id])}
             markingSeen={isMarkingSeen}
-            markSeenBlocked={voteFirst ? tPost("voteFirst") : null}
-            onMarkSeenBlocked={nudgePoll}
+            markSeenBlocked={voteFirst ? tPost("voteFirst") : answerFirst ? tPost("answerFirst") : null}
+            onMarkSeenBlocked={nudgeMissing}
           />
         </div>
 
