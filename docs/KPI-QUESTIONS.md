@@ -1,13 +1,13 @@
 # KPI: questions for the backend
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-27_
 
 **All 12 are answered (2026-12-24).** The short answers:
 
 | # | Answer |
 |---|---|
 | 1 | Fixed in the Data code. When Hiring is down the KPI answers 200 with an estimated labor and `final_labor_unavailable: true`, at the top and on each week. Only `POST payments` still answers 503 then |
-| 2 | Yes: every Doubler, and everybody of a running or future week, is always in `managers`. Saving who ran a store for a week that isn't over fixes that store and week: it is no longer filled in automatically |
+| 2 | Yes: every Doubler, and everybody of a running or future week, is always in `managers`. Saving who ran a store fixes that store and week, whatever the day: nobody is ever added to it automatically (2026-12-27) |
 | 3 | File links are public and never expire. A missing file answers 403 |
 | 4 | `dispute store score` (per store) and `manage kpi` (global), with the new global role `KPI Specialist`. The seeders must be run on testing. Not on production yet |
 | 5 | A day is left out when nobody covered it or it is already recorded as a flex day |
@@ -20,6 +20,11 @@ _Last updated: 2026-12-24_
 | 12 | Yes: the next period answers 200, with its managers |
 
 **Waiting on the backend:** 1 and 7 on testing, the seeders of 4 on testing and then production.
+
+**Added 2026-12-27:** the KPI and Business Reports always show the same score, because both use Hiring's final labor.
+Still being asked to the manager: whether the permission rules of 4 are live (the KPI routes check nothing themselves),
+whether "LC Audit" and "Senior" are needed (build nothing for them), and whether the backend should also refuse a
+period without weeks and an unchanged payment, as our page does. A `managers_filled` flag per week may come later.
 
 The questions as they were sent:
 

@@ -13858,7 +13858,7 @@
       },
       "whoRan": {
         "title": "Who ran each store",
-        "hint": "Filled in for you. Press a name only to correct it.",
+        "hint": "Filled in for you. Press a name only to correct it: the list you save is final.",
         "store": "Store",
         "search": "Search a store",
         "noStores": "No stores in this period yet.",
@@ -13870,9 +13870,19 @@
         "people": "Managers that week",
         "searchPeople": "Search a name",
         "emptyMeans": "Leave it empty if nobody ran it.",
-        "notOver": {
-          "title": "This week isn't over yet.",
-          "body": "Once you save, this store and week are no longer filled in for you. It is better to correct it after {date}."
+        "fullList": {
+          "title": "This is the full list for this store and week.",
+          "body": "The system will not add anyone to it, now or later. Add everyone who ran the store."
+        },
+        "wait": {
+          "later": "The system usually fills this week in on {date}, after 5:30\u00a0PM New York time. If you can, wait for it.",
+          "recent": "This week ended recently, so somebody may still be missing here. The system tries to fill it in every day at 5:30\u00a0PM New York time. If you can, wait for it."
+        },
+        "askNobody": {
+          "title": "Nobody ran {store}?",
+          "body": "This saves “nobody ran this store” for the week of {from} to {to}. The system will not fill it in later.",
+          "back": "Go back",
+          "confirm": "Yes, nobody ran it"
         },
         "saved": "Correction saved"
       }
@@ -14021,7 +14031,7 @@
           "body": "The weeks, the store of the month, the Doublers, and who ran each store.",
           "b1": "Nothing changes until you press Save. An unsaved edit waits while you look at another tab.",
           "b2": "Adding a week here takes it out of its other period.",
-          "b3": "Correct who ran a store after the week ends. Before that, your correction stops it from being filled in for you."
+          "b3": "The list you save for who ran a store is final: the system never adds anyone to it. Add everybody, or wait until it is filled in for you."
         },
         "payments": {
           "title": "Payments",

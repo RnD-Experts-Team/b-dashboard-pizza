@@ -1,6 +1,6 @@
 # Store and manager KPI
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-27_
 
 Two pages on the Data API (`DATA_API_URL`):
 
@@ -64,8 +64,13 @@ The rules are in `lib/kpi/access.ts` and `lib/hooks/use-kpi-access.ts`. The serv
 - A dispute carries its own `label`, `lost` and `max`. `lost` is what the line misses NOW, before any dispute. All three
   are `null` when the week no longer has that line, and absent until the Data service is updated: then they are read
   from the week if it is already loaded, else no points are shown. Never load a period for them (`factsFor`).
-- Correcting who ran a store in a week that isn't over fixes it: the backend stops filling that store and week in. The
-  dialog warns about it.
+- **A saved "who ran this store" list is final.** The backend fills a week in every day at 17:30 New York time, once
+  Screens is ready, which can be days after the week ended, and skips every store that already has a list. So a name left
+  out is never added and that person loses their KPI. Therefore:
+  - the dialog says "this is the full list" on EVERY day, never only on some: don't tie it to a date again;
+  - an empty list means "nobody ran it" and is confirmed first;
+  - `fillOf()` only decides whether to also suggest waiting (the week isn't over, or it ended last). It shows even when a
+    name is there, because the Store Manager can be listed before the others are. The API has no "filled" flag yet.
 - Weeks start on Tuesday and are plain dates (`YYYY-MM-DD`): never `new Date(string)`.
 - `PUT weeks`, `doublers` and `managers` REPLACE the whole list, so the page always sends the full one. To never
   drop somebody by accident (`lib/kpi/setup.ts`, `useSaveSetting`):
