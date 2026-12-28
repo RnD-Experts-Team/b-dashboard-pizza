@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type {
   Announcement,
   AnnouncementPoll,
+  AnnouncementQuestion,
   CreateAnnouncementPayload,
   LikeResult,
   UpdateAnnouncementPayload,
@@ -13,6 +14,7 @@ import {
   parseAnnouncementError,
   type AnnouncementError,
 } from "@/lib/announcements/errors";
+import { questionNeedsAnswer } from "@/lib/announcements/question-form";
 
 /**
  * Announcements store.
@@ -72,6 +74,8 @@ interface AnnouncementStoreState {
   likeIntent: Record<number, boolean>;
   /** Announcements whose poll vote (or vote removal) is being sent. */
   pollPending: Record<number, boolean>;
+  /** Announcements whose question answer is being sent. */
+  questionPending: Record<number, boolean>;
 
   isMarkingSeen: boolean;
   isCreating: boolean;
@@ -104,6 +108,14 @@ interface AnnouncementStoreActions {
    */
   vote: (id: number, optionIds: number[]) => Promise<StoreResult>;
   removeVote: (id: number) => Promise<StoreResult>;
+
+  /**
+   * Answer a post's question (or replace the earlier answer). The server's
+   * question replaces ours in the feed and the popup queue. A 404 means the post
+   * is gone: it is dropped and the user told. Other errors are returned for the
+   * box to show under the field.
+   */
+  answerQuestion: (id: number, answer: string) => Promise<StoreResult>;
 
   createAnnouncement: (
     payload: CreateAnnouncementPayload,
@@ -251,6 +263,54 @@ async function runPollAction(
   }
 }
 
+/**
+ * One answer request per post at a time. The reply replaces the question in the
+ * feed and the popup queue only (the admin list keeps its own `answers_count`);
+ * the count the admin endpoints sent is kept when the reply has none.
+ */
+async function runAnswer(id: number, answer: string): Promise<StoreResult> {
+  const store = useAnnouncementStore;
+  if (store.getState().questionPending[id]) return { ok: true };
+  store.setState((s) => ({ questionPending: { ...s.questionPending, [id]: true } }));
+
+  const applyQuestion = (reply: AnnouncementQuestion | null) =>
+    store.setState((s) => {
+      const merge = (a: Announcement): Announcement => {
+        if (a.id !== id || !a.question) return a;
+        const next: AnnouncementQuestion = reply
+          ? { ...a.question, ...reply }
+          : { ...a.question, my_answer: answer.trim(), answered_at: new Date().toISOString() };
+        // The reply has no count: never wipe the one we had.
+        if (reply && reply.answers_count === undefined && a.question.answers_count !== undefined) {
+          next.answers_count = a.question.answers_count;
+        }
+        return { ...a, question: next };
+      };
+      const apply = (items: Announcement[]) => (items.some((a) => a.id === id) ? items.map(merge) : items);
+      return {
+        feed: { ...s.feed, items: apply(s.feed.items) },
+        unseen: { ...s.unseen, queue: apply(s.unseen.queue) },
+      };
+    });
+
+  try {
+    applyQuestion(await announcementService.answerQuestion(id, answer));
+    return { ok: true };
+  } catch (err) {
+    const error = parseAnnouncementError(err, "Could not send your answer.");
+    if (error.kind === "notFound") {
+      // Gone (deleted, or its window ended): the list refreshes without it.
+      store.setState((s) => ({
+        feed: { ...s.feed, items: s.feed.items.filter((a) => a.id !== id) },
+        unseen: { ...s.unseen, queue: s.unseen.queue.filter((a) => a.id !== id) },
+      }));
+    }
+    return { ok: false, error };
+  } finally {
+    store.setState((s) => ({ questionPending: omitKey(s.questionPending, id) }));
+  }
+}
+
 const likeInflight = new Set<number>();
 /** The last state the server confirmed, captured before the first optimistic change. */
 const likeConfirmed = new Map<number, { liked: boolean; count: number }>();
@@ -328,6 +388,7 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
   unseen: { queue: [], status: "idle", error: null },
   likeIntent: {},
   pollPending: {},
+  questionPending: {},
 
   isMarkingSeen: false,
   isCreating: false,
@@ -346,8 +407,9 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
       const items = await announcementService.getVisibleAnnouncements(signal);
       if (request !== feedRequest) return;
       set((s) => {
-        // Sync both ways: anything the feed says is seen leaves the popup queue.
-        const seenIds = new Set(items.filter((a) => a.seen).map((a) => a.id));
+        // Sync both ways: anything the feed says is seen leaves the popup queue,
+        // except a post whose question is still unanswered (it stays until answered).
+        const seenIds = new Set(items.filter((a) => a.seen && !questionNeedsAnswer(a)).map((a) => a.id));
         return {
           feed: { items, status: "success", error: null },
           unseen: seenIds.size
@@ -459,10 +521,14 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
       const items = await announcementService.getUnseenAnnouncements(signal);
       if (request !== unseenRequest) return;
       // One being marked seen right now stays gone (a reload during "Got it" must not bring it back).
-      const queue = items.filter((a) => !a.seen && !seenInflight.has(a.id)).sort(byCreatedAtAsc);
+      // A post that is seen but still has an unanswered question comes back too.
+      const queue = items
+        .filter((a) => (!a.seen || questionNeedsAnswer(a)) && !seenInflight.has(a.id))
+        .sort(byCreatedAtAsc);
       set((s) => {
-        // Sync both ways: the server says these are unseen, so the feed must too.
-        const unseenIds = new Set(queue.map((a) => a.id));
+        // Sync both ways: the server says these are unseen, so the feed must too
+        // (only the really unseen ones: an answered-later post is seen, just not answered).
+        const unseenIds = new Set(queue.filter((a) => !a.seen).map((a) => a.id));
         return {
           unseen: { queue, status: "success", error: null },
           feed: unseenIds.size
@@ -676,6 +742,8 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
 
   removeVote: (id) =>
     runPollAction(id, () => announcementService.removeVote(id), "Could not remove your vote."),
+
+  answerQuestion: (id, answer) => runAnswer(id, answer),
 
   adjustCommentsCount: (id, delta) => {
     const item = findItem(get(), id);

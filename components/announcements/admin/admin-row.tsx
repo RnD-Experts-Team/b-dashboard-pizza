@@ -4,6 +4,7 @@ import { memo, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
+  CircleHelp,
   Eye,
   Heart,
   Megaphone,
@@ -138,6 +139,7 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
     counts.push({ key: "likes", Icon: Heart, value: announcement.likes_count, label: tAdmin("likes", { count: announcement.likes_count }) });
   }
   const voters = announcement.poll?.total_voters;
+  const answers = announcement.question?.answers_count;
 
   const windowText = formatWindow(announcement, locale, {
     noStart: tWindow("noStart"),
@@ -240,6 +242,16 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
               >
                 <Vote className="size-3" aria-hidden />
                 {typeof voters === "number" ? tAdmin("pollVotes", { count: voters }) : tAdmin("poll")}
+              </span>
+            )}
+
+            {announcement.question && (
+              <span
+                title={announcement.question.text}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+              >
+                <CircleHelp className="size-3" aria-hidden />
+                {typeof answers === "number" ? tAdmin("answers", { count: answers }) : tAdmin("question")}
               </span>
             )}
           </div>

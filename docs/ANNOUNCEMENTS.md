@@ -1,6 +1,6 @@
 # Announcements (v2)
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-28_
 
 The Announcements feature: an admin posts an announcement (title, HTML body, one image / GIF / video, an accent colour). Users see it in a forced on-load popup (every unseen one, queued) and on `/dashboard/announcements`. There they can like it, comment (text + image / GIF; comments can be liked too), @mention people and vote in its poll. Each post has its own settings (comments, likes, mentions, like count, notify). Admins get a report per post and an overview of all posts.
 
@@ -186,6 +186,21 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 - **Admin delete.** `DELETE /announcements/admin/comments/{id}` (BFF `app/api/announcements/admin/comments/[commentId]`) deletes anyone's comment or reply with its replies. The Delete button shows on other people's comments when `canAccessRoute({ service: "Notifications", method: "DELETE", path: "/announcements/admin/comments/1" })` allows it (super admins always; others need a pizzasys rule on that route), and confirms with the writer's name. The backend refuses the route when pizzasys has no rule for it (it is never open by default).
 - **Reply notification** `announcement.comment.reply` with `data: { announcement_id, comment_id (the reply), parent_id, replied_by }`. Any notification with `data.parent_id` deep-links to `?announcement=A&comment=PARENT&reply=ID`: the thread finds the parent, then its replies open and page until the reply is found, scrolled to and ringed.
 
+### 1.4e A question on a post, and linking a course (backend update, 2026-12-28)
+
+Source: the backend's `FRONTEND_QUESTION_AND_COURSE_LINK.md` (re-issued the same day with the Required / Optional choice added, `(1)` in Downloads).
+
+**Question.** `question` is `null` or `{ id, text, required, my_answer, answered_at, answers_count? }` on every announcement response (`answers_count` only on the admin list / create / update). One question per post (with or without a poll), **Required** (the server default; a missing `required` is read as true) or **Optional** (the composer starts a NEW question as Optional, the Required box off: user-requested 2026-12-28), one answer per person (10-2000 characters, trimmed), editable, never deletable by the reader. Only a required question holds anything back; an optional one is just a box.
+- Create sends `question: { text, required }` (text 5-500 characters, a 422 lands on `question.text`; `required` must be a boolean, a 422 lands on `question.required`). Update: leave the key out to keep it, send `{ text }` to change the text and `{ text, required }` when the Required box changed (the server wants `text` every time; the answers are kept), send `question: null` to remove it (every answer is deleted: the composer confirms first, "Remove the question and its N answers?"). `buildQuestionUpdate` in `lib/announcements/question-form.ts` decides which.
+- `PUT /announcements/{id}/question/answer` with `{ answer }` answers or edits; the reply is the bare question object. 422 `errors.answer[0]` is shown under the box; a 404 says "This announcement is no longer available" and drops the post from the feed and the popup queue. BFF: `app/api/announcements/[id]/question/answer` (length is left to the server so its 422 reaches the box).
+- `GET /announcements/unseen` now returns a post when it is unseen OR its REQUIRED question is unanswered (a seen, unanswered one comes back `seen: true` with `my_answer: null`); an optional question never brings a seen post back. The store keeps such posts in the popup queue (`questionNeedsAnswer`) and in the feed as full posts, never as compact rows.
+- Reports: `GET /announcements/reports/{id}` has a `question` block (`audience_count`, `answers_count`, `not_answered_count`, `answer_rate`, `answers` and `not_answered` paged lists), `summary.question_answers`; `/reports/overview` has `engagement.question_answers`. `?list=answers|not_answered` pages them, `format=csv` downloads them; `list=` on a post without a question is a 404. The admin row shows "N answers".
+
+**Link a public course.** No new field: the post's existing button carries it, `action_label: "Open course"` and `action_url: "/dashboard/courses/{id}"`.
+- The picker lists `GET course-library?search=&per_page=20&page=` (Toolbox, through the Courses BFF; `useCoursePicker` accumulates pages, `COURSE_PICKER_PAGE_SIZE` 20, search debounced 300 ms) and is hidden when the server has no library (`usePublicCourses() === "no"`).
+- A button whose address matches `^/dashboard/courses/(\d+)/?$` (with or without a locale prefix; `courseIdFromActionUrl` in `lib/announcements/course-link.ts`) shows as "Linked course" with Change / Remove, and the free label / address fields are hidden. Remove sends the usual empty pair, which the pair rule turns into `null`/`null`. The title is not stored: it is what was just picked, else looked up in the library (`useLibraryEntry`), else "Course #7". Typing the address by hand never flips the fields into the card mid-typing.
+- Opening the course by someone who has not started it lands on the existing Start-course screen (`JoinCourse`); nothing auto-starts it (user-confirmed 2026-12-28).
+
 ### 1.5 Errors (standard Laravel shapes)
 
 - **422** validation: `{ message, errors: { field: [msg] } }`.
@@ -214,6 +229,7 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 | UI: comments, pickers, editor | `comments/` (thread, item, composer), `pickers/` (Emoji \| GIF `expression-panel`, `emoji-picker`, `gif-picker`, `accent-color-picker`), `editor/` (Tiptap `announcement-editor`, `media-field`) |
 | UI: feed | `feed/` (`announcement-post` is the one post, also used by the composer's live preview with `preview`; `announcement-feed` is the user view: All / Unread chips, Mark all as read, the `?announcement=` scroll-and-ring; `post-skeleton`) |
 | UI: files | `display/announcement-attachments.tsx` (the file rows in the popup, the feed post and the composer's preview), `composer/attachments-field.tsx` (Add file, per-row "Must download" switch, upload progress), `lib/hooks/use-announcement-attachments-upload.ts` (many uploads at once, one row each), `lib/announcements/attachments.ts` (extensions, 25 MB check, icon kind) |
+| UI: question + course link | `display/question-card.tsx` (the reader's box: Required mark, counter, Send / Edit / Save, the server's 422), `composer/question-fields.tsx` (checkbox + text, the "remove and delete N answers" confirm), `composer/course-link-field.tsx` + `composer/course-picker-dialog.tsx` (the linked-course card and the searchable list with Load more), `lib/hooks/use-course-picker.ts`, `lib/announcements/question-form.ts` and `course-link.ts` (pure, with `*.test.ts` next to them: run `npx tsx --test lib/announcements/*.test.ts`) |
 | UI: composer | `composer/` (`announcement-composer-dialog` is the ONE dialog for create + edit; `composer-form` the form column, with the Poll and Interactions (settings) sections and the editor's @ picker; `poll-fields` the poll editor; `composer-preview` the live preview; `composer-draft` the pure helpers: field mapping (`poll.*` / `settings.*` / `mention_user_ids*` 422 keys go to a visible field), first-error field, draft post) |
 | UI: popup | `announcement-onload-popup.tsx` is a thin shell mounted in the dashboard layout: it calls `loadUnseen()` once and `next/dynamic`-loads `popup/announcement-popup-card.tsx` when the queue is non-empty. The card is the forced, queued popup (`mode="queue"`) and the admin's Preview (`mode="preview"`: dismissible, nothing marked seen) |
 | UI: admin | `admin/` (`announcement-admin-list`: the reports overview on top, status tabs with counts of the loaded items, title search, Load more, the delete dialog and the Preview; `admin-row`: views / comments / likes counts, poll chip, Report action) |
@@ -238,6 +254,10 @@ Source: the backend's `FRONTEND_API_GUIDE` + `ANNOUNCEMENTS_FRONTEND_CHANGES` (2
 - The feed's "Mark as read" stays visible but `aria-disabled`, says "Vote in the poll first", and a click brings the poll into view with a ring.
 - "Mark all as read" marks the others and says (toast) how many wait for a vote.
 - After a vote, "Change vote" is shown only once a DIFFERENT pick is made.
+
+**Answer before read.** A post whose REQUIRED question this user has not answered (`questionNeedsAnswer`: a question with `required`, no `my_answer`) works like an open poll, and more. An optional question locks nothing: no hint, "Got it" and "Mark as read" work as usual, the card just says "Optional":
+- The feed's "Mark as read" stays visible but `aria-disabled`, says "Answer the question first", and a click brings the question into view with a ring; "Mark all as read" skips these posts too (its toast counts polls and questions together).
+- In the forced popup "Got it" (and the action button) stay locked with "Please answer the question to continue" until it is answered. Unlike the reading rules this holds even with `require_reading` off, for targeted posts and for people who can write announcements; only the admin's Preview is free. A 403 on the answer clears the lock (`onRejected`), so a question nobody may answer never traps anyone. After answering, the person still presses "Got it" (that marks the post seen and moves to the next one).
 
 **"Got it" lock (forced popup only, `useGotItLock` in `popup/announcement-popup-card.tsx`).** "Got it" unlocks once, in this order:
 1. The open poll is answered. A vote the server refuses for good (422 / 403, `PollCard`'s `onVoteRejected`) or a removed poll clears this, so nobody is trapped.
@@ -278,3 +298,4 @@ The button stays focusable (`aria-disabled`); a press while locked scrolls to wh
 7. Which host serves `media_url`, and does it support HTTP Range (iOS video needs 206)?
 8. The report's `store_id` filter: we send the store's numeric auth id (from the user's store list). Is that the id the server expects, or the store number?
 9. The CSV file name comes from the server's `Content-Disposition`, with `announcement-<id>-<list>.csv` as the fallback. Is that fine?
+10. The course button's label is stored text (`Open course`), so Arabic readers see it in English. A per-language label would need a backend field.

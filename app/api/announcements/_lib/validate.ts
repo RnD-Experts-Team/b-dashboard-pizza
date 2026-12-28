@@ -122,6 +122,19 @@ export function validateVoteBody(data: unknown): string | null {
   return ids.every((id) => Number.isSafeInteger(id) && (id as number) > 0) ? null : "Invalid option_ids";
 }
 
+/**
+ * `{ answer: "..." }`: a string, nothing else. Its LENGTH is deliberately left to
+ * the server: a too short / too long answer must come back as the server's own
+ * 422 on `answer`, which the box shows under the field (the client checks first).
+ * The cap only keeps a runaway body from travelling.
+ */
+export function validateAnswerBody(data: unknown): string | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return "Expected a JSON object";
+  const answer = (data as Record<string, unknown>).answer;
+  if (typeof answer !== "string") return "Invalid answer";
+  return answer.length > 20_000 ? "Invalid answer" : null;
+}
+
 /** `option_id`, `page`, `per_page` of the poll voters list. */
 export function invalidVotersQuery(request: NextRequest): NextResponse | null {
   const paging = invalidPagingQuery(request);
@@ -148,6 +161,8 @@ export const REPORT_LIST_NAMES: ReadonlySet<string> = new Set([
   "comments",
   "voters",
   "not_voted",
+  "answers",
+  "not_answered",
 ]);
 
 /** Filters and paging of the reports. The server keeps the last word (422). */

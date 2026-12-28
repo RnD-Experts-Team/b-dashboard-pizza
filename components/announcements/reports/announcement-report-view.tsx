@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   BarChart3,
+  CircleHelp,
   FileQuestion,
   Image as ImageIcon,
   Lock,
@@ -67,6 +68,10 @@ function listsFrom(report: AnnouncementReport): Lists {
   if (report.poll) {
     lists.voters = make<"voters">(report.poll.voters);
     lists.not_voted = make<"not_voted">(report.poll.not_voted);
+  }
+  if (report.question) {
+    lists.answers = make<"answers">(report.question.answers);
+    lists.not_answered = make<"not_answered">(report.question.not_answered);
   }
   return lists;
 }
@@ -372,6 +377,21 @@ export function AnnouncementReportView({ id }: { id: number }) {
         when<ReportRowByList["voters"]>("voted", t("columns.votedAt"), (r) => r.voted_at),
       ] as ReportColumn<ReportRowByList["voters"]>[],
       not_voted: [name, email] as ReportColumn<ReportRowByList["not_voted"]>[],
+      answers: [
+        name,
+        email,
+        {
+          key: "answer",
+          header: t("columns.answer"),
+          // The whole answer, not a clipped line: reading it is what this list is for.
+          cell: (row) => (
+            <p className="min-w-56 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{row.answer || "—"}</p>
+          ),
+          className: "min-w-56",
+        },
+        when<ReportRowByList["answers"]>("answered", t("columns.answeredAt"), (r) => r.answered_at),
+      ] as ReportColumn<ReportRowByList["answers"]>[],
+      not_answered: [name, email] as ReportColumn<ReportRowByList["not_answered"]>[],
     } satisfies { [K in ReportListKey]: ReportColumn<ReportRowByList[K]>[] };
   }, [t, dateTime, number]);
 
@@ -400,9 +420,14 @@ export function AnnouncementReportView({ id }: { id: number }) {
     );
   }
 
-  const listKeys: ReportListKey[] = report?.poll
-    ? ["viewers", "unseen", "likers", "comments", "voters", "not_voted"]
-    : ["viewers", "unseen", "likers", "comments"];
+  const listKeys: ReportListKey[] = [
+    "viewers",
+    "unseen",
+    "likers",
+    "comments",
+    ...(report?.poll ? (["voters", "not_voted"] as const) : []),
+    ...(report?.question ? (["answers", "not_answered"] as const) : []),
+  ];
   const activeTab = listKeys.includes(tab) ? tab : "viewers";
 
   return (
@@ -523,7 +548,12 @@ export function AnnouncementReportView({ id }: { id: number }) {
         )}
       >
         {report ? (
-          <div className="grid grid-cols-2 gap-2 @lg/summary:grid-cols-4 @5xl/summary:grid-cols-8 animate-in fade-in-0 duration-300 motion-reduce:animate-none">
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-2 @lg/summary:grid-cols-4 animate-in fade-in-0 duration-300 motion-reduce:animate-none",
+              report.question ? "@5xl/summary:grid-cols-9" : "@5xl/summary:grid-cols-8",
+            )}
+          >
             <StatTile label={t("summary.audience")} value={number.format(report.summary.audience_count)} />
             <StatTile label={t("summary.views")} value={number.format(report.summary.views_count)} />
             <StatTile
@@ -535,6 +565,12 @@ export function AnnouncementReportView({ id }: { id: number }) {
             <StatTile label={t("summary.commenters")} value={number.format(report.summary.commenters_count)} />
             <StatTile label={t("summary.mentions")} value={number.format(report.summary.mentions_count)} />
             <StatTile label={t("summary.pollVoters")} value={number.format(report.summary.poll_voters)} />
+            {report.question && (
+              <StatTile
+                label={t("summary.questionAnswers")}
+                value={number.format(report.summary.question_answers)}
+              />
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 @lg/summary:grid-cols-4 @5xl/summary:grid-cols-8">
@@ -596,6 +632,64 @@ export function AnnouncementReportView({ id }: { id: number }) {
               </li>
             ))}
           </ul>
+        </section>
+        </Reveal>
+      )}
+
+      {/* The question: how many answered */}
+      {report?.question && (
+        <Reveal order={3}>
+        <section
+          aria-labelledby="report-question"
+          className={cn(
+            "space-y-3 rounded-xl border bg-card p-3 sm:p-4 transition-opacity duration-200 motion-reduce:transition-none",
+            status === "loading" && "opacity-60",
+          )}
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            <CircleHelp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <h2
+                id="report-question"
+                className="font-heading text-base font-semibold break-words [overflow-wrap:anywhere]"
+              >
+                {report.question.text}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {t("question.tally", {
+                  answered: number.format(report.question.answers_count),
+                  notAnswered: number.format(report.question.not_answered_count),
+                  audience: number.format(report.question.audience_count),
+                })}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border bg-background px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {report.question.required ? t("question.required") : t("question.optional")}
+            </span>
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted-foreground">{t("question.rate")}</span>
+              <span className="font-semibold tabular-nums">
+                {new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(report.question.answer_rate)}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={t("question.rate")}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(Math.min(100, Math.max(0, report.question.answer_rate)))}
+              className="h-2 overflow-hidden rounded-full bg-muted"
+            >
+              <motion.div
+                className="h-full rounded-full bg-primary"
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min(100, Math.max(0, report.question.answer_rate))}%` }}
+                transition={{ duration: reduceMotion ? 0 : 0.7, ease: "easeOut" }}
+              />
+            </div>
+          </div>
         </section>
         </Reveal>
       )}

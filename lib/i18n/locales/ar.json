@@ -9849,7 +9849,8 @@
       "voteFirst": "صوّت في الاستطلاع أولًا",
       "forYou": "لك",
       "open": "فتح",
-      "postedBy": "نشره {name}"
+      "postedBy": "نشره {name}",
+      "answerFirst": "أجب عن السؤال أولًا"
     },
     "arrival": {
       "label": "إعلان جديد",
@@ -9871,7 +9872,8 @@
         "download": "نزّل الملفات المطلوبة للمتابعة",
         "wait": "يمكنك المتابعة بعد {seconds} ث",
         "waitSr": "يمكنك المتابعة بعد ثوانٍ",
-        "ready": "يمكنك المتابعة الآن"
+        "ready": "يمكنك المتابعة الآن",
+        "answer": "أجب عن السؤال للمتابعة"
       }
     },
     "admin": {
@@ -9917,7 +9919,9 @@
       "poll": "استطلاع",
       "pollVotes": "{count, plural, one {استطلاع · صوت واحد} two {استطلاع · صوتان} few {استطلاع · # أصوات} other {استطلاع · # صوتًا}}",
       "report": "التقرير",
-      "by": "بواسطة {name}"
+      "by": "بواسطة {name}",
+      "answers": "{count, plural, one {إجابة واحدة} two {إجابتان} few {# إجابات} other {# إجابة}}",
+      "question": "سؤال"
     },
     "page": {
       "title": "الإعلانات",
@@ -9973,7 +9977,7 @@
       "clearFilters": "مسح المرشّحات",
       "showMore": "عرض المزيد (المتبقي {count})",
       "results": "{count, plural, one {إعلان واحد} two {إعلانان} few {# إعلانات} many {# إعلانًا} other {# إعلان}}",
-      "markAllSkipped": "{count, plural, one {منشور واحد ينتظر تصويتك} two {منشوران ينتظران تصويتك} few {# منشورات تنتظر تصويتك} many {# منشورًا ينتظر تصويتك} other {# منشور ينتظر تصويتك}}"
+      "markAllSkipped": "{count, plural, one {منشور واحد ينتظر تصويتك أو إجابتك} two {منشوران ينتظران تصويتك أو إجابتك} few {# منشورات تنتظر تصويتك أو إجابتك} many {# منشورًا ينتظر تصويتك أو إجابتك} other {# منشور ينتظر تصويتك أو إجابتك}}"
     },
     "composer": {
       "createTitle": "إعلان جديد",
@@ -9998,7 +10002,8 @@
         "poll": "استطلاع",
         "files": "الملفات",
         "interactions": "التفاعل",
-        "action": "الزر"
+        "action": "الزر",
+        "question": "سؤال"
       },
       "fields": {
         "title": "العنوان",
@@ -10030,7 +10035,8 @@
         "actionLabel": "نص الزر",
         "actionLabelPlaceholder": "مثال: افتح الدورة",
         "actionUrl": "رابط الزر",
-        "actionUrlPlaceholder": "/dashboard/courses/12 أو https://..."
+        "actionUrlPlaceholder": "/dashboard/courses/12 أو https://...",
+        "questionHint": "اطرح سؤالًا واحدًا على القرّاء. السؤال المطلوب يُبقي المنشور في النافذة المنبثقة حتى تتم الإجابة عنه."
       },
       "errors": {
         "titleRequired": "أدخل عنواناً.",
@@ -10129,6 +10135,43 @@
           "keep": "إبقاء الاستطلاع",
           "remove": "إزالة الاستطلاع"
         }
+      },
+      "question": {
+        "toggle": "إضافة سؤال (الإجابة {min} أحرف على الأقل)",
+        "hint": "يكتب كل قارئ إجابة واحدة ويمكنه تعديلها لاحقًا.",
+        "text": "السؤال",
+        "placeholder": "مثال: ما الشيء الذي ستفعله بشكل مختلف؟",
+        "errors": {
+          "short": "اكتب {min} أحرف على الأقل.",
+          "long": "الحد الأقصى {max} حرف."
+        },
+        "keepAnswers": "تغيير النص يُبقي الإجابات المُرسلة سابقًا.",
+        "keepAnswersCount": "تغيير النص يُبقي الإجابات المُرسلة سابقًا ({count}).",
+        "removeConfirm": {
+          "title": "إزالة هذا السؤال؟",
+          "withAnswers": "{count, plural, one {ستُحذف إجابته الوحيدة أيضًا.} two {ستُحذف إجابتاه أيضًا.} few {ستُحذف جميع إجاباته (#) أيضًا.} other {ستُحذف جميع إجاباته (#) أيضًا.}} يحدث ذلك عند الحفظ ولا يمكن التراجع عنه.",
+          "unknown": "ستُحذف جميع إجاباته أيضًا. يحدث ذلك عند الحفظ ولا يمكن التراجع عنه.",
+          "keep": "إبقاء السؤال",
+          "remove": "إزالة السؤال"
+        },
+        "required": "مطلوب",
+        "requiredHint": "يبقى المنشور في النافذة المنبثقة ولا يمكن تعليمه كمقروء حتى يجيب القارئ. اتركه متوقفًا ليبقى السؤال اختياريًا."
+      },
+      "course": {
+        "link": "ربط دورة",
+        "hint": "يضيف إلى المنشور زرًّا نصّه «Open course». أو اكتب زرّك الخاص أدناه.",
+        "linkedLabel": "الدورة المرتبطة",
+        "fallbackTitle": "الدورة #{id}",
+        "change": "تغيير",
+        "remove": "إزالة",
+        "linked": "مرتبطة",
+        "pick": "ربط {title}",
+        "loadMore": "تحميل المزيد",
+        "retry": "حاول مرة أخرى",
+        "dialog": {
+          "title": "ربط دورة",
+          "description": "اختر دورة عامة. سيحصل المنشور على زر «Open course» يفتحها."
+        }
       }
     },
     "poll": {
@@ -10207,7 +10250,8 @@
         "comments": "التعليقات",
         "commenters": "المعلّقون",
         "mentions": "الإشارات",
-        "pollVoters": "المصوّتون"
+        "pollVoters": "المصوّتون",
+        "questionAnswers": "الإجابات"
       },
       "poll": {
         "tally": "صوّت {voted} · لم يصوّت {notVoted} · الجمهور {audience}",
@@ -10223,7 +10267,9 @@
         "likers": "أعجبهم",
         "comments": "التعليقات",
         "voters": "صوّتوا",
-        "not_voted": "لم يصوّتوا"
+        "not_voted": "لم يصوّتوا",
+        "answers": "الإجابات",
+        "not_answered": "لم يجيبوا"
       },
       "empty": {
         "viewers": "لم يشاهده أحد بعد.",
@@ -10231,7 +10277,9 @@
         "likers": "لا توجد إعجابات بعد.",
         "comments": "لا توجد تعليقات بعد.",
         "voters": "لا توجد أصوات بعد.",
-        "not_voted": "صوّت الجميع."
+        "not_voted": "صوّت الجميع.",
+        "answers": "لا توجد إجابات بعد.",
+        "not_answered": "أجاب الجميع."
       },
       "topCommenters": "الأكثر تعليقًا",
       "columns": {
@@ -10244,7 +10292,9 @@
         "likes": "الإعجابات",
         "date": "التاريخ",
         "choice": "الاختيار",
-        "votedAt": "صوّت"
+        "votedAt": "صوّت",
+        "answer": "الإجابة",
+        "answeredAt": "أجاب"
       },
       "table": {
         "total": "{count, plural, one {شخص واحد} two {شخصان} few {{formatted} أشخاص} other {{formatted} شخصًا}}",
@@ -10269,12 +10319,34 @@
           "likes": "الإعجابات",
           "comments": "التعليقات",
           "pollVoters": "المصوّتون",
-          "mentions": "الإشارات"
+          "mentions": "الإشارات",
+          "questionAnswers": "الإجابات"
         },
         "top": "أبرز الإعلانات",
         "noTop": "لا يوجد ما يُرتَّب بعد."
       },
-      "postedBy": "نشره {name}"
+      "postedBy": "نشره {name}",
+      "question": {
+        "tally": "أجاب {answered} · لم يجب {notAnswered} · الجمهور {audience}",
+        "rate": "نسبة الإجابة",
+        "required": "مطلوب",
+        "optional": "اختياري"
+      }
+    },
+    "question": {
+      "required": "مطلوب",
+      "placeholder": "اكتب إجابتك ({min} أحرف على الأقل)",
+      "boxLabel": "إجابتك",
+      "counter": "{count} / {max}",
+      "counterMore": "{count} / {max} — ينقصك {missing, plural, one {حرف واحد} two {حرفان} few {# أحرف} many {# حرفًا} other {# حرف}} للإرسال",
+      "send": "إرسال الإجابة",
+      "save": "حفظ الإجابة",
+      "cancel": "إلغاء",
+      "edit": "تعديل",
+      "yourAnswer": "إجابتك",
+      "answeredAt": "تمت الإجابة {time}",
+      "gone": "هذا الإعلان لم يعد متاحًا",
+      "optional": "اختياري"
     }
   },
   "notifications": {

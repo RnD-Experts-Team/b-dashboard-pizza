@@ -8,7 +8,7 @@ import {
   type FormMedia,
 } from "@/lib/announcements/payload";
 import { pollMaxChoices, pollMinChoices } from "@/lib/announcements/poll-form";
-import type { Announcement, AnnouncementPoll } from "@/types/announcement.types";
+import type { Announcement, AnnouncementPoll, AnnouncementQuestion } from "@/types/announcement.types";
 import type { MediaFieldValue } from "../editor/media-field";
 import type { AnnouncementPostData } from "../feed/announcement-post";
 
@@ -28,6 +28,7 @@ export type ComposerField =
   | "media"
   | "attachments"
   | "poll"
+  | "question"
   | "color"
   | "action"
   | "type"
@@ -42,6 +43,7 @@ export const FIELD_ORDER: readonly ComposerField[] = [
   "media",
   "attachments",
   "poll",
+  "question",
   "action",
   "color",
   "type",
@@ -57,6 +59,7 @@ export const FIELD_ORDER: readonly ComposerField[] = [
  */
 const PREFIX_TO_UI: Readonly<Record<string, ComposerField>> = {
   poll: "poll",
+  question: "question",
   settings: "settings",
   attachments: "attachments",
   // Mentions live in the body text.
@@ -103,6 +106,7 @@ export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string
   // Prefix fields: every key that starts with these is read (see messageForField).
   attachments: ["attachments"],
   poll: ["poll"],
+  question: ["question"],
   settings: ["settings"],
 };
 
@@ -114,6 +118,7 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
   if ("media" in patch) touched.push("media");
   if ("attachments" in patch) touched.push("attachments");
   if ("poll" in patch) touched.push("poll");
+  if ("question" in patch) touched.push("question");
   if ("colorStart" in patch || "colorEnd" in patch) touched.push("color");
   if ("actionLabel" in patch || "actionUrl" in patch) touched.push("action");
   if ("type" in patch) touched.push("type");
@@ -259,8 +264,25 @@ export function buildDraftPost(
     liked_by_me: original?.liked_by_me,
     settings: { ...form.settings },
     poll: draftPoll(form, original),
+    question: draftQuestion(form, original),
     mentions: bodyMentions(form),
     attachments: displayAttachments(form.attachments),
+  };
+}
+
+/** The question as the preview draws it: not answered, nothing sendable. */
+function draftQuestion(
+  form: AnnouncementFormState,
+  original: Announcement | null,
+): AnnouncementQuestion | null {
+  const question = form.question;
+  if (!question) return null;
+  return {
+    id: original?.question?.id ?? 0,
+    text: question.text.trim(),
+    required: question.required,
+    my_answer: null,
+    answered_at: null,
   };
 }
 

@@ -53,6 +53,11 @@ import {
 } from "@/lib/announcements/payload";
 import { isPollLocked } from "@/lib/announcements/payload";
 import { pollProblems } from "@/lib/announcements/poll-form";
+import {
+  QUESTION_TEXT_MAX,
+  QUESTION_TEXT_MIN,
+  questionProblem,
+} from "@/lib/announcements/question-form";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
@@ -368,6 +373,13 @@ function ComposerSession({
     setPollChecked(true);
     if (form.poll && pollProblems(form.poll, { optionsLocked: pollLocked }).length) {
       problems.poll = tc("errors.pollInvalid");
+    }
+    const questionIssue = questionProblem(form.question);
+    if (questionIssue) {
+      problems.question = tc(`question.errors.${questionIssue}`, {
+        min: QUESTION_TEXT_MIN,
+        max: QUESTION_TEXT_MAX,
+      });
     }
     setClientErrors(problems);
     const firstClient = FIELD_ORDER.find((field) => problems[field]);
