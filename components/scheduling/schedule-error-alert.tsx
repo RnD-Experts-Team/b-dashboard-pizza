@@ -23,6 +23,8 @@ interface ScheduleErrorAlertProps {
   title?: string;
   onRetry?: () => void;
   onDismiss?: () => void;
+  /** The way out of this particular failure, when there is one. */
+  action?: { label: string; onClick: () => void };
   className?: string;
   compact?: boolean;
 }
@@ -48,6 +50,7 @@ export function ScheduleErrorAlert({
   title,
   onRetry,
   onDismiss,
+  action,
   className,
   compact = false,
 }: ScheduleErrorAlertProps) {
@@ -127,8 +130,18 @@ export function ScheduleErrorAlert({
           </p>
         )}
 
-        {(onRetry || onDismiss) && (
+        {(onRetry || onDismiss || action) && (
           <div className="flex flex-wrap gap-2 pt-0.5">
+            {action && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={action.onClick}
+              >
+                {action.label}
+              </Button>
+            )}
             {onRetry && (
               <Button
                 size="sm"
