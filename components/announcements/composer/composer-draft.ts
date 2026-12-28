@@ -25,6 +25,7 @@ export const VERSION_MAX = 50;
 export type ComposerField =
   | "title"
   | "body"
+  | "audience"
   | "media"
   | "attachments"
   | "poll"
@@ -40,6 +41,7 @@ export type ComposerField =
 export const FIELD_ORDER: readonly ComposerField[] = [
   "title",
   "body",
+  "audience",
   "media",
   "attachments",
   "poll",
@@ -64,6 +66,11 @@ const PREFIX_TO_UI: Readonly<Record<string, ComposerField>> = {
   attachments: "attachments",
   // Mentions live in the body text.
   mention_user_ids: "body",
+  // `recipient_user_ids.3` (the same person twice) belongs to the audience picker.
+  recipient_user_ids: "audience",
+  // `recipient_roles.1` (the same role twice) and the stores likewise.
+  recipient_roles: "audience",
+  recipient_store_ids: "audience",
 };
 
 /** The form field a server field name belongs to, or null when the form has no place for it. */
@@ -77,6 +84,10 @@ export function uiFieldOf(serverName: string): ComposerField | null {
 export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
   title: "title",
   body: "body",
+  audience: "audience",
+  recipient_user_ids: "audience",
+  recipient_roles: "audience",
+  recipient_store_ids: "audience",
   media_path: "media",
   media_type: "media",
   media_width: "media",
@@ -96,6 +107,7 @@ export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
 export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string[]>> = {
   title: ["title"],
   body: ["body"],
+  audience: ["audience", "recipient_user_ids", "recipient_roles", "recipient_store_ids"],
   media: ["media_path", "media_type", "media_width", "media_height", "media_duration_seconds"],
   color: ["color_start", "color_end"],
   action: ["action_label", "action_url"],
@@ -115,6 +127,7 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
   const touched: ComposerField[] = [];
   if ("title" in patch) touched.push("title");
   if ("body" in patch || "mentions" in patch) touched.push("body");
+  if ("audience" in patch || "recipients" in patch || "roles" in patch || "storeIds" in patch) touched.push("audience");
   if ("media" in patch) touched.push("media");
   if ("attachments" in patch) touched.push("attachments");
   if ("poll" in patch) touched.push("poll");

@@ -7,7 +7,10 @@ import {
   type AnnouncementAuthor,
   type AnnouncementComment,
   type AnnouncementMediaType,
+  type AnnouncementAudience,
   type AnnouncementMention,
+  type AudienceRole,
+  type AudienceStore,
   type AnnouncementPoll,
   type AnnouncementPollOption,
   type AnnouncementQuestion,
@@ -124,6 +127,46 @@ export function normalizeMentions(raw: unknown): AnnouncementMention[] {
       seen.add(m.id);
       out.push(m);
     }
+  }
+  return out;
+}
+
+/** A list of non-empty strings without repeats (a missing or broken field is an empty list). */
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    const s = typeof item === "string" ? item.trim() : "";
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+/** `GET /announcements/audience/roles`: `{ data: [{ name, users_count }] }`, A–Z as sent. */
+export function normalizeAudienceRoles(raw: unknown): AudienceRole[] {
+  const out: AudienceRole[] = [];
+  const seen = new Set<string>();
+  for (const item of unwrapList(raw) ?? []) {
+    const r = asRecord(item);
+    const name = str(r?.name)?.trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, users_count: Math.max(0, num(r?.users_count) ?? 0) });
+  }
+  return out;
+}
+
+/** `GET /announcements/audience/stores`: `{ data: [{ id, users_count }] }` (ids are the store codes). */
+export function normalizeAudienceStores(raw: unknown): AudienceStore[] {
+  const out: AudienceStore[] = [];
+  const seen = new Set<string>();
+  for (const item of unwrapList(raw) ?? []) {
+    const r = asRecord(item);
+    const idValue = r?.id;
+    const id = (typeof idValue === "string" ? idValue : typeof idValue === "number" ? String(idValue) : "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, users_count: Math.max(0, num(r?.users_count) ?? 0) });
   }
   return out;
 }
@@ -259,6 +302,8 @@ export function normalizeAuthor(raw: unknown): AnnouncementAuthor | null {
 
 export function normalizeAnnouncement(raw: unknown): Announcement {
   const r = asRecord(unwrapResource(raw)) ?? {};
+  const audience: AnnouncementAudience =
+    r.audience === "users" || r.audience === "roles" ? r.audience : "everyone";
   const a: Announcement = {
     id: num(r.id) ?? 0,
     type: str(r.type) || "general",
@@ -279,6 +324,11 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     color_end: str(r.color_end),
     ...normalizeAction(r.action_label, r.action_url),
     targeted: bool(r.targeted),
+    audience,
+    audience_locked: bool(r.audience_locked),
+    recipients_count: Math.max(0, num(r.recipients_count) ?? 0),
+    audience_roles: audience === "roles" ? stringList(r.audience_roles) : null,
+    audience_store_ids: audience === "roles" ? stringList(r.audience_store_ids) : null,
     settings: normalizeSettings(r.settings),
     poll: normalizePoll(r.poll),
     question: normalizeQuestion(r.question),

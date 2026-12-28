@@ -12,6 +12,7 @@ import {
   Info,
   KeyRound,
   Megaphone,
+  MessageCircle,
   MessageSquareWarning,
   Shirt,
   SprayCan,
@@ -89,6 +90,11 @@ export function getNotificationVisuals(type: string): NotificationVisuals {
   if (type.startsWith("break_")) return visuals(Coffee, "amber");
   if (type.startsWith("ticket_")) return visuals(MessageSquareWarning, "rose");
   if (type.startsWith("data_entry_key")) return visuals(KeyRound, "orange");
+  // Someone commented on (or answered a comment on) an announcement: the author's bell
+  // (`announcement.comment.new`) and the comment writer's (`announcement.comment.reply`).
+  if (type === "announcement.comment.new" || type === "announcement.comment.reply") {
+    return visuals(MessageCircle, "purple");
+  }
   if (type.startsWith("announcement")) return visuals(Megaphone, "purple");
   // Something given to you in the Calendar ("Chosen people": a task or an event).
   if (type === "calendar_assigned") return visuals(CalendarPlus, "violet");

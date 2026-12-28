@@ -9921,7 +9921,13 @@
       "report": "التقرير",
       "by": "بواسطة {name}",
       "answers": "{count, plural, one {إجابة واحدة} two {إجابتان} few {# إجابات} other {# إجابة}}",
-      "question": "سؤال"
+      "question": "سؤال",
+      "people": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
+      "audienceUsers": "يراه أشخاص محددون فقط",
+      "audienceLocked": "يراه أشخاص محددون فقط (تديره الدورات)",
+      "roleAudience": "{roles} · {count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
+      "roleStores": "المتاجر: {stores}",
+      "roleAllStores": "كل المتاجر"
     },
     "page": {
       "title": "الإعلانات",
@@ -10003,7 +10009,8 @@
         "files": "الملفات",
         "interactions": "التفاعل",
         "action": "الزر",
-        "question": "سؤال"
+        "question": "سؤال",
+        "audience": "من يستطيع رؤيته"
       },
       "fields": {
         "title": "العنوان",
@@ -10036,7 +10043,8 @@
         "actionLabelPlaceholder": "مثال: افتح الدورة",
         "actionUrl": "رابط الزر",
         "actionUrlPlaceholder": "/dashboard/courses/12 أو https://...",
-        "questionHint": "اطرح سؤالًا واحدًا على القرّاء. السؤال المطلوب يُبقي المنشور في النافذة المنبثقة حتى تتم الإجابة عنه."
+        "questionHint": "اطرح سؤالًا واحدًا على القرّاء. السؤال المطلوب يُبقي المنشور في النافذة المنبثقة حتى تتم الإجابة عنه.",
+        "audienceHint": "الجميع، أو الأشخاص الذين تختارهم فقط، أو كل من يحمل دورًا معينًا."
       },
       "errors": {
         "titleRequired": "أدخل عنواناً.",
@@ -10172,6 +10180,62 @@
           "title": "ربط دورة",
           "description": "اختر دورة عامة. سيحصل المنشور على زر «Open course» يفتحها."
         }
+      },
+      "audience": {
+        "label": "من يستطيع رؤية هذا الإعلان",
+        "everyone": "الجميع",
+        "everyoneHint": "كل من يستطيع رؤية الإعلانات.",
+        "users": "أشخاص محددون",
+        "usersHint": "الأشخاص الذين تختارهم فقط (وأنت). هم وحدهم من يرونه ويصلهم إشعاره ويمكنهم التعليق والإعجاب والإجابة.",
+        "search": "إضافة أشخاص",
+        "placeholder": "ابحث عن شخص بالاسم…",
+        "searching": "جارٍ البحث…",
+        "noMatch": "لا أحد يطابق «{query}».",
+        "searchForbidden": "لا يمكنك البحث عن الأشخاص.",
+        "added": "أُضيف",
+        "picked": "الأشخاص المعنيّون بهذا الإعلان",
+        "remove": "إزالة {name}",
+        "count": "{count, plural, one {تم اختيار شخص واحد} two {تم اختيار شخصين} few {تم اختيار # أشخاص} many {تم اختيار # شخصًا} other {تم اختيار # شخص}} · حتى {max}",
+        "limitReached": "هذا هو الحد الأقصى: {max} شخص.",
+        "authorNote": "يُضاف كاتب الإعلان تلقائيًا.",
+        "loadingNames": "جارٍ تحميل الأشخاص المعنيّين…",
+        "namesError": "تعذّر تحميل من يخصّه هذا الإعلان.",
+        "retry": "حاول مرة أخرى",
+        "lockedTitle": "تديره الدورات",
+        "lockedEveryone": "الجميع",
+        "lockedUsers": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
+        "lockedHint": "الدورات هي من تحدد من يرى هذا المنشور، لذا لا يمكن تغييره هنا.",
+        "errors": {
+          "empty": "اختر شخصًا واحدًا على الأقل.",
+          "tooMany": "اختر {max} شخص أو أقل.",
+          "noRoles": "اختر دورًا واحدًا على الأقل.",
+          "tooManyRoles": "اختر {max} دورًا أو أقل."
+        },
+        "roles": "حسب الدور",
+        "rolesHint": "كل من يحمل الأدوار التي تختارها، الآن ولاحقًا.",
+        "rolesLabel": "الأدوار",
+        "rolesPickHint": "اختر من دور واحد إلى {max} دورًا.",
+        "rolesSearch": "ابحث في الأدوار…",
+        "rolesError": "تعذّر تحميل الأدوار.",
+        "rolesForbidden": "ليست لديك صلاحية اختيار الأدوار.",
+        "rolesEmpty": "لا توجد أدوار.",
+        "roleGone": "لا أحد يحمل هذا الدور الآن",
+        "rolesLimit": "هذا هو الحد الأقصى: {max} دورًا.",
+        "storesLabel": "المتاجر",
+        "storesOptional": "اختياري",
+        "storesHint": "عدم اختيار أي متجر يعني كل المتاجر. من يحمل الدور لكل المتاجر يُحتسب في أي متجر.",
+        "storesPickRole": "اختر دورًا أولًا لترى متاجره.",
+        "storesError": "تعذّر تحميل المتاجر.",
+        "storesEmpty": "لا يوجد متجر فيه أشخاص بهذه الأدوار. ويظل مشمولًا كل من يحمل الدور لكل المتاجر.",
+        "storesSearch": "ابحث في المتاجر…",
+        "storesClear": "مسح المتاجر",
+        "storesUpdating": "جارٍ التحديث…",
+        "storeGone": "لا أحد بهذه الأدوار يعمل هناك الآن",
+        "peopleCount": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
+        "rolesSummaryAll": "{roles, plural, one {دور واحد} two {دوران} few {# أدوار} many {# دورًا} other {# دور}} · كل المتاجر",
+        "rolesSummaryStores": "{roles, plural, one {دور واحد} two {دوران} few {# أدوار} many {# دورًا} other {# دور}} · {stores, plural, one {متجر واحد} two {متجران} few {# متاجر} many {# متجرًا} other {# متجر}}",
+        "rolesAuthorNote": "كاتب الإعلان يراه دائمًا.",
+        "lockedRoles": "{count, plural, one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}} حسب الدور"
       }
     },
     "poll": {

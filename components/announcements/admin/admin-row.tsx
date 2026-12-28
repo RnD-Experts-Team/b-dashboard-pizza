@@ -13,7 +13,9 @@ import {
   Pin,
   Play,
   ScanEye,
+  Tag,
   Trash2,
+  Users,
   Vote,
   type LucideIcon,
 } from "lucide-react";
@@ -23,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import { safeMediaUrl } from "@/lib/announcements/media";
 import {
   announcementStatus,
@@ -111,6 +114,33 @@ function Thumb({ announcement }: { announcement: Announcement }) {
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * The "By role" chip: the roles and how many people they reach right now; the tooltip says in
+ * which stores (names where the user's store list has them, else the store number).
+ */
+function RoleAudienceChip({ announcement }: { announcement: Announcement }) {
+  const tAdmin = useTranslations("announcements.admin");
+  const overview = useAuthStore((s) => s.overviewStores);
+  const roles = (announcement.audience_roles ?? []).join(", ");
+  const stores = (announcement.audience_store_ids ?? []).map(
+    (id) => (overview ?? []).find((s) => s.storeId === id)?.name ?? id,
+  );
+  const where = stores.length > 0 ? tAdmin("roleStores", { stores: stores.join(", ") }) : tAdmin("roleAllStores");
+  return (
+    <span
+      title={`${announcement.audience_locked ? tAdmin("audienceLocked") + ". " : ""}${roles}. ${where}`}
+      className="inline-flex max-w-64 items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+    >
+      <Tag className="size-3 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">
+        {announcement.recipients_count > 0
+          ? tAdmin("roleAudience", { roles, count: announcement.recipients_count })
+          : roles}
+      </span>
+    </span>
   );
 }
 
@@ -234,6 +264,20 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
                 <span aria-hidden>{number.format(value)}</span>
               </span>
             ))}
+
+            {announcement.audience === "users" && (
+              <span
+                title={announcement.audience_locked ? tAdmin("audienceLocked") : tAdmin("audienceUsers")}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+              >
+                <Users className="size-3" aria-hidden />
+                {announcement.recipients_count > 0
+                  ? tAdmin("people", { count: announcement.recipients_count })
+                  : tAdmin("audienceUsers")}
+              </span>
+            )}
+
+            {announcement.audience === "roles" && <RoleAudienceChip announcement={announcement} />}
 
             {announcement.poll && (
               <span

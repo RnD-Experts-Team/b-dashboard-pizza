@@ -68,6 +68,25 @@ export const ANNOUNCEMENT_SETTING_KEYS = [
   "show_likes_count",
 ] as const satisfies readonly (keyof AnnouncementSettings)[];
 
+/**
+ * Who may see a post: everybody (the default), only the people picked, or everyone
+ * who holds the roles picked (optionally only in some stores; the server follows the
+ * roles live).
+ */
+export type AnnouncementAudience = "everyone" | "users" | "roles";
+
+/** One row of `GET /announcements/audience/roles`: a role and how many people hold it right now. */
+export interface AudienceRole {
+  name: string;
+  users_count: number;
+}
+
+/** One row of `GET /announcements/audience/stores`: a store code (pizzasys) and how many people hold the roles there. */
+export interface AudienceStore {
+  id: string;
+  users_count: number;
+}
+
 /** Someone @mentioned in a body or a comment. Ids, never names: names are not unique. */
 export interface AnnouncementMention {
   id: number;
@@ -198,6 +217,19 @@ export interface Announcement {
   action_url: string | null;
   /** Shown only to specific people (not everyone): the feed marks it "For you". */
   targeted: boolean;
+  /**
+   * Who may see it. "users" = only the people picked (and the author); anyone else gets 404.
+   * Posts that predate the field read as "everyone".
+   */
+  audience: AnnouncementAudience;
+  /** true = made by Courses: the audience is read-only, never sent. */
+  audience_locked: boolean;
+  /** Admin list, create and update only: the people it reaches right now (the author included); 0 for "everyone". */
+  recipients_count: number;
+  /** "roles" posts only (A–Z); null for the others. */
+  audience_roles: string[] | null;
+  /** "roles" posts only; [] = all stores. null for the others. */
+  audience_store_ids: string[] | null;
   /** Always the full set (defaults filled in when the server leaves it out). */
   settings: AnnouncementSettings;
   /** null when the post has no poll. */
@@ -419,6 +451,20 @@ export interface CreateAnnouncementPayload {
   /** The button on the post: both or neither (`null` removes it on update). */
   action_label?: string | null;
   action_url?: string | null;
+  /**
+   * Who may see it. Left out = unchanged on update, "everyone" on create. Never sent for a
+   * Courses post (`audience_locked`).
+   */
+  audience?: AnnouncementAudience;
+  /**
+   * The people it is for, WITHOUT the author (the server adds them): 1–500, no repeats. On
+   * update this is the FULL new list: people missing from it lose access.
+   */
+  recipient_user_ids?: number[];
+  /** audience "roles": 1–20 role names. On update this replaces the roles (the stores are kept). */
+  recipient_roles?: string[];
+  /** audience "roles": store codes, optional; [] or left out = all stores. On update [] clears the stores. */
+  recipient_store_ids?: string[];
   /** Partial: keys left out keep their value (or the default on create). */
   settings?: Partial<AnnouncementSettings>;
   /** On update, `null` removes the poll and its votes. */
