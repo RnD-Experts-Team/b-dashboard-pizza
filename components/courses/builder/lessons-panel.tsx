@@ -205,7 +205,7 @@ export function LessonsPanel({ course, problems, onChanged, onReorder }: Lessons
           {addButtons}
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={shownIds} strategy={verticalListSortingStrategy}>
-              <ol className="space-y-2">
+              <ol className="divide-y overflow-hidden rounded-xl border bg-card">
                 {rows.map((lesson, index) => (
                   <LessonRow
                     key={lesson.id}
@@ -344,18 +344,6 @@ function TranscodeChip({ video }: { video: AdminVideo }) {
   return null;
 }
 
-/** One labelled fact: small caption over the value. */
-function Fact({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
-  return (
-    <div className={cn("min-w-0", wide && "col-span-2")}>
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="truncate text-sm tabular-nums" title={value}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
 function LessonRow({
   lesson,
   index,
@@ -382,79 +370,76 @@ function LessonRow({
   const video = lesson.video;
   const quiz = lesson.quiz;
 
+  // What this lesson is, in one quiet line; the file's own details sit under it.
+  const summary = [
+    t(lesson.type === "video" ? "typeVideo" : "typeQuiz"),
+    t(lesson.is_required ? "required" : "optional"),
+    video && formatDuration(video.duration_seconds),
+    quiz && `${t("details.questions")}: ${quiz.questions.length}`,
+    quiz && `${t("details.passMark")}: ${quiz.pass_percent}%`,
+    quiz && `${t("details.attempts")}: ${quiz.max_attempts}`,
+    quiz && `${t("details.points")}: ${quiz.total_points}`,
+    !video && !quiz && t("noContent"),
+  ].filter(Boolean);
+  const file = video
+    ? [
+        video.file_name,
+        formatBytes(video.size_bytes, locale),
+        video.width && video.height ? `${video.width}×${video.height}` : null,
+      ].filter((x): x is string => Boolean(x))
+    : [];
+
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "rounded-xl border p-3 transition-shadow sm:p-4",
-        problems.length > 0 ? "border-amber-500/40 bg-amber-500/5" : "bg-card",
+        "flex items-start gap-2 p-3",
+        problems.length > 0 ? "bg-amber-500/5" : "bg-card",
         isDragging && "relative z-10 shadow-lg ring-2 ring-primary/20",
       )}
     >
-      {/* Title line: handle, number, name, badges */}
-      <div className="flex items-start gap-2">
-        {canEdit && (
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            disabled={reorderDisabled}
-            aria-label={t("drag", { title: lesson.title })}
-            title={t("dragHint")}
-            className="mt-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:cursor-grabbing disabled:opacity-50"
-          >
-            <GripVertical className="h-4 w-4" />
-          </button>
-        )}
-        <span
-          aria-hidden
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-muted/50 text-xs font-medium tabular-nums"
+      {canEdit && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          disabled={reorderDisabled}
+          aria-label={t("drag", { title: lesson.title })}
+          title={t("dragHint")}
+          className="mt-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:cursor-grabbing disabled:opacity-50"
         >
-          {index + 1}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <p className="min-w-0 font-heading font-semibold leading-snug break-words">{lesson.title}</p>
-          <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
-            {t(lesson.type === "video" ? "typeVideo" : "typeQuiz")}
-          </Badge>
-          <Badge variant={lesson.is_required ? "secondary" : "outline"} className="h-5 px-1.5 text-[10px] font-medium">
-            {t(lesson.is_required ? "required" : "optional")}
-          </Badge>
-          {video && <TranscodeChip video={video} />}
-        </div>
-      </div>
+          <GripVertical className="h-4 w-4" />
+        </button>
+      )}
+      <span aria-hidden className="mt-1.5 w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
+        {index + 1}
+      </span>
 
-      {/* Body: the video (already there, press play) beside its details */}
-      <div className={cn("mt-3 gap-4 md:ps-9", video && "md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]")}>
-        {video && <LessonVideoPlayer video={video} title={lesson.title} onRefresh={onRefreshLink} />}
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
+        {/* A small frame in the row; once Play is pressed it grows to a watchable size. */}
+        {video ? (
+          <div className="w-full sm:w-40 sm:has-[video[controls]]:w-full sm:has-[video[controls]]:max-w-md">
+            <LessonVideoPlayer video={video} title={lesson.title} onRefresh={onRefreshLink} />
+          </div>
+        ) : (
+          <div className="hidden aspect-video w-40 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground sm:flex">
+            <Icon className="h-5 w-5" aria-hidden />
+          </div>
+        )}
 
-        <div className={cn("min-w-0 space-y-3", video && "mt-3 md:mt-0")}>
-          <dl className={cn("grid gap-x-4 gap-y-2.5", video ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4")}>
-            {video ? (
-              <>
-                <Fact label={t("details.duration")} value={formatDuration(video.duration_seconds) || "—"} />
-                <Fact label={t("details.size")} value={formatBytes(video.size_bytes, locale) || "—"} />
-                <Fact
-                  label={t("details.resolution")}
-                  value={video.width && video.height ? `${video.width}×${video.height}` : "—"}
-                />
-                <Fact label={t("details.file")} value={video.file_name} wide />
-              </>
-            ) : quiz ? (
-              <>
-                <Fact label={t("details.questions")} value={String(quiz.questions.length)} />
-                <Fact label={t("details.passMark")} value={`${quiz.pass_percent}%`} />
-                <Fact label={t("details.attempts")} value={String(quiz.max_attempts)} />
-                <Fact label={t("details.points")} value={String(quiz.total_points)} />
-              </>
-            ) : (
-              <p className="col-span-full text-sm text-muted-foreground">{t("noContent")}</p>
-            )}
-          </dl>
-
+        <div className="min-w-48 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="min-w-0 text-sm font-medium break-words">{lesson.title}</p>
+            {video && <TranscodeChip video={video} />}
+          </div>
+          <p className="text-xs tabular-nums text-muted-foreground">{summary.join(" · ")}</p>
+          {file.length > 0 && (
+            <p className="truncate text-xs text-muted-foreground" title={file.join(" · ")}>
+              <bdi>{file.join(" · ")}</bdi>
+            </p>
+          )}
           {(lesson.has_progress || lesson.has_attempts) && (
             <p className="text-[11px] text-muted-foreground">{t(lesson.has_progress ? "hasProgress" : "hasAttempts")}</p>
           )}
@@ -504,34 +489,17 @@ function LessonRow({
       </div>
 
       {canEdit && (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-3">
-          <Button type="button" variant="outline" size="sm" className="h-8" onClick={onEdit}>
-            <Pencil className="me-1.5 h-3.5 w-3.5" />
-            {t("edit")}
-          </Button>
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            disabled={reorderDisabled || index === 0}
-            onClick={() => onMove(-1)}
-            aria-label={t("moveUp", { title: lesson.title })}
-            title={t("moveUp", { title: lesson.title })}
+            onClick={onEdit}
+            aria-label={`${t("edit")}: ${lesson.title}`}
+            title={t("edit")}
           >
-            <ArrowUp className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            disabled={reorderDisabled || index === total - 1}
-            onClick={() => onMove(1)}
-            aria-label={t("moveDown", { title: lesson.title })}
-            title={t("moveDown", { title: lesson.title })}
-          >
-            <ArrowDown className="h-3.5 w-3.5" />
+            <Pencil className="h-3.5 w-3.5" />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -540,6 +508,15 @@ function LessonRow({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem disabled={reorderDisabled || index === 0} onSelect={() => onMove(-1)}>
+                <ArrowUp className="me-2 h-3.5 w-3.5" />
+                {t("moveUp", { title: lesson.title })}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={reorderDisabled || index === total - 1} onSelect={() => onMove(1)}>
+                <ArrowDown className="me-2 h-3.5 w-3.5" />
+                {t("moveDown", { title: lesson.title })}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               {lesson.type === "video" && (
                 <>
                   <DropdownMenuItem disabled={Boolean(lesson.has_progress)} onSelect={onReplace}>

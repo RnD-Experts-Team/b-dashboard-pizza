@@ -189,7 +189,7 @@ export function QuizLesson({
         />
       )}
 
-      <ol className="space-y-3">
+      <ol className="divide-y border-t">
         {questions.map((q, i) => {
           const id = String(q.id);
           const right = correctByQuestion ? (correctByQuestion[id] ?? []) : null;
@@ -346,7 +346,7 @@ function ResultCard({
 function ReviewNote({ review }: { review: LastAttempt | null }) {
   const t = useTranslations("courses.quiz.review");
   return (
-    <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+    <p className="text-sm text-muted-foreground">
       {review ? t("withAnswers", { n: review.attemptNo, score: Math.round(review.score) }) : t("rightOnly")}
     </p>
   );

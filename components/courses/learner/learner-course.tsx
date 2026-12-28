@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, ChevronRight, PartyPopper, SearchX } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, SearchX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CourseCover } from "@/components/courses/shared/course-cover";
 import { CoursesEmptyState, CoursesErrorState, useLoadingLabel } from "@/components/courses/shared/courses-states";
-import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
 import { ProgressBar } from "@/components/courses/shared/progress-bar";
 import { clampPercent, formatDuration } from "@/lib/courses/format";
 import { useCourseBreadcrumb } from "@/lib/hooks/use-course-breadcrumb";
@@ -17,8 +16,7 @@ import { useLearnerCourse } from "@/lib/hooks/use-learner-course";
 import type { LearnerCourse as LearnerCourseData, LearnerLesson } from "@/types/courses.types";
 import { DueChip } from "./due-chip";
 import { JoinCourse } from "./join-course";
-import { ENROLLMENT_VISUALS, isEnrollmentStatus } from "./enrollment-status";
-import { LessonStateIcon, LessonTypeIcon, lessonHref } from "./lesson-state-icon";
+import { LessonStateIcon, lessonHref } from "./lesson-state-icon";
 
 /**
  * The learner's course page — and the target of the notification link. Lessons
@@ -110,7 +108,6 @@ function CourseHeader({
   locale: string;
 }) {
   const t = useTranslations("courses.course");
-  const tStatus = useTranslations("courses.enrollment");
   const { course, enrollment } = data;
   const target = nextLessonOf(data);
   const completed = enrollment.status === "completed";
@@ -118,8 +115,6 @@ function CourseHeader({
     enrollment.required_total > 0
       ? clampPercent((enrollment.required_done / enrollment.required_total) * 100)
       : clampPercent(enrollment.progress_percent);
-  const visual = isEnrollmentStatus(enrollment.status) ? ENROLLMENT_VISUALS[enrollment.status] : null;
-  const StatusIcon = visual?.icon;
   const seconds = data.lessons.reduce((sum, l) => sum + (l.video?.duration_seconds ?? 0), 0);
   const length = formatDuration(seconds);
 
@@ -141,17 +136,17 @@ function CourseHeader({
               <h1 dir="auto" className="font-heading text-xl font-bold tracking-tight @xl:text-2xl">
                 {course.title}
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium">
-                {StatusIcon && <StatusIcon className={cn("h-3.5 w-3.5", visual?.className)} aria-hidden />}
-                {isEnrollmentStatus(enrollment.status) ? tStatus(enrollment.status) : enrollment.status}
-              </span>
-              <CourseTypeBadge type={course.course_type} />
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <DueChip enrollment={enrollment} />
               <span className="text-xs text-muted-foreground">
-                {t("facts.lessons", { count: data.lessons.length })}
-                {length ? ` · ${t("facts.video", { duration: length })}` : ""}
+                {[
+                  course.course_type?.name,
+                  t("facts.lessons", { count: data.lessons.length }),
+                  length && t("facts.video", { duration: length }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </div>
             {course.description && (
@@ -162,6 +157,7 @@ function CourseHeader({
           </div>
 
           <div className="flex flex-col gap-3 @xl:flex-row @xl:items-end @xl:gap-5">
+            {!completed && (
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                 <span>{t("progress", { done: enrollment.required_done, total: enrollment.required_total })}</span>
@@ -169,6 +165,7 @@ function CourseHeader({
               </div>
               <ProgressBar value={pct} label={t("progressLabel")} />
             </div>
+            )}
             {target && (
               <Button asChild className="shrink-0 @xl:min-w-36">
                 <Link href={lessonHref(locale, courseId, target.id)}>
@@ -181,15 +178,6 @@ function CourseHeader({
         </div>
       </div>
 
-      {data.free_mode && (
-        <div className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2.5 text-sm @xl:px-5">
-          <PartyPopper className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <p className="min-w-0">
-            <span className="font-medium">{t("freeMode.title")}</span>
-            <span className="text-muted-foreground"> · {t("freeMode.body")}</span>
-          </p>
-        </div>
-      )}
     </section>
   );
 }
@@ -274,10 +262,7 @@ function LessonRow({
           <span className="me-2 tabular-nums text-muted-foreground">{index}.</span>
           {lesson.title}
         </p>
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          <LessonTypeIcon type={lesson.type} />
-          {meta.join(" · ")}
-        </p>
+        <p className="text-xs text-muted-foreground">{meta.join(" · ")}</p>
         {locked && (
           <p className="text-xs text-muted-foreground">
             {blockingTitle ? t("lessons.finishFirst", { title: blockingTitle }) : t("lessons.locked")}
@@ -289,11 +274,7 @@ function LessonRow({
           {t("lessons.upNext")}
         </span>
       )}
-      {!isNext && !locked && (
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {lesson.state === "done" ? t("lessons.done") : t("lessons.open")}
-        </span>
-      )}
+      {lesson.state === "done" && <span className="sr-only">{t("lessons.done")}</span>}
       {!locked && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />}
     </>
   );

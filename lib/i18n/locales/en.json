@@ -9994,6 +9994,8 @@
         "reset": "Clear all",
         "progressLabel": "Progress",
         "allProgress": "All progress",
+        "button": "Filters",
+        "remove": "Remove filter: {filter}",
         "progressPartial": "Progress is checked on the first {count} courses only. Narrow the search to be sure of the rest.",
         "visibilityLabel": "Visibility",
         "allVisibility": "All visibility",
@@ -10535,6 +10537,13 @@
       "overdue": "Overdue"
     },
     "learn": {
+      "noneCompleted": "Nothing completed yet",
+      "columns": {
+        "course": "Course",
+        "due": "Due",
+        "progress": "Progress",
+        "completed": "Completed"
+      },
       "refresh": "Refresh",
       "sections": {
         "todo": "To do",
@@ -10623,6 +10632,7 @@
       }
     },
     "lesson": {
+      "skipNotCounted": "Skipped parts don’t count",
       "backToCourse": "Back to the course",
       "position": "Lesson {n} of {total}",
       "optional": "Optional",
@@ -10837,6 +10847,7 @@
         },
         "sortBy": "Sort by {column}",
         "summary": {
+          "inCourses": "in {count, plural, one {# course} other {# courses}}",
           "courses": "Courses",
           "assigned": "Assigned",
           "assignedHint": "across these courses",
@@ -10982,6 +10993,9 @@
         }
       },
       "people": {
+        "person": "Person",
+        "stores": "Stores",
+        "open": "Open",
         "placeholder": "Search a person by name or email",
         "label": "Search people",
         "clear": "Clear search",

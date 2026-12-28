@@ -128,7 +128,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated, publicSuppor
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
-        className="flex max-h-[90vh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        className="flex max-h-[90vh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onInteractOutside={(e) => busy && e.preventDefault()}
         onEscapeKeyDown={(e) => busy && e.preventDefault()}
@@ -139,8 +139,13 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated, publicSuppor
             <DialogDescription className="text-xs">{t("description")}</DialogDescription>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            <FormError message={formError} />
+          {/* Two columns from md, so the whole form is on screen without scrolling. */}
+          <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 md:grid-cols-2 md:gap-x-5">
+            <div className="empty:hidden md:col-span-2">
+              <FormError message={formError} />
+            </div>
+
+            <div className="min-w-0 space-y-4">
 
             <Field label={t("fieldTitle")} htmlFor={titleId} required error={titleError}>
               <Input
@@ -175,6 +180,9 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated, publicSuppor
               <CourseTypeSelect id={typeId} value={courseTypeId} onChange={setCourseTypeId} disabled={busy} />
             </Field>
 
+            </div>
+
+            <div className="min-w-0 space-y-4">
             <Field label={t("fieldCover")}>
               <CoverPicker value={cover} onChange={setCover} disabled={busy} serverError={serverErrors.cover} />
             </Field>
@@ -191,6 +199,7 @@ export function CreateCourseDialog({ open, onOpenChange, onCreated, publicSuppor
                 error={serverErrors.is_public ?? serverErrors.public_in_order}
               />
             )}
+            </div>
           </div>
 
           <DialogFooter className="shrink-0 border-t px-5 py-3">

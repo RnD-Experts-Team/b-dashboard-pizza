@@ -28,7 +28,7 @@ export function PeopleTab() {
 
   return (
     <div className="space-y-4">
-      <div className="relative max-w-xl">
+      <div className="relative max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           id={inputId}
@@ -37,7 +37,7 @@ export function PeopleTab() {
           placeholder={t("placeholder")}
           aria-label={t("label")}
           autoComplete="off"
-          className="h-10 ps-9 pe-9"
+          className="h-9 ps-9 pe-9"
         />
         {query && (
           <button
@@ -67,28 +67,46 @@ export function PeopleTab() {
       ) : search.people.length === 0 ? (
         <CoursesEmptyState icon={UserSearch} title={t("none.title")} body={t("none.body")} />
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card" aria-label={t("results")}>
-          {search.people.map((person) => (
-            <li key={person.id}>
-              <button
-                type="button"
-                onClick={() => setOpenId(person.id)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
-              >
-                <div className="min-w-0 flex-1">
-                  <p dir="auto" className="truncate text-sm font-medium">
-                    {person.name}
-                  </p>
-                  <p dir="auto" className="truncate text-xs text-muted-foreground">
-                    {person.email}
-                    {person.stores.length > 0 && <> · {person.stores.slice(0, 3).join(", ")}{person.stores.length > 3 ? ` +${person.stores.length - 3}` : ""}</>}
-                  </p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <table className="w-full table-fixed text-sm" aria-label={t("results")}>
+            <thead className="bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 text-start">{t("person")}</th>
+                <th className="hidden w-1/3 px-3 py-2 text-start sm:table-cell">{t("stores")}</th>
+                <th className="w-10 px-3 py-2">
+                  <span className="sr-only">{t("open")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {search.people.map((person) => (
+                // The whole row opens it for a mouse; the name is the button for keyboards.
+                <tr
+                  key={person.id}
+                  onClick={() => setOpenId(person.id)}
+                  className="cursor-pointer border-t transition-colors hover:bg-muted/40"
+                >
+                  <td className="px-3 py-2.5">
+                    <button type="button" dir="auto" className="block max-w-full truncate font-medium hover:underline">
+                      {person.name}
+                    </button>
+                    <p className="truncate text-xs text-muted-foreground">
+                      <bdi>{person.email}</bdi>
+                    </p>
+                  </td>
+                  <td className="hidden truncate px-3 py-2.5 text-xs text-muted-foreground sm:table-cell">
+                    {person.stores.length === 0
+                      ? "—"
+                      : `${person.stores.slice(0, 3).join(", ")}${person.stores.length > 3 ? ` +${person.stores.length - 3}` : ""}`}
+                  </td>
+                  <td className="px-3 py-2.5 text-end">
+                    <ChevronRight className="inline h-4 w-4 text-muted-foreground rtl:rotate-180" aria-hidden />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <PersonHistoryDialog userId={openId} onClose={() => setOpenId(null)} />
       {search.loading && search.people !== null && (

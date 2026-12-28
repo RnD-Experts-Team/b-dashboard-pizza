@@ -139,7 +139,7 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <DialogContent
-        className="flex max-h-[90vh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        className="flex max-h-[90vh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onInteractOutside={(e) => (saving || dirty) && e.preventDefault()}
         onEscapeKeyDown={(e) => saving && e.preventDefault()}
@@ -150,8 +150,13 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
             <DialogDescription className="text-xs">{t("dialogDescription")}</DialogDescription>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            <FormError message={formError} />
+          {/* Two columns from md, so the whole form is on screen without scrolling. */}
+          <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 md:grid-cols-2 md:gap-x-5">
+            <div className="empty:hidden md:col-span-2">
+              <FormError message={formError} />
+            </div>
+
+            <div className="min-w-0 space-y-4">
 
             <Field label={t("fieldTitle")} htmlFor={titleId} required error={titleError}>
               <Input
@@ -191,6 +196,9 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
               />
             </Field>
 
+            </div>
+
+            <div className="min-w-0 space-y-4">
             <Field label={t("fieldCover")}>
               <CoverPicker
                 value={cover}
@@ -218,6 +226,7 @@ export function EditDetailsDialog({ open, onOpenChange, course, onSave }: EditDe
                 error={serverErrors.is_public ?? serverErrors.public_in_order}
               />
             )}
+            </div>
           </div>
 
           <DialogFooter className="shrink-0 items-center border-t px-5 py-3">
