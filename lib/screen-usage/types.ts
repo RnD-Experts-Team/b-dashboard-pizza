@@ -393,3 +393,40 @@ export interface KioskStations {
   /** The newest released kit version. */
   current_version: string | null;
 }
+
+/* ── Suspected playback (lib/screen-usage/playback.ts) ─────────────────── */
+
+/** What the manager's page reports for one flag. */
+export interface PlaybackFlagReport {
+  /** Made by the page (ULID): a re-send updates the same flag. */
+  id: string;
+  /** The station's room; null for Talk to All. */
+  room: string | null;
+  started_at: string;
+  ended_at: string;
+  /** Share of the stretch that was quiet, in thousandths. */
+  quiet_permille: number;
+  /** This browser's clock when it was sent. */
+  sent_at: string;
+  clock_offset_ms?: number;
+}
+
+/** One flag in the monitoring report (GET /usage/playback). */
+export interface PlaybackFlag {
+  id: string;
+  store: string | null;
+  station: string | null;
+  user_id: number;
+  user_name: string | null;
+  started_at: string;
+  ended_at: string;
+  seconds: number;
+  quiet_permille: number;
+  has_clip: boolean;
+}
+
+export interface PlaybackFlags {
+  flags: PlaybackFlag[];
+  /** How many days a clip is kept; null from a server that does not say. */
+  clip_days: number | null;
+}

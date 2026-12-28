@@ -470,6 +470,16 @@ export const usageRecorder = {
   setClockOffset(ms: number, measuredAt: number = Date.now()) {
     clockOffset = Number.isFinite(ms) && Number.isFinite(measuredAt) ? { ms, measuredAt } : null;
   },
+
+  /** The offset a push would send now (undefined: none fresh enough), for other reports of this page. */
+  clockOffsetMs(now: number = Date.now()): number | undefined {
+    return freshClockOffset(clockOffset, now);
+  },
+
+  /** A new id as the segments get (ULID), for other records this page reports. */
+  newId(at: number = Date.now()): string {
+    return ulid(at);
+  },
 };
 
 /* ── Push ──────────────────────────────────────────────────────────────── */

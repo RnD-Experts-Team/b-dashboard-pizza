@@ -6,6 +6,7 @@ import { useAuthStore } from "@/lib/auth/auth.store";
 import { usageDebug, usageRecorder, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
 import type { LiveTotals } from "@/lib/screen-usage/live-totals";
 import { liveCount, type CountedNumbers, type Saved } from "@/lib/screen-usage/live-count";
+import { lostOf, notCountingNow, withSample, type CountSample } from "@/lib/screen-usage/not-counting";
 import { settledDrops, shownOf, type ShownSettled } from "@/lib/screen-usage/settled";
 import { stationLive } from "@/lib/screen-usage/station-live";
 import type { MyUsageSegment, SettledUsage } from "@/lib/screen-usage/types";
@@ -86,6 +87,11 @@ export interface MyUsageToday {
   /** The numbers the counter shows: settled when the server sends them. */
   counted: CountedNumbers;
   now: MyUsageNow;
+  /**
+   * A face is on camera but the newest time is not being counted, for a reason on the station's
+   * side (lib/screen-usage/not-counting.ts): the banner then says so instead of "counted as present".
+   */
+  notCounting: boolean;
   /** When these numbers were counted, ms. */
   at: number;
   /** Start of the current shift, ms (now when not on a shift). */
@@ -239,6 +245,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
   // current shift as the server will count them.
   const lastParity = useRef<number | null>(null);
   const stationSkews = useRef(new Map<string, number>());
+  const countSamples = useRef<CountSample[]>([]);
   useEffect(() => {
     const update = () => {
       // Until the server's part has been read (or could not be), this page knows only its own
@@ -258,10 +265,12 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
         lastParity.current = parity.until;
         if (parity.diff) console.warn("[screen-usage] live count differs from the server", { since, until: parity.until, server_vs_page: parity.diff });
       }
+      countSamples.current = withSample(countSamples.current, { at: snap.now, connected: totals.connected, lost: lostOf(totals) });
       setView({
         totals,
         counted,
         now: nowState(snap.probes),
+        notCounting: notCountingNow(countSamples.current),
         at: snap.now,
         since: since - clock,
         savedFailed,
