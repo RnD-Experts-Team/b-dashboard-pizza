@@ -9626,7 +9626,13 @@
       "report": "Report",
       "by": "by {name}",
       "answers": "{count, plural, one {# answer} other {# answers}}",
-      "question": "Question"
+      "question": "Question",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "audienceUsers": "Only specific people can see this",
+      "audienceLocked": "Only specific people can see this (managed by Courses)",
+      "roleAudience": "{roles} · {count, plural, one {# person} other {# people}}",
+      "roleStores": "Stores: {stores}",
+      "roleAllStores": "All stores"
     },
     "page": {
       "title": "Announcements",
@@ -9708,7 +9714,8 @@
         "files": "Files",
         "interactions": "Interactions",
         "action": "Button",
-        "question": "Question"
+        "question": "Question",
+        "audience": "Who can see it"
       },
       "fields": {
         "title": "Title",
@@ -9741,7 +9748,8 @@
         "actionLabelPlaceholder": "e.g. Open the course",
         "actionUrl": "Button link",
         "actionUrlPlaceholder": "/dashboard/courses/12 or https://...",
-        "questionHint": "Ask readers one question. A required one keeps the post in the popup until they answer."
+        "questionHint": "Ask readers one question. A required one keeps the post in the popup until they answer.",
+        "audienceHint": "Everyone, only the people you pick, or everyone who has a role."
       },
       "errors": {
         "titleRequired": "Enter a title.",
@@ -9877,6 +9885,62 @@
           "title": "Link a course",
           "description": "Pick a public course. The post gets an “Open course” button that opens it."
         }
+      },
+      "audience": {
+        "label": "Who can see this announcement",
+        "everyone": "Everyone",
+        "everyoneHint": "Everyone who can see announcements.",
+        "users": "Specific people",
+        "usersHint": "Only the people you pick, and you. Only they see it, get its notification and can comment, like or answer.",
+        "search": "Add people",
+        "placeholder": "Search people by name…",
+        "searching": "Searching…",
+        "noMatch": "No one matches “{query}”.",
+        "searchForbidden": "You can't search for people.",
+        "added": "Added",
+        "picked": "People this is for",
+        "remove": "Remove {name}",
+        "count": "{count, plural, one {# person} other {# people}} picked · up to {max}",
+        "limitReached": "That's the limit: {max} people.",
+        "authorNote": "The author is added automatically.",
+        "loadingNames": "Loading the people this is for…",
+        "namesError": "Could not load who this is for.",
+        "retry": "Try again",
+        "lockedTitle": "Managed by Courses",
+        "lockedEveryone": "Everyone",
+        "lockedUsers": "{count, plural, one {# person} other {# people}}",
+        "lockedHint": "Courses decides who sees this post, so it can't be changed here.",
+        "errors": {
+          "empty": "Pick at least one person.",
+          "tooMany": "Pick {max} people or fewer.",
+          "noRoles": "Pick at least one role.",
+          "tooManyRoles": "Pick {max} roles or fewer."
+        },
+        "roles": "By role",
+        "rolesHint": "Everyone who has the roles you pick, now and later.",
+        "rolesLabel": "Roles",
+        "rolesPickHint": "Pick 1 to {max} roles.",
+        "rolesSearch": "Search roles…",
+        "rolesError": "Could not load the roles.",
+        "rolesForbidden": "You can't choose roles.",
+        "rolesEmpty": "No roles found.",
+        "roleGone": "No one has this role now",
+        "rolesLimit": "That's the limit: {max} roles.",
+        "storesLabel": "Stores",
+        "storesOptional": "optional",
+        "storesHint": "None ticked means all stores. Someone who has the role for all stores counts in any store.",
+        "storesPickRole": "Pick a role first to see its stores.",
+        "storesError": "Could not load the stores.",
+        "storesEmpty": "No store has people with these roles. Anyone who has the role for all stores is still included.",
+        "storesSearch": "Search stores…",
+        "storesClear": "Clear stores",
+        "storesUpdating": "Updating…",
+        "storeGone": "No one with these roles works there now",
+        "peopleCount": "{count, plural, one {# person} other {# people}}",
+        "rolesSummaryAll": "{roles, plural, one {# role} other {# roles}} · all stores",
+        "rolesSummaryStores": "{roles, plural, one {# role} other {# roles}} · {stores, plural, one {# store} other {# stores}}",
+        "rolesAuthorNote": "The author always sees it.",
+        "lockedRoles": "{count, plural, one {# person} other {# people}} with certain roles"
       }
     },
     "poll": {

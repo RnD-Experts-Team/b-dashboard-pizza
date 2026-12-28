@@ -14,6 +14,7 @@ import {
   Info,
   ListChecks,
   Megaphone,
+  MessageCircle,
   MessageSquareWarning,
   Shirt,
   SprayCan,
@@ -97,6 +98,11 @@ export function getNotificationVisuals(type: string): NotificationVisuals {
   if (type === "task_approval") return visuals(Stamp, "blue");
   if (type === "task_approved") return visuals(CircleCheck, "emerald");
   if (type === "task_rejected") return visuals(Ban, "destructive");
+  // Someone commented on (or answered a comment on) an announcement: the author's bell
+  // (`announcement.comment.new`) and the comment writer's (`announcement.comment.reply`).
+  if (type === "announcement.comment.new" || type === "announcement.comment.reply") {
+    return visuals(MessageCircle, "purple");
+  }
   if (type.startsWith("announcement")) return visuals(Megaphone, "purple");
   // Something given to you in the Calendar ("Chosen people": a task or an event).
   if (type === "calendar_assigned") return visuals(CalendarPlus, "violet");

@@ -67,4 +67,41 @@ describe("getAnnouncementNotificationHref", () => {
       "/en/dashboard/announcements?announcement=5&comment=91",
     );
   });
+
+  // `announcement.comment.new`: the bell to the post's author. The bell sends numbers, a browser push
+  // sends every value as a string, and "" for a missing parent.
+  it("author bell: a comment on the post opens that comment", () => {
+    assert.equal(
+      getAnnouncementNotificationHref(
+        "en",
+        notification({ announcement_id: 5, comment_id: 91, parent_id: null, commented_by: { id: 9, name: "Dana" } }),
+      ),
+      "/en/dashboard/announcements?announcement=5&comment=91",
+    );
+  });
+
+  it("author bell: a reply opens its parent's replies first, then the reply", () => {
+    assert.equal(
+      getAnnouncementNotificationHref("ar", notification({ announcement_id: 5, comment_id: 91, parent_id: 88 })),
+      "/ar/dashboard/announcements?announcement=5&comment=88&reply=91",
+    );
+  });
+
+  it("push data (all strings, empty parent) routes like the bell's", () => {
+    assert.equal(
+      getAnnouncementNotificationHref("en", notification({ announcement_id: "5", comment_id: "91", parent_id: "" })),
+      "/en/dashboard/announcements?announcement=5&comment=91",
+    );
+    assert.equal(
+      getAnnouncementNotificationHref("en", notification({ announcement_id: "5", comment_id: "91", parent_id: "88" })),
+      "/en/dashboard/announcements?announcement=5&comment=88&reply=91",
+    );
+  });
+
+  it("a post id that is not a plain number never reaches the address", () => {
+    assert.equal(
+      getAnnouncementNotificationHref("en", notification({ announcement_id: "5/../x", comment_id: "91" })),
+      "/en/dashboard/announcements",
+    );
+  });
 });

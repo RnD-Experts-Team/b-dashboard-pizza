@@ -34,7 +34,9 @@ import { MediaField } from "../editor/media-field";
 import { AccentColorPicker } from "../pickers/accent-color-picker";
 import { ExpressionPanel } from "../pickers/expression-panel";
 import { ANNOUNCEMENT_TYPE_METAS, typeLabel, typeMetaOf } from "../shared/type-meta";
+import type { RecipientsStatus } from "@/lib/hooks/use-announcement-recipients";
 import { AttachmentsField } from "./attachments-field";
+import { AudienceFields } from "./audience-fields";
 import { CourseLinkField } from "./course-link-field";
 import { PollFields } from "./poll-fields";
 import { QuestionFields } from "./question-fields";
@@ -64,6 +66,10 @@ export interface ComposerFormProps {
   pollProblems: PollProblem[];
   /** Someone already voted on the stored poll: its options are frozen. */
   pollLocked: boolean;
+  /** The post's author (left out of the people search: the server adds them), or null when unknown. */
+  audienceAuthorId: number | null;
+  /** Edit of a "specific people" post: the state of loading its names. null = nothing to load. */
+  audienceNames: { status: RecipientsStatus; retry: () => void } | null;
 }
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
@@ -154,6 +160,8 @@ export function ComposerForm({
   onMediaBusyChange,
   pollProblems,
   pollLocked,
+  audienceAuthorId,
+  audienceNames,
 }: ComposerFormProps) {
   const t = useTranslations("announcements");
   const tc = useTranslations("announcements.composer");
@@ -286,6 +294,24 @@ export function ComposerForm({
       </Section>
 
       {/* ── Media ───────────────────────────────────────────────────────── */}
+      <Section title={tc("sections.audience")} description={tc("fields.audienceHint")}>
+        <div data-field="audience">
+          <AudienceFields
+            audience={form.audience}
+            recipients={form.recipients}
+            roles={form.roles}
+            storeIds={form.storeIds}
+            onChange={onChange}
+            authorId={audienceAuthorId}
+            locked={original?.audience_locked ?? false}
+            storedCount={original?.recipients_count ?? 0}
+            names={audienceNames}
+            error={errors.audience}
+            disabled={disabled}
+          />
+        </div>
+      </Section>
+
       <Section title={tc("sections.media")} description={tc("fields.mediaHint")}>
         <div data-field="media">
           <MediaField

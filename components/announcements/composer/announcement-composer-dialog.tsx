@@ -35,6 +35,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { announcementService } from "@/lib/api/services/announcement.service";
+import { useAuthStore } from "@/lib/auth/auth.store";
+import { useAnnouncementRecipients } from "@/lib/hooks/use-announcement-recipients";
+import { RECIPIENTS_MAX, ROLES_MAX, audienceProblem } from "@/lib/announcements/audience";
 import { actionProblem } from "@/lib/announcements/action";
 import {
   parseAnnouncementError,
@@ -276,6 +279,39 @@ function ComposerSession({
     setReloadKey((n) => n + 1);
   };
 
+  /* ── Audience: who the post is for ──────────────────────────────────── */
+  // The server adds the author to a "specific people" post on its own, so they are never
+  // picked here: a new post's author is the signed-in user, an edited one's is its author.
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const authorId = useMemo(() => {
+    if (mode === "edit") return original?.author?.id ?? null;
+    const n = Number(currentUserId);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }, [mode, original, currentUserId]);
+
+  // The names of a "specific people" post are not in the announcement: load them (a Courses
+  // post is read-only, its names are never needed).
+  const namesFor =
+    mode === "edit" && original && original.audience === "users" && !original.audience_locked
+      ? original.id
+      : null;
+  const recipientsLoad = useAnnouncementRecipients(namesFor, authorId, tc("audience.namesError"));
+  const appliedPeople = useRef<unknown>(null);
+  useEffect(() => {
+    if (recipientsLoad.status !== "ready" || appliedPeople.current === recipientsLoad.people) return;
+    appliedPeople.current = recipientsLoad.people;
+    const patch = {
+      recipients: recipientsLoad.people,
+      recipientsSaved: recipientsLoad.people.map((p) => p.id),
+    };
+    // Into the baseline too: arriving names are not an edit.
+    setForm((f) => ({ ...f, ...patch }));
+    setBaseline((b) => ({ ...b, ...patch }));
+  }, [recipientsLoad.status, recipientsLoad.people]);
+  const audienceNames =
+    namesFor === null ? null : { status: recipientsLoad.status, retry: recipientsLoad.retry };
+  const namesLoading = audienceNames?.status === "loading";
+
   /* ── Form, upload and errors ────────────────────────────────────────── */
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -357,7 +393,7 @@ function ComposerSession({
 
   /* ── Save ───────────────────────────────────────────────────────────── */
   const submit = async () => {
-    if (saving || busy || loadStatus !== "ready") return;
+    if (saving || busy || loadStatus !== "ready" || namesLoading) return;
 
     setSubmitError(null);
     setDismissed(new Set());
@@ -379,6 +415,16 @@ function ComposerSession({
       problems.question = tc(`question.errors.${questionIssue}`, {
         min: QUESTION_TEXT_MIN,
         max: QUESTION_TEXT_MAX,
+      });
+    }
+    // The list is checked only when it is the real one: a post whose names did not load sends
+    // nothing about its people, so an empty list there is not a mistake.
+    const listKnown =
+      form.audience !== "users" || mode === "create" || original?.audience !== "users" || form.recipientsSaved !== null;
+    const audienceIssue = original?.audience_locked || !listKnown ? null : audienceProblem(form);
+    if (audienceIssue) {
+      problems.audience = tc(`audience.errors.${audienceIssue}`, {
+        max: audienceIssue === "tooManyRoles" ? ROLES_MAX : RECIPIENTS_MAX,
       });
     }
     setClientErrors(problems);
@@ -530,6 +576,8 @@ function ComposerSession({
               onMediaBusyChange={setBusy}
               pollProblems={livePollProblems}
               pollLocked={pollLocked}
+              audienceAuthorId={authorId}
+              audienceNames={audienceNames}
             />
           )}
         </div>
@@ -566,10 +614,10 @@ function ComposerSession({
           <Button
             type="button"
             onClick={() => void submit()}
-            disabled={!ready || saving || busy}
+            disabled={!ready || saving || busy || namesLoading}
             className="min-w-32 gap-1.5"
           >
-            {(saving || busy) && (
+            {(saving || busy || namesLoading) && (
               <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
             )}
             {saveLabel}

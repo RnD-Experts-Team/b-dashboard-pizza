@@ -10,6 +10,11 @@ import {
   type CreateAnnouncementPayload,
   type UpdateAnnouncementPayload,
 } from "@/types/announcement.types";
+import {
+  audienceCreateFields,
+  audienceUpdateFields,
+  type AudienceFormFields,
+} from "./audience";
 import { normalizeHex, pairRule } from "./colors";
 import { presentMentions, sameMentionIds } from "./mentions";
 import {
@@ -194,7 +199,7 @@ function sameAttachments(
   );
 }
 
-export interface AnnouncementFormState {
+export interface AnnouncementFormState extends AudienceFormFields {
   type: string;
   title: string;
   /** HTML from the editor. */
@@ -252,6 +257,11 @@ export function emptyFormState(): AnnouncementFormState {
     poll: null,
     question: null,
     mentions: [],
+    audience: "everyone",
+    recipients: [],
+    recipientsSaved: null,
+    roles: [],
+    storeIds: [],
   };
 }
 
@@ -297,6 +307,14 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
     poll: a.poll ? pollFormFromPoll(a.poll) : null,
     question: a.question ? questionFormFromQuestion(a.question) : null,
     mentions: a.mentions.map((m) => ({ ...m })),
+    // The names of a "specific people" post are not in the announcement: the composer
+    // loads them from /recipients and fills these two in.
+    audience: a.audience,
+    recipients: [],
+    recipientsSaved: null,
+    // A "roles" post carries its roles and stores in the announcement itself: no extra load.
+    roles: a.audience_roles ?? [],
+    storeIds: a.audience_store_ids ?? [],
   };
 }
 
@@ -365,6 +383,7 @@ export function buildCreatePayload(form: AnnouncementFormState): CreateAnnouncem
   if (form.attachments.length) payload.attachments = attachmentInputs(form.attachments);
   if (form.poll) payload.poll = buildPollCreate(form.poll);
   if (form.question) payload.question = buildQuestionCreate(form.question);
+  Object.assign(payload, audienceCreateFields(form));
   const mentions = bodyMentions(form);
   if (mentions.length) payload.mention_user_ids = mentions.map((m) => m.id);
   return payload;
@@ -444,6 +463,8 @@ export function buildUpdatePayload(
 
   const question = buildQuestionUpdate(original.question, form.question);
   if (question !== undefined) payload.question = question;
+
+  Object.assign(payload, audienceUpdateFields(original, form));
 
   // Mentions: the FULL list, and only when the set changed (leaving it out
   // keeps them). Untouched body + untouched picks = send nothing, even if the

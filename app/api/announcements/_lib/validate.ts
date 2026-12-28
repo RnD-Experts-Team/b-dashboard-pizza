@@ -154,6 +154,17 @@ export function invalidMentionQuery(request: NextRequest): NextResponse | null {
   return null;
 }
 
+/**
+ * `role[]` of the "By role" stores list: at most 20 names (the most a post can hold), each 1–255
+ * characters. The role names themselves are the server's to judge: an unknown one just matches nobody.
+ */
+export function invalidAudienceStoresQuery(request: NextRequest): NextResponse | null {
+  const roles = request.nextUrl.searchParams.getAll("role[]");
+  if (roles.length > 20) return badQuery("role");
+  if (roles.some((role) => role.trim() === "" || role.length > 255)) return badQuery("role");
+  return null;
+}
+
 export const REPORT_LIST_NAMES: ReadonlySet<string> = new Set([
   "viewers",
   "unseen",
