@@ -2091,6 +2091,28 @@
     "openLink": "All stores"
   },
   "screenMonitoring": {
+    "playback": {
+      "title": "Suspected playback",
+      "unit": "flags",
+      "hint": "Talking that ran a minute or more with almost no pauses, as music or a recording does. Listen to the sample to decide; counted time is not changed. Samples are kept {days} days.",
+      "hintNoDays": "Talking that ran a minute or more with almost no pauses, as music or a recording does. Listen to the sample to decide; counted time is not changed.",
+      "loadError": "Couldn't load the suspected playback.",
+      "empty": "No suspected playback in these days.",
+      "listen": "Listen",
+      "clipFailed": "Couldn't load. Try again",
+      "noClip": "No sample",
+      "clipAria": "Mic sample of {name}",
+      "talkAll": "Talk to All",
+      "columns": {
+        "when": "When",
+        "manager": "Manager",
+        "store": "Store",
+        "station": "Station",
+        "length": "Length",
+        "quiet": "Pauses",
+        "clip": "Sample"
+      }
+    },
     "kit": {
       "title": "Stations kit",
       "hint": "{problems} of {total} stations need attention · current kit {version}. Screen, speaker and microphone are what Windows reported last.",
@@ -2703,14 +2725,16 @@
         "covered": "Not counted: your camera is covered",
         "off": "Not counted: your camera is off",
         "notConnected": "Not connected to a station: nothing is counted",
-        "unverified": "Not counted: your camera can't be checked for a face. Reload the page"
+        "unverified": "Not counted: your camera can't be checked for a face. Reload the page",
+        "unconfirmed": "Not counted right now: the station isn't confirming your video"
       },
       "nowShort": {
         "visible": "Present",
         "no_face": "No face",
         "covered": "Covered",
         "off": "Camera off",
-        "unverified": "Not verified"
+        "unverified": "Not verified",
+        "unconfirmed": "Not confirmed"
       },
       "nowMic": {
         "talking": "Talking",
@@ -2736,7 +2760,9 @@
       "countedUpTo": "Counted up to {time}",
       "checking": "Checking the last {minutes} min",
       "estimateOnly": "Estimate: counted on this page, the report may differ.",
-      "liveEstimate": "Live estimate"
+      "liveEstimate": "Live estimate",
+      "notConfirmed": "Not confirmed",
+      "audioNotice": "Talking for a long time with no pauses can save a short sample of your mic for review."
     },
     "ofPresent": "{share} of present",
     "ofTalking": "{share} of talking",
@@ -11229,7 +11255,10 @@
       "retake": "Take {name} again",
       "screensDone": "{done} of {total} screens",
       "noPictureShort": "No picture",
-      "screensOff": "No picture from {names}. Turn it on and try again, or write a note that says why."
+      "screensOff": "No picture from {names}. Turn it on and try again, or write a note that says why.",
+      "pasteHint": "Hover here and press <kbd>Ctrl+V</kbd> to paste",
+      "pasteNoPicture": "There is no picture to paste. Copy one first, for example with Win+Shift+S.",
+      "pasteNoFile": "There is no file to paste here. Copy one first."
     },
     "absence": {
       "callOffTitle": "Record a call-off",
@@ -13872,7 +13901,7 @@
       },
       "whoRan": {
         "title": "Who ran each store",
-        "hint": "Filled in for you. Press a name only to correct it.",
+        "hint": "Filled in for you. Press a name only to correct it: the list you save is final.",
         "store": "Store",
         "search": "Search a store",
         "noStores": "No stores in this period yet.",
@@ -13884,9 +13913,19 @@
         "people": "Managers that week",
         "searchPeople": "Search a name",
         "emptyMeans": "Leave it empty if nobody ran it.",
-        "notOver": {
-          "title": "This week isn't over yet.",
-          "body": "Once you save, this store and week are no longer filled in for you. It is better to correct it after {date}."
+        "fullList": {
+          "title": "This is the full list for this store and week.",
+          "body": "The system will not add anyone to it, now or later. Add everyone who ran the store."
+        },
+        "wait": {
+          "later": "The system usually fills this week in on {date}, after 5:30\u00a0PM New York time. If you can, wait for it.",
+          "recent": "This week ended recently, so somebody may still be missing here. The system tries to fill it in every day at 5:30\u00a0PM New York time. If you can, wait for it."
+        },
+        "askNobody": {
+          "title": "Nobody ran {store}?",
+          "body": "This saves “nobody ran this store” for the week of {from} to {to}. The system will not fill it in later.",
+          "back": "Go back",
+          "confirm": "Yes, nobody ran it"
         },
         "saved": "Correction saved"
       }
@@ -14035,7 +14074,7 @@
           "body": "The weeks, the store of the month, the Doublers, and who ran each store.",
           "b1": "Nothing changes until you press Save. An unsaved edit waits while you look at another tab.",
           "b2": "Adding a week here takes it out of its other period.",
-          "b3": "Correct who ran a store after the week ends. Before that, your correction stops it from being filled in for you."
+          "b3": "The list you save for who ran a store is final: the system never adds anyone to it. Add everybody, or wait until it is filled in for you."
         },
         "payments": {
           "title": "Payments",
@@ -14145,6 +14184,26 @@
     "cancel": "Cancel",
     "errors": {
       "unconfirmed": "We could not confirm that this was saved. Check the request before you try again."
+    }
+  },
+  "separationRequests": {
+    "attachments": {
+      "hint": "PDF, JPG, PNG, DOC, DOCX or ZIP. Max {max} MB each. To send a folder, compress it to a ZIP first.",
+      "refusedTitle": "{count, plural, one {This file was not added:} other {These files were not added:}}",
+      "refused": {
+        "type": "this file type is not allowed.",
+        "size": "larger than {max} MB."
+      }
+    },
+    "upload": {
+      "label": "Upload progress",
+      "uploading": "Uploading… {percent}%.",
+      "saving": "Files sent. Saving the request…",
+      "keepOpen": "Keep this window open until it finishes."
+    },
+    "errors": {
+      "unconfirmed": "We could not confirm that this request was saved. Check the list before you send it again.",
+      "tooLarge": "These files are too large to send together. Send fewer or smaller files."
     }
   }
 }

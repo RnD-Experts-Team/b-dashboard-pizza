@@ -4,6 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Camera, ImagePlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { PASTE_AREA, PasteHint } from "../paste-hint";
+import { usePasteFiles } from "../use-paste-files";
 import { PHOTO_ACCEPT, TOUCH_TARGET } from "./constants";
 import { FieldError } from "./field-error";
 
@@ -13,36 +16,46 @@ interface PhotoFieldProps {
   onChange: (file: File | null) => void;
 }
 
-/** One optional picture: from the camera or from the files, with a preview and a way to take it off. */
+/** One optional picture: from the camera, from the files or pasted, with a preview and a way to take it off. */
 export function PhotoField({ file, error, onChange }: PhotoFieldProps) {
   const t = useTranslations("perfectDay.leaveTask.photo");
   const tOptional = useTranslations("perfectDay.leaveTask");
+  const tProof = useTranslations("perfectDay.proof");
   const id = useId();
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   const urlRef = useRef<string | null>(null);
+  const [pasteMessage, setPasteMessage] = useState<string | null>(null);
+  const areaRef = usePasteFiles<HTMLDivElement>({
+    accept: PHOTO_ACCEPT,
+    onFiles: (files) => put(files[files.length - 1]),
+    onNothing: () => setPasteMessage(tProof("pasteNoPicture")),
+  });
 
   // The blob URL is made when the file is picked and let go when it is removed or the field goes away.
   useEffect(() => () => {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
   }, []);
 
-  const release = () => {
+  function release() {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     urlRef.current = null;
     setPreview(null);
-  };
+  }
   const pick = (input: HTMLInputElement) => {
     const picked = input.files?.[0] ?? null;
     // The same file picked twice in a row must still fire a change.
     input.value = "";
-    if (!picked) return;
+    if (picked) put(picked);
+  };
+  function put(picked: File) {
     release();
+    setPasteMessage(null);
     urlRef.current = URL.createObjectURL(picked);
     setPreview({ file: picked, url: urlRef.current });
     onChange(picked);
-  };
+  }
   const remove = () => {
     release();
     onChange(null);
@@ -50,7 +63,7 @@ export function PhotoField({ file, error, onChange }: PhotoFieldProps) {
   const shown = preview && preview.file === file ? preview.url : null;
 
   return (
-    <div className="space-y-2">
+    <div ref={areaRef} className="space-y-2">
       <p className="text-sm font-medium">
         {t("label")} <span className="text-xs font-normal text-muted-foreground">{tOptional("optional")}</span>
       </p>
@@ -66,19 +79,27 @@ export function PhotoField({ file, error, onChange }: PhotoFieldProps) {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className={`${TOUCH_TARGET} flex-1 gap-1.5`} onClick={() => cameraRef.current?.click()}>
-            <Camera aria-hidden="true" />
-            {t("take")}
-          </Button>
-          <Button type="button" variant="outline" className={`${TOUCH_TARGET} flex-1 gap-1.5`} onClick={() => libraryRef.current?.click()}>
-            <ImagePlus aria-hidden="true" />
-            {t("choose")}
-          </Button>
+        <div className={cn("space-y-2", PASTE_AREA)}>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" className={`${TOUCH_TARGET} flex-1 gap-1.5`} onClick={() => cameraRef.current?.click()}>
+              <Camera aria-hidden="true" />
+              {t("take")}
+            </Button>
+            <Button type="button" variant="outline" className={`${TOUCH_TARGET} flex-1 gap-1.5`} onClick={() => libraryRef.current?.click()}>
+              <ImagePlus aria-hidden="true" />
+              {t("choose")}
+            </Button>
+          </div>
+          <PasteHint />
         </div>
       )}
       <input ref={cameraRef} type="file" accept={PHOTO_ACCEPT} capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => pick(e.currentTarget)} />
       <input ref={libraryRef} type="file" accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => pick(e.currentTarget)} />
+      {pasteMessage && (
+        <p role="status" className="text-[11px] text-muted-foreground">
+          {pasteMessage}
+        </p>
+      )}
       <FieldError id={`${id}-error`} message={error} />
     </div>
   );

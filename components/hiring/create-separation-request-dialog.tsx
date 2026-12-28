@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import {
   AlertCircle,
   Paperclip,
@@ -8,6 +9,7 @@ import {
   Loader2,
   ChevronsUpDown,
   Check,
+  FileArchive,
   FileText,
   Building2,
 } from "lucide-react";
@@ -51,7 +53,16 @@ import { separationService } from "@/lib/api/services/separation.service";
 import { employeeService } from "@/lib/api/services/employee.service";
 import { parseApiError, type ParsedApiError } from "@/lib/api/utils/error";
 import { useAuthStore } from "@/lib/auth/auth.store";
+import {
+  FILE_ACCEPT,
+  MAX_FILE_MB,
+  isZipFile,
+  splitFiles,
+  uploadFailure,
+  type RefusedFile,
+} from "@/lib/hiring/separation-upload";
 import type {
+  CreateSeparationRequestPayload,
   SeparationType,
   ResignationReason,
   TerminationReason,
@@ -97,6 +108,7 @@ const IMAGE_EXTS = /\.(jpe?g|png|gif|webp|bmp|svg)$/i;
 function NewAttachmentThumb({ file }: { file: File }) {
   const [url, setUrl] = useState<string | null>(null);
   const isImg = IMAGE_EXTS.test(file.name);
+  const Icon = isZipFile(file.name) ? FileArchive : FileText;
 
   useEffect(() => {
     if (!isImg) return;
@@ -116,7 +128,7 @@ function NewAttachmentThumb({ file }: { file: File }) {
   }
   return (
     <div className="h-8 w-8 rounded bg-muted flex items-center justify-center shrink-0">
-      <FileText className="h-4 w-4 text-muted-foreground" />
+      <Icon className="h-4 w-4 text-muted-foreground" />
     </div>
   );
 }
@@ -126,6 +138,7 @@ export function CreateSeparationRequestDialog({
   onOpenChange,
   onSuccess,
 }: CreateSeparationRequestDialogProps) {
+  const t = useTranslations("separationRequests");
   const { overviewStores } = useAuthStore();
 
   // Store combobox
@@ -159,11 +172,20 @@ export function CreateSeparationRequestDialog({
   // Shared
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
+  /** Files of the last selection that were left out, with the reason. */
+  const [refusedFiles, setRefusedFiles] = useState<RefusedFile[]>([]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(0);
   const [error, setError] = useState<ParsedApiError | null>(null);
   const [showConfirmExit, setShowConfirmExit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // The error sits at the top of a long form, the submit button at the bottom.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [error]);
 
   const filteredStores = useMemo(() => {
     const q = storeSearch.toLowerCase();
@@ -267,11 +289,14 @@ export function CreateSeparationRequestDialog({
     setTerminationReasonDetails("");
     setAdditionalNotes("");
     setAttachments([]);
+    setRefusedFiles([]);
     setError(null);
   }
 
   function handleClose() {
-    if (isDirty && !isSubmitting) {
+    // The upload would go on without the form, and look as if it was cancelled.
+    if (isSubmitting) return;
+    if (isDirty) {
       setShowConfirmExit(true);
       return;
     }
@@ -286,10 +311,9 @@ export function CreateSeparationRequestDialog({
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (files) {
-      setAttachments((prev) => [...prev, ...Array.from(files)]);
-    }
+    const { accepted, refused } = splitFiles(Array.from(e.target.files ?? []));
+    if (accepted.length > 0) setAttachments((prev) => [...prev, ...accepted]);
+    setRefusedFiles(refused);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -316,10 +340,12 @@ export function CreateSeparationRequestDialog({
     if (!isFormValid) return;
 
     setIsSubmitting(true);
+    setUploadPercent(0);
+    setRefusedFiles([]);
     setError(null);
 
     try {
-      await separationService.createSeparationRequest(selectedStoreId, {
+      const payload: CreateSeparationRequestPayload = {
         employee_id: Number(selectedEmployeeId),
         final_working_day: finalWorkingDay,
         separation_type: separationType as SeparationType,
@@ -340,7 +366,12 @@ export function CreateSeparationRequestDialog({
                 terminationReason === "other" ? terminationReasonDetails : null,
             }
           : {}),
-      });
+      };
+      await separationService.createSeparationRequest(
+        selectedStoreId,
+        payload,
+        setUploadPercent,
+      );
 
       toast.success("Separation request created successfully.");
       resetForm();
@@ -348,7 +379,14 @@ export function CreateSeparationRequestDialog({
       onSuccess?.();
     } catch (err: unknown) {
       if (err instanceof Error && err.name === "CanceledError") return;
-      setError(parseApiError(err, "Failed to create separation request."));
+      const failure = uploadFailure(err);
+      setError(
+        failure
+          ? { message: t(`errors.${failure}`), details: [] }
+          : parseApiError(err, "Failed to create separation request."),
+      );
+      // It may be saved: have the list behind the form show how things stand.
+      if (failure === "unconfirmed") onSuccess?.();
     } finally {
       setIsSubmitting(false);
     }
@@ -357,7 +395,10 @@ export function CreateSeparationRequestDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto"
+          showCloseButton={!isSubmitting}
+        >
           <DialogHeader>
             <DialogTitle>Create Separation Request</DialogTitle>
             <DialogDescription>
@@ -367,7 +408,7 @@ export function CreateSeparationRequestDialog({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <Alert variant="destructive">
+              <Alert ref={errorRef} variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
                   <span>{error.message}</span>
@@ -738,6 +779,7 @@ export function CreateSeparationRequestDialog({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={isSubmitting}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Paperclip className="me-2 h-4 w-4" />
@@ -747,10 +789,29 @@ export function CreateSeparationRequestDialog({
                   ref={fileInputRef}
                   type="file"
                   multiple
+                  accept={FILE_ACCEPT}
                   className="hidden"
                   onChange={handleFileChange}
                 />
               </div>
+              <p className="text-xs text-muted-foreground">
+                {t("attachments.hint", { max: MAX_FILE_MB })}
+              </p>
+              {refusedFiles.length > 0 && (
+                <div role="alert" className="text-xs text-destructive">
+                  <p className="font-medium">
+                    {t("attachments.refusedTitle", { count: refusedFiles.length })}
+                  </p>
+                  <ul className="mt-1 list-disc space-y-0.5 ps-4">
+                    {refusedFiles.map((file, i) => (
+                      <li key={`${file.name}-${i}`} className="wrap-anywhere">
+                        <bdi>{file.name}</bdi>:{" "}
+                        {t(`attachments.refused.${file.problem}`, { max: MAX_FILE_MB })}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {attachments.length > 0 && (
                 <ul className="space-y-2 mt-2">
                   {attachments.map((file, i) => (
@@ -765,6 +826,7 @@ export function CreateSeparationRequestDialog({
                         variant="ghost"
                         size="icon"
                         className="h-5 w-5 shrink-0 ms-auto"
+                        disabled={isSubmitting}
                         onClick={() => removeAttachment(i)}
                       >
                         <X className="h-3 w-3" />
@@ -795,6 +857,31 @@ export function CreateSeparationRequestDialog({
                 maxLength={2000}
               />
             </div>
+
+            {isSubmitting && (
+              <div className="space-y-1">
+                <div
+                  role="progressbar"
+                  aria-label={t("upload.label")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={uploadPercent}
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-primary/20"
+                >
+                  {/* `width` (not translateX) so the bar fills from the start edge in RTL too. */}
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width] duration-200"
+                    style={{ width: `${uploadPercent}%` }}
+                  />
+                </div>
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {uploadPercent < 100
+                    ? t("upload.uploading", { percent: uploadPercent })
+                    : t("upload.saving")}{" "}
+                  {t("upload.keepOpen")}
+                </p>
+              </div>
+            )}
 
             <DialogFooter className="gap-2 sm:gap-0">
               <Button

@@ -1226,8 +1226,8 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
             />
           )}
 
-          {/* 5b. KPI */}
-          {visibleKpiGroup && (
+          {/* 5b. KPI. Hidden for now, with its two items in lib/nav/bottom-nav-items.ts: uncomment both together. */}
+          {/* {visibleKpiGroup && (
             <SidebarNavGroup
               group={visibleKpiGroup}
               pathname={pathname}
@@ -1236,7 +1236,7 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
               onNavigate={onNavigate}
               getUnreadCount={getUnreadCount}
             />
-          )}
+          )} */}
 
 {/* 6. Maintenance */}
           {visibleMaintenance && (

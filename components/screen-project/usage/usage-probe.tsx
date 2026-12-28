@@ -56,6 +56,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "r
 import { useConnectionState, useLocalParticipant, useRoomContext } from "@livekit/components-react";
 import { ConnectionState, DisconnectReason, ParticipantEvent, RoomEvent, TrackEvent, type Track } from "livekit-client";
 import { usageDebug, usageRecorder, type LivenessDiagnostics } from "@/lib/screen-usage/recorder";
+import { playbackWatch } from "@/lib/screen-usage/playback-watch";
 import {
   FACE_MIN_CONFIDENCE,
   detectFace,
@@ -766,10 +767,23 @@ export function UsageProbe({ storeId, room, surface, isMain, talkAll = false }: 
   // Talk to All publishes the mic into every room: only the main tile records it, once, as talk_all.
   const micKind: UsageKind = talkAll ? "talk_all" : "mic";
   const micOn = connected && isMicrophoneEnabled && (!talkAll || isMain);
-  const mic = useMicState(useLiveMediaTrack(microphoneTrack?.track), micOn, debugKey);
+  const micTrack = useLiveMediaTrack(microphoneTrack?.track);
+  const mic = useMicState(micTrack, micOn, debugKey);
   useSegment(micId, micOn, storeId, talkAll ? null : room, micKind, surface, micOn ? mic : null, () =>
     canCarrySpeaking(link.current) && localParticipant.isSpeaking,
   );
+
+  // Suspected playback (a song or a recording next to the mic): a flag with a short clip, for review
+  // (lib/screen-usage/playback-watch.ts). One watcher per page; it changes no counted time.
+  useEffect(() => {
+    if (!micOn || !micTrack) return;
+    return playbackWatch.attach(debugKey, {
+      track: micTrack,
+      storeId,
+      room: talkAll ? null : room,
+      speaking: () => canCarrySpeaking(link.current) && localParticipant.isSpeaking,
+    });
+  }, [micOn, micTrack, debugKey, storeId, room, talkAll, localParticipant]);
 
   // Exact talking time: every speaking start/stop, at the moment it happens (a start only while the link is up).
   useEffect(() => {

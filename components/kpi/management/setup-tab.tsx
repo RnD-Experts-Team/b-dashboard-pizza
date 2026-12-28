@@ -1,10 +1,20 @@
 "use client";
 
-import { useDeferredValue, useId, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
-import { Loader2, Pencil, TriangleAlert, X } from "lucide-react";
+import { CalendarClock, Loader2, Pencil, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { kpiService } from "@/lib/api/services/kpi.service";
@@ -13,16 +23,16 @@ import { useKpiStores } from "@/lib/hooks/use-kpi";
 import { useKpiErrorText } from "@/lib/hooks/use-kpi-error-text";
 import { useKpiWrite } from "@/lib/hooks/use-kpi-write";
 import { toKpiError, type KpiError } from "@/lib/kpi/errors";
-import { shortDay } from "@/lib/kpi/format";
+import { shortDay, weekdayDay } from "@/lib/kpi/format";
 import { ranKey, whoRan } from "@/lib/kpi/managers";
 import { addDaysTo, addableWeeks, dayKey, periodKey } from "@/lib/kpi/periods";
-import { doublerIds, editOf, sameMembers, withDoublers, withEdit, withRan, withWeeks } from "@/lib/kpi/setup";
+import { doublerIds, fillOf, ranList, sameMembers, withDoublers, withEdit, withRan, withWeeks } from "@/lib/kpi/setup";
 import { playSfx } from "@/lib/uisfx/play";
 import { cn } from "@/lib/utils";
 import type { KpiPerson, KpiWeek, PeriodKpiResponse } from "@/types/kpi.types";
 import { KpiDialogContent } from "../shared/kpi-dialog";
 import { KpiMultiSelect, KpiSelect } from "../shared/kpi-picker";
-import { KPI_CONTROL, KpiCard, KpiCardHeader, KpiNotice } from "../shared/kpi-ui";
+import { KPI_CONTROL, KPI_TONE, KpiCard, KpiCardHeader, KpiNotice } from "../shared/kpi-ui";
 import { useKpiManagement } from "./context";
 import { usePeopleFailure, usePeopleOptions } from "./flex-tab";
 import { ListSearch } from "./list-search";
@@ -30,6 +40,7 @@ import { ListSearch } from "./list-search";
 const SEARCH_FROM = 8;
 /** A save replaces a whole list, so it is built on one no older than this: somebody else may have changed it. */
 const LIST_AGE_MS = 2 * 60_000;
+const DAYS_IN_WEEK = 7;
 
 /** Every sentence a refused save can carry: its fields first, then its message. */
 function useSaveMessage(): (error: KpiError | null) => string | null {
@@ -519,14 +530,18 @@ function WhoRanForm({
   const { save, busy, error } = useSaveSetting();
   const message = useSaveMessage()(error);
   const unchanged = sameMembers(picked, saved);
+  const { store, week } = cell;
+  const fill = fillOf(week, dayKey(new Date()));
+  const range = { from: shortDay(week.week_start, locale), to: shortDay(week.week_end, locale) };
+  const [askingNobody, setAskingNobody] = useState(false);
+  const saveButton = useRef<HTMLButtonElement>(null);
 
   const submit = async () => {
-    const { store, week } = cell;
     onBusy(true);
     await save(
       async () => {
         const now = whoRan(await kpi.latest(LIST_AGE_MS)).get(ranKey(week.week_start, store)) ?? [];
-        const ids = withEdit(now.map((person) => String(person.id)), editOf(saved, picked)).map(Number);
+        const ids = ranList(now.map((person) => String(person.id)), saved, picked).map(Number);
         const names = new Map([...options.map(({ value, label }) => [Number(value), label] as const), ...now.map(({ id, name }) => [id, name] as const)]);
         const kept = await kpiService.setStoreManagers(week.week_start, store, ids);
         return (numbers) => withRan(numbers, week.week_start, store, kept.map((id) => ({ id, name: names.get(id) ?? `#${id}` })));
@@ -539,8 +554,8 @@ function WhoRanForm({
 
   return (
     <KpiDialogContent
-      title={t("question", { store: storeName(cell.store) })}
-      description={t("weekOf", { from: shortDay(cell.week.week_start, locale), to: shortDay(cell.week.week_end, locale) })}
+      title={t("question", { store: storeName(store) })}
+      description={t("weekOf", range)}
       locked={busy}
       className="sm:max-w-[480px]"
       footer={
@@ -554,7 +569,12 @@ function WhoRanForm({
             <Button variant="outline" className={cn(KPI_CONTROL, "flex-1 bg-card sm:flex-none")} disabled={busy} onClick={onClose}>
               {tSetup("cancel")}
             </Button>
-            <Button className={cn(KPI_CONTROL, "flex-1 sm:flex-none")} disabled={busy || unchanged} onClick={() => void submit()}>
+            <Button
+              ref={saveButton}
+              className={cn(KPI_CONTROL, "flex-1 sm:flex-none")}
+              disabled={busy || unchanged}
+              onClick={() => (picked.length === 0 ? setAskingNobody(true) : void submit())}
+            >
               {busy && <Loader2 className="animate-spin" aria-hidden />}
               {tSetup("save")}
             </Button>
@@ -562,9 +582,13 @@ function WhoRanForm({
         </>
       }
     >
-      {!cell.week.is_over && (
-        <KpiNotice tone="warning" icon={TriangleAlert} className="mb-4">
-          <strong>{t("notOver.title")}</strong> {t("notOver.body", { date: shortDay(cell.week.week_end, locale) })}
+      {/* On every day, never only on some: a saved list is final, and a name left out loses their KPI. */}
+      <KpiNotice tone="warning" icon={TriangleAlert}>
+        <strong>{t("fullList.title")}</strong> {t("fullList.body")}
+      </KpiNotice>
+      {fill && (
+        <KpiNotice tone="neutral" icon={CalendarClock}>
+          {fill === "later" ? t("wait.later", { date: weekdayDay(addDaysTo(week.week_start, DAYS_IN_WEEK), locale) }) : t("wait.recent")}
         </KpiNotice>
       )}
       <div className="flex min-w-0 flex-col gap-1.5 pb-2">
@@ -585,6 +609,26 @@ function WhoRanForm({
         <p className="mb-1.5 text-xs text-muted-foreground">{t("emptyMeans")}</p>
         <PickedPeople ids={picked} options={options} disabled={busy} onRemove={(value) => setPicked(picked.filter((v) => v !== value))} />
       </div>
+      <AlertDialog open={askingNobody} onOpenChange={setAskingNobody}>
+        <AlertDialogContent
+          className={cn("gap-5 rounded-xl bg-card sm:max-w-[420px]", KPI_TONE)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            saveButton.current?.focus();
+          }}
+        >
+          <AlertDialogHeader className="text-start">
+            <AlertDialogTitle className="text-xl leading-tight wrap-anywhere">{t("askNobody.title", { store: storeName(store) })}</AlertDialogTitle>
+            <AlertDialogDescription className="text-pretty">{t("askNobody.body", range)}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className={cn(KPI_CONTROL, "bg-card")}>{t("askNobody.back")}</AlertDialogCancel>
+            <AlertDialogAction className={KPI_CONTROL} onClick={() => void submit()}>
+              {t("askNobody.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </KpiDialogContent>
   );
 }

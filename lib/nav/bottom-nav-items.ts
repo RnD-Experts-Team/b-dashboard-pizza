@@ -344,23 +344,23 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     groupKey: "dataManagement",
   },
 
-  // KPI
-  {
-    id: "storeKpi",
-    href: (locale) => `/${locale}/dashboard/store-kpi`,
-    icon: Gauge,
-    titleKey: "storeKpi",
-    requirements: (storeId) => KPI_NAV.store(storeId),
-    groupKey: "kpi",
-  },
-  {
-    id: "kpiManagement",
-    href: (locale) => `/${locale}/dashboard/kpi-management`,
-    icon: SlidersHorizontal,
-    titleKey: "kpiManagement",
-    requirements: () => KPI_NAV.management(),
-    groupKey: "kpi",
-  },
+  // KPI. Hidden for now, with its group in components/layout/sidebar.tsx: uncomment both together.
+  // {
+  //   id: "storeKpi",
+  //   href: (locale) => `/${locale}/dashboard/store-kpi`,
+  //   icon: Gauge,
+  //   titleKey: "storeKpi",
+  //   requirements: (storeId) => KPI_NAV.store(storeId),
+  //   groupKey: "kpi",
+  // },
+  // {
+  //   id: "kpiManagement",
+  //   href: (locale) => `/${locale}/dashboard/kpi-management`,
+  //   icon: SlidersHorizontal,
+  //   titleKey: "kpiManagement",
+  //   requirements: () => KPI_NAV.management(),
+  //   groupKey: "kpi",
+  // },
 
   // Maintenance
   {
