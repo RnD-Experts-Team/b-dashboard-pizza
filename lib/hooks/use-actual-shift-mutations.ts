@@ -171,6 +171,8 @@ export function useActualShiftMutations({
         const parsed = parseSchedulingError(err, fallback);
         if (handleUnauthorized(parsed.status)) return false;
         setError(parsed);
+        // The refusal just brought a punch in that this page did not have.
+        if (parsed.code === "WORKED_TIME_CONFLICT") await refetchWeek();
         return false;
       } finally {
         setIsSubmitting(false);
