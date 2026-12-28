@@ -31,12 +31,20 @@ export interface EquipmentType {
   name: string;
   group: IdName;
   issues: IssueTitle[];
+  /** Extra fields every unit of the type has. */
+  fields: IdName[];
   unitsCount: number;
 }
 
 export interface EquipmentTypeList {
   data: EquipmentType[];
   groups: IdName[];
+}
+
+/** With its id a field is kept and renamed; without one it is added. */
+export interface EquipmentTypeFieldInput {
+  id?: number;
+  name: string;
 }
 
 export interface EquipmentTypeInput {
@@ -46,6 +54,8 @@ export interface EquipmentTypeInput {
   groupName?: string;
   /** Replaces the list. */
   issueIds?: number[];
+  /** Replaces the list. */
+  fields?: EquipmentTypeFieldInput[];
 }
 
 export interface EquipmentStaySummary {
@@ -106,6 +116,8 @@ export interface UnitStay {
 
 export interface EquipmentUnit extends EquipmentUnitRow {
   notes: string | null;
+  /** Every extra field of its type. */
+  details: { fieldId: number; name: string; value: string | null }[];
   photos: UnitPhoto[];
   stays: UnitStay[];
   linkedIssues: IssueTitle[];
@@ -124,6 +136,8 @@ export interface EquipmentUnitInput {
   warrantyUntil: IsoDate | null;
   status: EquipmentStatus;
   notes: string | null;
+  /** A field of its type, or a new name, which every unit of the type then has. */
+  details: ({ fieldId: number; value: string | null } | { name: string; value: string | null })[];
 }
 
 export interface UnitIssue {

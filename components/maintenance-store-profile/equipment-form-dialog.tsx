@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
 import { maintenanceStoreProfileService, useEquipmentTypes } from "@/lib/hooks/use-maintenance-store-profile";
 import { useMaintenanceMutation } from "@/lib/hooks/use-maintenance-resource";
 import { cn } from "@/lib/utils";
-import type { EquipmentStatus, EquipmentUnit, EquipmentUnitInput } from "@/types/maintenance-system";
+import type { EquipmentStatus, EquipmentUnit, EquipmentUnitInput, IdName } from "@/types/maintenance-system";
 
 /** "replaced" is set only by the Mark as replaced action. */
 const STATUSES: readonly EquipmentStatus[] = ["active", "out_of_service", "in_storage"];
@@ -33,6 +33,10 @@ interface Draft {
   warrantyUntil: string;
   status: EquipmentStatus;
   notes: string;
+  /** What it has in its type's extra fields, by field id. */
+  values: Record<number, string>;
+  /** Fields added here; the type gets them on saving. */
+  added: { name: string; value: string }[];
 }
 
 function draftOf(unit: EquipmentUnit | null, typeId: number | null, installedOn: string | null): Draft {
@@ -47,13 +51,15 @@ function draftOf(unit: EquipmentUnit | null, typeId: number | null, installedOn:
     warrantyUntil: unit?.warrantyUntil ?? "",
     status: unit?.status.value ?? "active",
     notes: unit?.notes ?? "",
+    values: Object.fromEntries((unit?.details ?? []).map((d) => [d.fieldId, d.value ?? ""])),
+    added: [],
   };
 }
 
 /** Empty → null; anything else goes as typed (serial and model numbers keep every character). */
 const orNull = (v: string) => (v.trim() === "" ? null : v);
 
-function toInput(d: Draft): EquipmentUnitInput {
+function toInput(d: Draft, fields: IdName[]): EquipmentUnitInput {
   return {
     equipmentTypeId: Number(d.typeId),
     name: d.name.trim(),
@@ -65,6 +71,10 @@ function toInput(d: Draft): EquipmentUnitInput {
     warrantyUntil: orNull(d.warrantyUntil),
     status: d.status,
     notes: orNull(d.notes),
+    details: [
+      ...fields.map((f) => ({ fieldId: f.id, value: orNull(d.values[f.id] ?? "") })),
+      ...d.added.filter((a) => a.name.trim()).map((a) => ({ name: a.name.trim(), value: orNull(a.value) })),
+    ],
   };
 }
 
@@ -150,6 +160,15 @@ export function EquipmentFormDialog({
     return [...byGroup.entries()].map(([label, options]) => ({ label, options }));
   }, [types]);
 
+  const type = types.find((x) => String(x.id) === draft.typeId);
+  const fields: IdName[] =
+    type?.fields ?? (unit && String(unit.type.id) === draft.typeId ? unit.details.map((d) => ({ id: d.fieldId, name: d.name })) : []);
+
+  function setAdded(added: Draft["added"]) {
+    setDraft((d) => ({ ...d, added }));
+    setErrors((prev) => ({ ...prev, details: "" }));
+  }
+
   function patch<K extends keyof Draft>(key: K, value: Draft[K], field: FieldKey) {
     setDraft((d) => ({ ...d, [key]: value }));
     setErrors((prev) => {
@@ -174,6 +193,7 @@ export function EquipmentFormDialog({
     const required: Record<string, string> = {};
     if (!draft.typeId) required.equipment_type_id = t("storeProfile.typeRequired");
     if (!draft.name.trim()) required.name = t("storeProfile.nameRequired");
+    if (draft.added.some((a) => !a.name.trim() && a.value.trim())) required.details = t("storeProfile.fieldNameRequired");
     if (Object.keys(required).length) {
       setErrors(required);
       focusFirst(required);
@@ -181,7 +201,7 @@ export function EquipmentFormDialog({
     }
     setFormError(null);
     try {
-      const saved = await save.run(toInput(draft));
+      const saved = await save.run(toInput(draft, fields));
       toast.success(t("common.saved"));
       onOpenChange(false);
       onSaved(saved);
@@ -255,6 +275,63 @@ export function EquipmentFormDialog({
             <FormField id={IDS.installed_on} label={t("storeProfile.installedOn")} help={t("storeProfile.installedHelp")} error={errors.installed_on}>
               <Input {...field("installed_on")} type="date" value={draft.installedOn} onChange={(e) => patch("installedOn", e.target.value, "installed_on")} />
             </FormField>
+
+            {fields.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {fields.map((f) => (
+                  <FormField key={f.id} id={`equipment-field-${f.id}`} label={f.name}>
+                    <Input
+                      id={`equipment-field-${f.id}`}
+                      value={draft.values[f.id] ?? ""}
+                      onChange={(e) => setDraft((d) => ({ ...d, values: { ...d.values, [f.id]: e.target.value } }))}
+                      autoComplete="off"
+                    />
+                  </FormField>
+                ))}
+              </div>
+            )}
+
+            {type && (
+              <div className="space-y-2">
+                {draft.added.map((row, i) => (
+                  <div key={i} className="flex gap-2">
+                    <Input
+                      value={row.name}
+                      onChange={(e) => setAdded(draft.added.map((a, at) => (at === i ? { ...a, name: e.target.value } : a)))}
+                      aria-label={t("storeProfile.fieldName")}
+                      placeholder={t("storeProfile.fieldNameExample")}
+                      autoComplete="off"
+                      autoFocus
+                    />
+                    <Input
+                      value={row.value}
+                      onChange={(e) => setAdded(draft.added.map((a, at) => (at === i ? { ...a, value: e.target.value } : a)))}
+                      aria-label={t("storeProfile.fieldValue")}
+                      placeholder={t("storeProfile.fieldValueExample")}
+                      autoComplete="off"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0"
+                      onClick={() => setAdded(draft.added.filter((_, at) => at !== i))}
+                      aria-label={t("storeProfile.removeField", { name: row.name })}
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                ))}
+                {errors.details && <p role="alert" className="text-xs font-medium text-destructive">{errors.details}</p>}
+                <Button type="button" variant="outline" size="sm" onClick={() => setAdded([...draft.added, { name: "", value: "" }])}>
+                  <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
+                  {t("storeProfile.addField")}
+                </Button>
+                {draft.added.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{t("storeProfile.addFieldHelp", { type: type.name })}</p>
+                )}
+              </div>
+            )}
 
             <Button
               type="button"

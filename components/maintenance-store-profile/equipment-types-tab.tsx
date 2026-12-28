@@ -15,8 +15,9 @@ import { getTicketsFieldErrors } from "@/lib/api/maintenance-tickets-errors";
 import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
 import { maintenanceStoreProfileService, useEquipmentTypes } from "@/lib/hooks/use-maintenance-store-profile";
 import { nameKey, tidyName } from "@/lib/maintenance/names";
-import type { EquipmentType, EquipmentTypeInput, IdName } from "@/types/maintenance-system";
+import type { EquipmentType, EquipmentTypeFieldInput, EquipmentTypeInput, IdName } from "@/types/maintenance-system";
 import { ListSkeleton, LoadError } from "./states";
+import { TypeFieldsEditor } from "./type-fields-editor";
 
 /** The combobox value of a group that does not exist yet. */
 const NEW_GROUP = "new";
@@ -90,6 +91,11 @@ export function EquipmentTypesTab() {
                       <p className="text-xs text-muted-foreground">
                         {type.issues.length ? type.issues.map((i) => i.title).join(", ") : t("storeProfile.noIssuesLinked")}
                       </p>
+                      {type.fields.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("storeProfile.fieldsList", { names: type.fields.map((f) => f.name).join(", ") })}
+                        </p>
+                      )}
                     </div>
                     {canEdit && (
                       <Button variant="ghost" size="sm" onClick={() => setEditing(type.id)}>
@@ -127,6 +133,7 @@ function TypeEditor({
   const [group, setGroup] = useState<string>(type ? String(type.group.id) : "");
   const [newGroup, setNewGroup] = useState("");
   const [issueIds, setIssueIds] = useState<number[]>(type?.issues.map((i) => i.id) ?? []);
+  const [fields, setFields] = useState<EquipmentTypeFieldInput[]>(type?.fields ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,6 +166,10 @@ function TypeEditor({
       found.name = t("storeProfile.typeTaken");
     }
     if (!group) found.group_id = t("storeProfile.groupRequired");
+    const fieldKeys = fields.map((f) => nameKey(f.name)).filter(Boolean);
+    if (new Set(fieldKeys).size !== fieldKeys.length) found.fields = t("storeProfile.fieldTaken");
+    // Clearing a name is not how a field is removed: the X is.
+    else if (fields.some((f) => f.id && !f.name.trim())) found.fields = t("storeProfile.fieldNameRequired");
     setErrors(found);
     setFormError(null);
     if (Object.keys(found).length) return;
@@ -167,6 +178,7 @@ function TypeEditor({
       name: clean,
       ...(group === NEW_GROUP ? { groupName: newGroup } : { groupId: Number(group) }),
       issueIds,
+      fields: fields.filter((f) => f.name.trim()),
     };
     setBusy(true);
     try {
@@ -246,6 +258,9 @@ function TypeEditor({
             {issueOptions.filter((o) => issueIds.includes(o.value)).map((o) => o.label).join(", ")}
           </p>
         )}
+      </FormField>
+      <FormField id={`${prefix}-fields`} label={t("storeProfile.fields")} help={t("storeProfile.fieldsHelp")} error={errors.fields}>
+        <TypeFieldsEditor id={`${prefix}-fields`} fields={fields} onChange={setFields} />
       </FormField>
       {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
       <div className="flex gap-2">
