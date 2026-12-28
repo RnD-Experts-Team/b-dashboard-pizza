@@ -11215,7 +11215,10 @@
       "retake": "Take {name} again",
       "screensDone": "{done} of {total} screens",
       "noPictureShort": "No picture",
-      "screensOff": "No picture from {names}. Turn it on and try again, or write a note that says why."
+      "screensOff": "No picture from {names}. Turn it on and try again, or write a note that says why.",
+      "pasteHint": "Hover here and press <kbd>Ctrl+V</kbd> to paste",
+      "pasteNoPicture": "There is no picture to paste. Copy one first, for example with Win+Shift+S.",
+      "pasteNoFile": "There is no file to paste here. Copy one first."
     },
     "absence": {
       "callOffTitle": "Record a call-off",
