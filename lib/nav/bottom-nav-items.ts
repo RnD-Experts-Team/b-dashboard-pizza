@@ -41,6 +41,7 @@ import {
   FileSpreadsheet,
   GraduationCap,
   Clapperboard,
+  ReceiptText,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
@@ -426,6 +427,16 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     titleKey: "employees",
     requirements: (storeId) => [
       { service: "Hiring", method: "GET", path: "/v1/stores/*/employees", storeId },
+    ],
+    groupKey: "employeeManagement",
+  },
+  {
+    id: "paystubs",
+    href: (locale) => `/${locale}/dashboard/paystubs`,
+    icon: ReceiptText,
+    titleKey: "paystubs",
+    requirements: (storeId) => [
+      { service: "Hiring", method: "GET", path: "/v1/stores/*/paystubs", storeId },
     ],
     groupKey: "employeeManagement",
   },
