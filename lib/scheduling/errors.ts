@@ -69,6 +69,12 @@ export interface SchedulingError {
     retryAfterSeconds: number;
     lastError: string | null;
   } | null;
+  /**
+   * On WORKED_TIME_CONFLICT, the recorded shifts already covering these hours
+   * at this store. Empty when the punch belongs to another store: the message
+   * names it, but there is nothing here to open.
+   */
+  conflictingActualIds: string[];
   /** The raw payload, for logging. Never render this. */
   raw: unknown;
 }
@@ -131,6 +137,7 @@ export function parseSchedulingError(
     isSetup: false,
     needsConfirm: false,
     sync: null,
+    conflictingActualIds: [],
     raw: err,
   };
 
@@ -198,6 +205,12 @@ export function parseSchedulingError(
         }
       : null;
 
+  const conflictingActualIds = (
+    Array.isArray(errorObj?.punches) ? errorObj.punches : []
+  )
+    .map((punch) => asRecord(punch)?.actual_shift_id)
+    .filter((id): id is string => typeof id === "string");
+
   return {
     ...base,
     code,
@@ -219,6 +232,7 @@ export function parseSchedulingError(
     ),
     needsConfirm: code === "SHIFT_PUBLISHED",
     sync,
+    conflictingActualIds,
   };
 }
 
@@ -246,6 +260,7 @@ export function errorCodeLabel(code: string | null): string | null {
     HUMANITY_RATE_LIMITED: "Too many requests",
     EMPLOYEE_NOT_IN_TCP: "Not in the time system",
     TCP_WRITE_FAILED: "Time system rejected it",
+    WORKED_TIME_CONFLICT: "Already recorded",
     TCP_RATE_LIMITED: "Too many requests",
     TCP_DAILY_QUOTA_EXHAUSTED: "Daily limit reached",
     STORE_NOT_ALLOWLISTED: "Not enabled for this store",

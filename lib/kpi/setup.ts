@@ -5,7 +5,7 @@
  *  - what the server saved is put into the numbers on screen at once, so a reload
  *    that fails can't bring the old list back for the next save to send again.
  */
-import type { KpiPerson, PeriodKpiResponse } from "@/types/kpi.types";
+import type { KpiPerson, KpiWeek, PeriodKpiResponse } from "@/types/kpi.types";
 import { isDoubler, ranKey } from "./managers";
 import { addDaysTo } from "./periods";
 
@@ -33,6 +33,30 @@ export function sameMembers<T>(a: readonly T[], b: readonly T[]): boolean {
 
 export const doublerIds = (data: Pick<PeriodKpiResponse, "managers" | "saved">): number[] =>
   data.saved?.doublers ?? data.managers.filter(isDoubler).map((manager) => manager.user_id);
+
+/**
+ * Who is sent when somebody corrects who ran a store. The saved list is final: the
+ * system never adds to it, so a name that arrived meanwhile must not be lost. The
+ * list is only ever empty when it is empty on screen, which has been confirmed.
+ */
+export function ranList(now: readonly string[], saved: readonly string[], picked: readonly string[]): string[] {
+  const merged = withEdit(now, editOf(saved, picked));
+  return merged.length > 0 ? merged : [...picked];
+}
+
+/** How long the system keeps trying a week: every day until the next week has ended too. */
+const FILL_DAYS = 13;
+
+/**
+ * Whether the system may still fill in who ran a store that week. It does so daily, for the
+ * week that ended last, once Screens is ready. The API doesn't say when it is done, so this
+ * only decides whether to suggest waiting, and never whether to warn.
+ *   later: the week isn't over · recent: it may be filled in already, or not yet · null: no more
+ */
+export function fillOf({ week_start, is_over }: Pick<KpiWeek, "week_start" | "is_over">, today: string): "later" | "recent" | null {
+  if (!is_over) return "later";
+  return today <= addDaysTo(week_start, FILL_DAYS) ? "recent" : null;
+}
 
 /* What was saved, shown until the server's new numbers arrive and replace it. */
 

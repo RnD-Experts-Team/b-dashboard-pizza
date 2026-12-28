@@ -38,7 +38,7 @@ import {
   usualRange,
   usualWeeks,
 } from "./periods";
-import { doublerIds, editOf, sameMembers, withDoublers, withEdit, withRan, withWeeks } from "./setup";
+import { doublerIds, editOf, fillOf, ranList, sameMembers, withDoublers, withEdit, withRan, withWeeks } from "./setup";
 
 /* The examples of the backend's guide, as they were sent. */
 const STORE_ANSWER = {
@@ -487,6 +487,30 @@ describe("saving a whole list", () => {
     assert.deepEqual(withEdit(["2", "5", "7"], editOf(["2", "5"], ["5"])), ["5", "7"]);
     assert.equal(sameMembers(["1", "2"], ["2", "1"]), true);
     assert.equal(sameMembers(["1"], ["2"]), false);
+  });
+
+  it("sends the full list of who ran a store, with a name the system added meanwhile", () => {
+    // Opened empty, the specialist adds Ahmed (1); the system filled in Ahmed and Sami (2) since.
+    assert.deepEqual(ranList(["1", "2"], [], ["1"]), ["1", "2"]);
+    assert.deepEqual(ranList([], [], ["1"]), ["1"]);
+  });
+
+  it("only empties who ran a store when the list on screen is empty", () => {
+    assert.deepEqual(ranList(["1"], ["1"], []), []);
+    // Somebody else removed 1 while 2 was being removed here: 1 is still the list on screen.
+    assert.deepEqual(ranList(["2"], ["1", "2"], ["1"]), ["1"]);
+    // Emptied here, but a name arrived meanwhile: that person is not dropped unseen.
+    assert.deepEqual(ranList(["1", "2"], ["1"], []), ["2"]);
+  });
+
+  it("suggests waiting while the system may still fill a week in", () => {
+    const over = { week_start: "2026-10-13", is_over: true };
+    // Monday, the last day: the server still says it isn't over.
+    assert.equal(fillOf({ ...over, is_over: false }, "2026-10-19"), "later");
+    // Tuesday morning, before the first try, and every day until the next week has ended.
+    assert.equal(fillOf(over, "2026-10-20"), "recent");
+    assert.equal(fillOf(over, "2026-10-26"), "recent");
+    assert.equal(fillOf(over, "2026-10-27"), null);
   });
 
   it("shows what was saved even when the new numbers don't load", () => {

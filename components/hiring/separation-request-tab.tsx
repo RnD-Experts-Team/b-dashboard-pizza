@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { CreateSeparationRequestDialog } from "@/components/hiring/create-separation-request-dialog";
 import { EditSeparationRequestDialog } from "@/components/hiring/edit-separation-request-dialog";
+import { formatStatusDate } from "@/components/hiring/employee-status-badge";
 import { SeparationRequestSheet } from "@/components/hiring/separation-request-sheet";
 import { SeparationReviewDialog } from "@/components/hiring/separation-review-dialog";
 import { hiringService } from "@/lib/api/services/hiring.service";
@@ -361,9 +362,7 @@ export function SeparationRequestTab({
                     }}
                   >
                     <TableCell className="whitespace-nowrap">
-                      {sep?.final_working_day
-                        ? new Date(sep.final_working_day).toLocaleDateString()
-                        : "—"}
+                      {formatStatusDate(sep?.final_working_day)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono text-xs">
                       {sep?.store?.store_number ?? "—"}
