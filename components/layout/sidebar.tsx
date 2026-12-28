@@ -61,6 +61,7 @@ import {
   Clapperboard,
   Trophy,
   SlidersHorizontal,
+  ReceiptText,
 } from "lucide-react";
 import {
   Dialog,
@@ -748,6 +749,14 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
         icon: Users,
         requirements: [
           { service: "Hiring", method: "GET", path: "/v1/stores/*/employees", storeId: effectiveStoreId },
+        ],
+      },
+      {
+        title: t("paystubs"),
+        href: `/${locale}/dashboard/paystubs`,
+        icon: ReceiptText,
+        requirements: [
+          { service: "Hiring", method: "GET", path: "/v1/stores/*/paystubs", storeId: effectiveStoreId },
         ],
       },
     ],

@@ -192,6 +192,7 @@ export const REPORT_PAGES: ReportPage[] = [
 
   { path: "/hiring-request", labelKey: "nav.hiringRequest", sectionKey: K.hiring },
   { path: "/employees", labelKey: "nav.employees", sectionKey: K.employees },
+  { path: "/paystubs", labelKey: "nav.paystubs", sectionKey: K.employees },
   { path: "/employee-profile", labelKey: `${P}employeeProfile`, sectionKey: K.employees },
 
   { path: "/inventory", labelKey: "nav.inventoryManagement", sectionKey: K.inventory },

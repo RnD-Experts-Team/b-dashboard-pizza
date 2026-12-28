@@ -53,6 +53,7 @@
     "employeeManagement": "Employee Management",
     "users": "Users",
     "employees": "Employees",
+    "paystubs": "Paystubs",
     "stores": "Stores",
     "roles": "Roles",
     "permissions": "Permissions",
@@ -129,6 +130,7 @@
     "kpiManagement": "KPI Management"
   },
   "breadcrumbs": {
+    "paystubs": "Paystubs",
     "dashboard": "Dashboard",
     "users": "Users",
     "employees": "Employees",
@@ -14205,5 +14207,30 @@
       "unconfirmed": "We could not confirm that this request was saved. Check the list before you send it again.",
       "tooLarge": "These files are too large to send together. Send fewer or smaller files."
     }
+  },
+  "paystubs": {
+    "title": "Paystubs",
+    "description": "Weekly paystubs of the store's active employees.",
+    "week": "Pay week",
+    "language": "Paystub language",
+    "exportZip": "Export all (ZIP)",
+    "exporting": "Preparing ZIP…",
+    "employee": "Employee",
+    "hours": "Hours",
+    "gross": "Gross pay",
+    "taxes": "Taxes",
+    "deductions": "Deductions",
+    "net": "Net pay",
+    "open": "Paystub",
+    "download": "Download PDF",
+    "taxPending": "Not entered yet",
+    "without": "{count, plural, one {# active employee has no pay this week:} other {# active employees have no pay this week:}}",
+    "empty": "No pay data for this store and week yet.",
+    "noStore": "Pick a store to see its paystubs.",
+    "noAccess": "You can't see this store's paystubs.",
+    "loadFailed": "The paystubs could not be loaded.",
+    "pdfFailed": "The PDF could not be prepared. Try again.",
+    "zipFailed": "The ZIP could not be prepared. Try again.",
+    "retry": "Try again"
   }
 }
