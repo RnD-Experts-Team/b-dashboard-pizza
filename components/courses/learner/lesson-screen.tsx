@@ -10,14 +10,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CoursesEmptyState, CoursesErrorState, useLoadingLabel } from "@/components/courses/shared/courses-states";
-import { ProgressBar } from "@/components/courses/shared/progress-bar";
 import type { CourseError } from "@/lib/courses/errors";
 import { clampPercent, formatDuration } from "@/lib/courses/format";
 import { useCourseBreadcrumb } from "@/lib/hooks/use-course-breadcrumb";
 import { useLearnerCourse } from "@/lib/hooks/use-learner-course";
 import type { LearnerCourse, LearnerLesson, LearnerQuiz, LearnerVideo, ProgressReply } from "@/types/courses.types";
 import { LessonDonePanel } from "./lesson-done-panel";
-import { LessonTypeIcon, lessonHref } from "./lesson-state-icon";
+import { lessonHref } from "./lesson-state-icon";
 
 // The player (progress tracker, controls) is only needed by video lessons.
 const CoursePlayer = dynamic(() => import("./course-player").then((m) => m.CoursePlayer), {
@@ -46,6 +45,7 @@ export function LessonScreen() {
   const params = useParams();
   const locale = useLocale();
   const t = useTranslations("courses.lesson");
+  const tCourse = useTranslations("courses.course");
   const rawCourse = String(params?.courseId ?? "");
   const rawLesson = String(params?.lessonId ?? "");
   const courseId = /^\d+$/.test(rawCourse) ? Number(rawCourse) : null;
@@ -87,12 +87,13 @@ export function LessonScreen() {
             {t("position", { n: index + 1, total: lessons.length })}
           </span>
           <span aria-hidden>·</span>
-          <span className="inline-flex items-center gap-1">
-            <LessonTypeIcon type={lesson.type} />
-            {lesson.type === "quiz" ? t("type.quiz") : t("type.video")}
-          </span>
-          <span aria-hidden>·</span>
           <span>{lesson.is_required ? t("required") : t("optional")}</span>
+          {lesson.state === "done" && (
+            <span className="inline-flex items-center gap-1">
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              {tCourse("lessons.done")}
+            </span>
+          )}
         </p>
         <h1 dir="auto" className="font-heading text-xl font-bold leading-snug tracking-tight">
           {lesson.title}
@@ -123,6 +124,7 @@ export function LessonScreen() {
                 refetch={refetch}
                 applySummary={applySummary}
                 header={header}
+                openSeek={course.course.is_public === true}
               />
             ) : (
               <div className="space-y-5 p-4 @[34rem]:p-6">
@@ -149,15 +151,7 @@ export function LessonScreen() {
             )}
           </div>
 
-          <CourseRail
-            lessons={lessons}
-            currentId={lesson.id}
-            courseId={courseId}
-            locale={locale}
-            courseTitle={course.course.title}
-            courseHref={courseHref}
-            done={done}
-          />
+          <CourseRail lessons={lessons} currentId={lesson.id} courseId={courseId} locale={locale} done={done} />
         </div>
       </section>
     </div>
@@ -177,8 +171,10 @@ function VideoLesson({
   refetch,
   applySummary,
   header,
+  openSeek,
 }: {
   header: React.ReactNode;
+  openSeek: boolean;
   lesson: LearnerLesson;
   video: LearnerVideo;
   lessons: LearnerLesson[];
@@ -263,36 +259,33 @@ function VideoLesson({
             onReply={onReply}
             onProgressError={onProgressError}
             onMediaError={onMediaError}
+            openSeek={openSeek}
             className="rounded-none border-0"
           />
         </div>
       </div>
-      {/* How much was watched, as a hairline flush under the picture. */}
-      <ProgressBar value={clampPercent(percent)} label={t("watchedLabel")} className="h-1 rounded-none" />
-
       <div className="space-y-4 p-4 @[34rem]:p-6">
         {header}
 
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="tabular-nums">{t("watched", { percent: clampPercent(percent) })}</span>
-          {!done && (
-            <>
-              <span aria-hidden>·</span>
-              <span>{t("doneAt", { percent: COMPLETE_AT_PERCENT })}</span>
-            </>
-          )}
-        </p>
+        {!done && (
+          <p className="text-xs text-muted-foreground">
+            <span className="tabular-nums">{t("watched", { percent: clampPercent(percent) })}</span>
+            {" · "}
+            {t("doneAt", { percent: COMPLETE_AT_PERCENT })}
+            {openSeek && ` · ${t("skipNotCounted")}`}
+          </p>
+        )}
 
         {saveError && (
           <Note icon={WifiOff} tone="warn">
             {saveError.code === "NOT_AUTHENTICATED" ? t("saveError.signedOut") : t("saveError.retry")}
           </Note>
         )}
-        {ignored && !saveError && <Note icon={Info}>{t("ignored")}</Note>}
+        {ignored && !saveError && !openSeek && <Note icon={Info}>{t("ignored")}</Note>}
 
-        {done && (
+        {completion && (
           <LessonDonePanel
-            courseCompleted={completion?.courseCompleted ?? false}
+            courseCompleted={completion.courseCompleted}
             nextLessonId={nextLessonId}
             courseId={courseId}
             locale={locale}
@@ -437,11 +430,10 @@ function BackToCourse({ href, title }: { href: string; title?: string }) {
   );
 }
 
-/* ── The course as a row of steps, and previous / next ───────────────────── */
+/* ── The course as a list of steps, and previous / next ───────────────────── */
 
 /**
- * The course beside the lesson: its name, how far along, then every lesson on a
- * vertical line (done = green tick, here = filled, locked = lock). On a wide screen it is
+ * The course beside the lesson: how far along, then every lesson in order (done = green tick, here = filled, locked = lock). On a wide screen it is
  * exactly as tall as the lesson and scrolls on its own; on a narrow one it sits below.
  */
 function CourseRail({
@@ -449,32 +441,21 @@ function CourseRail({
   currentId,
   courseId,
   locale,
-  courseTitle,
-  courseHref,
   done,
 }: {
   lessons: LearnerLesson[];
   currentId: number;
   courseId: number;
   locale: string;
-  courseTitle: string;
-  courseHref: string;
   done: number;
 }) {
   const t = useTranslations("courses.lesson");
-  const pct = lessons.length ? clampPercent((done / lessons.length) * 100) : 0;
   return (
     <aside className="relative min-w-0 @[58rem]:min-h-80">
       <nav aria-label={t("nav")} className="flex flex-col @[58rem]:absolute @[58rem]:inset-0">
-        <div className="shrink-0 space-y-2.5 border-b px-5 py-4">
+        <div className="flex shrink-0 items-baseline justify-between gap-3 border-b px-5 py-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t("nav")}</p>
-          <Link href={courseHref} dir="auto" className="block truncate font-heading text-sm font-semibold hover:underline">
-            {courseTitle}
-          </Link>
-          <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-            <ProgressBar value={pct} label={t("nav")} className="h-1.5 flex-1" />
-            <span className="shrink-0 tabular-nums">{t("navDone", { done, total: lessons.length })}</span>
-          </div>
+          <span className="text-xs tabular-nums text-muted-foreground">{t("navDone", { done, total: lessons.length })}</span>
         </div>
 
         <ol className="min-h-0 flex-1 overflow-y-auto py-2">
@@ -482,7 +463,6 @@ function CourseRail({
             const locked = l.state === "locked";
             const current = l.id === currentId;
             const finished = l.state === "done";
-            const last = i === lessons.length - 1;
             const meta =
               l.type === "quiz"
                 ? t("type.quiz")
@@ -511,8 +491,7 @@ function CourseRail({
               </>
             );
             return (
-              <li key={l.id} className="relative">
-                {!last && <span aria-hidden className="absolute start-[2.125rem] top-9 -bottom-2 w-px -translate-x-1/2 bg-border" />}
+              <li key={l.id}>
                 {locked ? (
                   <div className="flex items-start gap-3 px-5 py-3" aria-disabled="true">
                     {inner}

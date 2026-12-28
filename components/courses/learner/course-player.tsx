@@ -53,6 +53,8 @@ interface CoursePlayerProps {
    */
   onSlowNetwork?: () => void;
   /** Extra classes for the outer frame (the lesson console drops the border and corners). */
+  /** Public course: the learner may skip ahead. */
+  openSeek?: boolean;
   className?: string;
 }
 
@@ -64,6 +66,9 @@ interface CoursePlayerProps {
  *  - speed stays 1× (reset on `ratechange`) until the course is completed
  *    (`seek_limit === null`, free mode: any position, speed menu appears),
  *  - going back is always fine,
+ *  - a PUBLIC course (`openSeek`) may be skipped through freely (user-requested
+ *    2026-12-28). Speed stays 1×, and the server still credits only what was watched
+ *    in order, so the shaded part shows how far that is,
  *  - what is watched is reported by `useLessonProgress`.
  *
  * Quality: `video.qualities` lists the playable levels (low/medium/high). The start level
@@ -82,6 +87,7 @@ export function CoursePlayer({
   onProgressError,
   onMediaError,
   onSlowNetwork,
+  openSeek = false,
   className,
 }: CoursePlayerProps) {
   const t = useTranslations("courses.player");
@@ -187,11 +193,14 @@ export function CoursePlayer({
   }, [src, clearTimers]);
 
   const free = seekLimit === null;
-  const limit = forwardSeekLimit(seekLimit, credited, playedTo, duration);
+  const limit = openSeek ? duration : forwardSeekLimit(seekLimit, credited, playedTo, duration);
 
   const limitNow = useCallback(
-    () => forwardSeekLimit(seekLimitRef.current, creditedRef.current, playedToRef.current, durationRef.current),
-    [],
+    () =>
+      openSeek
+        ? durationRef.current
+        : forwardSeekLimit(seekLimitRef.current, creditedRef.current, playedToRef.current, durationRef.current),
+    [openSeek],
   );
 
   const progress = useLessonProgress({
@@ -205,7 +214,7 @@ export function CoursePlayer({
       const el = videoRef.current;
       // Part of the report was refused and the playhead is beyond what the server credited:
       // the server's position is the truth.
-      if (el && reply.ignored_seconds > 0 && reply.seek_limit !== null && el.currentTime > reply.seek_limit + 1) {
+      if (el && !openSeek && reply.ignored_seconds > 0 && reply.seek_limit !== null && el.currentTime > reply.seek_limit + 1) {
         playedToRef.current = reply.max_position;
         setPlayedTo(reply.max_position);
         el.currentTime = reply.resume_at;
@@ -465,7 +474,7 @@ export function CoursePlayer({
 
   const total = duration > 0 ? duration : 1;
   const playedPct = Math.min(100, (current / total) * 100);
-  const allowedPct = Math.min(100, (limit / total) * 100);
+  const allowedPct = Math.min(100, ((openSeek && !free ? credited : limit) / total) * 100);
 
   return (
     <div

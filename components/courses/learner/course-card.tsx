@@ -5,10 +5,10 @@ import { ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { CourseCover } from "@/components/courses/shared/course-cover";
-import { CourseTypeBadge } from "@/components/courses/shared/course-type-badge";
 import { ProgressBar } from "@/components/courses/shared/progress-bar";
 import { clampPercent, formatScore } from "@/lib/courses/format";
 import type { LearnerCourseItem } from "@/types/courses.types";
+import { LEARNER_COLUMNS } from "./course-list";
 import { DueChip } from "./due-chip";
 
 export function learnerCourseHref(locale: string, courseId: number): string {
@@ -22,60 +22,72 @@ function percentOf(item: LearnerCourseItem): number {
     : clampPercent(enrollment.progress_percent);
 }
 
-const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+const ROW = cn(
+  "group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+  LEARNER_COLUMNS,
+);
+
+const BUTTON =
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-3 text-xs font-medium transition-colors group-hover:bg-muted";
+
+/** The cover, the title, and one quiet line saying what it is. */
+function CourseName({ item, note, children }: { item: LearnerCourseItem; note?: string; children?: React.ReactNode }) {
+  const t = useTranslations("courses.learn");
+  const { course, enrollment } = item;
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <CourseCover url={course.cover_url} />
+      <div className="min-w-0">
+        <h3 dir="auto" className="truncate text-sm font-medium group-hover:underline">
+          {course.title}
+        </h3>
+        <p className="truncate text-xs text-muted-foreground">
+          {[note, course.course_type?.name, t("card.lessonsDone", { total: enrollment.required_total })]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 /**
- * One course still to do, one row of the To do list: no picture, just what it is,
- * when it is due, how far along, and ONE button that says what happens (Start or
- * Continue). The whole row is the link. The server already sorts overdue first, so
- * the first row is what to do next.
- *
- * A SMALL cover sits at the start of the row (user-requested 2026-12-14: no big
- * images, but a thumbnail is welcome). Every row's button looks the same: a filled
- * one on the first row only read as inconsistent. Low on colour: only an overdue
- * course is red (its due text); everything else is neutral.
+ * One course still to do: what it is, when it is due, how far along, and ONE
+ * button that says what happens (Start or Continue). The whole row is the link.
+ * The server sorts overdue first, so the first row is what to do next. Only an
+ * overdue due date is red.
  */
-const THUMB = "h-12 w-[5.25rem] sm:h-14 sm:w-24";
-
-export function CourseRow({ item }: { item: LearnerCourseItem }) {
+export function CourseRow({ item, selfStarted }: { item: LearnerCourseItem; selfStarted?: boolean }) {
   const t = useTranslations("courses.learn");
   const locale = useLocale();
   const { course, enrollment } = item;
   const pct = percentOf(item);
   const started = enrollment.status === "in_progress" || enrollment.required_done > 0;
+  // Not started is a word's worth of news, not an empty bar.
+  const progress = started && pct > 0 && (
+    <div className="flex items-center gap-2">
+      <ProgressBar value={pct} label={t("card.progressLabel", { title: course.title })} className="h-1.5" />
+      <span className="w-9 shrink-0 text-end text-xs tabular-nums text-muted-foreground">{pct}%</span>
+    </div>
+  );
 
   return (
-    <Link
-      href={learnerCourseHref(locale, course.id)}
-      className={cn("group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40", FOCUS)}
-    >
-      <CourseCover url={course.cover_url} size="sm" className={THUMB} />
-
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <h3 dir="auto" className="font-heading min-w-0 truncate text-sm font-semibold leading-snug">
-              {course.title}
-            </h3>
-            <CourseTypeBadge type={course.course_type} />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+    <Link href={learnerCourseHref(locale, course.id)} className={ROW}>
+      <div className="min-w-0 flex-1">
+        <CourseName item={item} note={selfStarted ? t("sections.selfStarted") : undefined}>
+          <div className="mt-1 space-y-1 @[640px]:hidden">
             <DueChip enrollment={enrollment} />
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {t("card.progress", { done: enrollment.required_done, total: enrollment.required_total })}
-            </span>
+            {progress}
           </div>
-        </div>
-        <div className="flex max-w-sm items-center gap-2">
-          <ProgressBar value={pct} label={t("card.progressLabel", { title: course.title })} className="h-1.5" />
-          <span className="w-9 shrink-0 text-start text-[11px] font-medium tabular-nums text-muted-foreground">
-            {pct}%
-          </span>
-        </div>
+        </CourseName>
       </div>
-
-      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border px-3 text-xs font-medium transition-colors group-hover:bg-muted">
+      <div className="hidden min-w-0 text-xs text-muted-foreground empty:before:content-['—'] @[640px]:block">
+        <DueChip enrollment={enrollment} />
+      </div>
+      <div className="hidden @[640px]:block">{progress || <span className="text-xs text-muted-foreground">—</span>}</div>
+      <span className={BUTTON}>
         {started ? t("action.continue") : t("action.start")}
         <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
       </span>
@@ -83,7 +95,7 @@ export function CourseRow({ item }: { item: LearnerCourseItem }) {
   );
 }
 
-/** A finished course, one row of the Completed list: title, when, how it went, Review. */
+/** A finished course: what it is, when it was finished, the quiz score, Review. */
 export function CompletedRow({ item }: { item: LearnerCourseItem }) {
   const t = useTranslations("courses.learn");
   const locale = useLocale();
@@ -91,34 +103,21 @@ export function CompletedRow({ item }: { item: LearnerCourseItem }) {
   const score = formatScore(enrollment.quiz_score, locale);
 
   return (
-    <Link
-      href={learnerCourseHref(locale, course.id)}
-      className={cn("group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40", FOCUS)}
-    >
-      <CourseCover url={course.cover_url} size="sm" className={THUMB} />
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 dir="auto" className="font-heading min-w-0 truncate text-sm font-semibold">
-            {course.title}
-          </h3>
-          <CourseTypeBadge type={course.course_type} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-          <DueChip enrollment={enrollment} />
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {t("card.lessonsDone", { total: enrollment.required_total })}
-          </span>
-        </div>
+    <Link href={learnerCourseHref(locale, course.id)} className={ROW}>
+      <div className="min-w-0 flex-1">
+        <CourseName item={item}>
+          <div className="mt-1 @[640px]:hidden">
+            <DueChip enrollment={enrollment} />
+          </div>
+        </CourseName>
       </div>
-      {score && (
-        <span className="hidden shrink-0 text-end sm:block">
-          <span className="font-heading block text-sm font-bold tabular-nums leading-none">{score}</span>
-          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("card.quiz")}
-          </span>
-        </span>
-      )}
-      <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border px-3 text-xs font-medium transition-colors group-hover:bg-muted">
+      <div className="hidden min-w-0 text-xs text-muted-foreground empty:before:content-['—'] @[640px]:block">
+        <DueChip enrollment={enrollment} />
+      </div>
+      <span className="hidden text-sm tabular-nums @[640px]:block">
+        {score || <span className="text-muted-foreground">—</span>}
+      </span>
+      <span className={BUTTON}>
         {t("action.review")}
         <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
       </span>

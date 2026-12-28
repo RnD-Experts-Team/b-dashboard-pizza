@@ -46,7 +46,7 @@ export function QuizQuestion({
 
   return (
     <fieldset
-      className="min-w-0 space-y-3 rounded-xl border bg-card p-4"
+      className="min-w-0 space-y-3 py-5"
       aria-describedby={`${groupId}-hint`}
       disabled={disabled && !showResult}
     >

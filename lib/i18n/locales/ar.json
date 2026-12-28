@@ -10315,6 +10315,8 @@
         "reset": "مسح الكل",
         "progressLabel": "التقدّم",
         "allProgress": "كل مستويات التقدّم",
+        "button": "عوامل التصفية",
+        "remove": "إزالة التصفية: {filter}",
         "progressPartial": "يُفحص التقدّم في أول {count} دورة فقط. ضيّق البحث للتأكد من الباقي.",
         "visibilityLabel": "الظهور",
         "allVisibility": "العامة والخاصة",
@@ -10856,6 +10858,13 @@
       "overdue": "متأخر"
     },
     "learn": {
+      "noneCompleted": "لم تكمل أي دورة بعد",
+      "columns": {
+        "course": "الدورة",
+        "due": "الموعد",
+        "progress": "التقدّم",
+        "completed": "الإكمال"
+      },
       "refresh": "تحديث",
       "sections": {
         "todo": "المطلوب",
@@ -10944,6 +10953,7 @@
       }
     },
     "lesson": {
+      "skipNotCounted": "الأجزاء التي تتخطاها لا تُحتسب",
       "backToCourse": "العودة إلى الدورة",
       "position": "الدرس {n} من {total}",
       "optional": "اختياري",
@@ -11158,6 +11168,7 @@
         },
         "sortBy": "ترتيب حسب {column}",
         "summary": {
+          "inCourses": "في {count, plural, one {دورة واحدة} two {دورتين} few {# دورات} many {# دورة} other {# دورة}}",
           "courses": "الدورات",
           "assigned": "المعيّنون",
           "assignedHint": "في هذه الدورات",
@@ -11303,6 +11314,9 @@
         }
       },
       "people": {
+        "person": "الشخص",
+        "stores": "المتاجر",
+        "open": "فتح",
         "placeholder": "ابحث عن شخص بالاسم أو البريد",
         "label": "البحث عن أشخاص",
         "clear": "مسح البحث",
