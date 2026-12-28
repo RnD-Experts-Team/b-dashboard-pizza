@@ -62,6 +62,7 @@ import {
   Trophy,
   SlidersHorizontal,
   ReceiptText,
+  Store as StoreIcon,
 } from "lucide-react";
 import {
   Dialog,
@@ -816,6 +817,14 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
         icon: Ticket,
         requirements: [
           { service: "Maintenance", method: "GET", path: "/stores/*/tickets", storeId: effectiveStoreId }
+        ],
+      },
+      {
+        title: t("maintenanceStores"),
+        href: `/${locale}/dashboard/maintenance-stores`,
+        icon: StoreIcon,
+        requirements: [
+          { service: "Maintenance", method: "GET", path: "/stores/*/profile", storeId: effectiveStoreId }
         ],
       },
       // Trips and Payments are GLOBAL (no store in the path), so their probes
