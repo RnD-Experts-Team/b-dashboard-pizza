@@ -42,6 +42,7 @@ import {
   GraduationCap,
   Clapperboard,
   ReceiptText,
+  Store as StoreIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
@@ -342,6 +343,16 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     titleKey: "maintenanceTickets",
     requirements: (storeId) => [
       { service: "Maintenance", method: "GET", path: "/stores/*/tickets", storeId },
+    ],
+    groupKey: "maintenance",
+  },
+  {
+    id: "maintenanceStores",
+    href: (locale) => `/${locale}/dashboard/maintenance-stores`,
+    icon: StoreIcon,
+    titleKey: "maintenanceStores",
+    requirements: (storeId) => [
+      { service: "Maintenance", method: "GET", path: "/stores/*/profile", storeId },
     ],
     groupKey: "maintenance",
   },

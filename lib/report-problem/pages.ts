@@ -40,6 +40,7 @@ export const SECTION_KEYS = {
   maintenanceAnalytics: "maintenance.analytics",
   troubleshooting: "maintenance.troubleshooting",
   technicians: "maintenance.technicians",
+  storeProfile: "maintenance.store-profile",
   dailyPay: "maintenance.daily-pay",
   storage: "maintenance.storage",
   sensors: "maintenance.sensors",
@@ -86,6 +87,7 @@ export const SUGGESTED_AREA_NAMES: Record<string, string> = {
   [SECTION_KEYS.maintenanceAnalytics]: "Maintenance analytics",
   [SECTION_KEYS.troubleshooting]: "Troubleshooting",
   [SECTION_KEYS.technicians]: "Technicians",
+  [SECTION_KEYS.storeProfile]: "Store profile",
   [SECTION_KEYS.dailyPay]: "Daily pay",
   [SECTION_KEYS.storage]: "Storage & stock",
   [SECTION_KEYS.sensors]: "Sensors",
@@ -157,6 +159,7 @@ export const REPORT_PAGES: ReportPage[] = [
   { path: "/maintenance-tickets", labelKey: "nav.maintenanceTickets", sectionKey: K.maintenanceTickets },
   { path: "/maintenance-analytics", labelKey: "nav.maintenanceAnalytics", sectionKey: K.maintenanceAnalytics },
   { path: "/maintenance-troubleshooting", labelKey: "nav.maintenanceTroubleshooting", sectionKey: K.troubleshooting },
+  { path: "/maintenance-stores", labelKey: "nav.maintenanceStores", sectionKey: K.storeProfile },
   { path: "/maintenance-technicians", labelKey: "nav.maintenanceTechnicians", sectionKey: K.technicians },
   // Payments replaced Daily Pay and reports into the same section;
   // trips report with the maintenance tickets until Tickets has an area for them.
