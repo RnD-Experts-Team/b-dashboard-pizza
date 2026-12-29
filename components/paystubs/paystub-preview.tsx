@@ -15,6 +15,9 @@ import type { Paystub, PaystubLanguage } from "@/types/paystubs.types";
 /** Earnings that show their hours and rate; the others are amounts only. */
 const WORKED_LINES = ["regular", "overtime", "performance"];
 
+/** A paystub only lists what is not zero. */
+const paidLines = (lines: Record<string, number>) => Object.entries(lines).filter(([, amount]) => amount !== 0);
+
 interface PaystubPreviewProps {
   store: string;
   paystub: Paystub;
@@ -49,6 +52,7 @@ export function PaystubPreview({ store, paystub, language, labels, onClose }: Pa
     regular: paystub.regular_hours.toFixed(2),
     overtime: paystub.overtime_hours.toFixed(2),
   };
+  const deductions = paidLines(paystub.deductions);
   const score = `${Number((paystub.performance_score * 100).toFixed(2))}%`;
 
   return (
@@ -86,7 +90,7 @@ export function PaystubPreview({ store, paystub, language, labels, onClose }: Pa
           </div>
 
           <Section title={labels.earnings}>
-            {Object.entries(paystub.earnings).map(([line, amount]) => (
+            {paidLines(paystub.earnings).map(([line, amount]) => (
               <Line
                 key={line}
                 label={line === "performance" ? `${labels[line]} (${labels.score} ${score})` : labels[line]}
@@ -97,21 +101,25 @@ export function PaystubPreview({ store, paystub, language, labels, onClose }: Pa
             <Line total label={labels.total} value={formatUsd(paystub.gross_pay)} />
           </Section>
 
-          <Section title={labels.taxes}>
-            <Line
-              total
-              label={labels.total_tax}
-              value={paystub.total_tax === null ? null : formatUsd(paystub.total_tax)}
-              pending={labels.tax_pending}
-            />
-          </Section>
+          {paystub.total_tax !== 0 && (
+            <Section title={labels.taxes}>
+              <Line
+                total
+                label={labels.total_tax}
+                value={paystub.total_tax === null ? null : formatUsd(paystub.total_tax)}
+                pending={labels.tax_pending}
+              />
+            </Section>
+          )}
 
-          <Section title={labels.deductions}>
-            {Object.entries(paystub.deductions).map(([line, amount]) => (
-              <Line key={line} label={labels[line]} value={formatUsd(amount)} />
-            ))}
-            <Line total label={labels.total_deductions} value={formatUsd(paystub.total_deductions)} />
-          </Section>
+          {deductions.length > 0 && (
+            <Section title={labels.deductions}>
+              {deductions.map(([line, amount]) => (
+                <Line key={line} label={labels[line]} value={formatUsd(amount)} />
+              ))}
+              <Line total label={labels.total_deductions} value={formatUsd(paystub.total_deductions)} />
+            </Section>
+          )}
         </div>
       </DialogContent>
     </Dialog>
