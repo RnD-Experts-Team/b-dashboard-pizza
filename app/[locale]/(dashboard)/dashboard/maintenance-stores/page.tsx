@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Lock, Plus, Store as StoreIcon } from "lucide-react";
+import { Lock, Plus, Settings2, Store as StoreIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,6 +13,7 @@ import { useQueryParams } from "@/components/maintenance-technicians/use-query-p
 import { useStoreNumberOptions, type StoreNumberOption } from "@/components/maintenance-technicians/use-store-options";
 import { EquipmentFormDialog } from "@/components/maintenance-store-profile/equipment-form-dialog";
 import { EquipmentTab } from "@/components/maintenance-store-profile/equipment-tab";
+import { ManageDialog } from "@/components/maintenance-store-profile/manage-dialog";
 import { OtherIssuesTab } from "@/components/maintenance-store-profile/other-issues-tab";
 import { PastEquipmentTab } from "@/components/maintenance-store-profile/past-equipment-tab";
 import { EmptyState, ListSkeleton, LoadError } from "@/components/maintenance-store-profile/states";
@@ -82,6 +83,9 @@ function StoreContent({
   const { get, set } = useQueryParams();
   const { profile, error, refresh } = useStoreProfile(store);
   const [adding, setAdding] = useState(false);
+  const [managing, setManaging] = useState(false);
+  /** Goes up when the lists change, so the company picks load again. */
+  const [listsVersion, setListsVersion] = useState(0);
 
   const raw = get("tab") as Tab;
   const tab: Tab = TABS.includes(raw) ? raw : "equipment";
@@ -113,12 +117,20 @@ function StoreContent({
               ))}
             </TabsList>
           </div>
-          {tab === "equipment" && onAdd && profile.equipment.length > 0 && (
-            <Button onClick={onAdd}>
-              <Plus className="me-2 h-4 w-4" aria-hidden="true" />
-              {t("addEquipment")}
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {can.manage && (
+              <Button variant="outline" onClick={() => setManaging(true)}>
+                <Settings2 className="me-2 h-4 w-4" aria-hidden="true" />
+                {t("manage")}
+              </Button>
+            )}
+            {tab === "equipment" && onAdd && profile.equipment.length > 0 && (
+              <Button onClick={onAdd}>
+                <Plus className="me-2 h-4 w-4" aria-hidden="true" />
+                {t("addEquipment")}
+              </Button>
+            )}
+          </div>
         </div>
         <TabsContent value="equipment" className="mt-4">
           <EquipmentTab rows={profile.equipment} unitHref={unitHref} onAdd={onAdd} />
@@ -128,6 +140,7 @@ function StoreContent({
         </TabsContent>
         <TabsContent value="utilities" className="mt-4">
           <UtilitiesTab
+            key={listsVersion}
             store={store}
             providers={profile.providers}
             canEdit={can.setProviders}
@@ -140,6 +153,16 @@ function StoreContent({
         </TabsContent>
       </Tabs>
 
+      {can.manage && (
+        <ManageDialog
+          open={managing}
+          onOpenChange={setManaging}
+          onChanged={() => {
+            setListsVersion((v) => v + 1);
+            void refresh();
+          }}
+        />
+      )}
       {can.add && (
         <EquipmentFormDialog
           open={adding}

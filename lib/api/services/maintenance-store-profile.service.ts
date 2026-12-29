@@ -1,10 +1,10 @@
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Maintenance — store profile service (MAINTENANCE §8)                      */
 /*                                                                            */
-/*  Utility providers, equipment types and each store's equipment. Paths use  */
-/*  the store NUMBER. Internal routes: app/api/maintenance-tickets/           */
-/*  utility-providers, equipment-types, stores/[store]/{profile,providers,    */
-/*  equipment}.                                                               */
+/*  Utilities, their companies, equipment types and each store's equipment.   */
+/*  Paths use the store NUMBER. Internal routes: app/api/maintenance-tickets/ */
+/*  {utilities,utility-providers,equipment-groups,equipment-types},           */
+/*  stores/[store]/{profile,providers,equipment}.                             */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 import { http, seg } from "@/lib/api/maintenance-system/http";
@@ -22,6 +22,7 @@ import type {
   UnitPhoto,
   Utility,
   UtilityProvider,
+  UtilityWithProviders,
 } from "@/types/maintenance-system";
 
 const unitPath = (store: string, unitId: number) => `/stores/${seg(store)}/equipment/${seg(unitId)}`;
@@ -29,11 +30,35 @@ const unitPath = (store: string, unitId: number) => `/stores/${seg(store)}/equip
 export const maintenanceStoreProfileService = {
   /* ── Catalog ────────────────────────────────────────────────────────── */
 
+  listUtilities(signal?: AbortSignal): Promise<UtilityWithProviders[]> {
+    return http.rows<UtilityWithProviders>("/utilities", { signal });
+  },
+  createUtility(name: string): Promise<unknown> {
+    return http.post("/utilities", { name });
+  },
+  renameUtility(utility: Utility, name: string): Promise<unknown> {
+    return http.patch(`/utilities/${seg(utility)}`, { name });
+  },
+  deleteUtility(utility: Utility): Promise<null> {
+    return http.delete(`/utilities/${seg(utility)}`);
+  },
   listProviders(utility: Utility, signal?: AbortSignal): Promise<UtilityProvider[]> {
     return http.rows<UtilityProvider>("/utility-providers", { query: { utility }, signal });
   },
   createProvider(utility: Utility, name: string): Promise<UtilityProvider> {
     return http.post<UtilityProvider>("/utility-providers", { utility, name });
+  },
+  renameProvider(id: number, name: string): Promise<unknown> {
+    return http.patch(`/utility-providers/${seg(id)}`, { name });
+  },
+  deleteProvider(id: number): Promise<null> {
+    return http.delete(`/utility-providers/${seg(id)}`);
+  },
+  renameGroup(id: number, name: string): Promise<unknown> {
+    return http.patch(`/equipment-groups/${seg(id)}`, { name });
+  },
+  deleteGroup(id: number): Promise<null> {
+    return http.delete(`/equipment-groups/${seg(id)}`);
   },
   /** Keeps the `{data, groups}` envelope. */
   listTypes(signal?: AbortSignal): Promise<EquipmentTypeList> {
@@ -44,6 +69,9 @@ export const maintenanceStoreProfileService = {
   },
   updateType(id: number, input: EquipmentTypeInput): Promise<EquipmentType> {
     return http.patch<EquipmentType>(`/equipment-types/${seg(id)}`, input);
+  },
+  deleteType(id: number): Promise<null> {
+    return http.delete(`/equipment-types/${seg(id)}`);
   },
 
   /* ── One store ──────────────────────────────────────────────────────── */

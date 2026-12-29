@@ -11,6 +11,7 @@ export function useStorePermissions(storeId: string | undefined) {
     view: can("GET", "/stores/placeholder/profile"),
     setProviders: can("PUT", "/stores/placeholder/providers/placeholder"),
     addProviderName: canAccessRoute({ service: "Maintenance", method: "POST", path: "/utility-providers" }),
+    manage: canAccessRoute({ service: "Maintenance", method: "POST", path: "/utilities" }),
     add: can("POST", "/stores/placeholder/equipment"),
     edit: can("PATCH", unit),
     move: can("POST", `${unit}/move`),

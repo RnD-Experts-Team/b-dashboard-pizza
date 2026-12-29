@@ -4,7 +4,8 @@
 
 import type { IdName, IsoDate, IsoDateTime, MEnum, Money } from "./common.types";
 
-export type Utility = "internet" | "water" | "gas" | "power" | "waste";
+/** The code of a utility ("internet"); the list is edited in Manage. */
+export type Utility = string;
 export type EquipmentStatus = "active" | "out_of_service" | "in_storage" | "replaced";
 export type PhotoType = "full_view" | "serial_tag" | "connections" | "additional";
 
@@ -12,6 +13,13 @@ export interface UtilityProvider {
   id: number;
   utility: Utility;
   name: string;
+}
+
+/** A utility every store has, and the companies to pick from. */
+export interface UtilityWithProviders {
+  utility: Utility;
+  label: string;
+  providers: (IdName & { storesCount: number })[];
 }
 
 export interface StoreProvider {

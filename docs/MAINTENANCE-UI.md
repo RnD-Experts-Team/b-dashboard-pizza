@@ -297,8 +297,8 @@ dashboard-v1 `finance` / `people` category ramps, `resolvedTheme` for fore colou
 API: MAINTENANCE §8. The MOS edits; a store manager reads their own store.
 Store picker in the header. **Equipment**: grouped by equipment group, search,
 **Add equipment**; a row opens the unit. **Issues not on any equipment**: what
-was reported that no machine covers yet. **Utilities**: the five providers,
-each a searchable pick that can add a name, saved on picking. **Past
+was reported that no machine covers yet. **Utilities**: who provides each one,
+a searchable pick that can add a name, saved on picking. **Past
 equipment**: from, to, moved where or replaced.
 
 **Unit** `/dashboard/maintenance-stores/{unit}?store=NUMBER`: the issue history
@@ -311,5 +311,7 @@ one) · Delete (entered by mistake). Changes only from the store it is at.
 **Extra fields** belong to the equipment type: **Add a field** in the equipment
 form gives it to every unit of that type, in every store, each with its own value.
 
-Which issues and extra fields an equipment type has is edited in **Issue catalog
-→ Equipment** (rename, remove).
+**Manage** (for whoever may add to the lists) holds what every store picks from.
+**Utilities**: add, rename, delete a utility and its companies, with how many
+stores use each. **Equipment types**: types with their group, linked issues and
+extra fields; a type in use or a group with types says why it cannot be deleted.
