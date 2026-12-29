@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CalendarDays, ChevronUp, Pin, UserCheck } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronUp, EyeOff, Pin, UserCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
@@ -57,7 +57,7 @@ export type AnnouncementPostData = Pick<
   | "mentions"
   | "attachments"
 > &
-  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author">>;
+  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author" | "audience" | "include_author">>;
 
 export interface AnnouncementPostProps {
   announcement: AnnouncementPostData;
@@ -133,6 +133,10 @@ function AnnouncementPostBase({
 
   const staggered = !preview && index !== undefined && index < STAGGER_COUNT;
   const unread = !preview && announcement.seen === false;
+  // Composer preview only: a people / role post the author left themselves out of. A real
+  // feed never holds one for its author, and the others must not read the flag as theirs.
+  const notInFeed =
+    preview && announcement.include_author === false && !!announcement.audience && announcement.audience !== "everyone";
   // An open poll must be voted on, and a question answered, before the post can be marked as read.
   const voteFirst = unread && pollNeedsVote(announcement.poll);
   const answerFirst = unread && !voteFirst && !preview && questionNeedsAnswer(announcement);
@@ -205,7 +209,7 @@ function AnnouncementPostBase({
         )}
 
         <div className="min-w-0 space-y-3 p-4 sm:p-5">
-          {(announcement.is_pinned || unread || announcement.targeted) && (
+          {(announcement.is_pinned || unread || announcement.targeted || notInFeed) && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               {announcement.is_pinned && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
@@ -214,11 +218,18 @@ function AnnouncementPostBase({
                 </span>
               )}
 
-              {announcement.targeted && (
+              {notInFeed ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  <UserCheck className="size-3" aria-hidden />
-                  {tPost("forYou")}
+                  <EyeOff className="size-3" aria-hidden />
+                  {tPost("notInYourFeed")}
                 </span>
+              ) : (
+                announcement.targeted && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <UserCheck className="size-3" aria-hidden />
+                    {tPost("forYou")}
+                  </span>
+                )
               )}
 
               {unread && (

@@ -329,6 +329,8 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     recipients_count: Math.max(0, num(r.recipients_count) ?? 0),
     audience_roles: audience === "roles" ? stringList(r.audience_roles) : null,
     audience_store_ids: audience === "roles" ? stringList(r.audience_store_ids) : null,
+    // A server that does not send it yet (or an old post) is the old behaviour: the author is in.
+    include_author: bool(r.include_author, true),
     settings: normalizeSettings(r.settings),
     poll: normalizePoll(r.poll),
     question: normalizeQuestion(r.question),
