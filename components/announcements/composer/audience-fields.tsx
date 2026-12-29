@@ -4,6 +4,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { Check, Loader2, Lock, RefreshCw, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,11 +27,14 @@ export interface AudienceFieldsProps {
   /** "By role": the role names ticked, and the store codes ticked (none = all stores). */
   roles: string[];
   storeIds: string[];
+  /** "Include me": is the author one of the recipients (people and role posts)? */
+  includeAuthor: boolean;
   onChange: (patch: {
     audience?: AnnouncementAudience;
     recipients?: AnnouncementMention[];
     roles?: string[];
     storeIds?: string[];
+    includeAuthor?: boolean;
   }) => void;
   /** The author's id: left out of every search, because the server adds them on its own. */
   authorId: number | null;
@@ -70,6 +74,7 @@ export function AudienceFields({
   recipients,
   roles,
   storeIds,
+  includeAuthor,
   onChange,
   authorId,
   locked = false,
@@ -318,11 +323,31 @@ export function AudienceFields({
           {!namesLoading && !namesFailed && (
             <p className="text-xs text-muted-foreground tabular-nums">
               {full ? t("limitReached", { max: RECIPIENTS_MAX }) : t("count", { count: recipients.length, max: RECIPIENTS_MAX })}
-              {" · "}
-              {t("authorNote")}
             </p>
           )}
         </div>
+      )}
+
+      {(audience === "users" || audience === "roles") && (
+        <label
+          htmlFor={id("include")}
+          className={cn(
+            "flex items-start gap-2.5 rounded-lg border p-3 text-sm",
+            disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40",
+          )}
+        >
+          <Checkbox
+            id={id("include")}
+            checked={includeAuthor}
+            disabled={disabled}
+            onCheckedChange={(value) => onChange({ includeAuthor: value === true })}
+            className="mt-0.5"
+          />
+          <span className="min-w-0 space-y-0.5">
+            <span className="block font-medium">{t("includeMe")}</span>
+            {!includeAuthor && <span className="block text-xs text-muted-foreground">{t("includeMeOff")}</span>}
+          </span>
+        </label>
       )}
 
       {error && (

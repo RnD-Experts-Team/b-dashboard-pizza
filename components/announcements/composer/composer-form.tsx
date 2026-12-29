@@ -301,6 +301,7 @@ export function ComposerForm({
             recipients={form.recipients}
             roles={form.roles}
             storeIds={form.storeIds}
+            includeAuthor={form.includeAuthor}
             onChange={onChange}
             authorId={audienceAuthorId}
             locked={original?.audience_locked ?? false}

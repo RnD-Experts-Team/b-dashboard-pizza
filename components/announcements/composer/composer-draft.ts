@@ -88,6 +88,7 @@ export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
   recipient_user_ids: "audience",
   recipient_roles: "audience",
   recipient_store_ids: "audience",
+  include_author: "audience",
   media_path: "media",
   media_type: "media",
   media_width: "media",
@@ -107,7 +108,7 @@ export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
 export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string[]>> = {
   title: ["title"],
   body: ["body"],
-  audience: ["audience", "recipient_user_ids", "recipient_roles", "recipient_store_ids"],
+  audience: ["audience", "recipient_user_ids", "recipient_roles", "recipient_store_ids", "include_author"],
   media: ["media_path", "media_type", "media_width", "media_height", "media_duration_seconds"],
   color: ["color_start", "color_end"],
   action: ["action_label", "action_url"],
@@ -127,7 +128,15 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
   const touched: ComposerField[] = [];
   if ("title" in patch) touched.push("title");
   if ("body" in patch || "mentions" in patch) touched.push("body");
-  if ("audience" in patch || "recipients" in patch || "roles" in patch || "storeIds" in patch) touched.push("audience");
+  if (
+    "audience" in patch ||
+    "recipients" in patch ||
+    "roles" in patch ||
+    "storeIds" in patch ||
+    "includeAuthor" in patch
+  ) {
+    touched.push("audience");
+  }
   if ("media" in patch) touched.push("media");
   if ("attachments" in patch) touched.push("attachments");
   if ("poll" in patch) touched.push("poll");
@@ -272,6 +281,9 @@ export function buildDraftPost(
     action_label: form.actionLabel.trim() || null,
     action_url: form.actionUrl.trim() || null,
     targeted: original?.targeted ?? false,
+    // For the "Not in your feed" badge: only the preview ever draws it.
+    audience: form.audience,
+    include_author: form.includeAuthor,
     created_at: original?.created_at ?? createdAt,
     likes_count: original?.likes_count,
     liked_by_me: original?.liked_by_me,

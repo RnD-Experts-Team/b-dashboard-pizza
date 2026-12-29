@@ -45,15 +45,17 @@ export interface AudienceFormFields {
   roles: string[];
   /** The store codes ticked ("By role", optional): none = all stores. */
   storeIds: string[];
+  /** "Include me" (people and role posts): false = the author is not one of the recipients. */
+  includeAuthor: boolean;
 }
 
 /** What the helpers below read: the older callers only know people. */
 type AudienceDraft = Pick<AudienceFormFields, "audience"> &
-  Partial<Pick<AudienceFormFields, "recipients" | "roles" | "storeIds">>;
+  Partial<Pick<AudienceFormFields, "recipients" | "roles" | "storeIds" | "includeAuthor">>;
 
 /** What an edit compares against: the stored post. The role keys are null / missing on other kinds. */
 type StoredAudience = Pick<Announcement, "audience" | "audience_locked"> &
-  Partial<Pick<Announcement, "audience_roles" | "audience_store_ids">>;
+  Partial<Pick<Announcement, "audience_roles" | "audience_store_ids" | "include_author">>;
 
 export type AudienceProblem = "empty" | "tooMany" | "noRoles" | "tooManyRoles";
 
@@ -161,13 +163,22 @@ export function compareNames(a: string, b: string): number {
 
 type AudienceFields = Pick<
   CreateAnnouncementPayload,
-  "audience" | "recipient_user_ids" | "recipient_roles" | "recipient_store_ids"
+  "audience" | "recipient_user_ids" | "recipient_roles" | "recipient_store_ids" | "include_author"
 >;
+
+/** Create: the author is in by default, so only "leave me out" travels. */
+function authorOptOut(form: AudienceDraft): Pick<AudienceFields, "include_author"> {
+  return form.includeAuthor === false ? { include_author: false } : {};
+}
 
 /** Create: "everyone" is the server's default, so only the other two travel. */
 export function audienceCreateFields(form: AudienceDraft): AudienceFields {
   if (form.audience === "users") {
-    return { audience: "users", recipient_user_ids: (form.recipients ?? []).map((p) => p.id) };
+    return {
+      audience: "users",
+      recipient_user_ids: (form.recipients ?? []).map((p) => p.id),
+      ...authorOptOut(form),
+    };
   }
   if (form.audience === "roles") {
     const stores = cleanNames(form.storeIds ?? []);
@@ -176,6 +187,7 @@ export function audienceCreateFields(form: AudienceDraft): AudienceFields {
       recipient_roles: cleanNames(form.roles ?? []),
       // Missing = all stores, so nothing is sent when none is ticked.
       ...(stores.length > 0 ? { recipient_store_ids: stores } : {}),
+      ...authorOptOut(form),
     };
   }
   return {};
@@ -193,8 +205,21 @@ export function audienceCreateFields(form: AudienceDraft): AudienceFields {
  * | other → roles           | `audience: "roles"` + the roles (+ the stores when ticked) |
  * | roles → roles           | `recipient_roles` and/or `recipient_store_ids`, each only  |
  * |                         | when its set changed (`[]` stores = back to all stores)    |
+ *
+ * On top of that, a people or role post whose "Include me" switch differs from the stored
+ * `include_author` also sends it (alone when nothing else changed). Everyone never does.
  */
 export function audienceUpdateFields(original: StoredAudience, form: AudienceFormFields): AudienceFields {
+  if (original.audience_locked) return {};
+  const fields = listUpdateFields(original, form);
+  if (form.audience !== "everyone" && form.includeAuthor !== (original.include_author ?? true)) {
+    fields.include_author = form.includeAuthor;
+  }
+  return fields;
+}
+
+/** Everything but the "include me" switch: see the table above. */
+function listUpdateFields(original: StoredAudience, form: AudienceFormFields): AudienceFields {
   if (original.audience_locked) return {};
 
   if (form.audience === "everyone") {

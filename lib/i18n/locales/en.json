@@ -9574,7 +9574,8 @@
       "forYou": "For you",
       "open": "Open",
       "postedBy": "Posted by {name}",
-      "answerFirst": "Answer the question first"
+      "answerFirst": "Answer the question first",
+      "notInYourFeed": "Not in your feed"
     },
     "arrival": {
       "label": "New announcement",
@@ -9910,7 +9911,7 @@
         "everyone": "Everyone",
         "everyoneHint": "Everyone who can see announcements.",
         "users": "Specific people",
-        "usersHint": "Only the people you pick, and you. Only they see it, get its notification and can comment, like or answer.",
+        "usersHint": "Only the people you pick. Only they see it, get its notification and can comment, like or answer.",
         "search": "Add people",
         "placeholder": "Search people by name…",
         "searching": "Searching…",
@@ -9921,7 +9922,6 @@
         "remove": "Remove {name}",
         "count": "{count, plural, one {# person} other {# people}} picked · up to {max}",
         "limitReached": "That's the limit: {max} people.",
-        "authorNote": "The author is added automatically.",
         "loadingNames": "Loading the people this is for…",
         "namesError": "Could not load who this is for.",
         "retry": "Try again",
@@ -9958,8 +9958,9 @@
         "peopleCount": "{count, plural, one {# person} other {# people}}",
         "rolesSummaryAll": "{roles, plural, one {# role} other {# roles}} · all stores",
         "rolesSummaryStores": "{roles, plural, one {# role} other {# roles}} · {stores, plural, one {# store} other {# stores}}",
-        "rolesAuthorNote": "The author always sees it.",
-        "lockedRoles": "{count, plural, one {# person} other {# people}} with certain roles"
+        "lockedRoles": "{count, plural, one {# person} other {# people}} with certain roles",
+        "includeMe": "Include me (I see it in my feed)",
+        "includeMeOff": "It won't show in your feed or popup, and you aren't counted as one of the people. You can still open it from this page, and you still get a bell when someone comments."
       }
     },
     "poll": {

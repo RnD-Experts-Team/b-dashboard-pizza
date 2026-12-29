@@ -376,8 +376,6 @@ export function AudienceRoles({ roles, storeIds, onChange, disabled = false, inv
         {storeIds.length === 0
           ? t("rolesSummaryAll", { roles: roles.length })
           : t("rolesSummaryStores", { roles: roles.length, stores: storeIds.length })}
-        {" · "}
-        {t("rolesAuthorNote")}
       </p>
     </div>
   );

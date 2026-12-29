@@ -262,6 +262,7 @@ export function emptyFormState(): AnnouncementFormState {
     recipientsSaved: null,
     roles: [],
     storeIds: [],
+    includeAuthor: true,
   };
 }
 
@@ -315,6 +316,7 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
     // A "roles" post carries its roles and stores in the announcement itself: no extra load.
     roles: a.audience_roles ?? [],
     storeIds: a.audience_store_ids ?? [],
+    includeAuthor: a.include_author,
   };
 }
 

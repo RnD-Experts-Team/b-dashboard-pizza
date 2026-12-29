@@ -220,7 +220,7 @@ describe("update", () => {
     assert.deepEqual(
       audienceUpdateFields(
         { audience: "users", audience_locked: true },
-        { audience: "everyone", recipients: [], recipientsSaved: null, roles: [], storeIds: [] },
+        { audience: "everyone", recipients: [], recipientsSaved: null, roles: [], storeIds: [], includeAuthor: true },
       ),
       {},
     );
@@ -437,5 +437,118 @@ describe("update: roles", () => {
   it("a locked post sends nothing about roles either", () => {
     const a = roles({ audience_locked: true });
     none(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), roles: ["Trainer"], storeIds: [] }));
+  });
+});
+
+describe("include me (the author in their own post)", () => {
+  const createBase = { ...emptyFormState(), title: "T", body: "<p>x</p>" };
+  const people = (over: Record<string, unknown> = {}) => post({ audience: "users", recipients_count: 3, ...over });
+  const roles = (over: Record<string, unknown> = {}) =>
+    post({ audience: "roles", audience_roles: ROLES, audience_store_ids: [STORE], recipients_count: 42, ...over });
+  /** Only these two keys can differ between the saved post and the form, so the payload is exactly them. */
+  const only = (payload: object, expected: Record<string, unknown>) => {
+    const sent: Record<string, unknown> = {};
+    for (const key of ["audience", "recipient_user_ids", "recipient_roles", "recipient_store_ids", "include_author"]) {
+      if (key in payload) sent[key] = (payload as Record<string, unknown>)[key];
+    }
+    assert.deepEqual(sent, expected);
+  };
+
+  it("reads include_author; a server that does not send it yet means the author is in", () => {
+    assert.equal(post().include_author, true);
+    assert.equal(post({ include_author: true }).include_author, true);
+    assert.equal(post({ include_author: false }).include_author, false);
+    assert.equal(post({ include_author: 0 }).include_author, false);
+    assert.equal(post({ include_author: null }).include_author, true);
+  });
+
+  it("a new form starts ticked and an edit form is filled from the post", () => {
+    assert.equal(emptyFormState().includeAuthor, true);
+    assert.equal(formStateFromAnnouncement(people({ include_author: false })).includeAuthor, false);
+    assert.equal(formStateFromAnnouncement(roles({ include_author: true })).includeAuthor, true);
+    assert.equal(formStateFromAnnouncement(roles()).includeAuthor, true);
+  });
+
+  describe("create", () => {
+    it("ticked (the default) sends nothing: the server's default is true", () => {
+      const p = buildCreatePayload({ ...createBase, audience: "users", recipients: [person(1)] });
+      assert.equal("include_author" in p, false);
+      const r = buildCreatePayload({ ...createBase, audience: "roles", roles: ROLES });
+      assert.equal("include_author" in r, false);
+    });
+
+    it("unticked sends include_author false with people and with roles", () => {
+      const p = buildCreatePayload({ ...createBase, audience: "users", recipients: [person(1)], includeAuthor: false });
+      assert.equal(p.include_author, false);
+      assert.deepEqual(p.recipient_user_ids, [1]);
+      const r = buildCreatePayload({ ...createBase, audience: "roles", roles: ROLES, includeAuthor: false });
+      assert.equal(r.include_author, false);
+      assert.deepEqual(r.recipient_roles, ROLES);
+    });
+
+    it("Everyone never carries it, even if the box was unticked before the admin switched back", () => {
+      const e = buildCreatePayload({ ...createBase, audience: "everyone", includeAuthor: false });
+      assert.equal("include_author" in e, false);
+      assert.deepEqual(audienceCreateFields({ audience: "everyone", includeAuthor: false }), {});
+    });
+  });
+
+  describe("update", () => {
+    it("opening a post and saving it unchanged sends nothing, whatever the switch holds", () => {
+      for (const a of [people({ include_author: false }), roles({ include_author: false }), people(), roles()]) {
+        only(buildUpdatePayload(a, formStateFromAnnouncement(a)), {});
+      }
+    });
+
+    it("only the switch changed: the payload is just that one key", () => {
+      const a = people();
+      only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), includeAuthor: false }), { include_author: false });
+      const b = roles({ include_author: false });
+      only(buildUpdatePayload(b, { ...formStateFromAnnouncement(b), includeAuthor: true }), { include_author: true });
+    });
+
+    it("the switch travels with the other audience changes", () => {
+      const a = roles();
+      only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), roles: ["Trainer"], includeAuthor: false }), {
+        recipient_roles: ["Trainer"],
+        include_author: false,
+      });
+      const e = post();
+      only(
+        buildUpdatePayload(e, {
+          ...formStateFromAnnouncement(e),
+          audience: "users",
+          recipients: [person(12)],
+          includeAuthor: false,
+        }),
+        { audience: "users", recipient_user_ids: [12], include_author: false },
+      );
+    });
+
+    it("everyone → people with the box left ticked sends no switch", () => {
+      const e = post();
+      only(
+        buildUpdatePayload(e, { ...formStateFromAnnouncement(e), audience: "users", recipients: [person(12)] }),
+        { audience: "users", recipient_user_ids: [12] },
+      );
+    });
+
+    it("moving to Everyone sends only audience everyone, never the switch", () => {
+      const a = people({ include_author: false });
+      only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), audience: "everyone" }), { audience: "everyone" });
+      const e = post();
+      only(buildUpdatePayload(e, { ...formStateFromAnnouncement(e), includeAuthor: false }), {});
+    });
+
+    it("a Courses post sends nothing about the audience or the switch", () => {
+      const a = people({ audience_locked: true });
+      only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), includeAuthor: false }), {});
+    });
+
+    it("a post the server saved before the field existed counts as ticked", () => {
+      const a = post({ audience: "users", recipients_count: 2 });
+      assert.equal(a.include_author, true);
+      only(buildUpdatePayload(a, formStateFromAnnouncement(a)), {});
+    });
   });
 });
