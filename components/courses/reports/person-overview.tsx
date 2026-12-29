@@ -34,7 +34,10 @@ export function PersonOverview({ data }: { data: PersonCourseReport }) {
 
   const rows: { key: string; label: string; value: React.ReactNode }[] = [
     { key: "status", label: t("status"), value: <EnrollmentStatusCell status={enrollment.status} isOverdue={enrollment.is_overdue} /> },
-    { key: "due", label: t("due"), value: <DueDateText value={enrollment.due_date} /> },
+    // A self-started course has no due date: no row for it.
+    ...(enrollment.due_date
+      ? [{ key: "due", label: t("due"), value: <DueDateText value={enrollment.due_date} /> }]
+      : []),
     { key: "quiz", label: t("quizScore"), value: <ScoreText score={enrollment.quiz_score} /> },
     { key: "started", label: t("started"), value: <TimestampText value={enrollment.started_at} /> },
     { key: "last", label: t("lastActivity"), value: <TimestampText value={enrollment.last_activity_at} /> },

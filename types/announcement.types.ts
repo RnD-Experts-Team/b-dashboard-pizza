@@ -68,6 +68,25 @@ export const ANNOUNCEMENT_SETTING_KEYS = [
   "show_likes_count",
 ] as const satisfies readonly (keyof AnnouncementSettings)[];
 
+/**
+ * Who may see a post: everybody (the default), only the people picked, or everyone
+ * who holds the roles picked (optionally only in some stores; the server follows the
+ * roles live).
+ */
+export type AnnouncementAudience = "everyone" | "users" | "roles";
+
+/** One row of `GET /announcements/audience/roles`: a role and how many people hold it right now. */
+export interface AudienceRole {
+  name: string;
+  users_count: number;
+}
+
+/** One row of `GET /announcements/audience/stores`: a store code (pizzasys) and how many people hold the roles there. */
+export interface AudienceStore {
+  id: string;
+  users_count: number;
+}
+
 /** Someone @mentioned in a body or a comment. Ids, never names: names are not unique. */
 export interface AnnouncementMention {
   id: number;
@@ -105,6 +124,27 @@ export interface AnnouncementPoll {
   /** What THIS user voted for; [] = hasn't voted. */
   my_option_ids: number[];
   options: AnnouncementPollOption[];
+}
+
+/**
+ * The ONE question a post can carry (with or without a poll). Required by
+ * default (the admin can make it optional, `required`): a required question
+ * keeps the post in the popup until it is answered. NOT the same thing as
+ * `AnnouncementPoll.question`, which is just the poll's text.
+ */
+export interface AnnouncementQuestion {
+  id: number;
+  text: string;
+  /**
+   * true (the default): whoever is shown the post must answer, and the post stays in
+   * the popup until they do. false: optional, the popup works as usual.
+   */
+  required: boolean;
+  /** What THIS user answered; null = hasn't answered yet. */
+  my_answer: string | null;
+  answered_at: string | null;
+  /** Admin list / create / update only. */
+  answers_count?: number;
 }
 
 /** A file (PDF / Word / Excel) attached to an announcement, as the server returns it. */
@@ -177,10 +217,33 @@ export interface Announcement {
   action_url: string | null;
   /** Shown only to specific people (not everyone): the feed marks it "For you". */
   targeted: boolean;
+  /**
+   * Who may see it. "users" = only the people picked (and the author); anyone else gets 404.
+   * Posts that predate the field read as "everyone".
+   */
+  audience: AnnouncementAudience;
+  /** true = made by Courses: the audience is read-only, never sent. */
+  audience_locked: boolean;
+  /** Admin list, create and update only: the people it reaches right now (the author included); 0 for "everyone". */
+  recipients_count: number;
+  /** "roles" posts only (A–Z); null for the others. */
+  audience_roles: string[] | null;
+  /** "roles" posts only; [] = all stores. null for the others. */
+  audience_store_ids: string[] | null;
+  /**
+   * Every audience but a Courses post (Everyone too, since the 2026-12-29 backend update): is the
+   * author one of the recipients (the default)? false = the post is not in their feed or popup, they
+   * get no New / Updated bell, and they are not counted in `recipients_count` / the report; they can
+   * still open it from the manage page and still get a bell for comments. A post that predates the
+   * field reads as true.
+   */
+  include_author: boolean;
   /** Always the full set (defaults filled in when the server leaves it out). */
   settings: AnnouncementSettings;
   /** null when the post has no poll. */
   poll: AnnouncementPoll | null;
+  /** null when the post has no question. */
+  question: AnnouncementQuestion | null;
   /** People @mentioned in the body. */
   mentions: AnnouncementMention[];
   /** Attached files, in display order. `[]` when there are none (or on old data). */
@@ -396,10 +459,36 @@ export interface CreateAnnouncementPayload {
   /** The button on the post: both or neither (`null` removes it on update). */
   action_label?: string | null;
   action_url?: string | null;
+  /**
+   * Who may see it. Left out = unchanged on update, "everyone" on create. Never sent for a
+   * Courses post (`audience_locked`).
+   */
+  audience?: AnnouncementAudience;
+  /**
+   * The people it is for, WITHOUT the author (the server adds them): 1–500, no repeats. On
+   * update this is the FULL new list: people missing from it lose access.
+   */
+  recipient_user_ids?: number[];
+  /** audience "roles": 1–20 role names. On update this replaces the roles (the stores are kept). */
+  recipient_roles?: string[];
+  /** audience "roles": store codes, optional; [] or left out = all stores. On update [] clears the stores. */
+  recipient_store_ids?: string[];
+  /**
+   * Any audience (Everyone too): false keeps the author out of the recipients ("Include me" unticked).
+   * Left out = true on create, unchanged on update. The composer always sends it on create.
+   */
+  include_author?: boolean;
   /** Partial: keys left out keep their value (or the default on create). */
   settings?: Partial<AnnouncementSettings>;
   /** On update, `null` removes the poll and its votes. */
   poll?: PollPayload | null;
+  /**
+   * The question: `{ text, required }` adds it; on update `{ text }` and / or
+   * `{ required }` changes it, keeping the answers (the server wants `text`
+   * every time, `required` left out = unchanged); `null` removes it AND every
+   * answer; left out = keep. `required` defaults to true on the server.
+   */
+  question?: { text: string; required?: boolean } | null;
   /**
    * On update this is the FULL list for the edited text (left out = keep the
    * current mentions, `[]` = remove them all). Only newly added people are notified.
@@ -419,8 +508,20 @@ export type UpdateAnnouncementPayload = Partial<CreateAnnouncementPayload>;
 // Admin reports
 // ============================================================================
 
-/** The lists one report holds; `voters` / `not_voted` exist only with a poll. */
-export const REPORT_LISTS = ["viewers", "unseen", "likers", "comments", "voters", "not_voted"] as const;
+/**
+ * The lists one report holds; `voters` / `not_voted` exist only with a poll,
+ * `answers` / `not_answered` only with a question.
+ */
+export const REPORT_LISTS = [
+  "viewers",
+  "unseen",
+  "likers",
+  "comments",
+  "voters",
+  "not_voted",
+  "answers",
+  "not_answered",
+] as const;
 export type ReportListKey = (typeof REPORT_LISTS)[number];
 
 export interface ReportFilters {
@@ -462,6 +563,12 @@ export interface ReportVoter extends ReportPerson {
   voted_at: string | null;
 }
 
+/** One person's answer to the post's question. */
+export interface ReportAnswer extends ReportPerson {
+  answer: string;
+  answered_at: string | null;
+}
+
 export interface ReportComment {
   id: number;
   body: string | null;
@@ -487,6 +594,8 @@ export interface ReportSummary {
   commenters_count: number;
   mentions_count: number;
   poll_voters: number;
+  /** 0 on a post without a question. */
+  question_answers: number;
 }
 
 export interface ReportPollOption {
@@ -512,6 +621,20 @@ export interface ReportPoll {
   not_voted: ReportPage<ReportPerson>;
 }
 
+export interface ReportQuestion {
+  id: number;
+  text: string;
+  /** false = the question was optional. */
+  required: boolean;
+  audience_count: number;
+  answers_count: number;
+  not_answered_count: number;
+  /** 0–100. */
+  answer_rate: number;
+  answers: ReportPage<ReportAnswer>;
+  not_answered: ReportPage<ReportPerson>;
+}
+
 export interface AnnouncementReport {
   announcement: {
     id: number;
@@ -528,6 +651,7 @@ export interface AnnouncementReport {
   likers: ReportPage<ReportLiker>;
   comments: ReportPage<ReportComment> & { top_commenters: ReportTopCommenter[] };
   poll: ReportPoll | null;
+  question: ReportQuestion | null;
 }
 
 /** One row of any report list, by list. */
@@ -538,11 +662,20 @@ export interface ReportRowByList {
   comments: ReportComment;
   voters: ReportVoter;
   not_voted: ReportPerson;
+  answers: ReportAnswer;
+  not_answered: ReportPerson;
 }
 
 export interface ReportsOverview {
   announcements: { total: number; live: number; scheduled: number; ended: number; inactive: number };
-  engagement: { views: number; likes: number; comments: number; poll_voters: number; mentions: number };
+  engagement: {
+    views: number;
+    likes: number;
+    comments: number;
+    poll_voters: number;
+    question_answers: number;
+    mentions: number;
+  };
   top_announcements: {
     id: number;
     title: string;

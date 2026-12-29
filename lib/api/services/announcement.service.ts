@@ -2,7 +2,10 @@ import axios from "axios";
 import type {
   Announcement,
   AnnouncementMention,
+  AudienceRole,
+  AudienceStore,
   AnnouncementPoll,
+  AnnouncementQuestion,
   CreateAnnouncementPayload,
   LikeResult,
   PageResult,
@@ -13,13 +16,20 @@ import {
   normalizeAnnouncement,
   normalizeAnnouncementList,
   normalizeLike,
+  normalizeAudienceRoles,
+  normalizeAudienceStores,
+  normalizeMention,
   normalizeMentions,
   normalizePage,
   normalizePoll,
   normalizePollVoter,
+  normalizeQuestion,
 } from "@/lib/announcements/normalize";
+import { RECIPIENTS_MAX, RECIPIENTS_PAGE_SIZE } from "@/lib/announcements/audience";
 
 export const VOTERS_PAGE_SIZE = 25;
+/** The author plus 500 people, a page of 50 at a time, and one to spare. */
+const RECIPIENTS_MAX_PAGES = Math.ceil((RECIPIENTS_MAX + 1) / RECIPIENTS_PAGE_SIZE) + 1;
 export const MENTION_SEARCH_LIMIT = 8;
 
 /* ────────────────────────────────────────────────────────────────────────── */
@@ -215,6 +225,20 @@ export const announcementService = {
   },
 
   /**
+   * Answer the post's question (or replace the earlier answer). The reply is the
+   * updated question, with `my_answer` and `answered_at` filled in.
+   * PUT /api/announcements/:id/question/answer
+   */
+  async answerQuestion(id: number, answer: string, signal?: AbortSignal): Promise<AnnouncementQuestion | null> {
+    const { data } = await axios.put<unknown>(
+      `/api/announcements/${id}/question/answer`,
+      { answer },
+      { headers: buildHeaders(), timeout: REQUEST_TIMEOUT_MS, signal },
+    );
+    return normalizeQuestion(data);
+  },
+
+  /**
    * Who voted (only when the poll shows voters and the user sees results; 403 otherwise).
    * GET /api/announcements/:id/poll/voters
    */
@@ -248,5 +272,63 @@ export const announcementService = {
       signal,
     });
     return normalizeMentions(data);
+  },
+
+  /**
+   * The roles a post can be aimed at, with how many people hold each right now (admin only).
+   * GET /api/announcements/audience/roles
+   */
+  async listAudienceRoles(signal?: AbortSignal): Promise<AudienceRole[]> {
+    const { data } = await axios.get<unknown>("/api/announcements/audience/roles", {
+      headers: buildHeaders(),
+      timeout: REQUEST_TIMEOUT_MS,
+      signal,
+    });
+    return normalizeAudienceRoles(data);
+  },
+
+  /**
+   * The stores where people hold those roles (none = every role), with how many (admin only).
+   * The roles travel as `role[]=…` repeated, built by hand: it is the one spelling the server reads.
+   * GET /api/announcements/audience/stores
+   */
+  async listAudienceStores(roles: readonly string[], signal?: AbortSignal): Promise<AudienceStore[]> {
+    const query = roles.map((role) => `role[]=${encodeURIComponent(role)}`).join("&");
+    const { data } = await axios.get<unknown>(
+      `/api/announcements/audience/stores${query ? `?${query}` : ""}`,
+      { headers: buildHeaders(), timeout: REQUEST_TIMEOUT_MS, signal },
+    );
+    return normalizeAudienceStores(data);
+  },
+
+  /**
+   * EVERY person a "specific people" post is for (the author is in the list: the
+   * caller removes them). Reads the pages one after another and fails as a whole:
+   * half a list sent back on a save would take access away from the rest.
+   * GET /api/announcements/:id/recipients
+   */
+  async listRecipients(id: number, signal?: AbortSignal): Promise<AnnouncementMention[]> {
+    const all: AnnouncementMention[] = [];
+    const seen = new Set<number>();
+    for (let page = 1; page <= RECIPIENTS_MAX_PAGES; page++) {
+      const { data } = await axios.get<unknown>(`/api/announcements/${id}/recipients`, {
+        headers: buildHeaders(),
+        params: { page, per_page: RECIPIENTS_PAGE_SIZE },
+        timeout: REQUEST_TIMEOUT_MS,
+        signal,
+      });
+      const result = normalizePage(data, normalizeMention, { page, perPage: RECIPIENTS_PAGE_SIZE });
+      let added = 0;
+      for (const person of result.items) {
+        if (person && !seen.has(person.id)) {
+          seen.add(person.id);
+          all.push(person);
+          added++;
+        }
+      }
+      // The last page, or a server that ignores `page` and repeats itself.
+      if (page >= result.lastPage || added === 0) break;
+    }
+    return all;
   },
 };

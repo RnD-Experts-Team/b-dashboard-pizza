@@ -17,6 +17,7 @@ import { ReportProblemTopbarButton } from "@/components/report-problem";
 import { LuminaEmbed } from "@/components/shared/lumina-embed";
 import { Breadcrumbs } from "./breadcrumbs";
 import { SoundToggle } from "@/components/uisfx/sound-toggle";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { Feature } from "@/lib/config";
 
 interface TopbarProps {
@@ -103,6 +104,7 @@ export function Topbar({ onMenuClick, showLogo, alwaysShowMenu }: TopbarProps) {
       {/* AI assistant + Notifications */}
       <div className="flex items-center gap-1">
         {/* <LuminaEmbed /> */}
+        <InstallAppButton />
         <TopbarToolsCluster />
         <DriveThruButton />
         <CalendarTopbarButton />

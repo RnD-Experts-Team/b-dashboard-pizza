@@ -32,6 +32,8 @@ export interface CourseListFilters {
   courseTypeId: number | null;
   /** `null` = any. Applied in the browser, see `COURSE_PROGRESS_FILTERS`. */
   progress: CourseProgressFilter | null;
+  /** In the course library or not; `null` = both. */
+  visibility: "public" | "private" | null;
   page: number;
   perPage: number;
 }
@@ -42,12 +44,13 @@ export const EMPTY_COURSE_FILTERS: CourseListFilters = {
   store: null,
   courseTypeId: null,
   progress: null,
+  visibility: null,
   page: 1,
   perPage: DEFAULT_PER_PAGE,
 };
 
 /** The URL keys this module owns (the home page clears them when the tab changes). */
-export const COURSE_FILTER_KEYS = ["q", "status", "store", "type", "progress", "page", "per_page"] as const;
+export const COURSE_FILTER_KEYS = ["q", "status", "store", "type", "progress", "public", "page", "per_page"] as const;
 
 function positiveInt(raw: string | null, fallback: number): number {
   const n = raw ? Number(raw) : NaN;
@@ -66,12 +69,14 @@ export function filtersFromParams(params: URLSearchParams): CourseListFilters {
   const status = params.get("status");
   const store = (params.get("store") ?? "").trim();
   const progress = params.get("progress");
+  const visibility = params.get("public");
   return {
     status: isStatus(status) ? status : null,
     search: params.get("q") ?? "",
     store: store || null,
     courseTypeId: positiveInt(params.get("type"), 0) || null,
     progress: isProgress(progress) ? progress : null,
+    visibility: visibility === "1" ? "public" : visibility === "0" ? "private" : null,
     page: positiveInt(params.get("page"), 1),
     perPage: Math.min(MAX_PER_PAGE, positiveInt(params.get("per_page"), DEFAULT_PER_PAGE)),
   };
@@ -89,6 +94,7 @@ export function filtersToParams(
   set("store", filters.store);
   set("type", filters.courseTypeId ? String(filters.courseTypeId) : null);
   set("progress", filters.progress);
+  set("public", filters.visibility && (filters.visibility === "public" ? "1" : "0"));
   set("q", filters.search.trim());
   set("page", filters.page > 1 ? String(filters.page) : null);
   set("per_page", filters.perPage !== DEFAULT_PER_PAGE ? String(filters.perPage) : null);
@@ -106,6 +112,7 @@ export function filtersToQuery(filters: CourseListFilters): CourseListQuery {
   if (filters.courseTypeId) query.course_type_id = filters.courseTypeId;
   const search = filters.search.trim();
   if (search) query.search = search;
+  if (filters.visibility) query.public = filters.visibility === "public" ? 1 : 0;
   return query;
 }
 
@@ -116,6 +123,7 @@ export function activeFilterCount(filters: CourseListFilters): number {
     (filters.store ? 1 : 0) +
     (filters.courseTypeId ? 1 : 0) +
     (filters.progress ? 1 : 0) +
+    (filters.visibility ? 1 : 0) +
     (filters.search.trim() ? 1 : 0)
   );
 }

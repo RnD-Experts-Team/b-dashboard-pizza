@@ -327,6 +327,14 @@ html[data-secondary-font="instrumentSans"] body {
   * {
     @apply border-border outline-ring/50;
   }
+
+  /* A dialog taller than the screen scrolls, so its buttons can always be reached (a form on
+     a phone). Only the default: a dialog with its own height or overflow classes keeps them. */
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    max-height: 100dvh;
+    overflow-y: auto;
+  }
 }
 
 /* Announcement HTML body rendering */
@@ -703,3 +711,54 @@ a.ann-link[target="_blank"]::after {
   background-color: var(--scrollbar-thumb);
 }
 
+/* Phones and tablets: the screen's own furniture (notch, rounded corners, home bar) and the
+   bottom link bar. Every env() below is 0 on a screen without them, so nothing moves there. */
+body {
+  /* A phone held sideways: the notch cuts into the left or the right. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+/* The top bar: its background runs under the status bar, its buttons stay below it. */
+header[data-font-scope="primary"] {
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+/* The breadcrumb gives way first: the buttons always stay on the screen. */
+header[data-font-scope="primary"] > * {
+  flex-shrink: 0;
+}
+header[data-font-scope="primary"] > :has(> nav) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+/* The phone menu fills the screen from edge to edge. */
+[data-slot="sheet-content"] > [data-font-scope="primary"] {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+[data-slot="sheet-content"] > [data-font-scope="primary"] ~ button {
+  margin-top: env(safe-area-inset-top);
+}
+#bottom-nav-bar {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+/* The bottom bar floats over the page and only slides away on scroll, so the end of a short
+   page stayed hidden behind it. The bar shows below md, and below lg in the top-nav layout. */
+@media (width < 48rem) {
+  body:has(#bottom-nav-bar) main {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+}
+@media (width < 64rem) {
+  body:has(#bottom-nav-bar.lg\:hidden) main {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+}
+/* Narrow phones: the top bar holds up to seven buttons and must never run off the screen. */
+@media (width < 40rem) {
+  header[data-font-scope="primary"] {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+}

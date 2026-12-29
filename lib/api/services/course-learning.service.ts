@@ -1,26 +1,59 @@
-import { COURSES_BASE, getToken, request, seg, unwrap } from "@/lib/courses/http";
+import { COURSES_BASE, cleanParams, getToken, request, seg, unwrap } from "@/lib/courses/http";
 import { CourseError, courseErrorFromResponse } from "@/lib/courses/errors";
 import { withSecureLearnerStreams } from "@/lib/courses/stream-url";
 import type {
+  CourseLibraryItem,
+  CourseLibraryQuery,
   LearnerCourse,
   LearningList,
+  Paginator,
   ProgressPayload,
   ProgressReply,
   QuizAnswers,
   QuizAttemptReply,
+  StartCourseResult,
 } from "@/types/courses.types";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Learner — the caller's OWN courses (any signed-in user)                  */
 /*                                                                            */
-/*  A course that is not assigned to the caller, not published, or            */
-/*  unassigned answers 404 ("This course is not available").                  */
+/*  A course the caller has no enrollment in, or that is not published,       */
+/*  answers 404 ("This course is not available"). A PUBLIC one they can       */
+/*  start themselves from the course library.                                 */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 /** A progress report that has not answered by now is given up (the caller backs off and retries). */
 export const PROGRESS_TIMEOUT_MS = 10_000;
 
 export const courseLearningService = {
+  /** `GET course-library` — public, published courses. A bare paginator (no `data` envelope). */
+  async library(
+    query: CourseLibraryQuery = {},
+    signal?: AbortSignal,
+  ): Promise<Paginator<CourseLibraryItem>> {
+    return request<Paginator<CourseLibraryItem>>({
+      method: "GET",
+      url: `${COURSES_BASE}/course-library`,
+      params: cleanParams(query),
+      signal,
+    });
+  },
+
+  /**
+   * `POST course-library/{id}/start` — safe to call twice (`created: false` the second
+   * time). 404 = not public, or not published.
+   */
+  async start(courseId: number, signal?: AbortSignal): Promise<StartCourseResult> {
+    return unwrap(
+      await request<{ data: StartCourseResult }>({
+        method: "POST",
+        url: `${COURSES_BASE}/course-library/${seg(courseId)}/start`,
+        data: {},
+        signal,
+      }),
+    );
+  },
+
   /** `GET course-learning` — `to_do` is already sorted (overdue first, then nearest due date). */
   async list(signal?: AbortSignal): Promise<LearningList> {
     return unwrap(

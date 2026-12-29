@@ -10,3 +10,4 @@ export * from "./payments.types";
 export * from "./storage.types";
 export * from "./analytics.types";
 export * from "./settings.types";
+export * from "./store-profile.types";

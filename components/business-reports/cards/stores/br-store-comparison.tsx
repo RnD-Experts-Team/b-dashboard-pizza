@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { V1Card } from "@/components/dashboard-v1/v1-card";
 import { DASH } from "@/components/labor/labor-format";
 import { PagedTable, type PagedColumn } from "@/components/business-reports/paged-table";
@@ -16,6 +16,9 @@ import {
   perStoreDay,
 } from "@/components/business-reports/report-format";
 import { cn } from "@/lib/utils";
+import { GoerReviewDialog } from "@/components/goer-review/goer-review-dialog";
+import { ratingTone } from "@/components/goer-review/goer-review-parts";
+import type { GoerStoreRow } from "@/types/goer-review.types";
 import type { OperationsMetrics, SalesMetrics, SalesSection } from "@/types/business-reports.types";
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -40,6 +43,8 @@ interface Row {
   score: number | null;
   scoreLabel: string | null;
   labor: { value: number | null; isFinal: boolean };
+  /** The latest GOER review in the range, and whether the store has any at all. */
+  goer: GoerStoreRow | null;
   /** Maintenance spent at the store over the range (payments, refunds netted). */
   maintenance: number | null;
 }
@@ -60,6 +65,7 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
   const operations = useSection("operations");
   const storeScore = useSection("storeScore");
   const maintenanceCosts = useSection("maintenanceCosts");
+  const goerReviews = useSection("goerReviews");
   const final = useFinalLabor();
   const opsByStore = operations.data?.by_store;
   const scoreByStore = storeScore.data?.by_store;
@@ -70,7 +76,12 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
       byStore.filter((s) => s.storeNumber).map((s) => [s.storeNumber as string, Number(s.amount) || 0]),
     );
   }, [maintenanceCosts.data]);
+  const goerByStore = useMemo(
+    () => new Map(goerReviews.data?.stores.map((s) => [s.store, s])),
+    [goerReviews.data],
+  );
   const multiStore = params.stores.length > 1;
+  const [reviewsOf, setReviewsOf] = useState<GoerStoreRow | null>(null);
 
   const rows = useMemo<Row[]>(() => {
     const ranked = params.stores
@@ -86,11 +97,12 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
       score: scoreByStore?.[store]?.average_score ?? null,
       scoreLabel: scoreByStore?.[store]?.average_label ?? null,
       labor: laborValue(final?.byStore.get(store)),
+      goer: goerByStore.get(store) ?? null,
       // A loaded store with no payments spent nothing.
       maintenance: maintenanceByStore ? (maintenanceByStore.get(store) ?? 0) : null,
       };
     });
-  }, [params.stores, data.by_store, opsByStore, scoreByStore, final, maintenanceByStore]);
+  }, [params.stores, data.by_store, opsByStore, scoreByStore, final, maintenanceByStore, goerByStore]);
 
   const columns = useMemo<PagedColumn<Row>[]>(() => {
     const opsPending = (r: Row) => (operations.loading && !r.ops ? PENDING : DASH);
@@ -217,6 +229,36 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
         sortValue: (r) => maintenanceShare(r),
       },
       {
+        // An auto fail makes the official score 0, so the points earned stand beside it.
+        key: "goer",
+        header: "LC Audit (w/o auto fails)",
+        numeric: true,
+        // Opens the store's reviews, also when none falls in the range.
+        render: (r) =>
+          r.goer?.last_review_date ? (
+            <button
+              type="button"
+              className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReviewsOf(r.goer);
+              }}
+            >
+              {r.goer.review ? (
+                <>
+                  <span className={cn("font-semibold", ratingTone(r.goer.review.rating))}>{fmtPct(r.goer.review.score)}</span>{" "}
+                  <span className="text-muted-foreground">({fmtPct(r.goer.review.points_score)})</span>
+                </>
+              ) : (
+                <span className="text-muted-foreground">Past reviews</span>
+              )}
+            </button>
+          ) : (
+            <span className="text-muted-foreground">{goerReviews.loading ? PENDING : DASH}</span>
+          ),
+        sortValue: (r) => r.goer?.review?.points_score ?? null,
+      },
+      {
         key: "score",
         header: "Score",
         numeric: true,
@@ -231,7 +273,7 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
     ];
     // The Score column only when store scores were loaded.
     return params.withStoreScore ? all : all.filter((c) => c.key !== "score");
-  }, [storeName, operations.loading, storeScore.loading, maintenanceCosts.loading, params.withStoreScore]);
+  }, [storeName, operations.loading, storeScore.loading, maintenanceCosts.loading, goerReviews.loading, params.withStoreScore]);
 
   return (
     <V1Card
@@ -252,6 +294,14 @@ export function BrStoreComparison({ data }: { data: SalesSection }) {
         onRowClick={multiStore ? (r) => focusStore(r.store) : undefined}
         footerNote={multiStore ? "click a store to focus it" : undefined}
       />
+      {reviewsOf && (
+        <GoerReviewDialog
+          store={reviewsOf.store}
+          title={`LC Audits · ${storeName(reviewsOf.store)}`}
+          reportNumber={reviewsOf.review?.report_number}
+          onClose={() => setReviewsOf(null)}
+        />
+      )}
     </V1Card>
   );
 }

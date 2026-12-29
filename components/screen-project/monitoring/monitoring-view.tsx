@@ -24,6 +24,7 @@ import {
 } from "@/lib/utils/business-week";
 import { formatDateOnly } from "@/lib/utils/date-display";
 import { MonitoringReport } from "./monitoring-report";
+import { PlaybackFlagsTable } from "./playback-flags-table";
 import { StationsKitTable } from "./stations-kit-table";
 
 /** Only these are buttons; the page still opens on "Last 7 days" (named in the subtitle, not offered). */
@@ -71,6 +72,10 @@ export function MonitoringView() {
   }, [startDate, endDate, stores, zone, users]);
 
   const { data: report, isLoading, error, refetch } = useScreenUsageReport(params);
+  const playbackParams = useMemo(
+    () => (params ? { stores: params.stores, from: params.from, to: params.to, users: params.users } : null),
+    [params],
+  );
 
   const managerOptions = useMemo(
     () => (report?.managers ?? []).map((m) => ({ value: m.user_id, label: m.name })),
@@ -180,6 +185,9 @@ export function MonitoringView() {
               <MonitoringReport report={report} stores={stores} startDate={startDate} endDate={endDate} />
             </div>
           )}
+
+          {/* Suspected playback on managers' mics, with clips to listen to. Hidden by itself where refused. */}
+          {playbackParams && <PlaybackFlagsTable params={playbackParams} />}
 
           {/* HQ only: hidden by itself for anyone else (ScreensPizza answers 403). */}
           {stores.length > 0 && <StationsKitTable stores={stores} />}

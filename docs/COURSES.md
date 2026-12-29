@@ -1,6 +1,6 @@
 # Courses (ToolboxPizza training)
 
-_Last updated: 2026-12-14 (bump this whenever you substantively edit this file)_
+_Last updated: 2026-12-27 (bump this whenever you substantively edit this file)_
 
 Training courses inside the Toolbox group: HQ builds a course out of **video** and **quiz** lessons, publishes it and assigns it with a due date; every assigned person watches and takes the quizzes in order; HQ follows progress in reports.
 
@@ -125,6 +125,19 @@ Progress moves ONLY through two calls: the player's `POST lessons/{id}/progress`
 
 Send **answers only** (`{ "<questionId>": [optionIds] }`, a skipped question omitted), **never an attempt number**. The same answers inside 10 s are a *resend* (`resent: true`, no attempt used), so on a network/timeout/5xx failure resend the same body at once. `correct_options` arrives **only** when the quiz is passed or out of attempts: never reveal answers yourself. `multiple` scoring is partial credit, `(right picked − wrong picked) / right options × points`, floored at 0, all computed by the server.
 
+### Public courses (`PUBLIC_COURSES_FRONTEND.md`)
+
+A course with `is_public` is in the **course library**: any signed-in user finds it and starts it, with **no due date**. It can still be assigned too. `public_in_order: false` opens every lesson to self-started learners (the learner view then says `any_order`; lesson `state` already reflects it).
+
+- **Library**: `GET course-library` (bare paginator; `search`, `course_type_id`) and `POST course-library/{id}/start` (201 started, 200 already had it, 404 not public or not published). BFF `app/api/toolbox/course-library/**`.
+- **Enrollment `source`** is `assigned` or `self`. A `self` one has `due_date: null`: show no due date, on-time or overdue, and never open the move-due-date dialog (the server answers 422).
+- **`course-learning`** has three lists: `to_do` (assigned only), `self_started`, `completed`. A course page without an enrollment looks the course up in the library and offers **Start**; it never starts by itself.
+- **Counts**: `counts.self_started` is separate; every other count is assigned people only.
+- **Reports take `source`** (`assigned` default, or `self`), one kind at a time: two tabs with `source_counts` badges, `?source=self` in the URL, one export file per source. For `self`, `overdue` / `completed_on_time` / `on_time_percent` are `null` and `status=overdue` is refused, so the query drops it (and the due-date sort).
+- **Seeking** (user-requested 2026-12-28): in a public course every learner, assigned or self-started, may skip ahead (`openSeek` in `course-player.tsx`); speed stays 1×. It is a player change only: the server still credits what was watched in order, so skipped parts do not count, HQ sees them as skips, and the 5 s hop described under "Player and progress" is possible again in these courses.
+- **Everyone is notified once** when a course becomes public AND published, and it cannot be undone: publishing a public course asks first, and turning public on for a published one warns above Save.
+- **A server without the feature** sends no `is_public`, `source_counts` or `self_started` (and has no library route). The library tab, the public switches, the filter, the report tabs and the assign hint then stay hidden, and all appear by themselves when the backend ships: `lib/hooks/use-public-courses.ts` asks `course-library` (404 = no feature); the rest reads the new fields. As of 2026-12-27 the testing server is like this.
+
 ### Notifications (guide §14)
 
 `course_assigned`, `course_due_soon` (2 days before up to the due date), `course_overdue` (the day after). `action_url` is `/toolbox/courses/{courseId}` (prefix configurable on the server): the dashboard routes it to the learner's course page, never to the Toolbox URL itself.
@@ -137,7 +150,7 @@ Send **answers only** (`{ "<questionId>": [optionIds] }`, a skipped question omi
 
 | Route | Screen | Who | Phase |
 |---|---|---|---|
-| `courses` (`?tab=learn\|manage\|reports\|people`) | tabbed home; tabs hidden by permission, an unavailable `?tab=` falls back to *learn* without rewriting the URL | everyone / by rule | 0 |
+| `courses` (`?tab=learn\|library\|manage\|reports\|people`) | tabbed home; tabs hidden by permission, an unavailable `?tab=` falls back to *learn* without rewriting the URL | everyone / by rule | 0 |
 | `courses/manage` · `reports` · `people` | redirect to the matching tab (they are breadcrumb targets) | — | 0 |
 | `courses/[courseId]` | learner course page — **target of the notification link** | assigned user | 4 |
 | `courses/[courseId]/lessons/[lessonId]` | player or quiz by lesson type | assigned user | 4 · 5 |
@@ -157,7 +170,7 @@ Read from the user's **global** grants, as `COURSES_PERMISSIONS.md` §2 prescrib
 
 | Screen / menu | Shown when |
 |---|---|
-| sidebar item, bottom-nav item, *My courses* tab | always (signed-in) |
+| sidebar item, bottom-nav item, *My courses* and *Course library* tabs | always (signed-in) |
 | Manage tab, editor, lessons, video upload, Assign | `manage courses` (or super-admin) |
 | person screen's buttons (move due date, extra attempt, unassign) | `manage courses` |
 | Reports tab, a course report, the export, People tab, a person's history | `view course reports` (or super-admin) |
@@ -190,6 +203,8 @@ components/courses/**                          UI: shared/ (status badge, cover,
                                                learner/ (My courses tab, course card, course page, lesson screen, CoursePlayer, due chip,
                                                QuizLesson + QuizQuestion, LessonDonePanel), reports/ (Reports tab, course report: summary cards, filters, sortable table, Export;
                                                person report: lesson cards, attempts, move due date / unassign / grant attempt; People tab, person history)
+lib/hooks/use-public-courses.ts (does the server have public courses), use-course-library.ts, use-library-entry.ts, use-start-course.ts;
+                                               learner/library-tab + join-course, shared/public-fields + public-badge, reports/self-started-badge
 lib/courses/report-url.ts (report filters ⇄ URL), pager.ts (paginator → shared pager); lib/hooks/use-course-resource.ts (read + reload, keeps old data),
                                                use-quiz-text.ts (question ids → text for the person report)
 ```

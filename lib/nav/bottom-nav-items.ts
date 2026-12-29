@@ -41,6 +41,8 @@ import {
   FileSpreadsheet,
   GraduationCap,
   Clapperboard,
+  ReceiptText,
+  Store as StoreIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
@@ -344,6 +346,16 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     ],
     groupKey: "maintenance",
   },
+  {
+    id: "maintenanceStores",
+    href: (locale) => `/${locale}/dashboard/maintenance-stores`,
+    icon: StoreIcon,
+    titleKey: "maintenanceStores",
+    requirements: (storeId) => [
+      { service: "Maintenance", method: "GET", path: "/stores/*/profile", storeId },
+    ],
+    groupKey: "maintenance",
+  },
   // Trips and Payments are global: zero-arg probes, no storeId (like storage).
   {
     id: "maintenanceTrips",
@@ -426,6 +438,16 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
     titleKey: "employees",
     requirements: (storeId) => [
       { service: "Hiring", method: "GET", path: "/v1/stores/*/employees", storeId },
+    ],
+    groupKey: "employeeManagement",
+  },
+  {
+    id: "paystubs",
+    href: (locale) => `/${locale}/dashboard/paystubs`,
+    icon: ReceiptText,
+    titleKey: "paystubs",
+    requirements: (storeId) => [
+      { service: "Hiring", method: "GET", path: "/v1/stores/*/paystubs", storeId },
     ],
     groupKey: "employeeManagement",
   },

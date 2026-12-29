@@ -202,7 +202,7 @@ function extractProcessorKeys(payload: unknown): string[] {
   return keys.sort((a, b) => a.localeCompare(b));
 }
 
-function getToken(): string | null {
+export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   const raw = localStorage.getItem("auth-token");
   if (!raw) return null;
@@ -214,7 +214,7 @@ function getToken(): string | null {
   }
 }
 
-function handleAxiosError(err: unknown): never {
+export function handleAxiosError(err: unknown): never {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
     const data = err.response?.data as

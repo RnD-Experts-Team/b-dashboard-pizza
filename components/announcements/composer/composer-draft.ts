@@ -8,7 +8,7 @@ import {
   type FormMedia,
 } from "@/lib/announcements/payload";
 import { pollMaxChoices, pollMinChoices } from "@/lib/announcements/poll-form";
-import type { Announcement, AnnouncementPoll } from "@/types/announcement.types";
+import type { Announcement, AnnouncementPoll, AnnouncementQuestion } from "@/types/announcement.types";
 import type { MediaFieldValue } from "../editor/media-field";
 import type { AnnouncementPostData } from "../feed/announcement-post";
 
@@ -25,9 +25,11 @@ export const VERSION_MAX = 50;
 export type ComposerField =
   | "title"
   | "body"
+  | "audience"
   | "media"
   | "attachments"
   | "poll"
+  | "question"
   | "color"
   | "action"
   | "type"
@@ -39,9 +41,11 @@ export type ComposerField =
 export const FIELD_ORDER: readonly ComposerField[] = [
   "title",
   "body",
+  "audience",
   "media",
   "attachments",
   "poll",
+  "question",
   "action",
   "color",
   "type",
@@ -57,10 +61,16 @@ export const FIELD_ORDER: readonly ComposerField[] = [
  */
 const PREFIX_TO_UI: Readonly<Record<string, ComposerField>> = {
   poll: "poll",
+  question: "question",
   settings: "settings",
   attachments: "attachments",
   // Mentions live in the body text.
   mention_user_ids: "body",
+  // `recipient_user_ids.3` (the same person twice) belongs to the audience picker.
+  recipient_user_ids: "audience",
+  // `recipient_roles.1` (the same role twice) and the stores likewise.
+  recipient_roles: "audience",
+  recipient_store_ids: "audience",
 };
 
 /** The form field a server field name belongs to, or null when the form has no place for it. */
@@ -74,6 +84,11 @@ export function uiFieldOf(serverName: string): ComposerField | null {
 export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
   title: "title",
   body: "body",
+  audience: "audience",
+  recipient_user_ids: "audience",
+  recipient_roles: "audience",
+  recipient_store_ids: "audience",
+  include_author: "audience",
   media_path: "media",
   media_type: "media",
   media_width: "media",
@@ -93,6 +108,7 @@ export const SERVER_FIELD_TO_UI: Readonly<Record<string, ComposerField>> = {
 export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string[]>> = {
   title: ["title"],
   body: ["body"],
+  audience: ["audience", "recipient_user_ids", "recipient_roles", "recipient_store_ids", "include_author"],
   media: ["media_path", "media_type", "media_width", "media_height", "media_duration_seconds"],
   color: ["color_start", "color_end"],
   action: ["action_label", "action_url"],
@@ -103,6 +119,7 @@ export const UI_TO_SERVER_FIELDS: Readonly<Record<ComposerField, readonly string
   // Prefix fields: every key that starts with these is read (see messageForField).
   attachments: ["attachments"],
   poll: ["poll"],
+  question: ["question"],
   settings: ["settings"],
 };
 
@@ -111,9 +128,19 @@ export function fieldsTouchedBy(patch: Partial<AnnouncementFormState>): Composer
   const touched: ComposerField[] = [];
   if ("title" in patch) touched.push("title");
   if ("body" in patch || "mentions" in patch) touched.push("body");
+  if (
+    "audience" in patch ||
+    "recipients" in patch ||
+    "roles" in patch ||
+    "storeIds" in patch ||
+    "includeAuthor" in patch
+  ) {
+    touched.push("audience");
+  }
   if ("media" in patch) touched.push("media");
   if ("attachments" in patch) touched.push("attachments");
   if ("poll" in patch) touched.push("poll");
+  if ("question" in patch) touched.push("question");
   if ("colorStart" in patch || "colorEnd" in patch) touched.push("color");
   if ("actionLabel" in patch || "actionUrl" in patch) touched.push("action");
   if ("type" in patch) touched.push("type");
@@ -254,13 +281,34 @@ export function buildDraftPost(
     action_label: form.actionLabel.trim() || null,
     action_url: form.actionUrl.trim() || null,
     targeted: original?.targeted ?? false,
+    // For the "Not in your feed" badge: only the preview ever draws it.
+    audience: form.audience,
+    audience_locked: original?.audience_locked ?? false,
+    include_author: form.includeAuthor,
     created_at: original?.created_at ?? createdAt,
     likes_count: original?.likes_count,
     liked_by_me: original?.liked_by_me,
     settings: { ...form.settings },
     poll: draftPoll(form, original),
+    question: draftQuestion(form, original),
     mentions: bodyMentions(form),
     attachments: displayAttachments(form.attachments),
+  };
+}
+
+/** The question as the preview draws it: not answered, nothing sendable. */
+function draftQuestion(
+  form: AnnouncementFormState,
+  original: Announcement | null,
+): AnnouncementQuestion | null {
+  const question = form.question;
+  if (!question) return null;
+  return {
+    id: original?.question?.id ?? 0,
+    text: question.text.trim(),
+    required: question.required,
+    my_answer: null,
+    answered_at: null,
   };
 }
 

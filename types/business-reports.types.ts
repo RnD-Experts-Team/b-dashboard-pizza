@@ -15,6 +15,7 @@
  * ("03795-00001"), always sent as an explicit list.
  */
 
+import type { GoerReviewsSection } from "@/types/goer-review.types";
 import type { AnalyticsSummary } from "@/types/maintenance-analytics.types";
 import type { MaintenanceFinances } from "@/types/maintenance-system";
 import type { StoreSkillsOverview } from "@/types/skills.types";
@@ -808,6 +809,7 @@ export interface BusinessReportsData {
   menu: MenuSection;
   orders: OrdersSection;
   quality: QualitySection;
+  goerReviews: GoerReviewsSection;
   debriefs: DebriefsSection;
   storeScore: StoreScoreSection;
   labor: LaborReport;

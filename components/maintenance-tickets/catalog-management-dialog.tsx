@@ -622,7 +622,7 @@ export function CatalogManagementDialog({ open, onClose, onReloadCatalog, storeI
         </DialogHeader>
 
         <Tabs defaultValue="issues" className="flex flex-col flex-1 min-h-0">
-          <TabsList className="grid w-full grid-cols-5 shrink-0">
+          <TabsList className="grid h-auto w-full grid-cols-3 shrink-0 sm:grid-cols-5">
             <TabsTrigger value="issues" className="text-xs">{t("catalog.tabs.issues")}</TabsTrigger>
             <TabsTrigger value="technicians" className="text-xs">{t("catalog.tabs.technicians")}</TabsTrigger>
             <TabsTrigger value="categories" className="text-xs">{t("catalog.tabs.categories")}</TabsTrigger>

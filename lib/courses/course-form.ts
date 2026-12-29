@@ -13,6 +13,9 @@ export interface CourseDraft {
   description: string;
   /** The picked type id; `null` = none. Left out = the form has no type field. */
   courseTypeId?: number | null;
+  /** Left out (both) = the form has no public switches. */
+  isPublic?: boolean;
+  publicInOrder?: boolean;
 }
 
 export type CourseFormErrors = Partial<Record<"title" | "description", "required" | "tooLong">>;
@@ -32,6 +35,8 @@ export interface CourseDraftSource {
   description: string | null;
   cover_url: string | null;
   course_type?: CourseType | null;
+  is_public?: boolean;
+  public_in_order?: boolean;
 }
 
 /**
@@ -52,6 +57,12 @@ export function changedFields(
   }
   if (draft.courseTypeId !== undefined && draft.courseTypeId !== (saved.course_type?.id ?? null)) {
     payload.course_type_id = draft.courseTypeId;
+  }
+  if (draft.isPublic !== undefined && draft.isPublic !== (saved.is_public ?? false)) {
+    payload.is_public = draft.isPublic;
+  }
+  if (draft.publicInOrder !== undefined && draft.publicInOrder !== (saved.public_in_order ?? true)) {
+    payload.public_in_order = draft.publicInOrder;
   }
   if (cover.file) payload.cover = cover.file;
   else if (cover.remove && saved.cover_url) payload.remove_cover = true;

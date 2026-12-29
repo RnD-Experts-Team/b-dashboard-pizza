@@ -35,6 +35,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { announcementService } from "@/lib/api/services/announcement.service";
+import { useAuthStore } from "@/lib/auth/auth.store";
+import { useAnnouncementRecipients } from "@/lib/hooks/use-announcement-recipients";
+import { RECIPIENTS_MAX, ROLES_MAX, audienceProblem } from "@/lib/announcements/audience";
 import { actionProblem } from "@/lib/announcements/action";
 import {
   parseAnnouncementError,
@@ -53,6 +56,11 @@ import {
 } from "@/lib/announcements/payload";
 import { isPollLocked } from "@/lib/announcements/payload";
 import { pollProblems } from "@/lib/announcements/poll-form";
+import {
+  QUESTION_TEXT_MAX,
+  QUESTION_TEXT_MIN,
+  questionProblem,
+} from "@/lib/announcements/question-form";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
@@ -271,9 +279,52 @@ function ComposerSession({
     setReloadKey((n) => n + 1);
   };
 
+  /* ── Audience: who the post is for ──────────────────────────────────── */
+  // The server adds the author to a "specific people" post on its own, so they are never
+  // picked here: a new post's author is the signed-in user, an edited one's is its author.
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const authorId = useMemo(() => {
+    if (mode === "edit") return original?.author?.id ?? null;
+    const n = Number(currentUserId);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }, [mode, original, currentUserId]);
+
+  // The names of a "specific people" post are not in the announcement: load them (a Courses
+  // post is read-only, its names are never needed).
+  const namesFor =
+    mode === "edit" && original && original.audience === "users" && !original.audience_locked
+      ? original.id
+      : null;
+  const recipientsLoad = useAnnouncementRecipients(namesFor, authorId, tc("audience.namesError"));
+  const appliedPeople = useRef<unknown>(null);
+  useEffect(() => {
+    if (recipientsLoad.status !== "ready" || appliedPeople.current === recipientsLoad.people) return;
+    appliedPeople.current = recipientsLoad.people;
+    const patch = {
+      recipients: recipientsLoad.people,
+      recipientsSaved: recipientsLoad.people.map((p) => p.id),
+    };
+    // Into the baseline too: arriving names are not an edit.
+    setForm((f) => ({ ...f, ...patch }));
+    setBaseline((b) => ({ ...b, ...patch }));
+  }, [recipientsLoad.status, recipientsLoad.people]);
+  const audienceNames =
+    namesFor === null ? null : { status: recipientsLoad.status, retry: recipientsLoad.retry };
+  const namesLoading = audienceNames?.status === "loading";
+
   /* ── Form, upload and errors ────────────────────────────────────────── */
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  /**
+   * One save at a time, and ONLY one for good once it worked. `sendingRef` closes the door
+   * the moment a save starts (state would only do it at the next render, and key repeat or
+   * a fast double click can get in before that). `completed` keeps it closed after a
+   * successful save: the dialog takes a moment to fade out, and the button used to switch
+   * back on in that moment, so one more click posted the announcement a second time.
+   * A failed save opens the door again.
+   */
+  const sendingRef = useRef(false);
+  const [completed, setCompleted] = useState(false);
   const [submitError, setSubmitError] = useState<AnnouncementError | null>(null);
   const [clientErrors, setClientErrors] = useState<ComposerErrors>({});
   /** Fields edited since the last save attempt: their old errors no longer apply. */
@@ -289,7 +340,9 @@ function ComposerSession({
     );
   }, []);
 
-  const dirty = loadStatus === "ready" && (busy || JSON.stringify(form) !== JSON.stringify(baseline));
+  // Once saved there is nothing left to lose: closing while the dialog fades must not ask again.
+  const dirty =
+    loadStatus === "ready" && !completed && (busy || JSON.stringify(form) !== JSON.stringify(baseline));
 
   useEffect(() => {
     onGuardChange({ dirty, busy });
@@ -352,7 +405,7 @@ function ComposerSession({
 
   /* ── Save ───────────────────────────────────────────────────────────── */
   const submit = async () => {
-    if (saving || busy || loadStatus !== "ready") return;
+    if (sendingRef.current || completed || saving || busy || loadStatus !== "ready" || namesLoading) return;
 
     setSubmitError(null);
     setDismissed(new Set());
@@ -369,6 +422,23 @@ function ComposerSession({
     if (form.poll && pollProblems(form.poll, { optionsLocked: pollLocked }).length) {
       problems.poll = tc("errors.pollInvalid");
     }
+    const questionIssue = questionProblem(form.question);
+    if (questionIssue) {
+      problems.question = tc(`question.errors.${questionIssue}`, {
+        min: QUESTION_TEXT_MIN,
+        max: QUESTION_TEXT_MAX,
+      });
+    }
+    // The list is checked only when it is the real one: a post whose names did not load sends
+    // nothing about its people, so an empty list there is not a mistake.
+    const listKnown =
+      form.audience !== "users" || mode === "create" || original?.audience !== "users" || form.recipientsSaved !== null;
+    const audienceIssue = original?.audience_locked || !listKnown ? null : audienceProblem(form);
+    if (audienceIssue) {
+      problems.audience = tc(`audience.errors.${audienceIssue}`, {
+        max: audienceIssue === "tooManyRoles" ? ROLES_MAX : RECIPIENTS_MAX,
+      });
+    }
     setClientErrors(problems);
     const firstClient = FIELD_ORDER.find((field) => problems[field]);
     if (firstClient) {
@@ -376,7 +446,9 @@ function ComposerSession({
       return;
     }
 
+    sendingRef.current = true;
     setSaving(true);
+    let succeeded = false;
     try {
       if (mode === "create") {
         const result = await createAnnouncement(buildCreatePayload(form));
@@ -385,6 +457,7 @@ function ComposerSession({
           showFirstProblem(firstErrorField(Object.keys(result.error.fieldErrors)));
           return;
         }
+        succeeded = true;
         toast.success(tc("toasts.created"));
         onSaved?.(result.announcement);
         onClose();
@@ -394,6 +467,7 @@ function ComposerSession({
       if (!original) return;
       const payload = buildUpdatePayload(original, form);
       if (isEmptyPayload(payload)) {
+        succeeded = true;
         toast.info(tc("toasts.noChanges"));
         onClose();
         return;
@@ -404,11 +478,18 @@ function ComposerSession({
         showFirstProblem(firstErrorField(Object.keys(result.error.fieldErrors)));
         return;
       }
+      succeeded = true;
       toast.success(tc("toasts.updated"));
       onSaved?.(result.announcement);
       onClose();
     } finally {
-      setSaving(false);
+      if (succeeded) {
+        // Stays locked (and still says "Posting…") until the dialog is gone.
+        setCompleted(true);
+      } else {
+        sendingRef.current = false;
+        setSaving(false);
+      }
     }
   };
 
@@ -518,6 +599,8 @@ function ComposerSession({
               onMediaBusyChange={setBusy}
               pollProblems={livePollProblems}
               pollLocked={pollLocked}
+              audienceAuthorId={authorId}
+              audienceNames={audienceNames}
             />
           )}
         </div>
@@ -554,10 +637,10 @@ function ComposerSession({
           <Button
             type="button"
             onClick={() => void submit()}
-            disabled={!ready || saving || busy}
+            disabled={!ready || saving || completed || busy || namesLoading}
             className="min-w-32 gap-1.5"
           >
-            {(saving || busy) && (
+            {(saving || busy || namesLoading) && (
               <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
             )}
             {saveLabel}

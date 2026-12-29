@@ -16,6 +16,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { ACTION_LABEL_MAX, ACTION_URL_MAX } from "@/lib/announcements/action";
+import { courseIdFromActionUrl } from "@/lib/announcements/course-link";
 import { addMention } from "@/lib/announcements/mentions";
 import {
   nowLocalInput,
@@ -33,8 +34,12 @@ import { MediaField } from "../editor/media-field";
 import { AccentColorPicker } from "../pickers/accent-color-picker";
 import { ExpressionPanel } from "../pickers/expression-panel";
 import { ANNOUNCEMENT_TYPE_METAS, typeLabel, typeMetaOf } from "../shared/type-meta";
+import type { RecipientsStatus } from "@/lib/hooks/use-announcement-recipients";
 import { AttachmentsField } from "./attachments-field";
+import { AudienceFields } from "./audience-fields";
+import { CourseLinkField } from "./course-link-field";
 import { PollFields } from "./poll-fields";
+import { QuestionFields } from "./question-fields";
 import {
   TITLE_MAX,
   VERSION_MAX,
@@ -61,6 +66,10 @@ export interface ComposerFormProps {
   pollProblems: PollProblem[];
   /** Someone already voted on the stored poll: its options are frozen. */
   pollLocked: boolean;
+  /** The post's author (left out of the people search: the server adds them), or null when unknown. */
+  audienceAuthorId: number | null;
+  /** Edit of a "specific people" post: the state of loading its names. null = nothing to load. */
+  audienceNames: { status: RecipientsStatus; retry: () => void } | null;
 }
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
@@ -151,11 +160,17 @@ export function ComposerForm({
   onMediaBusyChange,
   pollProblems,
   pollLocked,
+  audienceAuthorId,
+  audienceNames,
 }: ComposerFormProps) {
   const t = useTranslations("announcements");
   const tc = useTranslations("announcements.composer");
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
+  // A button that opens a course shows as a linked course, not as two free fields,
+  // unless the address is being typed by hand (it must not turn into a card mid-typing).
+  const [urlTyped, setUrlTyped] = useState(false);
+  const linkedCourseId = urlTyped ? null : courseIdFromActionUrl(form.actionUrl);
 
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -279,6 +294,25 @@ export function ComposerForm({
       </Section>
 
       {/* ── Media ───────────────────────────────────────────────────────── */}
+      <Section title={tc("sections.audience")} description={tc("fields.audienceHint")}>
+        <div data-field="audience">
+          <AudienceFields
+            audience={form.audience}
+            recipients={form.recipients}
+            roles={form.roles}
+            storeIds={form.storeIds}
+            includeAuthor={form.includeAuthor}
+            onChange={onChange}
+            authorId={audienceAuthorId}
+            locked={original?.audience_locked ?? false}
+            storedCount={original?.recipients_count ?? 0}
+            names={audienceNames}
+            error={errors.audience}
+            disabled={disabled}
+          />
+        </div>
+      </Section>
+
       <Section title={tc("sections.media")} description={tc("fields.mediaHint")}>
         <div data-field="media">
           <MediaField
@@ -322,43 +356,73 @@ export function ComposerForm({
         </div>
       </Section>
 
+      {/* ── Question ────────────────────────────────────────────────────── */}
+      <Section title={tc("sections.question")} description={tc("fields.questionHint")}>
+        <div data-field="question">
+          <QuestionFields
+            question={form.question}
+            onChange={(question) => onChange({ question })}
+            existing={original?.question ? { answers: original.question.answers_count ?? null } : null}
+            error={errors.question ?? null}
+            disabled={disabled}
+          />
+        </div>
+      </Section>
+
       {/* ── Button ──────────────────────────────────────────────────────── */}
       <Section title={tc("sections.action")} description={tc("fields.actionHint")}>
-        <div data-field="action" className="grid gap-4 sm:grid-cols-2">
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor={id("action-label")}>{tc("fields.actionLabel")}</Label>
-            <Input
-              id={id("action-label")}
-              value={form.actionLabel}
-              onChange={(event) => onChange({ actionLabel: event.target.value })}
-              maxLength={ACTION_LABEL_MAX}
-              placeholder={tc("fields.actionLabelPlaceholder")}
-              disabled={disabled}
-              autoComplete="off"
-              aria-invalid={errors.action ? true : undefined}
-              aria-describedby={errors.action ? id("action-error") : undefined}
-            />
-          </div>
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor={id("action-url")}>{tc("fields.actionUrl")}</Label>
-            <Input
-              id={id("action-url")}
-              value={form.actionUrl}
-              onChange={(event) => onChange({ actionUrl: event.target.value })}
-              maxLength={ACTION_URL_MAX}
-              placeholder={tc("fields.actionUrlPlaceholder")}
-              disabled={disabled}
-              autoComplete="off"
-              inputMode="url"
-              dir="ltr"
-              aria-invalid={errors.action ? true : undefined}
-              aria-describedby={errors.action ? id("action-error") : undefined}
-            />
-          </div>
-          {errors.action && (
-            <div className="sm:col-span-2">
-              <FieldError id={id("action-error")}>{errors.action}</FieldError>
+        <div data-field="action" className="space-y-4">
+          <CourseLinkField
+            courseId={linkedCourseId}
+            onChange={(patch) => {
+              setUrlTyped(false);
+              onChange(patch);
+            }}
+            disabled={disabled}
+          />
+          {linkedCourseId === null ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor={id("action-label")}>{tc("fields.actionLabel")}</Label>
+                <Input
+                  id={id("action-label")}
+                  value={form.actionLabel}
+                  onChange={(event) => onChange({ actionLabel: event.target.value })}
+                  maxLength={ACTION_LABEL_MAX}
+                  placeholder={tc("fields.actionLabelPlaceholder")}
+                  disabled={disabled}
+                  autoComplete="off"
+                  aria-invalid={errors.action ? true : undefined}
+                  aria-describedby={errors.action ? id("action-error") : undefined}
+                />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor={id("action-url")}>{tc("fields.actionUrl")}</Label>
+                <Input
+                  id={id("action-url")}
+                  value={form.actionUrl}
+                  onChange={(event) => {
+                    setUrlTyped(true);
+                    onChange({ actionUrl: event.target.value });
+                  }}
+                  maxLength={ACTION_URL_MAX}
+                  placeholder={tc("fields.actionUrlPlaceholder")}
+                  disabled={disabled}
+                  autoComplete="off"
+                  inputMode="url"
+                  dir="ltr"
+                  aria-invalid={errors.action ? true : undefined}
+                  aria-describedby={errors.action ? id("action-error") : undefined}
+                />
+              </div>
+              {errors.action && (
+                <div className="sm:col-span-2">
+                  <FieldError id={id("action-error")}>{errors.action}</FieldError>
+                </div>
+              )}
             </div>
+          ) : (
+            errors.action && <FieldError id={id("action-error")}>{errors.action}</FieldError>
           )}
         </div>
       </Section>

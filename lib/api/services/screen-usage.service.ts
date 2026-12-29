@@ -4,6 +4,8 @@ import type {
   KioskStationRow,
   KioskStations,
   MyUsage,
+  PlaybackFlagReport,
+  PlaybackFlags,
   UsageReport,
   UsageReportParams,
   UsageSegmentReport,
@@ -116,6 +118,62 @@ export const screenUsageService = {
     const query = new URLSearchParams({ from: params.from, to: params.to });
     const { data } = await axios.get<MyUsage>(`/api/screen-project/usage/mine?${query}`, {
       headers: buildHeaders(),
+      timeout: 30_000,
+      signal,
+    });
+    return data;
+  },
+
+  /**
+   * Report a suspected-playback flag of the logged-in manager (lib/screen-usage/playback.ts), with a
+   * short clip of the mic the first time. Proxied through POST /api/screen-project/{storeId}/usage/playback.
+   * Resolves with the HTTP status; a network failure rejects.
+   */
+  async reportPlayback(storeId: string, flag: PlaybackFlagReport, clip?: Blob): Promise<number> {
+    const form = new FormData();
+    form.set("id", flag.id);
+    if (flag.room !== null) form.set("room", flag.room);
+    form.set("started_at", flag.started_at);
+    form.set("ended_at", flag.ended_at);
+    form.set("quiet_permille", String(flag.quiet_permille));
+    form.set("sent_at", flag.sent_at);
+    if (flag.clock_offset_ms !== undefined) form.set("clock_offset_ms", String(flag.clock_offset_ms));
+    // Named `file`: the name ScreensPizza's auth check leaves out of what it forwards.
+    if (clip) form.set("file", clip, "clip");
+    const res = await fetch(`/api/screen-project/${encodeURIComponent(storeId)}/usage/playback`, {
+      method: "POST",
+      headers: buildHeaders(),
+      body: form,
+    });
+    return res.status;
+  },
+
+  /**
+   * The suspected-playback flags of these stores over [from, to), newest first.
+   * Proxied through GET /api/screen-project/usage/playback
+   */
+  async getPlaybackFlags(
+    params: { stores: string[]; from: string; to: string; users?: number[] },
+    signal?: AbortSignal,
+  ): Promise<PlaybackFlags> {
+    const query = new URLSearchParams({ from: params.from, to: params.to });
+    params.stores.forEach((s) => query.append("stores[]", s));
+    params.users?.forEach((u) => query.append("users[]", String(u)));
+    const { data } = await axios.get<PlaybackFlags>(`/api/screen-project/usage/playback?${query}`, {
+      headers: buildHeaders(),
+      timeout: 30_000,
+      signal,
+    });
+    return { flags: data.flags ?? [], clip_days: data.clip_days ?? null };
+  },
+
+  /** One flag's clip as a blob (the request needs the token, so an <audio src> cannot fetch it itself). */
+  async getPlaybackClip(id: string, store: string, signal?: AbortSignal): Promise<Blob> {
+    const query = new URLSearchParams({ id });
+    query.append("stores[]", store);
+    const { data } = await axios.get<Blob>(`/api/screen-project/usage/playback/clip?${query}`, {
+      headers: buildHeaders(),
+      responseType: "blob",
       timeout: 30_000,
       signal,
     });

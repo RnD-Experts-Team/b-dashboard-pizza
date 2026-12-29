@@ -130,8 +130,10 @@ export function Breadcrumbs({ pathname, className }: BreadcrumbsProps) {
       aria-label={tNav("breadcrumb")}
       className={cn("font-heading flex items-center text-sm", className)}
     >
-      <ol className="flex items-center gap-1.5">
-        <li>
+      {/* On a narrow top bar (a tablet held upright) only the last two names show, and they shorten
+          before the buttons are pushed off the screen. */}
+      <ol className="flex min-w-0 items-center gap-1.5">
+        <li className="shrink-0">
           <Link
             href="/dashboard"
             className="flex items-center text-muted-foreground hover:text-foreground transition-colors"
@@ -149,15 +151,22 @@ export function Breadcrumbs({ pathname, className }: BreadcrumbsProps) {
           // (e.g. an items/{id} that only has .../edit) render as plain text.
           const isLink = !isLast && crumb.clickable !== false;
           return (
-            <li key={crumb.href} className="flex items-center gap-1.5">
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            <li
+              key={crumb.href}
+              className={cn(
+                "flex min-w-0 items-center gap-1.5",
+                !isLast && "shrink-[4]",
+                index < breadcrumbs.length - 2 && "hidden lg:flex",
+              )}
+            >
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               {isLink ? (
                 <Link
                   href={crumb.href}
                   title={named}
                   className={cn(
-                    "text-muted-foreground hover:text-foreground transition-colors",
-                    named && "block max-w-40 truncate sm:max-w-56",
+                    "block truncate text-muted-foreground hover:text-foreground transition-colors",
+                    named && "max-w-40 sm:max-w-56",
                   )}
                 >
                   {label}
@@ -166,8 +175,9 @@ export function Breadcrumbs({ pathname, className }: BreadcrumbsProps) {
                 <span
                   title={named}
                   className={cn(
+                    "block truncate",
                     isLast ? "font-medium text-foreground" : "text-muted-foreground",
-                    named && "block max-w-48 truncate sm:max-w-72",
+                    named && "max-w-48 sm:max-w-72",
                   )}
                 >
                   {label}

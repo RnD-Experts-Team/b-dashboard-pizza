@@ -1,10 +1,12 @@
 import axios from "axios";
+import { format } from "date-fns";
 import { maintenanceAnalyticsService } from "@/lib/api/services/maintenance-analytics.service";
 import { maintenanceTicketsService } from "@/lib/api/services/maintenance-tickets.service";
 import { schedulingService } from "@/lib/api/services/scheduling.service";
 import { daysToInstants } from "@/lib/maintenance-tickets/local-range";
 import type { AnalyticsSummary } from "@/types/maintenance-analytics.types";
 import type { MaintenanceFinances } from "@/types/maintenance-system";
+import type { GoerReviewInsights, GoerReviewsSection } from "@/types/goer-review.types";
 import type { StoreSkillsOverview } from "@/types/skills.types";
 import type { SalesHistory } from "@/types/dashboard-report.types";
 import type {
@@ -139,6 +141,18 @@ export const businessReportsService = {
     return Object.assign({}, ...parts) as OrdersSection;
   },
   getQuality: (p: BusinessReportsParams, s?: AbortSignal) => postSection<QualitySection>("quality", p, s),
+  /** Each store's latest GOER review in the range, and what they have in common. */
+  getGoerReviews: (p: BusinessReportsParams, s?: AbortSignal) =>
+    postSection<GoerReviewsSection>("goer-reviews", p, s),
+  /** One GOER review of a store in full: the one asked for, or its latest. Null when it has none. */
+  async getGoerReview(store: string, reportNumber: number | null, signal?: AbortSignal): Promise<GoerReviewInsights | null> {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const { goer_review } = await getJson<{ goer_review: GoerReviewInsights | null }>(
+      `/api/reports/goer-review/${store}/${today}${reportNumber === null ? "" : `?report_number=${reportNumber}`}`,
+      signal,
+    );
+    return goer_review;
+  },
   getDebriefs: (p: BusinessReportsParams, s?: AbortSignal) =>
     postSection<DebriefsSection>("debriefs", p, s),
   /** All-time weekly sales of the stores (the range is ignored, as on V1). */

@@ -10,6 +10,11 @@ import {
   type CreateAnnouncementPayload,
   type UpdateAnnouncementPayload,
 } from "@/types/announcement.types";
+import {
+  audienceCreateFields,
+  audienceUpdateFields,
+  type AudienceFormFields,
+} from "./audience";
 import { normalizeHex, pairRule } from "./colors";
 import { presentMentions, sameMentionIds } from "./mentions";
 import {
@@ -18,6 +23,12 @@ import {
   pollFormFromPoll,
   type PollFormState,
 } from "./poll-form";
+import {
+  buildQuestionCreate,
+  buildQuestionUpdate,
+  questionFormFromQuestion,
+  type QuestionFormState,
+} from "./question-form";
 import { htmlToText } from "./text";
 
 /**
@@ -188,7 +199,7 @@ function sameAttachments(
   );
 }
 
-export interface AnnouncementFormState {
+export interface AnnouncementFormState extends AudienceFormFields {
   type: string;
   title: string;
   /** HTML from the editor. */
@@ -213,6 +224,8 @@ export interface AnnouncementFormState {
   attachments: FormAttachment[];
   /** null = no poll. */
   poll: PollFormState | null;
+  /** null = no question (always required of the reader when there is one). */
+  question: QuestionFormState | null;
   /**
    * People picked with @ in the body (the editor adds them). Only the ones
    * whose `@Name` is still in the text are sent.
@@ -236,10 +249,23 @@ export function emptyFormState(): AnnouncementFormState {
     colorEnd: "",
     actionLabel: "",
     actionUrl: "",
-    settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS },
+    // "Must be read before Got it" starts OFF on a new post (user-requested 2026-12-24).
+    // The shared default stays `true`: that is what a post with NO stored value means,
+    // so older posts keep their reading rules.
+    settings: { ...DEFAULT_ANNOUNCEMENT_SETTINGS, require_reading: false },
     attachments: [],
     poll: null,
+    question: null,
     mentions: [],
+    audience: "everyone",
+    recipients: [],
+    recipientsSaved: null,
+    roles: [],
+    storeIds: [],
+    // "Include me" starts UNTICKED (user-requested 2026-12-29): the author is not one of the
+    // recipients unless they tick it. The server's own default (a field left out = true) is
+    // unchanged, so the choice is always SENT on create, for every audience (`audienceCreateFields`).
+    includeAuthor: false,
   };
 }
 
@@ -283,7 +309,18 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
       downloadRequired: f.download_required,
     })),
     poll: a.poll ? pollFormFromPoll(a.poll) : null,
+    question: a.question ? questionFormFromQuestion(a.question) : null,
     mentions: a.mentions.map((m) => ({ ...m })),
+    // The names of a "specific people" post are not in the announcement: the composer
+    // loads them from /recipients and fills these two in.
+    audience: a.audience,
+    recipients: [],
+    recipientsSaved: null,
+    // A "roles" post carries its roles and stores in the announcement itself: no extra load.
+    roles: a.audience_roles ?? [],
+    storeIds: a.audience_store_ids ?? [],
+    // What the post saved (every audience has the switch now); a server that does not send it yet reads as true.
+    includeAuthor: a.include_author,
   };
 }
 
@@ -351,6 +388,8 @@ export function buildCreatePayload(form: AnnouncementFormState): CreateAnnouncem
   payload.settings = { ...form.settings };
   if (form.attachments.length) payload.attachments = attachmentInputs(form.attachments);
   if (form.poll) payload.poll = buildPollCreate(form.poll);
+  if (form.question) payload.question = buildQuestionCreate(form.question);
+  Object.assign(payload, audienceCreateFields(form));
   const mentions = bodyMentions(form);
   if (mentions.length) payload.mention_user_ids = mentions.map((m) => m.id);
   return payload;
@@ -427,6 +466,11 @@ export function buildUpdatePayload(
 
   const poll = buildPollUpdate(original.poll, form.poll, isPollLocked(original));
   if (poll !== undefined) payload.poll = poll;
+
+  const question = buildQuestionUpdate(original.question, form.question);
+  if (question !== undefined) payload.question = question;
+
+  Object.assign(payload, audienceUpdateFields(original, form));
 
   // Mentions: the FULL list, and only when the set changed (leaving it out
   // keeps them). Untouched body + untouched picks = send nothing, even if the

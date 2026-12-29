@@ -7,9 +7,13 @@ import {
   type AnnouncementAuthor,
   type AnnouncementComment,
   type AnnouncementMediaType,
+  type AnnouncementAudience,
   type AnnouncementMention,
+  type AudienceRole,
+  type AudienceStore,
   type AnnouncementPoll,
   type AnnouncementPollOption,
+  type AnnouncementQuestion,
   type AnnouncementReport,
   type AnnouncementSettings,
   type CommentMediaType,
@@ -19,12 +23,14 @@ import {
   type LikeResult,
   type PageResult,
   type PollVoter,
+  type ReportAnswer,
   type ReportComment,
   type ReportLiker,
   type ReportListKey,
   type ReportPage,
   type ReportPerson,
   type ReportPoll,
+  type ReportQuestion,
   type ReportRowByList,
   type ReportsOverview,
   type ReportViewer,
@@ -125,6 +131,46 @@ export function normalizeMentions(raw: unknown): AnnouncementMention[] {
   return out;
 }
 
+/** A list of non-empty strings without repeats (a missing or broken field is an empty list). */
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    const s = typeof item === "string" ? item.trim() : "";
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+/** `GET /announcements/audience/roles`: `{ data: [{ name, users_count }] }`, A–Z as sent. */
+export function normalizeAudienceRoles(raw: unknown): AudienceRole[] {
+  const out: AudienceRole[] = [];
+  const seen = new Set<string>();
+  for (const item of unwrapList(raw) ?? []) {
+    const r = asRecord(item);
+    const name = str(r?.name)?.trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, users_count: Math.max(0, num(r?.users_count) ?? 0) });
+  }
+  return out;
+}
+
+/** `GET /announcements/audience/stores`: `{ data: [{ id, users_count }] }` (ids are the store codes). */
+export function normalizeAudienceStores(raw: unknown): AudienceStore[] {
+  const out: AudienceStore[] = [];
+  const seen = new Set<string>();
+  for (const item of unwrapList(raw) ?? []) {
+    const r = asRecord(item);
+    const idValue = r?.id;
+    const id = (typeof idValue === "string" ? idValue : typeof idValue === "number" ? String(idValue) : "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, users_count: Math.max(0, num(r?.users_count) ?? 0) });
+  }
+  return out;
+}
+
 function numOrNull(value: unknown): number | null {
   return value === null || value === undefined ? null : num(value);
 }
@@ -200,6 +246,33 @@ export function normalizePoll(raw: unknown): AnnouncementPoll | null {
   };
 }
 
+/**
+ * null for "no question" (or one the reader can't make sense of). Also reads the
+ * bare answer of `PUT /announcements/{id}/question/answer`, which is the
+ * question itself. `answers_count` stays absent when the endpoint left it out
+ * (only the admin list / create / update carry it).
+ */
+export function normalizeQuestion(raw: unknown): AnnouncementQuestion | null {
+  const r = asRecord(unwrapResource(raw));
+  if (!r) return null;
+  const id = num(r.id);
+  const text = str(r.text);
+  if (id === null || text === null) return null;
+  const mine = str(r.my_answer);
+  const q: AnnouncementQuestion = {
+    id,
+    text,
+    // Required unless the server says otherwise (its default, and what older answers carried).
+    required: bool(r.required, true),
+    // An empty answer is "not answered": the server never stores one.
+    my_answer: mine !== null && mine.trim() !== "" ? mine : null,
+    answered_at: mine !== null && mine.trim() !== "" ? str(r.answered_at) : null,
+  };
+  const answers = num(r.answers_count);
+  if (answers !== null) q.answers_count = Math.max(0, answers);
+  return q;
+}
+
 export function normalizePollVoter(raw: unknown): PollVoter {
   const r = asRecord(raw) ?? {};
   return { id: num(r.id) ?? 0, name: str(r.name) ?? "" };
@@ -229,6 +302,8 @@ export function normalizeAuthor(raw: unknown): AnnouncementAuthor | null {
 
 export function normalizeAnnouncement(raw: unknown): Announcement {
   const r = asRecord(unwrapResource(raw)) ?? {};
+  const audience: AnnouncementAudience =
+    r.audience === "users" || r.audience === "roles" ? r.audience : "everyone";
   const a: Announcement = {
     id: num(r.id) ?? 0,
     type: str(r.type) || "general",
@@ -249,8 +324,16 @@ export function normalizeAnnouncement(raw: unknown): Announcement {
     color_end: str(r.color_end),
     ...normalizeAction(r.action_label, r.action_url),
     targeted: bool(r.targeted),
+    audience,
+    audience_locked: bool(r.audience_locked),
+    recipients_count: Math.max(0, num(r.recipients_count) ?? 0),
+    audience_roles: audience === "roles" ? stringList(r.audience_roles) : null,
+    audience_store_ids: audience === "roles" ? stringList(r.audience_store_ids) : null,
+    // A server that does not send it yet (or an old post) is the old behaviour: the author is in.
+    include_author: bool(r.include_author, true),
     settings: normalizeSettings(r.settings),
     poll: normalizePoll(r.poll),
+    question: normalizeQuestion(r.question),
     mentions: normalizeMentions(r.mentions),
     attachments: normalizeAttachments(r.attachments),
     author: normalizeAuthor(r.author),
@@ -405,6 +488,15 @@ export function normalizeReportComment(raw: unknown): ReportComment {
   };
 }
 
+export function normalizeReportAnswer(raw: unknown): ReportAnswer {
+  const r = asRecord(raw) ?? {};
+  return {
+    ...normalizeReportPerson(raw),
+    answer: str(r.answer) ?? "",
+    answered_at: str(r.answered_at),
+  };
+}
+
 /** One list page, by list name (the `?list=` answer). */
 export const REPORT_ROW_READERS: { [K in ReportListKey]: (raw: unknown) => ReportRowByList[K] } = {
   viewers: normalizeReportViewer,
@@ -413,6 +505,8 @@ export const REPORT_ROW_READERS: { [K in ReportListKey]: (raw: unknown) => Repor
   comments: normalizeReportComment,
   voters: normalizeReportVoter,
   not_voted: normalizeReportPerson,
+  answers: normalizeReportAnswer,
+  not_answered: normalizeReportPerson,
 };
 
 export function normalizeReport(raw: unknown): AnnouncementReport {
@@ -450,6 +544,22 @@ export function normalizeReport(raw: unknown): AnnouncementReport {
     };
   }
 
+  const qr = asRecord(r.question);
+  let question: ReportQuestion | null = null;
+  if (qr) {
+    question = {
+      id: num(qr.id) ?? 0,
+      text: str(qr.text) ?? "",
+      required: bool(qr.required, true),
+      audience_count: count(qr.audience_count),
+      answers_count: count(qr.answers_count),
+      not_answered_count: count(qr.not_answered_count),
+      answer_rate: Math.max(0, num(qr.answer_rate) ?? 0),
+      answers: normalizeReportPage(qr.answers, normalizeReportAnswer),
+      not_answered: normalizeReportPage(qr.not_answered, normalizeReportPerson),
+    };
+  }
+
   return {
     announcement: {
       id: num(a.id) ?? 0,
@@ -469,6 +579,7 @@ export function normalizeReport(raw: unknown): AnnouncementReport {
       commenters_count: count(s.commenters_count),
       mentions_count: count(s.mentions_count),
       poll_voters: count(s.poll_voters),
+      question_answers: count(s.question_answers),
     },
     viewers: normalizeReportPage(r.viewers, normalizeReportViewer),
     unseen: normalizeReportPage(r.unseen, normalizeReportPerson),
@@ -488,6 +599,7 @@ export function normalizeReport(raw: unknown): AnnouncementReport {
       }),
     },
     poll,
+    question,
   };
 }
 
@@ -508,6 +620,7 @@ export function normalizeReportsOverview(raw: unknown): ReportsOverview {
       likes: count(e.likes),
       comments: count(e.comments),
       poll_voters: count(e.poll_voters),
+      question_answers: count(e.question_answers),
       mentions: count(e.mentions),
     },
     top_announcements: (unwrapList(r.top_announcements) ?? []).flatMap((item) => {

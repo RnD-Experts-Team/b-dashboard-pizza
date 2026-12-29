@@ -44,3 +44,4 @@ export { V1MaintenanceCard } from "./v1-maintenance";
 export { V1CleaningReviewCard } from "./v1-cleaning-review";
 export { V1CustomerServiceCard } from "./v1-customer-service";
 export { V1PortioningCard } from "./v1-portioning";
+export { V1GoerReviewCard } from "./v1-goer-review";

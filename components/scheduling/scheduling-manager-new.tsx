@@ -1429,6 +1429,19 @@ export function SchedulingManager() {
     []
   );
 
+  /** The punch that stood in the way of the last save, once it is on the page. */
+  const conflictingActual = actualShifts.find((a) =>
+    actualMutations.error?.conflictingActualIds.includes(a.id),
+  );
+
+  const handleReviewConflict = (actual: ActualShift) => {
+    actualMutations.clearError();
+    handleOpenActualDialog(
+      shifts.find((s) => s.id === actual.plannedShiftId),
+      actual,
+    );
+  };
+
   /** Open the actual-shift dialog blank, for logging ad-hoc coverage */
   const handleAddCoverage = useCallback((employeeId: string, dayIndex: number) => {
     setEditingActualTarget({ employeeId, dayIndex });
@@ -2236,6 +2249,12 @@ export function SchedulingManager() {
         <ScheduleErrorAlert
           error={actualMutations.error}
           title="Couldn't record that"
+          action={
+            conflictingActual && {
+              label: "Review that punch",
+              onClick: () => handleReviewConflict(conflictingActual),
+            }
+          }
           onDismiss={actualMutations.clearError}
           compact
         />

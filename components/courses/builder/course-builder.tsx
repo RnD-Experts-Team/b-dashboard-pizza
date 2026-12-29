@@ -70,6 +70,8 @@ function CourseBuilderScreen() {
   const [busyAction, setBusyAction] = useState<CourseTransitionAction | null>(null);
   const [problems, setProblems] = useState<CourseReadinessProblem[]>([]);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  // The move that would make a public course published, waiting for a yes.
+  const [confirmPublish, setConfirmPublish] = useState<CourseTransitionAction | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const editMounted = useEverTrue(editOpen);
 
@@ -150,6 +152,11 @@ function CourseBuilderScreen() {
   const onTransition = (action: CourseTransitionAction, to: CourseStatus) => {
     if (action === "archive") {
       setConfirmArchive(true);
+      return;
+    }
+    // Publishing a public course notifies everyone, and that cannot be taken back.
+    if (to === "published" && course.is_public) {
+      setConfirmPublish(action);
       return;
     }
     // Nothing else to do on failure: `transition` already told the user.
@@ -252,6 +259,20 @@ function CourseBuilderScreen() {
         confirmLabel={t("actions.archive")}
         destructive
         onConfirm={() => transition("archive", "archived")}
+      />
+
+      <ConfirmDialog
+        open={confirmPublish !== null}
+        onOpenChange={(open) => !open && setConfirmPublish(null)}
+        title={t("publishPublicConfirm.title")}
+        description={t("publishPublicConfirm.description", { title: course.title })}
+        confirmLabel={t(`actions.${confirmPublish ?? "publish"}`)}
+        onConfirm={() =>
+          transition(confirmPublish ?? "publish", "published").catch((e) => {
+            // The "not ready" list is on the page behind: close the dialog to show it.
+            if (parseCourseError(e).code !== "COURSE_NOT_READY") throw e;
+          })
+        }
       />
     </div>
   );

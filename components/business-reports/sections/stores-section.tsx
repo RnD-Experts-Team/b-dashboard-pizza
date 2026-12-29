@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { V1Span } from "@/components/dashboard-v1/v1-card";
 import { useReport, useSection } from "@/components/business-reports/report-context";
 import { SectionSlot } from "@/components/business-reports/section-slot";
+import { BrGoerReviewsCard } from "@/components/business-reports/cards/quality/br-goer-reviews";
 import { BrStoreComparison } from "@/components/business-reports/cards/stores/br-store-comparison";
 import { BrStoreScoreWeeks } from "@/components/business-reports/cards/stores/br-store-score-weeks";
 import { BrWeeklySalesByStore } from "@/components/business-reports/cards/stores/br-weekly-sales-by-store";
@@ -24,6 +25,7 @@ export function StoresSection() {
   const { rangeLabel, params } = useReport();
   const sales = useSection("sales");
   const storeScore = useSection("storeScore");
+  const goerReviews = useSection("goerReviews");
   const [open, setOpen] = useState(true);
 
   return (
@@ -42,6 +44,10 @@ export function StoresSection() {
           <div className="grid [grid-auto-flow:dense] grid-cols-1 gap-[7px] md:grid-cols-2 lg:grid-cols-4">
             <SectionSlot state={sales} spans={ONE_FULL} label="Sales">
               {(data) => <BrStoreComparison data={data} />}
+            </SectionSlot>
+            {/* In the first section because it is among the most important things on the page. */}
+            <SectionSlot state={goerReviews} spans={ONE_FULL} label="LC Audits">
+              {(data) => <BrGoerReviewsCard data={data} />}
             </SectionSlot>
             {/* Only when "Load store scores" was ticked for this load. */}
             {params.withStoreScore && (

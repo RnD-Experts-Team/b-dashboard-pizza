@@ -49,7 +49,7 @@ pages, few options, nothing that tires the person using it.**
 
 ## Navigation (sidebar Maintenance group + bottom-nav mirror)
 
-Tickets · Trips · Payments · Storage · Technicians & Suppliers · Analytics ·
+Tickets · Store profile · Trips · Payments · Storage · Technicians & Suppliers · Analytics ·
 Troubleshooting (unchanged). `/dashboard/daily-pay` redirects to
 `/dashboard/maintenance-payments`.
 
@@ -291,3 +291,27 @@ Shared filter bar: date range, stores, technician category; on Finances also a
   issue filter; "Gaps only" switch.
 Charts: ApexCharts via `next/dynamic` with Skeleton, hex colours from the
 dashboard-v1 `finance` / `people` category ramps, `resolvedTheme` for fore colours.
+
+## 9. Store profile `/dashboard/maintenance-stores?store=NUMBER&tab=equipment|other|utilities|past`
+
+API: MAINTENANCE §8. The MOS edits; a store manager reads their own store.
+Store picker in the header. **Equipment**: grouped by equipment group, search,
+**Add equipment**; a row opens the unit. **Issues not on any equipment**: what
+was reported that no machine covers yet. **Utilities**: who provides each one,
+a searchable pick that can add a name, saved on picking. **Past
+equipment**: from, to, moved where or replaced.
+
+**Unit** `/dashboard/maintenance-stores/{unit}?store=NUMBER`: the issue history
+is the main column (open-only, show more, ticket link, costs only with the
+costs rule, a plain note when another machine of the type shares it or the type
+has no linked issues); beside it details, photos by kind and the stays.
+Edit · Move to another store · Mark as replaced (then offers to add the new
+one) · Delete (entered by mistake). Changes only from the store it is at.
+
+**Extra fields** belong to the equipment type: **Add a field** in the equipment
+form gives it to every unit of that type, in every store, each with its own value.
+
+**Manage** (for whoever may add to the lists) holds what every store picks from.
+**Utilities**: add, rename, delete a utility and its companies, with how many
+stores use each. **Equipment types**: types with their group, linked issues and
+extra fields; a type in use or a group with types says why it cannot be deleted.

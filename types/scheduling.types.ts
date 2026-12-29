@@ -576,6 +576,8 @@ export type SchedulingErrorCode =
   /* Worked hours write through to TCP Manager+; these are its failure modes. */
   | "EMPLOYEE_NOT_IN_TCP"
   | "TCP_WRITE_FAILED"
+  /* The time clock already holds a punch over these hours. */
+  | "WORKED_TIME_CONFLICT"
   | "TCP_RATE_LIMITED"
   | "TCP_DAILY_QUOTA_EXHAUSTED"
   | "STORE_NOT_ALLOWLISTED"

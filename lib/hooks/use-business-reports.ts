@@ -18,6 +18,7 @@ const SECTION_KEYS: SectionKey[] = [
   "menu",
   "orders",
   "quality",
+  "goerReviews",
   "debriefs",
   "storeScore",
   "labor",
@@ -123,6 +124,7 @@ export function useBusinessReports(): UseBusinessReportsResult {
     void settle("menu", svc.getMenu(params, signal));
     void settle("orders", svc.getOrders(params, signal));
     void settle("quality", svc.getQuality(params, signal));
+    void settle("goerReviews", svc.getGoerReviews(params, signal));
     void settle("debriefs", svc.getDebriefs(params, signal));
     void settle("labor", svc.getLabor(params, signal));
     void settle("feedback", svc.getFeedback(params, signal));

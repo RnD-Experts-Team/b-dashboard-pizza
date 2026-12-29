@@ -58,6 +58,8 @@ import {
   FileSpreadsheet,
   GraduationCap,
   Clapperboard,
+  ReceiptText,
+  Store as StoreIcon,
 } from "lucide-react";
 import {
   Dialog,
@@ -715,6 +717,14 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
           { service: "Hiring", method: "GET", path: "/v1/stores/*/employees", storeId: effectiveStoreId },
         ],
       },
+      {
+        title: t("paystubs"),
+        href: `/${locale}/dashboard/paystubs`,
+        icon: ReceiptText,
+        requirements: [
+          { service: "Hiring", method: "GET", path: "/v1/stores/*/paystubs", storeId: effectiveStoreId },
+        ],
+      },
     ],
   };
 
@@ -772,6 +782,14 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
         icon: Ticket,
         requirements: [
           { service: "Maintenance", method: "GET", path: "/stores/*/tickets", storeId: effectiveStoreId }
+        ],
+      },
+      {
+        title: t("maintenanceStores"),
+        href: `/${locale}/dashboard/maintenance-stores`,
+        icon: StoreIcon,
+        requirements: [
+          { service: "Maintenance", method: "GET", path: "/stores/*/profile", storeId: effectiveStoreId }
         ],
       },
       // Trips and Payments are GLOBAL (no store in the path), so their probes

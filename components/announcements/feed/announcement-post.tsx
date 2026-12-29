@@ -2,12 +2,13 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CalendarDays, ChevronUp, Pin, UserCheck } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronUp, EyeOff, Pin, UserCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
+import { questionNeedsAnswer } from "@/lib/announcements/question-form";
 import { useAnnouncementCommentSummary } from "@/lib/hooks/use-announcement-comment-summary";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
@@ -18,6 +19,7 @@ import { AnnouncementAttachments } from "../display/announcement-attachments";
 import { AnnouncementBody } from "../display/announcement-body";
 import { AnnouncementMedia } from "../display/announcement-media";
 import { PollCard } from "../display/poll-card";
+import { QuestionCard } from "../display/question-card";
 import { ReactionsBar } from "../display/reactions-bar";
 import { CommentPreview } from "../comments/comment-preview";
 import { CommentThread } from "../comments/comment-thread";
@@ -51,10 +53,11 @@ export type AnnouncementPostData = Pick<
   | "created_at"
   | "settings"
   | "poll"
+  | "question"
   | "mentions"
   | "attachments"
 > &
-  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author">>;
+  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author" | "audience" | "audience_locked" | "include_author">>;
 
 export interface AnnouncementPostProps {
   announcement: AnnouncementPostData;
@@ -130,20 +133,29 @@ function AnnouncementPostBase({
 
   const staggered = !preview && index !== undefined && index < STAGGER_COUNT;
   const unread = !preview && announcement.seen === false;
-  // An open poll must be answered before the post can be marked as read.
+  // Composer preview only: a post (any audience, Everyone too since 2026-12-29) the author left
+  // themselves out of. A real feed never holds one for its author, and the others must not read
+  // the flag as theirs. A Courses post has no checkbox (read-only audience), so no badge either.
+  const notInFeed = preview && announcement.include_author === false && !announcement.audience_locked;
+  // An open poll must be voted on, and a question answered, before the post can be marked as read.
   const voteFirst = unread && pollNeedsVote(announcement.poll);
+  const answerFirst = unread && !voteFirst && !preview && questionNeedsAnswer(announcement);
 
-  // "Mark as read" pressed before voting: bring the poll into view and ring it once.
+  // "Mark as read" pressed too early: bring what is missing into view and ring it once.
   const pollRef = useRef<HTMLDivElement>(null);
-  const [pollNudge, setPollNudge] = useState(false);
+  const questionRef = useRef<HTMLDivElement>(null);
+  const [nudge, setNudge] = useState<"poll" | "question" | null>(null);
   useEffect(() => {
-    if (!pollNudge) return;
-    const timer = window.setTimeout(() => setPollNudge(false), 1600);
+    if (!nudge) return;
+    const timer = window.setTimeout(() => setNudge(null), 1600);
     return () => window.clearTimeout(timer);
-  }, [pollNudge]);
-  const nudgePoll = () => {
-    pollRef.current?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
-    setPollNudge(true);
+  }, [nudge]);
+  const nudgeMissing = () => {
+    const target = voteFirst ? "poll" : "question";
+    const box = target === "poll" ? pollRef.current : questionRef.current;
+    box?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    box?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
+    setNudge(target);
   };
 
   return (
@@ -197,7 +209,7 @@ function AnnouncementPostBase({
         )}
 
         <div className="min-w-0 space-y-3 p-4 sm:p-5">
-          {(announcement.is_pinned || unread || announcement.targeted) && (
+          {(announcement.is_pinned || unread || announcement.targeted || notInFeed) && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               {announcement.is_pinned && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
@@ -206,11 +218,18 @@ function AnnouncementPostBase({
                 </span>
               )}
 
-              {announcement.targeted && (
+              {notInFeed ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  <UserCheck className="size-3" aria-hidden />
-                  {tPost("forYou")}
+                  <EyeOff className="size-3" aria-hidden />
+                  {tPost("notInYourFeed")}
                 </span>
+              ) : (
+                announcement.targeted && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <UserCheck className="size-3" aria-hidden />
+                    {tPost("forYou")}
+                  </span>
+                )
               )}
 
               {unread && (
@@ -250,10 +269,26 @@ function AnnouncementPostBase({
               ref={pollRef}
               className={cn(
                 "scroll-mt-24 rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
-                pollNudge && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
+                nudge === "poll" && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
               )}
             >
               <PollCard announcementId={announcement.id} poll={announcement.poll} preview={preview} />
+            </div>
+          )}
+
+          {announcement.question && (
+            <div
+              ref={questionRef}
+              className={cn(
+                "scroll-mt-24 rounded-xl transition-shadow duration-300 motion-reduce:transition-none",
+                nudge === "question" && "ring-2 ring-ring/70 ring-offset-2 ring-offset-background",
+              )}
+            >
+              <QuestionCard
+                announcementId={announcement.id}
+                question={announcement.question}
+                preview={preview}
+              />
             </div>
           )}
 
@@ -288,8 +323,8 @@ function AnnouncementPostBase({
             seen={preview ? undefined : announcement.seen}
             onMarkSeen={() => void markSeen([announcement.id])}
             markingSeen={isMarkingSeen}
-            markSeenBlocked={voteFirst ? tPost("voteFirst") : null}
-            onMarkSeenBlocked={nudgePoll}
+            markSeenBlocked={voteFirst ? tPost("voteFirst") : answerFirst ? tPost("answerFirst") : null}
+            onMarkSeenBlocked={nudgeMissing}
           />
         </div>
 

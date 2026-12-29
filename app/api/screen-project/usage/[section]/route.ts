@@ -20,10 +20,12 @@ const SECTIONS: Record<string, string[]> = {
   "boots-on-the-ground": ["stores[]", "from", "to", "tz"],
   // The signed-in person's own segments (the live "Today" view on the Screens page).
   mine: ["from", "to"],
+  // Suspected playback on managers' mics: the flags (their clips: usage/playback/clip).
+  playback: ["stores[]", "from", "to", "users[]"],
 };
 
 /**
- * GET /api/screen-project/usage/{report|timeline|boots-on-the-ground|mine}?stores[]=…
+ * GET /api/screen-project/usage/{report|timeline|boots-on-the-ground|mine|playback}?stores[]=…
  * Proxy → GET {SCREEN_PROJECT_BASE_URL}/usage/{section}
  * Screen Project monitoring across stores (store NUMBERS in stores[]).
  */

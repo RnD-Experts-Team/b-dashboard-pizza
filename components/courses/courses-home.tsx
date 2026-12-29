@@ -3,15 +3,17 @@
 import { useLoadingLabel } from "@/components/courses/shared/courses-states";
 import { Suspense, useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BookOpenCheck, ClipboardList, GraduationCap, Users, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, ClipboardList, GraduationCap, Library, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCoursesAccess } from "@/lib/hooks/use-courses-access";
 import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
+import { usePublicCourses } from "@/lib/hooks/use-public-courses";
 import { COURSE_FILTER_KEYS } from "@/lib/courses/list-url";
 import { LearnTab } from "./learner/learn-tab";
+import { LibraryTab } from "./learner/library-tab";
 import { ManageTab } from "./manage/manage-tab";
 import { PeopleTab } from "./reports/people-tab";
 import { ReportsTab } from "./reports/reports-tab";
@@ -25,7 +27,8 @@ import {
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Courses home — one page, tabs by permission.                              */
 /*                                                                            */
-/*    learn    my assigned courses            (every signed-in user)          */
+/*    learn    my courses                     (every signed-in user)          */
+/*    library  public courses to start        (every signed-in user)          */
 /*    manage   build, assign                  (manage courses)                */
 /*    reports  progress of one course         (view course reports)           */
 /*    people   one person's history           (view course reports)           */
@@ -37,6 +40,7 @@ import {
 
 const TAB_ICONS: Record<CoursesTab, LucideIcon> = {
   learn: GraduationCap,
+  library: Library,
   manage: ClipboardList,
   reports: BookOpenCheck,
   people: Users,
@@ -72,12 +76,18 @@ function CoursesHomeScreen() {
   const dir = useLocaleDir();
   const access = useCoursesAccess();
 
+  const publicCourses = usePublicCourses();
+  const requested = parseCoursesTab(searchParams.get("tab"));
+  // A link straight to the library keeps its place while the server is being asked.
+  // If the server could not be asked, the tab stays: it shows its own error and retry.
+  const library =
+    publicCourses === "yes" || publicCourses === "unknown" || (publicCourses === "checking" && requested === "library");
+
   const tabs = useMemo(
-    () => visibleTabs(access),
-    [access.canLearn, access.canManage, access.canReport, access.canSearchPeople, access.canManageEnrollments], // eslint-disable-line react-hooks/exhaustive-deps
+    () => visibleTabs(access, { library }),
+    [access.canLearn, access.canManage, access.canReport, access.canSearchPeople, access.canManageEnrollments, library], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const requested = parseCoursesTab(searchParams.get("tab"));
   const tab: CoursesTab = requested && tabs.includes(requested) ? requested : DEFAULT_COURSES_TAB;
 
   const setTab = useCallback(
@@ -95,24 +105,24 @@ function CoursesHomeScreen() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHeader title={t("title")} description={t(publicCourses === "yes" ? "description" : "descriptionAssigned")} />
 
       <Tabs value={tab} onValueChange={setTab} dir={dir}>
         {/* A person who can only learn has one tab: no bar to choose from. */}
         {tabs.length > 1 && (
-          <div className="-mx-1 overflow-x-auto px-1">
-            <TabsList className="h-auto w-max flex-nowrap gap-1 p-1">
-              {tabs.map((value) => {
-                const Icon = TAB_ICONS[value];
-                return (
-                  <TabsTrigger key={value} value={value} className="gap-1.5">
-                    <Icon className="h-3.5 w-3.5" />
-                    {t(`tabs.${value}`)}
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-          </div>
+        <div className="-mx-1 overflow-x-auto px-1">
+          <TabsList className="h-auto w-max flex-nowrap gap-1 p-1">
+            {tabs.map((value) => {
+              const Icon = TAB_ICONS[value];
+              return (
+                <TabsTrigger key={value} value={value} className="gap-1.5">
+                  <Icon className="h-3.5 w-3.5" />
+                  {t(`tabs.${value}`)}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </div>
         )}
 
         {tabs.map((value) => (
@@ -120,6 +130,8 @@ function CoursesHomeScreen() {
             {tab === value &&
               (value === "learn" ? (
                 <LearnTab />
+              ) : value === "library" ? (
+                <LibraryTab />
               ) : value === "manage" ? (
                 <ManageTab />
               ) : value === "reports" ? (

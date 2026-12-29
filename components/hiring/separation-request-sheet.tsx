@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import {
   User,
   CalendarDays,
+  FileArchive,
   FileText,
   ShieldCheck,
   Paperclip,
@@ -24,14 +25,19 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
+import { formatStatusDate } from "@/components/hiring/employee-status-badge";
 import { separationService } from "@/lib/api/services/separation.service";
 import { useAuthStore } from "@/lib/auth/auth.store";
+import { isZipFile } from "@/lib/hiring/separation-upload";
+import { formatBytes } from "@/lib/toolbox-tickets/uploads";
 import type { StoreRequest } from "@/types/hiring.types";
 
 const IMAGE_EXTS = /\.(jpe?g|png|gif|webp|bmp|svg)$/i;
 
-function AttachmentThumb({ url }: { url: string }) {
-  const isImg = IMAGE_EXTS.test(url.split("?")[0]);
+function AttachmentThumb({ url, name }: { url: string; name: string }) {
+  const path = url.split("?")[0];
+  const isImg = IMAGE_EXTS.test(path);
+  const Icon = isZipFile(name) || isZipFile(path) ? FileArchive : FileText;
   if (isImg) {
     return (
       <img
@@ -43,7 +49,7 @@ function AttachmentThumb({ url }: { url: string }) {
   }
   return (
     <div className="h-16 w-16 rounded bg-muted flex items-center justify-center shrink-0">
-      <FileText className="h-6 w-6 text-muted-foreground" />
+      <Icon className="h-6 w-6 text-muted-foreground" />
     </div>
   );
 }
@@ -125,11 +131,7 @@ export function SeparationRequestSheet({
                 />
                 <DetailRow
                   label="Final Working Day"
-                  value={
-                    sep.final_working_day
-                      ? new Date(sep.final_working_day).toLocaleDateString()
-                      : "â€”"
-                  }
+                  value={formatStatusDate(sep.final_working_day)}
                 />
                 <DetailRow
                   label="Separation Type"
@@ -244,7 +246,7 @@ export function SeparationRequestSheet({
                       return (
                         <div key={att.id} className="rounded-lg border p-3 space-y-2">
                           <div className="flex items-start gap-3">
-                            <AttachmentThumb url={rawUrl} />
+                            <AttachmentThumb url={rawUrl} name={att.original_name ?? ""} />
                             <div className="flex-1 min-w-0 space-y-1">
                               <a
                                 href={rawUrl}
@@ -260,7 +262,7 @@ export function SeparationRequestSheet({
                                 )}
                               </a>
                               <p className="text-xs text-muted-foreground">
-                                {(att.file_size / 1024).toFixed(1)} KB
+                                {formatBytes(att.file_size)}
                               </p>
                             </div>
                           </div>

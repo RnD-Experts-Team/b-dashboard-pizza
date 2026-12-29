@@ -122,6 +122,19 @@ export function validateVoteBody(data: unknown): string | null {
   return ids.every((id) => Number.isSafeInteger(id) && (id as number) > 0) ? null : "Invalid option_ids";
 }
 
+/**
+ * `{ answer: "..." }`: a string, nothing else. Its LENGTH is deliberately left to
+ * the server: a too short / too long answer must come back as the server's own
+ * 422 on `answer`, which the box shows under the field (the client checks first).
+ * The cap only keeps a runaway body from travelling.
+ */
+export function validateAnswerBody(data: unknown): string | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return "Expected a JSON object";
+  const answer = (data as Record<string, unknown>).answer;
+  if (typeof answer !== "string") return "Invalid answer";
+  return answer.length > 20_000 ? "Invalid answer" : null;
+}
+
 /** `option_id`, `page`, `per_page` of the poll voters list. */
 export function invalidVotersQuery(request: NextRequest): NextResponse | null {
   const paging = invalidPagingQuery(request);
@@ -141,6 +154,17 @@ export function invalidMentionQuery(request: NextRequest): NextResponse | null {
   return null;
 }
 
+/**
+ * `role[]` of the "By role" stores list: at most 20 names (the most a post can hold), each 1–255
+ * characters. The role names themselves are the server's to judge: an unknown one just matches nobody.
+ */
+export function invalidAudienceStoresQuery(request: NextRequest): NextResponse | null {
+  const roles = request.nextUrl.searchParams.getAll("role[]");
+  if (roles.length > 20) return badQuery("role");
+  if (roles.some((role) => role.trim() === "" || role.length > 255)) return badQuery("role");
+  return null;
+}
+
 export const REPORT_LIST_NAMES: ReadonlySet<string> = new Set([
   "viewers",
   "unseen",
@@ -148,6 +172,8 @@ export const REPORT_LIST_NAMES: ReadonlySet<string> = new Set([
   "comments",
   "voters",
   "not_voted",
+  "answers",
+  "not_answered",
 ]);
 
 /** Filters and paging of the reports. The server keeps the last word (422). */

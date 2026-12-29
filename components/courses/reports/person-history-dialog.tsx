@@ -14,6 +14,7 @@ import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
 import { useCourseResource } from "@/lib/hooks/use-course-resource";
 import { PersonReport } from "./person-report";
 import { DueDateText, EnrollmentStatusCell, ProgressCell } from "./report-cells";
+import { SelfStartedBadge } from "./self-started-badge";
 
 /**
  * One person's courses in a popup, the same way the course report shows the
@@ -126,8 +127,11 @@ export function PersonHistoryDialog({
                     )}
                   >
                     <span className="min-w-0 flex-1">
-                      <span dir="auto" className="block truncate text-sm font-medium">
-                        {row.course.title}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span dir="auto" className="truncate text-sm font-medium">
+                          {row.course.title}
+                        </span>
+                        <SelfStartedBadge source={row.source} />
                       </span>
                       {row.store_code && <span className="block truncate text-xs text-muted-foreground">{row.store_code}</span>}
                     </span>
@@ -136,9 +140,11 @@ export function PersonHistoryDialog({
                     </span>
                     <span className="flex w-32 shrink-0 flex-col items-end gap-0.5">
                       <EnrollmentStatusCell status={row.status} isOverdue={row.is_overdue} />
-                      <span className="text-[11px] text-muted-foreground">
-                        {t("columns.due")} <DueDateText value={row.due_date} />
-                      </span>
+                      {row.due_date && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {t("columns.due")} <DueDateText value={row.due_date} />
+                        </span>
+                      )}
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" aria-hidden />
                   </button>

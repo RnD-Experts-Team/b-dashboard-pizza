@@ -6,21 +6,18 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   Archive,
   ArrowRight,
-  CalendarClock,
   CheckCircle2,
-  Clock,
-  ListChecks,
   Loader2,
   Pencil,
   RefreshCw,
   RotateCcw,
   Send,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CourseStatusBadge } from "@/components/courses/shared/course-status-badge";
+import { PublicBadge } from "@/components/courses/shared/public-badge";
 import { RelativeTime } from "@/components/toolbox-tickets";
 import { formatDueDate } from "@/lib/courses/dates";
 import { formatDuration } from "@/lib/courses/format";
@@ -49,41 +46,31 @@ interface BuilderHeaderProps {
 /** The one thing to do next, in words: build → publish → assign. `null` once it is all done. */
 function nextStep(course: CourseDetail): "addLesson" | "publish" | "assign" | null {
   if (course.status === "draft") return course.lessons_count === 0 ? "addLesson" : "publish";
-  if (course.status === "published" && course.assignments.length === 0) return "assign";
+  // A public course is already open to everyone: assigning it is optional.
+  if (course.status === "published" && course.assignments.length === 0 && !course.is_public) return "assign";
   return null;
 }
 
-/** One number tile, in the dashboard's KPI style: small icon + caption, the value, a quiet line under it. */
-function Kpi({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: React.ReactNode;
-  hint?: React.ReactNode;
-}) {
+/** One figure in the header strip: a caption, the value, a quiet line under it. */
+function Kpi({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-card px-3 py-2.5">
-      <dt className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        <Icon className="h-3 w-3" aria-hidden />
-        {label}
-      </dt>
-      <dd className="mt-1.5 truncate text-xl font-semibold leading-none tabular-nums">{value}</dd>
-      {hint && <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>}
+    <div className="min-w-0 bg-card px-3 py-2.5">
+      <dt className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        <span className="font-heading text-xl font-bold tabular-nums">{value}</span>
+        {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
+      </dd>
     </div>
   );
 }
 
 /**
  * Page header in the dashboard's usual shape: title (with its status), one meta
- * line, the actions at the end, then four KPI tiles. No cover picture and no big
+ * line, the actions at the end, then one card of four figures. No cover picture and no big
  * box — the cover shows in the course list and is edited in the Edit details popup.
  * The status buttons are EXACTLY the course's `allowed_transitions` (the server says
  * what it would honour), never worked out here. Archiving asks first (the page
- * does); publishing and restoring are one click.
+ * does); so is publishing a public course, which notifies everyone; the rest is one click.
  */
 export function BuilderHeader({ course, busyAction, onTransition, onEditDetails, onRefresh, refreshing }: BuilderHeaderProps) {
   const t = useTranslations("courses.builder");
@@ -117,6 +104,7 @@ export function BuilderHeader({ course, busyAction, onTransition, onEditDetails,
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 className="min-w-0 font-heading text-2xl font-bold tracking-tight break-words">{course.title}</h1>
             <CourseStatusBadge status={course.status} label={course.status_label} />
+            <PublicBadge isPublic={course.is_public} />
           </div>
 
           {course.description ? (
@@ -197,9 +185,9 @@ export function BuilderHeader({ course, busyAction, onTransition, onEditDetails,
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {/* The 1px gaps over the border colour draw the dividers, in both directions. */}
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
         <Kpi
-          icon={ListChecks}
           label={t("facts.lessons")}
           value={course.lessons_count}
           hint={
@@ -209,13 +197,11 @@ export function BuilderHeader({ course, busyAction, onTransition, onEditDetails,
           }
         />
         <Kpi
-          icon={Clock}
           label={t("facts.videoTime")}
           value={facts.seconds > 0 ? formatDuration(facts.seconds) : "—"}
           hint={t("facts.videoTimeHint")}
         />
         <Kpi
-          icon={Users}
           label={t("facts.assignments")}
           value={course.assignments.length}
           hint={
@@ -229,7 +215,6 @@ export function BuilderHeader({ course, busyAction, onTransition, onEditDetails,
           }
         />
         <Kpi
-          icon={CalendarClock}
           label={t("facts.nextDueLabel")}
           value={facts.due ? formatDueDate(facts.due, locale) : "—"}
           hint={dueText ? <span className={cn(dueText.passed && "text-destructive")}>{dueText.text}</span> : t("facts.noDue")}

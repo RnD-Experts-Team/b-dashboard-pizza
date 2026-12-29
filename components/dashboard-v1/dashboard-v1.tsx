@@ -98,6 +98,7 @@ import {
   V1FeedbacksCard,
   V1MaintenanceCard,
   V1CleaningReviewCard,
+  V1GoerReviewCard,
   V1CustomerServiceCard,
   V1PortioningCard,
 } from "./cards";
@@ -504,7 +505,7 @@ export function DashboardV1({
   }
 
   // ── Success ─────────────────────────────────────────────────────────────
-  const { filtering, sales, top, day, goal_metrics, store_score } = data;
+  const { filtering, sales, top, day, goal_metrics, store_score, goer_review } = data;
 
   const weekLabel = `Week ${getISOWeek(parseISO(filtering.week_start))} (${format(parseISO(filtering.week_start), "MMM d")} → ${format(parseISO(filtering.week_end), "MMM d")})`;
 
@@ -703,6 +704,8 @@ export function DashboardV1({
         */}
         {/* Top priority: where Manager Tasks used to be. */}
         <V1BootsOnTheGroundCard stores={storeId ? [storeId] : []} day={toApiDate(selectedDate)} span={1} />
+        {/* LC Audits: in the first section because it is among the most important things on the page. */}
+        <V1GoerReviewCard key={filtering.store} store={filtering.store} data={goer_review} />
         <V1SalesGuestsChannelsCard
           customers={wbrData?.["customer-count-and-sales"]}
           channels={wbrData?.["phone-and-adjusted-sales"]}

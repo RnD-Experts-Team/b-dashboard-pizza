@@ -45,6 +45,7 @@
     }
   },
   "nav": {
+    "maintenanceStores": "Store profile",
     "dashboard": "Dashboard",
     "dashboards": "Dashboards",
     "laborDashboard": "Labor Dashboard",
@@ -53,6 +54,7 @@
     "employeeManagement": "Employee Management",
     "users": "Users",
     "employees": "Employees",
+    "paystubs": "Paystubs",
     "stores": "Stores",
     "roles": "Roles",
     "permissions": "Permissions",
@@ -128,6 +130,7 @@
     "courses": "Courses"
   },
   "breadcrumbs": {
+    "paystubs": "Paystubs",
     "dashboard": "Dashboard",
     "users": "Users",
     "employees": "Employees",
@@ -2141,6 +2144,28 @@
     "openLink": "All stores"
   },
   "screenMonitoring": {
+    "playback": {
+      "title": "Suspected playback",
+      "unit": "flags",
+      "hint": "Talking that ran a minute or more with almost no pauses, as music or a recording does. Listen to the sample to decide; counted time is not changed. Samples are kept {days} days.",
+      "hintNoDays": "Talking that ran a minute or more with almost no pauses, as music or a recording does. Listen to the sample to decide; counted time is not changed.",
+      "loadError": "Couldn't load the suspected playback.",
+      "empty": "No suspected playback in these days.",
+      "listen": "Listen",
+      "clipFailed": "Couldn't load. Try again",
+      "noClip": "No sample",
+      "clipAria": "Mic sample of {name}",
+      "talkAll": "Talk to All",
+      "columns": {
+        "when": "When",
+        "manager": "Manager",
+        "store": "Store",
+        "station": "Station",
+        "length": "Length",
+        "quiet": "Pauses",
+        "clip": "Sample"
+      }
+    },
     "kit": {
       "title": "Stations kit",
       "hint": "{problems} of {total} stations need attention · current kit {version}. Screen, speaker and microphone are what Windows reported last.",
@@ -2753,14 +2778,16 @@
         "covered": "Not counted: your camera is covered",
         "off": "Not counted: your camera is off",
         "notConnected": "Not connected to a station: nothing is counted",
-        "unverified": "Not counted: your camera can't be checked for a face. Reload the page"
+        "unverified": "Not counted: your camera can't be checked for a face. Reload the page",
+        "unconfirmed": "Not counted right now: the station isn't confirming your video"
       },
       "nowShort": {
         "visible": "Present",
         "no_face": "No face",
         "covered": "Covered",
         "off": "Camera off",
-        "unverified": "Not verified"
+        "unverified": "Not verified",
+        "unconfirmed": "Not confirmed"
       },
       "nowMic": {
         "talking": "Talking",
@@ -2786,7 +2813,9 @@
       "countedUpTo": "Counted up to {time}",
       "checking": "Checking the last {minutes} min",
       "estimateOnly": "Estimate: counted on this page, the report may differ.",
-      "liveEstimate": "Live estimate"
+      "liveEstimate": "Live estimate",
+      "notConfirmed": "Not confirmed",
+      "audioNotice": "Talking for a long time with no pauses can save a short sample of your mic for review."
     },
     "ofPresent": "{share} of present",
     "ofTalking": "{share} of talking",
@@ -5104,6 +5133,26 @@
       "customTypes": "Custom types"
     }
   },
+  "pwa": {
+    "description": "Stores, tasks, schedules and reports in one place.",
+    "download": "Download app",
+    "title": "Get the Area 14 app",
+    "subtitle": "Add it to your home screen. It opens full screen, without the browser bar.",
+    "steps": {
+      "ios": {
+        "open": "Tap the Share button. If you don't see it, tap the three dots first.",
+        "choose": "Choose \"Add to Home Screen\".",
+        "confirm": "Tap \"Add\".",
+        "missing": "Can't find it? Open this page in Safari and try again."
+      },
+      "other": {
+        "open": "Open your browser's menu (three dots or lines).",
+        "choose": "Choose \"Install app\" or \"Add to Home screen\".",
+        "confirm": "Confirm with \"Install\" or \"Add\".",
+        "missing": "Can't find it? Open this page in Chrome and try again. If the app is already installed, open it from your home screen."
+      }
+    }
+  },
   "bottomNav": {
     "editTrigger": "Customize quick links",
     "editTitle": "Choose your quick links",
@@ -6439,6 +6488,162 @@
     "scheduleAlertHint": "Under 18 and rated on a restricted skill: don't place them on or near it."
   },
   "maintenanceSystem": {
+    "storeProfile": {
+      "title": "Store profile",
+      "description": "What each store has and who serves it.",
+      "storeLabel": "Store",
+      "pickStore": "Pick a store",
+      "searchStore": "Search stores",
+      "noStores": "No stores to show.",
+      "noAccess": "You cannot see this store's profile.",
+      "notFound": "This equipment was not found.",
+      "back": "Back to store profile",
+      "tabs": {
+        "equipment": "Equipment",
+        "other": "Issues not on any equipment",
+        "utilities": "Utilities",
+        "past": "Past equipment"
+      },
+      "addEquipment": "Add equipment",
+      "noEquipment": "No equipment added yet",
+      "searchEquipment": "Search equipment",
+      "noMatch": "No equipment matches your search.",
+      "noIssues": "No issues",
+      "issueCounts": "{count} total, {open} open",
+      "columnName": "Name",
+      "columnType": "Type",
+      "columnMaker": "Manufacturer / model",
+      "columnLocation": "Where in the store",
+      "columnStatus": "Status",
+      "columnIssues": "Issues",
+      "columnLastIssue": "Last issue",
+      "columnFrom": "From",
+      "columnTo": "To",
+      "columnWhat": "What happened",
+      "noOtherIssues": "Every reported issue is on a piece of equipment.",
+      "otherIssuesHelp": "These were reported at this store but are not on any machine yet. Each one joins a machine once that equipment is added here, or once the issue is linked to an equipment type (Manage, Equipment types).",
+      "reportedTimes": "{count, plural, one {Reported once} other {Reported # times}}",
+      "lastOn": "last on",
+      "notEntered": "Not entered yet",
+      "providerSearch": "Search or type a new name",
+      "addNamed": "Add \"{name}\"",
+      "typeToAdd": "Type a new name to add it.",
+      "noPast": "Nothing has been moved or replaced here.",
+      "beforeRecords": "Before records began",
+      "now": "Now",
+      "movedTo": "Moved to {store}",
+      "replaced": "Replaced",
+      "editTitle": "Edit {name}",
+      "formHelp": "Fill in what you know. The rest can be added later.",
+      "type": "Type",
+      "typeHelp": "The type decides which issues show in its history.",
+      "pickType": "Pick a type",
+      "searchType": "Search types",
+      "typeRequired": "Pick a type.",
+      "nameHelp": "How you tell it apart, for example Oven #2.",
+      "nameRequired": "Enter a name.",
+      "manufacturer": "Manufacturer",
+      "modelNumber": "Model number",
+      "serialNumber": "Serial number",
+      "location": "Where in the store",
+      "installedOn": "Installed on",
+      "installedHelp": "Issues reported before this date do not count for it. Leave it empty if you do not know.",
+      "warrantyUntil": "Warranty until",
+      "status": {
+        "active": "Active",
+        "out_of_service": "Out of service",
+        "in_storage": "In storage"
+      },
+      "group": "Group",
+      "details": "Details",
+      "stays": "Where it has been",
+      "nowAt": "This equipment is now at {store}.",
+      "openThere": "Open it there",
+      "moveAction": "Move to another store",
+      "move": "Move",
+      "moveTitle": "Move {name}",
+      "moveHelp": "Its issues so far stay on this store's profile, under Past equipment. At the new store, issues count from the date you pick.",
+      "newStore": "New store",
+      "movedOn": "Moved on",
+      "markReplaced": "Mark as replaced",
+      "undoReplaced": "Undo replaced",
+      "undoReplacedDone": "{name} is back in this store's equipment.",
+      "addField": "Add a field",
+      "addFieldHelp": "Every {type} gets this field, in every store. Each one keeps its own value.",
+      "fieldName": "Field name",
+      "fieldNameExample": "Name, for example Voltage",
+      "fieldValue": "Value",
+      "fieldValueExample": "Value, for example 208V",
+      "removeField": "Remove field {name}",
+      "fieldNameRequired": "Enter a name for the field.",
+      "fieldTaken": "Two fields have the same name.",
+      "fields": "Extra fields",
+      "fieldsList": "Extra fields: {names}",
+      "fieldsHelp": "Every piece of equipment of this type has these fields. Removing one hides its values; adding the same name again brings them back.",
+      "replaceTitle": "Replace {name}",
+      "replaceHelp": "It stays in past equipment with its history. Issues after this date no longer count for it.",
+      "replacedOn": "Replaced on",
+      "dateRequired": "Pick a date.",
+      "offerNewTitle": "Add the new one?",
+      "offerNewBody": "You can add the new {type} now.",
+      "notNow": "Not now",
+      "deleteTitle": "Delete {name}?",
+      "deleteBody": "Only for something entered by mistake. If it was really here, move it or mark it as replaced instead.",
+      "deleted": "{name} was deleted.",
+      "noPhotos": "No photos yet.",
+      "photoKinds": {
+        "full_view": "Full view",
+        "serial_tag": "Serial number label",
+        "connections": "Connections",
+        "additional": "Other photos"
+      },
+      "photoTooBig": "Each photo must be 10 MB or smaller.",
+      "openPhoto": "Open photo {name}",
+      "deletePhoto": "Delete photo",
+      "deletePhotoBody": "This photo will be removed from the equipment.",
+      "history": "Issue history",
+      "openOnly": "Open issues only",
+      "shared": "{count, plural, one {This store also has {names}. Tickets don't say which one, so both show the same issues.} other {This store also has {names}. Tickets don't say which one, so they all show the same issues.}}",
+      "noLinked": "No issues are linked to the type \"{type}\", so tickets do not show here.",
+      "totalCost": "Total cost:",
+      "noHistory": "No issues reported for this equipment.",
+      "noOpenHistory": "No open issues.",
+      "showMore": "Show more",
+      "closedOn": "Closed",
+      "noTechnician": "No technician",
+      "whatWasDone": "What was done:",
+      "openTicket": "Open ticket #{id}",
+      "linkEffect": "When you link an issue to a type, that issue's tickets show in the history of this equipment in every store.",
+      "manage": "Manage",
+      "manageTitle": "Manage utilities and equipment types",
+      "manageHelp": "These lists are shared by every store.",
+      "equipmentTypes": "Equipment types",
+      "addUtility": "Add a utility",
+      "utilityName": "Utility name",
+      "utilityTaken": "There is already a utility with this name.",
+      "addCompany": "Add a company",
+      "companyName": "Company name",
+      "companyTaken": "This utility already has a company with this name.",
+      "usedByStores": "{count, plural, =0 {Not used yet} one {Used by # store} other {Used by # stores}}",
+      "deleteUtilityBody": "It disappears from every store's profile. Adding the same name again brings it back, with its companies and what each store had.",
+      "deleteCompanyBody": "{count, plural, =0 {No store uses it.} one {# store uses it and keeps showing it until you pick another. No other store can pick it.} other {# stores use it and keep showing it until you pick another. No other store can pick it.}}",
+      "deleteNamed": "Delete {name}",
+      "groupName": "Group name",
+      "groupTaken": "There is already a group with this name.",
+      "groupInUse": "{name} still has equipment types. Move or delete them first.",
+      "deleteGroupBody": "Nothing is in this group.",
+      "typeInUse": "{count, plural, one {{name} cannot be deleted: # piece of equipment uses it.} other {{name} cannot be deleted: # pieces of equipment use it.}}",
+      "deleteTypeBody": "No equipment is of this type. Adding the same name again brings it back.",
+      "addType": "Add a type",
+      "noIssuesLinked": "No issues linked",
+      "linkedIssues": "Linked issues",
+      "pickIssues": "Pick issues",
+      "searchIssues": "Search issues",
+      "pickGroup": "Pick a group",
+      "groupSearch": "Search or type a new group",
+      "groupRequired": "Pick a group.",
+      "typeTaken": "There is already a type with this name."
+    },
     "vocab": {
       "terms": {
         "technician": {
@@ -9664,7 +9869,9 @@
       "voteFirst": "Vote in the poll first",
       "forYou": "For you",
       "open": "Open",
-      "postedBy": "Posted by {name}"
+      "postedBy": "Posted by {name}",
+      "answerFirst": "Answer the question first",
+      "notInYourFeed": "Not in your feed"
     },
     "arrival": {
       "label": "New announcement",
@@ -9686,7 +9893,9 @@
         "download": "Download the required files to continue",
         "wait": "You can continue in {seconds}s",
         "waitSr": "You can continue in a few seconds",
-        "ready": "You can continue now"
+        "ready": "You can continue now",
+        "answer": "Please answer the question to continue",
+        "sending": "Sending your answer…"
       }
     },
     "admin": {
@@ -9732,7 +9941,17 @@
       "poll": "Poll",
       "pollVotes": "{count, plural, one {Poll · # vote} other {Poll · # votes}}",
       "report": "Report",
-      "by": "by {name}"
+      "by": "by {name}",
+      "answers": "{count, plural, one {# answer} other {# answers}}",
+      "question": "Question",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "audienceUsers": "Only specific people can see this",
+      "audienceLocked": "Only specific people can see this (managed by Courses)",
+      "roleAudience": "{roles} · {count, plural, one {# person} other {# people}}",
+      "roleStores": "Stores: {stores}",
+      "roleAllStores": "All stores",
+      "everyoneNotMe": "Everyone · not me",
+      "everyoneNotMeTitle": "Everyone sees this except you: you left yourself out"
     },
     "page": {
       "title": "Announcements",
@@ -9788,7 +10007,7 @@
       "clearFilters": "Clear filters",
       "showMore": "Show more ({count} left)",
       "results": "{count, plural, one {# announcement} other {# announcements}}",
-      "markAllSkipped": "{count, plural, one {# post waits for your vote} other {# posts wait for your vote}}"
+      "markAllSkipped": "{count, plural, one {# post waits for your vote or answer} other {# posts wait for your vote or answer}}"
     },
     "composer": {
       "createTitle": "New announcement",
@@ -9813,7 +10032,9 @@
         "poll": "Poll",
         "files": "Files",
         "interactions": "Interactions",
-        "action": "Button"
+        "action": "Button",
+        "question": "Question",
+        "audience": "Who can see it"
       },
       "fields": {
         "title": "Title",
@@ -9845,7 +10066,9 @@
         "actionLabel": "Button label",
         "actionLabelPlaceholder": "e.g. Open the course",
         "actionUrl": "Button link",
-        "actionUrlPlaceholder": "/dashboard/courses/12 or https://..."
+        "actionUrlPlaceholder": "/dashboard/courses/12 or https://...",
+        "questionHint": "Ask readers one question. A required one keeps the post in the popup until they answer.",
+        "audienceHint": "Everyone, only the people you pick, or everyone who has a role."
       },
       "errors": {
         "titleRequired": "Enter a title.",
@@ -9944,6 +10167,99 @@
           "keep": "Keep poll",
           "remove": "Remove poll"
         }
+      },
+      "question": {
+        "toggle": "Add a question (answers need {min}+ characters)",
+        "hint": "Each reader writes one answer and can edit it later.",
+        "text": "Question",
+        "placeholder": "e.g. What is one thing you will do differently?",
+        "errors": {
+          "short": "Write at least {min} characters.",
+          "long": "Keep it to {max} characters or fewer."
+        },
+        "keepAnswers": "Changing the text keeps the answers already given.",
+        "keepAnswersCount": "Changing the text keeps the {count, plural, one {# answer} other {# answers}} already given.",
+        "removeConfirm": {
+          "title": "Remove this question?",
+          "withAnswers": "{count, plural, one {Its # answer will be deleted too.} other {All # answers will be deleted too.}} This happens when you save and can't be undone.",
+          "unknown": "All its answers will be deleted too. This happens when you save and can't be undone.",
+          "keep": "Keep question",
+          "remove": "Remove question"
+        },
+        "required": "Required",
+        "requiredHint": "The post stays in the popup, and can't be marked as read, until they answer. Leave it off and the question is optional."
+      },
+      "course": {
+        "link": "Link a course",
+        "hint": "Adds an “Open course” button to the post. Or write your own button below.",
+        "linkedLabel": "Linked course",
+        "fallbackTitle": "Course #{id}",
+        "change": "Change",
+        "remove": "Remove",
+        "linked": "Linked",
+        "pick": "Link {title}",
+        "loadMore": "Load more",
+        "retry": "Try again",
+        "dialog": {
+          "title": "Link a course",
+          "description": "Pick a public course. The post gets an “Open course” button that opens it."
+        }
+      },
+      "audience": {
+        "label": "Who can see this announcement",
+        "everyone": "Everyone",
+        "everyoneHint": "Everyone who can see announcements.",
+        "users": "Specific people",
+        "usersHint": "Only the people you pick. Only they see it, get its notification and can comment, like or answer.",
+        "search": "Add people",
+        "placeholder": "Search people by name…",
+        "searching": "Searching…",
+        "noMatch": "No one matches “{query}”.",
+        "searchForbidden": "You can't search for people.",
+        "added": "Added",
+        "picked": "People this is for",
+        "remove": "Remove {name}",
+        "count": "{count, plural, one {# person} other {# people}} picked · up to {max}",
+        "limitReached": "That's the limit: {max} people.",
+        "loadingNames": "Loading the people this is for…",
+        "namesError": "Could not load who this is for.",
+        "retry": "Try again",
+        "lockedTitle": "Managed by Courses",
+        "lockedEveryone": "Everyone",
+        "lockedUsers": "{count, plural, one {# person} other {# people}}",
+        "lockedHint": "Courses decides who sees this post, so it can't be changed here.",
+        "errors": {
+          "empty": "Pick at least one person.",
+          "tooMany": "Pick {max} people or fewer.",
+          "noRoles": "Pick at least one role.",
+          "tooManyRoles": "Pick {max} roles or fewer."
+        },
+        "roles": "By role",
+        "rolesHint": "Everyone who has the roles you pick, now and later.",
+        "rolesLabel": "Roles",
+        "rolesPickHint": "Pick 1 to {max} roles.",
+        "rolesSearch": "Search roles…",
+        "rolesError": "Could not load the roles.",
+        "rolesForbidden": "You can't choose roles.",
+        "rolesEmpty": "No roles found.",
+        "roleGone": "No one has this role now",
+        "rolesLimit": "That's the limit: {max} roles.",
+        "storesLabel": "Stores",
+        "storesOptional": "optional",
+        "storesHint": "None ticked means all stores. Someone who has the role for all stores counts in any store.",
+        "storesPickRole": "Pick a role first to see its stores.",
+        "storesError": "Could not load the stores.",
+        "storesEmpty": "No store has people with these roles. Anyone who has the role for all stores is still included.",
+        "storesSearch": "Search stores…",
+        "storesClear": "Clear stores",
+        "storesUpdating": "Updating…",
+        "storeGone": "No one with these roles works there now",
+        "peopleCount": "{count, plural, one {# person} other {# people}}",
+        "rolesSummaryAll": "{roles, plural, one {# role} other {# roles}} · all stores",
+        "rolesSummaryStores": "{roles, plural, one {# role} other {# roles}} · {stores, plural, one {# store} other {# stores}}",
+        "lockedRoles": "{count, plural, one {# person} other {# people}} with certain roles",
+        "includeMe": "Include me (I see it in my feed)",
+        "includeMeOff": "It won't show in your feed or popup, you won't get its New / Updated notification, and you aren't counted as a recipient. You can still open it from this page, and you still get a bell when someone comments."
       }
     },
     "poll": {
@@ -10022,7 +10338,8 @@
         "comments": "Comments",
         "commenters": "Commenters",
         "mentions": "Mentions",
-        "pollVoters": "Poll voters"
+        "pollVoters": "Poll voters",
+        "questionAnswers": "Answers"
       },
       "poll": {
         "tally": "{voted} voted · {notVoted} didn't vote · {audience} in the audience",
@@ -10038,7 +10355,9 @@
         "likers": "Liked",
         "comments": "Comments",
         "voters": "Voted",
-        "not_voted": "Didn't vote"
+        "not_voted": "Didn't vote",
+        "answers": "Answers",
+        "not_answered": "Didn't answer"
       },
       "empty": {
         "viewers": "Nobody has seen it yet.",
@@ -10046,7 +10365,9 @@
         "likers": "No likes yet.",
         "comments": "No comments yet.",
         "voters": "No votes yet.",
-        "not_voted": "Everyone has voted."
+        "not_voted": "Everyone has voted.",
+        "answers": "No answers yet.",
+        "not_answered": "Everyone has answered."
       },
       "topCommenters": "Top commenters",
       "columns": {
@@ -10059,7 +10380,9 @@
         "likes": "Likes",
         "date": "Date",
         "choice": "Choice",
-        "votedAt": "Voted"
+        "votedAt": "Voted",
+        "answer": "Answer",
+        "answeredAt": "Answered"
       },
       "table": {
         "total": "{count, plural, one {# person} other {{formatted} people}}",
@@ -10084,12 +10407,34 @@
           "likes": "Likes",
           "comments": "Comments",
           "pollVoters": "Poll voters",
-          "mentions": "Mentions"
+          "mentions": "Mentions",
+          "questionAnswers": "Answers"
         },
         "top": "Top announcements",
         "noTop": "Nothing to rank yet."
       },
-      "postedBy": "by {name}"
+      "postedBy": "by {name}",
+      "question": {
+        "tally": "{answered} answered · {notAnswered} didn't answer · {audience} in the audience",
+        "rate": "Answered",
+        "required": "Required",
+        "optional": "Optional"
+      }
+    },
+    "question": {
+      "required": "Required",
+      "placeholder": "Write your answer ({min} characters or more)",
+      "boxLabel": "Your answer",
+      "counter": "{count} / {max}",
+      "counterMore": "{count} / {max} — write {missing, plural, one {# more character} other {# more characters}} to send",
+      "send": "Send answer",
+      "save": "Save answer",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "yourAnswer": "Your answer",
+      "answeredAt": "Answered {time}",
+      "gone": "This announcement is no longer available",
+      "optional": "Optional"
     }
   },
   "notifications": {
@@ -10116,7 +10461,7 @@
   },
   "courses": {
     "title": "Courses",
-    "description": "Training courses: finish the ones assigned to you. HQ builds, assigns and follows them.",
+    "description": "Training courses: finish the ones assigned to you, or start one from the course library.",
     "types": {
       "title": "Course types",
       "description": "The list courses are filed under (Meeting, Training, ...). A rename shows on every course that uses the type.",
@@ -10170,7 +10515,8 @@
       "learn": "My courses",
       "manage": "Manage",
       "reports": "Reports",
-      "people": "People"
+      "people": "People",
+      "library": "Course library"
     },
     "errors": {
       "COURSE_NOT_PUBLISHED": "This course is not published yet. Publish it first.",
@@ -10269,7 +10615,13 @@
         "reset": "Clear all",
         "progressLabel": "Progress",
         "allProgress": "All progress",
-        "progressPartial": "Progress is checked on the first {count} courses only. Narrow the search to be sure of the rest."
+        "button": "Filters",
+        "remove": "Remove filter: {filter}",
+        "progressPartial": "Progress is checked on the first {count} courses only. Narrow the search to be sure of the rest.",
+        "visibilityLabel": "Visibility",
+        "allVisibility": "All visibility",
+        "public": "Public",
+        "private": "Private"
       },
       "empty": {
         "title": "No courses yet",
@@ -10289,7 +10641,8 @@
           "not_started": "Not started",
           "in_progress": "In progress",
           "completed": "Completed",
-          "overdue": "Overdue"
+          "overdue": "Overdue",
+          "self_started": "Self-started"
         },
         "progress": "Progress",
         "actions": "Actions",
@@ -10301,7 +10654,8 @@
         "actionArchive": "Archive",
         "actionAssign": "Assign",
         "assignLabel": "Assign {title}",
-        "editLabel": "Edit {title}"
+        "editLabel": "Edit {title}",
+        "selfStarted": "{count} self-started"
       }
     },
     "create": {
@@ -10635,6 +10989,10 @@
         "latest": "Latest",
         "nextDueLabel": "Next due",
         "noDue": "No due date yet"
+      },
+      "publishPublicConfirm": {
+        "title": "Publish to everyone?",
+        "description": "“{title}” is public: everyone gets a new announcement notification, and this cannot be undone."
       }
     },
     "assign": {
@@ -10740,7 +11098,8 @@
         "reactivate": "Coming back",
         "reactivateHint": "Were unassigned before. They return with their old progress.",
         "stale": "Out of date: you changed the form. Preview again before assigning.",
-        "updating": "Checking…"
+        "updating": "Checking…",
+        "selfHint": "Anyone who already started it keeps their progress and gets this due date."
       },
       "done": {
         "title": "Course assigned",
@@ -10799,14 +11158,23 @@
       "overdue": "Overdue"
     },
     "learn": {
+      "noneCompleted": "Nothing completed yet",
+      "columns": {
+        "course": "Course",
+        "due": "Due",
+        "progress": "Progress",
+        "completed": "Completed"
+      },
       "refresh": "Refresh",
       "sections": {
         "todo": "To do",
-        "completed": "Completed"
+        "completed": "Completed",
+        "selfStarted": "Started by me"
       },
       "empty": {
-        "title": "Nothing assigned to you yet",
-        "body": "Courses assigned to you will show here, with what is due first."
+        "title": "No courses yet",
+        "body": "Courses assigned to you, and the ones you start from the library, show here.",
+        "bodyAssigned": "Courses assigned to you show here."
       },
       "caughtUp": {
         "title": "You're all caught up",
@@ -10838,13 +11206,14 @@
         "continue": "Continue",
         "review": "Review"
       },
-      "overdueCount": "{count} overdue"
+      "overdueCount": "{count} overdue",
+      "browse": "Browse the library"
     },
     "course": {
       "back": "Back to my courses",
       "notAvailable": {
         "title": "This course is not available",
-        "body": "It may have been unassigned or archived, or it isn't assigned to you.",
+        "body": "It may have been unassigned or archived, or it isn't open to you.",
         "action": "Go to my courses"
       },
       "progress": "{done} of {total} required lessons done",
@@ -10877,9 +11246,14 @@
       "facts": {
         "lessons": "{count, plural, one {# lesson} other {# lessons}}",
         "video": "{duration} of video"
+      },
+      "join": {
+        "start": "Start course",
+        "hint": "There is no due date. Learn at your own pace."
       }
     },
     "lesson": {
+      "skipNotCounted": "Skipped parts don’t count",
       "backToCourse": "Back to the course",
       "position": "Lesson {n} of {total}",
       "optional": "Optional",
@@ -10911,7 +11285,7 @@
       },
       "unavailable": {
         "title": "This lesson is not available",
-        "body": "It may have been removed, or it isn't part of a course assigned to you.",
+        "body": "It may have been removed, or it isn't part of one of your courses.",
         "action": "Back"
       },
       "previous": "Previous lesson",
@@ -11053,8 +11427,10 @@
           "assigned": "Everyone this course is assigned to (in the chosen store, if one is picked).",
           "overdue": "People who have not finished and are past the due date.",
           "onTime": "Of the people who have finished, the share who finished by the due date. People who are overdue have not finished, so they are not in this number.",
-          "quiz": "The average quiz score of everyone who has taken the quiz."
-        }
+          "quiz": "The average quiz score of everyone who has taken the quiz.",
+          "selfStarted": "People who started this course from the library. They have no due date."
+        },
+        "selfStarted": "Self-started"
       },
       "table": {
         "progressLabel": "Progress of {name}",
@@ -11092,6 +11468,7 @@
         },
         "sortBy": "Sort by {column}",
         "summary": {
+          "inCourses": "in {count, plural, one {# course} other {# courses}}",
           "courses": "Courses",
           "assigned": "Assigned",
           "assignedHint": "across these courses",
@@ -11180,7 +11557,8 @@
           "unassignDescription": "{name} will no longer see this course. If they never started it, it is removed. If they started or finished it, their progress is kept in the report as history.",
           "unassignConfirm": "Unassign",
           "unassignedDeleted": "Removed. They had not started the course.",
-          "unassignedCancelled": "Unassigned. Their progress stays in the report as history."
+          "unassignedCancelled": "Unassigned. Their progress stays in the report as history.",
+          "unassignSelfDescription": "This removes the course from {name}'s courses. It stays in the course library, so they can start it again."
         },
         "notAvailable": {
           "title": "This person's report is not available",
@@ -11236,6 +11614,9 @@
         }
       },
       "people": {
+        "person": "Person",
+        "stores": "Stores",
+        "open": "Open",
         "placeholder": "Search a person by name or email",
         "label": "Search people",
         "clear": "Clear search",
@@ -11275,8 +11656,49 @@
         },
         "backToCourses": "All courses",
         "count": "{count, plural, one {# course} other {# courses}}"
+      },
+      "source": {
+        "assigned": "Assigned",
+        "self": "Self-started"
+      },
+      "emptySelf": {
+        "title": "No one has started it yet",
+        "body": "People who start this course from the library show up here."
       }
-    }
+    },
+    "library": {
+      "search": "Search the library",
+      "clearSearch": "Clear search",
+      "searchTypes": "Search types",
+      "noTypes": "No matches",
+      "refresh": "Refresh",
+      "clear": "Clear filters",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "startCourse": "Start {title}",
+      "gone": "This course is no longer in the library.",
+      "empty": {
+        "title": "No courses in the library yet",
+        "body": "Public courses will show here. You can start any of them whenever you like."
+      },
+      "noMatches": {
+        "title": "No courses match",
+        "body": "Try other words, or clear the filters."
+      },
+      "unavailable": {
+        "title": "The course library isn't available yet",
+        "body": "Please try again later."
+      }
+    },
+    "publicFields": {
+      "badge": "Public",
+      "public": "Public (in the course library)",
+      "publicHint": "Anyone signed in can find it and start it. No due date.",
+      "inOrder": "Lessons in order for self-started learners",
+      "inOrderHint": "Off: every lesson is open from the start.",
+      "notifyOnPublish": "When the course is published, everyone is notified once.",
+      "notifyNow": "This course is already published: saving notifies everyone now. This cannot be undone."
+    },
+    "descriptionAssigned": "Training courses: finish the ones assigned to you."
   },
   "scheduling": {
     "absence": {
@@ -11291,5 +11713,150 @@
       "confirm": "Mark absent",
       "retry": "Try again"
     }
+  },
+  "goerImport": {
+    "tab": "GOER Reviews",
+    "title": "GOER Reviews",
+    "description": "Upload the Little Caesars review reports (.xls) as they were downloaded. Uploading a review again replaces the saved one.",
+    "drop": "Drop the reports here, or choose them below",
+    "choose": "Choose GOER report files",
+    "import": "{count, plural, =0 {Import} one {Import # report} other {Import # reports}}",
+    "importing": "Importing {done} of {total}",
+    "summary": {
+      "imported": "{count} imported",
+      "updated": "{count} updated",
+      "failed": "{count} failed"
+    },
+    "unknownStores": "Saved, but these stores are not in the system: {stores}",
+    "status": {
+      "imported": "Imported",
+      "updated": "Updated",
+      "failed": "Failed"
+    },
+    "columns": {
+      "result": "Result",
+      "store": "Store",
+      "date": "Review date",
+      "form": "Form",
+      "score": "Score",
+      "rating": "Rating"
+    }
+  },
+  "hiringRequests": {
+    "title": "Hiring Request #{id}",
+    "description": "Full details of the selected hiring request.",
+    "progress": "{hired} of {needed} hired",
+    "peopleHired": "{count, plural, one {# person} other {# people}}",
+    "status": {
+      "pending": "Pending",
+      "completed": "Completed",
+      "rejected": "Rejected"
+    },
+    "decisions": {
+      "hired": "Hired",
+      "rejected": "Rejected",
+      "closed": "Closed early",
+      "completed": "Completed"
+    },
+    "rejection": {
+      "title": "Reason for rejection",
+      "noReason": "No reason was given."
+    },
+    "overview": "Overview",
+    "requestDate": "Date of Request",
+    "employeesNeeded": "Employees Needed",
+    "notes": "Notes",
+    "requestedBy": "Requested By",
+    "name": "Name",
+    "email": "Email",
+    "candidates": "Candidates ({count})",
+    "noCandidates": "No candidates.",
+    "positions": "Positions ({count})",
+    "noPositions": "No positions.",
+    "positionNote": "Note: {note}",
+    "availability": {
+      "weekday": "Weekday",
+      "weekend": "Weekends",
+      "weekends": "Weekends",
+      "open_availability": "Open Availability"
+    },
+    "history": "Decisions",
+    "hire": {
+      "title": "Hire for this request",
+      "select": "Select employees",
+      "selected": "({selected} selected, {remaining} still needed)",
+      "search": "Search by name…",
+      "loading": "Loading employees…",
+      "none": "No employees found.",
+      "noMatch": "No employees match your search.",
+      "action": "{count, plural, =0 {Hire} one {Hire # person} other {Hire # people}}",
+      "success": "{count, plural, one {# person hired.} other {# people hired.}}"
+    },
+    "reject": {
+      "action": "Reject request",
+      "title": "Reject this hiring request?",
+      "description": "This is final and cannot be undone. The store manager will see your reason.",
+      "reason": "Reason",
+      "confirm": "Reject request",
+      "success": "Hiring request rejected."
+    },
+    "close": {
+      "action": "Close early",
+      "title": "Close this request early?",
+      "description": "{hired} of {needed} hired so far. No one else can be hired for this request after you close it, and this cannot be undone.",
+      "reason": "Reason (optional)",
+      "confirm": "Close early",
+      "success": "Hiring request closed."
+    },
+    "submitting": "Submitting…",
+    "cancel": "Cancel",
+    "errors": {
+      "unconfirmed": "We could not confirm that this was saved. Check the request before you try again."
+    }
+  },
+  "separationRequests": {
+    "attachments": {
+      "hint": "PDF, JPG, PNG, DOC, DOCX or ZIP. Max {max} MB each. To send a folder, compress it to a ZIP first.",
+      "refusedTitle": "{count, plural, one {This file was not added:} other {These files were not added:}}",
+      "refused": {
+        "type": "this file type is not allowed.",
+        "size": "larger than {max} MB."
+      }
+    },
+    "upload": {
+      "label": "Upload progress",
+      "uploading": "Uploading… {percent}%.",
+      "saving": "Files sent. Saving the request…",
+      "keepOpen": "Keep this window open until it finishes."
+    },
+    "errors": {
+      "unconfirmed": "We could not confirm that this request was saved. Check the list before you send it again.",
+      "tooLarge": "These files are too large to send together. Send fewer or smaller files."
+    }
+  },
+  "paystubs": {
+    "title": "Paystubs",
+    "description": "Weekly paystubs of the store's active employees.",
+    "week": "Pay week",
+    "language": "Paystub language",
+    "exportZip": "Export all (ZIP)",
+    "exporting": "Preparing ZIP…",
+    "employee": "Employee",
+    "hours": "Hours",
+    "gross": "Gross pay",
+    "taxes": "Taxes",
+    "deductions": "Deductions",
+    "net": "Net pay",
+    "open": "Paystub",
+    "download": "Download PDF",
+    "taxPending": "Not entered yet",
+    "without": "{count, plural, one {# active employee has no pay this week:} other {# active employees have no pay this week:}}",
+    "empty": "No pay data for this store and week yet.",
+    "noStore": "Pick a store to see its paystubs.",
+    "noAccess": "You can't see this store's paystubs.",
+    "loadFailed": "The paystubs could not be loaded.",
+    "pdfFailed": "The PDF could not be prepared. Try again.",
+    "zipFailed": "The ZIP could not be prepared. Try again.",
+    "retry": "Try again"
   }
 }

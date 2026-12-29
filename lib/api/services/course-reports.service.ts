@@ -22,7 +22,10 @@ import type {
 const EXPORT_TIMEOUT_MS = 125_000;
 
 export const courseReportsService = {
-  /** `GET course-reports/{id}` — summary cards (follow `store` only) + the paged people table. */
+  /**
+   * `GET course-reports/{id}` — summary cards (follow `store` only) + the paged people table,
+   * for one `source` at a time (`assigned` when not sent).
+   */
   async report(
     courseId: number,
     query: ReportQuery = {},
@@ -83,12 +86,14 @@ export const courseReportsService = {
       timeout: EXPORT_TIMEOUT_MS,
       signal,
     });
+    // One file per source, named like the server does when its header does not reach us.
+    const fallback =
+      query.source === "self"
+        ? `course-${courseId}-report-self-started-${new Date().toISOString().slice(0, 10)}.xlsx`
+        : `course-${courseId}-report.xlsx`;
     return {
       blob: data,
-      filename: filenameFromDisposition(
-        headers["content-disposition"],
-        `course-${courseId}-report.xlsx`,
-      ),
+      filename: filenameFromDisposition(headers["content-disposition"], fallback),
     };
   },
 };

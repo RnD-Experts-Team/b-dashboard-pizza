@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { DAY_BUCKETS, dayBucket } from "@/lib/announcements/status";
 import { matchesQuery } from "@/lib/announcements/text";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
+import { questionNeedsAnswer } from "@/lib/announcements/question-form";
 import { KNOWN_ANNOUNCEMENT_TYPES } from "@/types/announcement.types";
 import { selectUnreadCount, useAnnouncementStore } from "@/lib/store/announcement.store";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
@@ -114,10 +115,10 @@ export function AnnouncementFeed({
   const unread = items.filter((a) => !a.seen);
 
   // "Mark all as read" skips the posts whose open poll still waits for this
-  // user's vote, and says how many it left.
+  // user's vote or whose question is still unanswered, and says how many it left.
   const markAllRead = () => {
     const now = Date.now();
-    const ready = unread.filter((a) => !pollNeedsVote(a.poll, now));
+    const ready = unread.filter((a) => !pollNeedsVote(a.poll, now) && !questionNeedsAnswer(a));
     const waiting = unread.length - ready.length;
     if (ready.length > 0) void markSeen(ready.map((a) => a.id));
     if (waiting > 0) toast.info(t("markAllSkipped", { count: waiting }));
@@ -150,8 +151,10 @@ export function AnnouncementFeed({
   for (const a of items) {
     if (!readAtLoad.current.has(a.id)) readAtLoad.current.set(a.id, a.seen === true);
   }
-  const isCompact = (id: number) =>
-    folded.has(id) || (readAtLoad.current.get(id) === true && !opened.has(id));
+  // A post whose question is still unanswered always stays open: it has to be answered.
+  const isCompact = (a: (typeof items)[number]) =>
+    !questionNeedsAnswer(a) &&
+    (folded.has(a.id) || (readAtLoad.current.get(a.id) === true && !opened.has(a.id)));
 
   // Pinned first; only the first `shown` are drawn.
   const ordered = [
@@ -274,7 +277,7 @@ export function AnnouncementFeed({
   const loading = (status === "loading" || status === "idle") && items.length === 0;
 
   const renderPost = (announcement: (typeof items)[number], index: number) => {
-    const compact = isCompact(announcement.id);
+    const compact = isCompact(announcement);
     // A read post (read when the feed loaded, or marked read since) can be folded.
     const read = announcement.seen === true;
     // Arriving for the first time gets the list's fade-up; opening again does not.
@@ -294,7 +297,7 @@ export function AnnouncementFeed({
         highlight={highlightId === announcement.id}
         focusCommentId={announcement.id === deepLinkId ? deepLinkCommentId : null}
         focusReplyId={announcement.id === deepLinkId ? deepLinkReplyId : null}
-        onCollapse={read ? () => closePost(announcement.id) : undefined}
+        onCollapse={read && !questionNeedsAnswer(announcement) ? () => closePost(announcement.id) : undefined}
       />
     );
 

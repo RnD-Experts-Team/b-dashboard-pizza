@@ -4,7 +4,9 @@ import { memo, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
+  CircleHelp,
   Eye,
+  EyeOff,
   Heart,
   Megaphone,
   MessageCircle,
@@ -12,7 +14,9 @@ import {
   Pin,
   Play,
   ScanEye,
+  Tag,
   Trash2,
+  Users,
   Vote,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/lib/auth/auth.store";
 import { safeMediaUrl } from "@/lib/announcements/media";
 import {
   announcementStatus,
@@ -113,6 +118,33 @@ function Thumb({ announcement }: { announcement: Announcement }) {
   );
 }
 
+/**
+ * The "By role" chip: the roles and how many people they reach right now; the tooltip says in
+ * which stores (names where the user's store list has them, else the store number).
+ */
+function RoleAudienceChip({ announcement }: { announcement: Announcement }) {
+  const tAdmin = useTranslations("announcements.admin");
+  const overview = useAuthStore((s) => s.overviewStores);
+  const roles = (announcement.audience_roles ?? []).join(", ");
+  const stores = (announcement.audience_store_ids ?? []).map(
+    (id) => (overview ?? []).find((s) => s.storeId === id)?.name ?? id,
+  );
+  const where = stores.length > 0 ? tAdmin("roleStores", { stores: stores.join(", ") }) : tAdmin("roleAllStores");
+  return (
+    <span
+      title={`${announcement.audience_locked ? tAdmin("audienceLocked") + ". " : ""}${roles}. ${where}`}
+      className="inline-flex max-w-64 items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+    >
+      <Tag className="size-3 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">
+        {announcement.recipients_count > 0
+          ? tAdmin("roleAudience", { roles, count: announcement.recipients_count })
+          : roles}
+      </span>
+    </span>
+  );
+}
+
 function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminRowProps) {
   const t = useTranslations("announcements");
   const tAdmin = useTranslations("announcements.admin");
@@ -138,6 +170,7 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
     counts.push({ key: "likes", Icon: Heart, value: announcement.likes_count, label: tAdmin("likes", { count: announcement.likes_count }) });
   }
   const voters = announcement.poll?.total_voters;
+  const answers = announcement.question?.answers_count;
 
   const windowText = formatWindow(announcement, locale, {
     noStart: tWindow("noStart"),
@@ -233,6 +266,31 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
               </span>
             ))}
 
+            {announcement.audience === "users" && (
+              <span
+                title={announcement.audience_locked ? tAdmin("audienceLocked") : tAdmin("audienceUsers")}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+              >
+                <Users className="size-3" aria-hidden />
+                {announcement.recipients_count > 0
+                  ? tAdmin("people", { count: announcement.recipients_count })
+                  : tAdmin("audienceUsers")}
+              </span>
+            )}
+
+            {announcement.audience === "roles" && <RoleAudienceChip announcement={announcement} />}
+
+            {/* An Everyone post its author left themselves out of (backend update 2026-12-29). */}
+            {announcement.audience === "everyone" && !announcement.audience_locked && announcement.include_author === false && (
+              <span
+                title={tAdmin("everyoneNotMeTitle")}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground"
+              >
+                <EyeOff className="size-3" aria-hidden />
+                {tAdmin("everyoneNotMe")}
+              </span>
+            )}
+
             {announcement.poll && (
               <span
                 title={tAdmin("poll")}
@@ -240,6 +298,16 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
               >
                 <Vote className="size-3" aria-hidden />
                 {typeof voters === "number" ? tAdmin("pollVotes", { count: voters }) : tAdmin("poll")}
+              </span>
+            )}
+
+            {announcement.question && (
+              <span
+                title={announcement.question.text}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground tabular-nums"
+              >
+                <CircleHelp className="size-3" aria-hidden />
+                {typeof answers === "number" ? tAdmin("answers", { count: answers }) : tAdmin("question")}
               </span>
             )}
           </div>

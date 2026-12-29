@@ -19,7 +19,8 @@
  * `effectivePermissions`: a menu built from those would answer 403.
  *
  * Learners need no permission and no role: any signed-in user opens the courses
- * assigned to them, so "My courses" and the sidebar item are always there.
+ * assigned to them and the public ones, so "My courses" and the sidebar item are
+ * always there, and the "Course library" whenever the server has one.
  */
 
 export const MANAGE_COURSES_PERMISSION = "manage courses";
@@ -28,7 +29,7 @@ export const TRAINING_MANAGER_ROLE = "Training Manager";
 export const SUPER_ADMIN_ROLE = "super-admin";
 
 /** The tabs of the Courses home page, in order. */
-export const COURSES_TABS = ["learn", "manage", "reports", "people"] as const;
+export const COURSES_TABS = ["learn", "library", "manage", "reports", "people"] as const;
 export type CoursesTab = (typeof COURSES_TABS)[number];
 export const DEFAULT_COURSES_TAB: CoursesTab = "learn";
 
@@ -71,10 +72,14 @@ export function coursesAccessFor(
   };
 }
 
-/** Which tabs a user may open. `learn` is always offered: every signed-in user has it. */
-export function visibleTabs(access: CoursesAccess): CoursesTab[] {
+/**
+ * Which tabs a user may open. `learn` is always there; `library` is for everyone
+ * too, once the server has one (`library`).
+ */
+export function visibleTabs(access: CoursesAccess, { library }: { library: boolean }): CoursesTab[] {
   return COURSES_TABS.filter((tab) => {
     if (tab === "learn") return true;
+    if (tab === "library") return library;
     if (tab === "manage") return access.canManage;
     if (tab === "reports") return access.canReport;
     return access.canSearchPeople;

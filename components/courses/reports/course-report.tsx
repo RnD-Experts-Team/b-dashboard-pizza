@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { CoursesEmptyState, CoursesErrorState } from "@/components/courses/shared/courses-states";
 import { CourseStatusBadge } from "@/components/courses/shared/course-status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { courseReportsService } from "@/lib/api/services/course-reports.service";
 import { saveBlob } from "@/lib/courses/download";
 import { parseCourseError } from "@/lib/courses/errors";
@@ -27,6 +28,7 @@ import { useCourseErrorText } from "@/lib/hooks/use-course-error-text";
 import { useCourseResource } from "@/lib/hooks/use-course-resource";
 import { useCourseStores } from "@/lib/hooks/use-course-stores";
 import { useCoursesAccess } from "@/lib/hooks/use-courses-access";
+import { useLocaleDir } from "@/lib/hooks/use-locale-dir";
 import { ReportCharts } from "./report-charts";
 import { ReportPeopleDialog, type PeopleSelection } from "./report-people-dialog";
 
@@ -47,6 +49,7 @@ export function CourseReport() {
   const searchParams = useSearchParams();
   const errorText = useCourseErrorText();
   const access = useCoursesAccess();
+  const dir = useLocaleDir();
 
   const raw = String(params?.courseId ?? "");
   const courseId = /^\d+$/.test(raw) ? Number(raw) : null;
@@ -57,16 +60,21 @@ export function CourseReport() {
     [searchParams],
   );
   const report = useCourseResource(
-    courseId === null ? null : `${courseId}:${filters.store ?? ""}`,
+    courseId === null ? null : `${courseId}:${filters.store ?? ""}:${filters.source}`,
     async (signal) => {
-      const query = { store: filters.store ?? undefined, per_page: REPORT_MAX_PER_PAGE };
+      const source = filters.source;
+      const query = {
+        store: filters.store ?? undefined,
+        per_page: REPORT_MAX_PER_PAGE,
+        ...(source === "self" ? { source } : {}),
+      };
       const first = await courseReportsService.report(courseId as number, { ...query, page: 1 }, signal);
       const rows = [...first.people.data];
       for (let page = 2; page <= first.people.last_page; page++) {
         const next = await courseReportsService.report(courseId as number, { ...query, page }, signal);
         rows.push(...next.people.data);
       }
-      return { course: first.course, summary: first.summary, rows };
+      return { course: first.course, summary: first.summary, rows, source, sourceCounts: first.source_counts };
     },
   );
   useCourseBreadcrumb(courseId, report.data?.course.title);
@@ -83,11 +91,19 @@ export function CourseReport() {
     [pathname, router, searchParams],
   );
 
+  // A server without public courses sends no `source_counts` and ignores `source`:
+  // then there are no tabs and the report is the assigned one, whatever the URL says.
+  const sourceCounts = report.data?.sourceCounts;
+  const source = sourceCounts ? filters.source : "assigned";
+
   const doExport = useCallback(async () => {
     if (courseId === null || exporting) return;
     setExporting(true);
     try {
-      const { blob, filename } = await courseReportsService.exportXlsx(courseId, reportFiltersToExportQuery(filters));
+      const { blob, filename } = await courseReportsService.exportXlsx(
+        courseId,
+        reportFiltersToExportQuery({ ...filters, source }),
+      );
       saveBlob(blob, filename);
       toast.success(t("export.done", { name: filename }));
     } catch (e) {
@@ -95,7 +111,7 @@ export function CourseReport() {
     } finally {
       setExporting(false);
     }
-  }, [courseId, exporting, filters, errorText, t]);
+  }, [courseId, exporting, filters, source, errorText, t]);
 
   if (courseId === null) {
     return <NotAvailable href={backHref} />;
@@ -114,6 +130,8 @@ export function CourseReport() {
   if (!report.data) return null;
 
   const { course, summary, rows } = report.data;
+  // The other tab's answer is still in hand while this one loads: never show it here.
+  const switching = Boolean(sourceCounts) && report.data.source !== source;
 
   const storeOptions: SearchableSelectOption<string>[] = [
     { value: ALL, label: t("filters.allStores") },
@@ -178,24 +196,55 @@ export function CourseReport() {
         </div>
       </div>
 
-      {rows.length === 0 ? (
-        <CoursesEmptyState
-          icon={Users}
-          title={t("empty.title")}
-          body={t("empty.body")}
-          action={
-            access.canManage ? (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/${locale}/dashboard/courses/manage/${course.id}/assignments`}>{t("empty.assign")}</Link>
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className={cn("transition-opacity", report.refreshing && "opacity-70")}>
-          <ReportCharts rows={rows} summary={summary} stores={stores} onPick={setSelection} />
-        </div>
-      )}
+      {(() => {
+        const body = switching ? (
+          report.error ? (
+            <CoursesErrorState error={report.error} onRetry={() => void report.reload()} />
+          ) : (
+            <ReportBodySkeleton />
+          )
+        ) : rows.length === 0 ? (
+          <CoursesEmptyState
+            icon={Users}
+            title={t(source === "self" ? "emptySelf.title" : "empty.title")}
+            body={t(source === "self" ? "emptySelf.body" : "empty.body")}
+            action={
+              access.canManage && source === "assigned" ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/${locale}/dashboard/courses/manage/${course.id}/assignments`}>{t("empty.assign")}</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className={cn("transition-opacity", report.refreshing && "opacity-70")}>
+            <ReportCharts rows={rows} summary={summary} stores={stores} self={source === "self"} onPick={setSelection} />
+          </div>
+        );
+        // A server without public courses has no tabs, only the report.
+        if (!sourceCounts) return body;
+        return (
+          <Tabs
+            value={source}
+            dir={dir}
+            className="gap-5"
+            onValueChange={(value) => {
+              setSelection(null);
+              setFilters({ ...filters, source: value === "self" ? "self" : "assigned", page: 1 });
+            }}
+          >
+            <TabsList className="h-auto gap-1 p-1">
+              {(["assigned", "self"] as const).map((key) => (
+                <TabsTrigger key={key} value={key} className="gap-1.5">
+                  {t(`source.${key}`)}
+                  <span className="text-xs tabular-nums text-muted-foreground">{sourceCounts[key]}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value={source}>{body}</TabsContent>
+          </Tabs>
+        );
+      })()}
 
       <ReportPeopleDialog
         courseId={course.id}
@@ -242,6 +291,15 @@ function ReportSkeleton() {
         <Skeleton className="h-8 w-32" />
         <Skeleton className="h-8 w-80 max-w-full" />
       </div>
+      <ReportBodySkeleton />
+    </div>
+  );
+}
+
+/** The charts' placeholder, also shown while the other tab loads. */
+function ReportBodySkeleton() {
+  return (
+    <div className="space-y-5" aria-hidden>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
         {Array.from({ length: 8 }).map((_, i) => (
           <Skeleton key={i} className="h-16 rounded-xl" />
