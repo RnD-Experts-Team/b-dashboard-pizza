@@ -120,6 +120,15 @@ export function PaystubPreview({ store, paystub, language, labels, onClose }: Pa
               <Line total label={labels.total_deductions} value={formatUsd(paystub.total_deductions)} />
             </Section>
           )}
+
+          <div className="rounded-md border border-primary/40 bg-primary/5 px-3 text-base">
+            <Line
+              total
+              label={labels.net_pay}
+              value={paystub.net_pay === null ? null : formatUsd(paystub.net_pay)}
+              pending={labels.tax_pending}
+            />
+          </div>
         </div>
       </DialogContent>
     </Dialog>
