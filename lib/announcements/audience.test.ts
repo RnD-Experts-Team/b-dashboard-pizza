@@ -462,19 +462,34 @@ describe("include me (the author in their own post)", () => {
     assert.equal(post({ include_author: null }).include_author, true);
   });
 
-  it("a new form starts ticked and an edit form is filled from the post", () => {
-    assert.equal(emptyFormState().includeAuthor, true);
+  it("a new form starts UNTICKED; an edit form shows what the post saved, an Everyone post included", () => {
+    assert.equal(emptyFormState().includeAuthor, false);
     assert.equal(formStateFromAnnouncement(people({ include_author: false })).includeAuthor, false);
     assert.equal(formStateFromAnnouncement(roles({ include_author: true })).includeAuthor, true);
     assert.equal(formStateFromAnnouncement(roles()).includeAuthor, true);
+    // Every audience has the switch now: an Everyone post shows what it saved.
+    assert.equal(formStateFromAnnouncement(post()).includeAuthor, true);
+    assert.equal(formStateFromAnnouncement(post({ include_author: true })).includeAuthor, true);
+    assert.equal(formStateFromAnnouncement(post({ include_author: false })).includeAuthor, false);
   });
 
   describe("create", () => {
-    it("ticked (the default) sends nothing: the server's default is true", () => {
+    it("unticked (the default) sends include_author false: the new post leaves the author out", () => {
       const p = buildCreatePayload({ ...createBase, audience: "users", recipients: [person(1)] });
-      assert.equal("include_author" in p, false);
+      assert.equal(p.include_author, false);
       const r = buildCreatePayload({ ...createBase, audience: "roles", roles: ROLES });
-      assert.equal("include_author" in r, false);
+      assert.equal(r.include_author, false);
+      const e = buildCreatePayload({ ...createBase, audience: "everyone" });
+      assert.equal(e.include_author, false);
+    });
+
+    it("ticked is sent too (true), so the choice always travels", () => {
+      const p = buildCreatePayload({ ...createBase, audience: "users", recipients: [person(1)], includeAuthor: true });
+      assert.equal(p.include_author, true);
+      const r = buildCreatePayload({ ...createBase, audience: "roles", roles: ROLES, includeAuthor: true });
+      assert.equal(r.include_author, true);
+      const e = buildCreatePayload({ ...createBase, audience: "everyone", includeAuthor: true });
+      assert.equal(e.include_author, true);
     });
 
     it("unticked sends include_author false with people and with roles", () => {
@@ -486,16 +501,26 @@ describe("include me (the author in their own post)", () => {
       assert.deepEqual(r.recipient_roles, ROLES);
     });
 
-    it("Everyone never carries it, even if the box was unticked before the admin switched back", () => {
+    it("Everyone carries it with no audience keys, and an old caller that has no switch sends nothing", () => {
       const e = buildCreatePayload({ ...createBase, audience: "everyone", includeAuthor: false });
-      assert.equal("include_author" in e, false);
-      assert.deepEqual(audienceCreateFields({ audience: "everyone", includeAuthor: false }), {});
+      assert.equal(e.include_author, false);
+      assert.equal("audience" in e, false);
+      assert.deepEqual(audienceCreateFields({ audience: "everyone", includeAuthor: false }), { include_author: false });
+      assert.deepEqual(audienceCreateFields({ audience: "everyone", includeAuthor: true }), { include_author: true });
+      assert.deepEqual(audienceCreateFields({ audience: "everyone" }), {});
     });
   });
 
   describe("update", () => {
     it("opening a post and saving it unchanged sends nothing, whatever the switch holds", () => {
-      for (const a of [people({ include_author: false }), roles({ include_author: false }), people(), roles()]) {
+      for (const a of [
+        post(),
+        post({ include_author: false }),
+        people({ include_author: false }),
+        roles({ include_author: false }),
+        people(),
+        roles(),
+      ]) {
         only(buildUpdatePayload(a, formStateFromAnnouncement(a)), {});
       }
     });
@@ -504,6 +529,13 @@ describe("include me (the author in their own post)", () => {
       const a = people();
       only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), includeAuthor: false }), { include_author: false });
       const b = roles({ include_author: false });
+      only(buildUpdatePayload(b, { ...formStateFromAnnouncement(b), includeAuthor: true }), { include_author: true });
+    });
+
+    it("an Everyone post: only the switch changed is just that one key, both ways", () => {
+      const a = post();
+      only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), includeAuthor: false }), { include_author: false });
+      const b = post({ include_author: false });
       only(buildUpdatePayload(b, { ...formStateFromAnnouncement(b), includeAuthor: true }), { include_author: true });
     });
 
@@ -525,7 +557,7 @@ describe("include me (the author in their own post)", () => {
       );
     });
 
-    it("everyone → people with the box left ticked sends no switch", () => {
+    it("everyone → people with the box left as the post saved it sends no switch", () => {
       const e = post();
       only(
         buildUpdatePayload(e, { ...formStateFromAnnouncement(e), audience: "users", recipients: [person(12)] }),
@@ -533,11 +565,26 @@ describe("include me (the author in their own post)", () => {
       );
     });
 
-    it("moving to Everyone sends only audience everyone, never the switch", () => {
+    it("everyone → people with the box unticked sends include_author false", () => {
+      const e = post();
+      only(
+        buildUpdatePayload(e, {
+          ...formStateFromAnnouncement(e),
+          audience: "users",
+          recipients: [person(12)],
+          includeAuthor: false,
+        }),
+        { audience: "users", recipient_user_ids: [12], include_author: false },
+      );
+    });
+
+    it("moving to Everyone sends the audience, and the switch only when it changed", () => {
       const a = people({ include_author: false });
       only(buildUpdatePayload(a, { ...formStateFromAnnouncement(a), audience: "everyone" }), { audience: "everyone" });
-      const e = post();
-      only(buildUpdatePayload(e, { ...formStateFromAnnouncement(e), includeAuthor: false }), {});
+      only(
+        buildUpdatePayload(a, { ...formStateFromAnnouncement(a), audience: "everyone", includeAuthor: true }),
+        { audience: "everyone", include_author: true },
+      );
     });
 
     it("a Courses post sends nothing about the audience or the switch", () => {

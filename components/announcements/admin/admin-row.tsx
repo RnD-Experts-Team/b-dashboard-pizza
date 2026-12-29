@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CircleHelp,
   Eye,
+  EyeOff,
   Heart,
   Megaphone,
   MessageCircle,
@@ -278,6 +279,17 @@ function AdminRowBase({ announcement, now, onPreview, onEdit, onDelete }: AdminR
             )}
 
             {announcement.audience === "roles" && <RoleAudienceChip announcement={announcement} />}
+
+            {/* An Everyone post its author left themselves out of (backend update 2026-12-29). */}
+            {announcement.audience === "everyone" && !announcement.audience_locked && announcement.include_author === false && (
+              <span
+                title={tAdmin("everyoneNotMeTitle")}
+                className="inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-medium text-muted-foreground"
+              >
+                <EyeOff className="size-3" aria-hidden />
+                {tAdmin("everyoneNotMe")}
+              </span>
+            )}
 
             {announcement.poll && (
               <span

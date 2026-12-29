@@ -15,6 +15,7 @@ import {
   type AnnouncementError,
 } from "@/lib/announcements/errors";
 import { questionNeedsAnswer } from "@/lib/announcements/question-form";
+import { feedItemsOf, uniqueById, unseenQueueOf } from "@/lib/announcements/lists";
 
 /**
  * Announcements store.
@@ -156,17 +157,10 @@ function isCancelled(err: unknown): boolean {
   return axios.isCancel(err) || parseAnnouncementError(err).kind === "cancelled";
 }
 
-function byCreatedAtAsc(a: Announcement, b: Announcement): number {
-  const ta = Date.parse(a.created_at);
-  const tb = Date.parse(b.created_at);
-  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
-  return a.id - b.id;
-}
-
-/** Add `incoming` to `existing`, replacing rows with the same id, keeping order. */
+/** Add `incoming` to `existing`, replacing rows with the same id, keeping order. A post is never listed twice. */
 function mergeById(existing: Announcement[], incoming: Announcement[]): Announcement[] {
   const seen = new Set(incoming.map((a) => a.id));
-  return [...existing.filter((a) => !seen.has(a.id)), ...incoming];
+  return uniqueById([...existing.filter((a) => !seen.has(a.id)), ...incoming]);
 }
 
 type Patch = Partial<Announcement>;
@@ -381,6 +375,12 @@ let adminRequest = 0;
 let unseenRequest = 0;
 /** Ids whose mark-seen request is in flight, so a double click sends one. */
 const seenInflight = new Set<number>();
+/**
+ * When the server CONFIRMED each post as seen in this page session (ms). A list answer whose
+ * request left before that was worked out before the server knew: without this a slow
+ * "unseen" / "visible" answer put the post the reader had just closed back into the popup.
+ */
+const seenAckedAt = new Map<number, number>();
 
 export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
   feed: { items: [], status: "idle", error: null },
@@ -402,9 +402,13 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
 
   loadFeed: async (signal) => {
     const request = ++feedRequest;
+    const startedAt = Date.now();
     set((s) => ({ feed: { ...s.feed, status: "loading", error: null } }));
     try {
-      const items = await announcementService.getVisibleAnnouncements(signal);
+      const items = feedItemsOf(await announcementService.getVisibleAnnouncements(signal), {
+        ackedAt: seenAckedAt,
+        startedAt,
+      });
       if (request !== feedRequest) return;
       set((s) => {
         // Sync both ways: anything the feed says is seen leaves the popup queue,
@@ -446,7 +450,7 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
       if (request !== adminRequest) return;
       set({
         admin: {
-          items: result.items,
+          items: uniqueById(result.items),
           page: result.page,
           lastPage: result.lastPage,
           total: result.total,
@@ -516,15 +520,15 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
 
   loadUnseen: async (signal) => {
     const request = ++unseenRequest;
+    const startedAt = Date.now();
     set((s) => ({ unseen: { ...s.unseen, status: "loading", error: null } }));
     try {
       const items = await announcementService.getUnseenAnnouncements(signal);
       if (request !== unseenRequest) return;
-      // One being marked seen right now stays gone (a reload during "Got it" must not bring it back).
-      // A post that is seen but still has an unanswered question comes back too.
-      const queue = items
-        .filter((a) => (!a.seen || questionNeedsAnswer(a)) && !seenInflight.has(a.id))
-        .sort(byCreatedAtAsc);
+      // One being marked seen right now stays gone, and so does one closed after this request
+      // left (a reload during "Got it" must not bring it back). A post that is seen but still
+      // has an unanswered question comes back too. Never the same post twice.
+      const queue = unseenQueueOf(items, { inflight: seenInflight, ackedAt: seenAckedAt, startedAt });
       set((s) => {
         // Sync both ways: the server says these are unseen, so the feed must too
         // (only the really unseen ones: an answered-later post is seen, just not answered).
@@ -579,6 +583,7 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
 
     try {
       await announcementService.markAnnouncementsSeen([head.id]);
+      seenAckedAt.set(head.id, Date.now());
       return { ok: true };
     } catch (err) {
       const error = parseAnnouncementError(err, "Could not mark the announcement as read.");
@@ -619,6 +624,8 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
 
     try {
       await announcementService.markAnnouncementsSeen(wanted);
+      const confirmedAt = Date.now();
+      wanted.forEach((id) => seenAckedAt.set(id, confirmedAt));
       set({ isMarkingSeen: false });
       return { ok: true };
     } catch (err) {

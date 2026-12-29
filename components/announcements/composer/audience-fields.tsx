@@ -328,27 +328,26 @@ export function AudienceFields({
         </div>
       )}
 
-      {(audience === "users" || audience === "roles") && (
-        <label
-          htmlFor={id("include")}
-          className={cn(
-            "flex items-start gap-2.5 rounded-lg border p-3 text-sm",
-            disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40",
-          )}
-        >
-          <Checkbox
-            id={id("include")}
-            checked={includeAuthor}
-            disabled={disabled}
-            onCheckedChange={(value) => onChange({ includeAuthor: value === true })}
-            className="mt-0.5"
-          />
-          <span className="min-w-0 space-y-0.5">
-            <span className="block font-medium">{t("includeMe")}</span>
-            {!includeAuthor && <span className="block text-xs text-muted-foreground">{t("includeMeOff")}</span>}
-          </span>
-        </label>
-      )}
+      {/* Every audience has it (Everyone too, backend update 2026-12-29); only a Courses post, which returned above, does not. */}
+      <label
+        htmlFor={id("include")}
+        className={cn(
+          "flex items-start gap-2.5 rounded-lg border p-3 text-sm",
+          disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40",
+        )}
+      >
+        <Checkbox
+          id={id("include")}
+          checked={includeAuthor}
+          disabled={disabled}
+          onCheckedChange={(value) => onChange({ includeAuthor: value === true })}
+          className="mt-0.5"
+        />
+        <span className="min-w-0 space-y-0.5">
+          <span className="block font-medium">{t("includeMe")}</span>
+          {!includeAuthor && <span className="block text-xs text-muted-foreground">{t("includeMeOff")}</span>}
+        </span>
+      </label>
 
       {error && (
         <p id={errorId} role="alert" className="text-xs break-words text-destructive">

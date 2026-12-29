@@ -262,7 +262,10 @@ export function emptyFormState(): AnnouncementFormState {
     recipientsSaved: null,
     roles: [],
     storeIds: [],
-    includeAuthor: true,
+    // "Include me" starts UNTICKED (user-requested 2026-12-29): the author is not one of the
+    // recipients unless they tick it. The server's own default (a field left out = true) is
+    // unchanged, so the choice is always SENT on create, for every audience (`audienceCreateFields`).
+    includeAuthor: false,
   };
 }
 
@@ -316,6 +319,7 @@ export function formStateFromAnnouncement(a: Announcement): AnnouncementFormStat
     // A "roles" post carries its roles and stores in the announcement itself: no extra load.
     roles: a.audience_roles ?? [],
     storeIds: a.audience_store_ids ?? [],
+    // What the post saved (every audience has the switch now); a server that does not send it yet reads as true.
     includeAuthor: a.include_author,
   };
 }

@@ -107,11 +107,15 @@ const LOCK_TICK_MS = 250;
 /** "At the end" allows this much slack (sub-pixel scroll positions, rounding). */
 const END_SLACK_PX = 8;
 
-type LockReason = "vote" | "answer" | "watch" | "scroll" | "download" | "wait";
+type LockReason = "sending" | "vote" | "answer" | "watch" | "scroll" | "download" | "wait";
 
 /**
  * The rules "Got it" waits for, one item at a time (the frame is keyed by the
  * item, so all of this starts over for the next one):
+ *  0. sending: the reader's answer (or poll vote) is on its way to the server.
+ *     First of all and for EVERYONE, whatever the reading rules say: an OPTIONAL
+ *     question holds nothing else, so without this a reader could press "Got it"
+ *     in the middle of "Send answer" and leave before it was saved;
  *  1. vote: an open poll this user hasn't answered (`pollNeedsVote`). A vote
  *     the server refuses for good (422 / 403) clears it, and so does a removed
  *     poll, so a poll nobody can answer never traps anyone in a forced popup;
@@ -132,6 +136,7 @@ type LockReason = "vote" | "answer" | "watch" | "scroll" | "download" | "wait";
  */
 function useGotItLock({
   enabled,
+  sending,
   poll,
   question,
   questionActive,
@@ -140,6 +145,8 @@ function useGotItLock({
   scrollRef,
 }: {
   enabled: boolean;
+  /** An answer or a vote for this post is being sent right now (never in the admin's preview). */
+  sending: boolean;
   poll: Announcement["poll"];
   question: Announcement["question"];
   /** The question blocks (false only in the admin's preview). */
@@ -207,23 +214,26 @@ function useGotItLock({
   const scrollOk = !enabled || endReached || atEnd;
   const needsWatch = enabled && hasVideo && !videoWatched;
   const needsDownload = enabled && requiredFileIds.some((id) => !openedFileIds.has(id));
-  const reason: LockReason | null = needsVote
-    ? "vote"
-    : needsAnswer
-      ? "answer"
-      : needsWatch
-        ? "watch"
-        : !scrollOk
-          ? "scroll"
-          : needsDownload
-            ? "download"
-            : !timeDone
-              ? "wait"
-              : null;
+  const reason: LockReason | null = sending
+    ? "sending"
+    : needsVote
+      ? "vote"
+      : needsAnswer
+        ? "answer"
+        : needsWatch
+          ? "watch"
+          : !scrollOk
+            ? "scroll"
+            : needsDownload
+              ? "download"
+              : !timeDone
+                ? "wait"
+                : null;
 
   return {
     reason,
-    // Every other reason is off when the reading rules are, so this is only ever the answer then.
+    // Every other reason is off when the reading rules are, so this is only ever the answer
+    // (or "sending", which holds for everyone) then.
     locked: reason !== null,
     secondsLeft: Math.max(0, Math.ceil((LOCK_MS - elapsed) / 1000)),
     progress: enabled ? Math.min(1, elapsed / LOCK_MS) : 1,
@@ -310,6 +320,16 @@ function PopupShell({
         }}
         className={cn(
           "max-w-none gap-0 rounded-2xl border-0 bg-transparent p-0 shadow-none transition-[width] duration-300 motion-reduce:transition-none sm:max-w-none",
+          // The Core DialogContent is a one-column `grid`, and an `auto` column grows to
+          // its widest unbreakable content (a long file name, a long link): the card then
+          // ran wider than the dialog and was cut off. `minmax(0, 1fr)` pins the column to
+          // the dialog's own width, and `min-w-0` lets the children shrink to it.
+          "grid-cols-[minmax(0,1fr)] *:min-w-0",
+          // `globals.css` makes every dialog scroll (`overflow-y: auto`, which also turns on
+          // overflow-x). This card caps its own height (`max-h-[calc(100dvh-2rem)]`, only the
+          // middle scrolls) and its glowing ring sticks out 1px, which made scrollbars show
+          // beside the card and clipped the glow. Leave the dialog itself unclipped.
+          "overflow-visible",
           wide ? "w-[min(56rem,calc(100vw-1.5rem))]" : "w-[min(36rem,calc(100vw-1.5rem))]",
         )}
       >
@@ -489,6 +509,11 @@ function PopupFrame({
   const reduceMotion = useReducedMotion();
 
   const toggleLike = useAnnouncementStore((s) => s.toggleLike);
+  // The store marks a post's answer / vote as pending from the moment the request starts
+  // until the server has replied (it also keeps a second request from starting).
+  const sending = useAnnouncementStore(
+    (s) => !preview && (!!s.questionPending[item.id] || !!s.pollPending[item.id]),
+  );
 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -503,6 +528,7 @@ function PopupFrame({
   const requiredFileIds = useMemo(() => requiredAttachmentIds(item.attachments ?? []), [item.attachments]);
   const lock = useGotItLock({
     enabled: rules,
+    sending,
     poll: item.poll,
     question: item.question,
     questionActive: !preview,
@@ -533,7 +559,10 @@ function PopupFrame({
   /** "Got it" pressed while locked: show what is still missing. */
   const showWhatIsMissing = () => {
     const behavior: ScrollBehavior = reduceMotion ? "auto" : "smooth";
-    if (lock.reason === "vote") {
+    if (lock.reason === "sending") {
+      // Nothing is missing: just wait. Keep what is being sent in view.
+      (questionRef.current ?? pollRef.current)?.scrollIntoView({ block: "nearest", behavior });
+    } else if (lock.reason === "vote") {
       pollRef.current?.scrollIntoView({ block: "center", behavior });
       setPollNudge(true);
     } else if (lock.reason === "answer") {
@@ -794,7 +823,7 @@ function PopupFrame({
         className="shrink-0 border-t bg-card"
       >
         {/* A required question has its own hint (before AND after it is answered: "ready"); an optional one holds nothing. */}
-        {(rules || (!preview && item.question?.required)) && (
+        {(rules || lock.reason === "sending" || (!preview && item.question?.required)) && (
           <LockHint reason={lock.reason} secondsLeft={lock.secondsLeft} />
         )}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:px-4">
@@ -894,17 +923,19 @@ function LockHint({ reason, secondsLeft }: { reason: LockReason | null; secondsL
   if (reason !== null && !wasLocked) setWasLocked(true);
 
   const Icon =
-    reason === "vote"
-      ? Vote
-      : reason === "answer"
-        ? CircleHelp
-        : reason === "watch"
-          ? PlayCircle
-          : reason === "scroll"
-            ? ArrowDown
-            : reason === "download"
-              ? Download
-              : Hourglass;
+    reason === "sending"
+      ? Loader2
+      : reason === "vote"
+        ? Vote
+        : reason === "answer"
+          ? CircleHelp
+          : reason === "watch"
+            ? PlayCircle
+            : reason === "scroll"
+              ? ArrowDown
+              : reason === "download"
+                ? Download
+                : Hourglass;
   const spoken = reason === null ? (wasLocked ? t("ready") : "") : reason === "wait" ? t("waitSr") : t(reason);
 
   return (
@@ -924,7 +955,12 @@ function LockHint({ reason, secondsLeft }: { reason: LockReason | null; secondsL
             aria-hidden
           >
             <p className="flex min-w-0 items-center gap-1.5 px-3 pt-2 text-[11px] font-medium text-muted-foreground sm:px-4">
-              <Icon className="size-3.5 shrink-0" />
+              <Icon
+                className={cn(
+                  "size-3.5 shrink-0",
+                  reason === "sending" && "animate-spin motion-reduce:animate-none",
+                )}
+              />
               <span className="min-w-0 break-words">
                 {reason === "wait" ? t("wait", { seconds: secondsLeft }) : t(reason)}
               </span>

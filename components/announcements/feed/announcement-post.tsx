@@ -57,7 +57,7 @@ export type AnnouncementPostData = Pick<
   | "mentions"
   | "attachments"
 > &
-  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author" | "audience" | "include_author">>;
+  Partial<Pick<Announcement, "likes_count" | "liked_by_me" | "seen" | "comments_count" | "targeted" | "author" | "audience" | "audience_locked" | "include_author">>;
 
 export interface AnnouncementPostProps {
   announcement: AnnouncementPostData;
@@ -133,10 +133,10 @@ function AnnouncementPostBase({
 
   const staggered = !preview && index !== undefined && index < STAGGER_COUNT;
   const unread = !preview && announcement.seen === false;
-  // Composer preview only: a people / role post the author left themselves out of. A real
-  // feed never holds one for its author, and the others must not read the flag as theirs.
-  const notInFeed =
-    preview && announcement.include_author === false && !!announcement.audience && announcement.audience !== "everyone";
+  // Composer preview only: a post (any audience, Everyone too since 2026-12-29) the author left
+  // themselves out of. A real feed never holds one for its author, and the others must not read
+  // the flag as theirs. A Courses post has no checkbox (read-only audience), so no badge either.
+  const notInFeed = preview && announcement.include_author === false && !announcement.audience_locked;
   // An open poll must be voted on, and a question answered, before the post can be marked as read.
   const voteFirst = unread && pollNeedsVote(announcement.poll);
   const answerFirst = unread && !voteFirst && !preview && questionNeedsAnswer(announcement);
