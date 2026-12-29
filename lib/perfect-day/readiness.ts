@@ -24,9 +24,18 @@ const ANSWERED: Record<AnswerType, (result: StepResult) => boolean> = {
   item_list: (r) => (r.items ?? []).length > 0 && (r.items ?? []).every((item) => item.value !== null && item.value !== undefined && item.value !== ""),
 };
 
+/** Dough & sauce: the row that asks for "Pressed now" needs that number too. */
+const secondMissing = (step: Step, result: StepResult): boolean =>
+  !!step.item_second_label &&
+  (step.items ?? []).some(
+    (row) => row.asks_second === true && numberMissing((result.items ?? []).find((item) => item.ref_key === row.ref_key)?.second_value),
+  );
+
+const numberMissing = (value: number | string | null | undefined): boolean => value === null || value === undefined || value === "";
+
 /** A list of employees has names and no numbers. */
 const isAnswered = (step: Step, result: StepResult): boolean =>
-  step.item_source === "employees" ? (result.items ?? []).length > 0 : ANSWERED[step.answer_type](result);
+  step.item_source === "employees" ? (result.items ?? []).length > 0 : ANSWERED[step.answer_type](result) && !secondMissing(step, result);
 
 /** The screens of an "every screen" step that no screenshot is from. */
 export const screensWithout = (step: Pick<Step, "screens">, proofs: ReadonlyArray<{ camera_tile: string | null }>): StoreScreen[] =>
