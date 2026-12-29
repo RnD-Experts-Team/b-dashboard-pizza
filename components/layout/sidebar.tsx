@@ -452,14 +452,6 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
           { service: "Hiring", method: "GET", path: "/v1/stores/*/labor/*", storeId: effectiveStoreId },
         ],
       },
-      {
-        title: t("maintenanceAnalytics"),
-        href: `/${locale}/dashboard/maintenance-analytics`,
-        icon: BarChart3,
-        requirements: [
-          { service: "Maintenance", method: "GET", path: "/maintenance-analytics/summary", storeId: effectiveStoreId }
-        ],
-      },
     ],
   };
 
@@ -782,6 +774,14 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
         icon: Ticket,
         requirements: [
           { service: "Maintenance", method: "GET", path: "/stores/*/tickets", storeId: effectiveStoreId }
+        ],
+      },
+      {
+        title: t("maintenanceAnalytics"),
+        href: `/${locale}/dashboard/maintenance-analytics`,
+        icon: BarChart3,
+        requirements: [
+          { service: "Maintenance", method: "GET", path: "/maintenance-analytics/summary", storeId: effectiveStoreId }
         ],
       },
       {
