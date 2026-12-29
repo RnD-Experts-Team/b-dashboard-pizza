@@ -42,6 +42,12 @@ export function useEquipmentTypes(enabled = true) {
   return { ...res, types: res.data?.data ?? [], groups: res.data?.groups ?? [] };
 }
 
+/** Every utility with its companies, for Manage. */
+export function useUtilities() {
+  const res = useMaintenanceResource("utilities", (signal) => maintenanceStoreProfileService.listUtilities(signal));
+  return { ...res, utilities: res.data ?? [] };
+}
+
 export function useUtilityProviders(utility: Utility, enabled = true) {
   const res = useMaintenanceResource(enabled ? `utility-providers:${utility}` : null, (signal) =>
     maintenanceStoreProfileService.listProviders(utility, signal),

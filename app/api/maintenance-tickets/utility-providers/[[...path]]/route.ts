@@ -1,6 +1,6 @@
 import { areaHandlers } from "@/app/api/maintenance-tickets/_lib/area-route";
 
-/** Utility provider names (internet, water, gas, power, waste). MAINTENANCE §8. */
+/** The companies of each utility. MAINTENANCE §8. */
 const area = areaHandlers("utility-providers");
 
 export const GET = area.GET;

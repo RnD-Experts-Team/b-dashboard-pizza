@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, Pencil, Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,18 +16,20 @@ import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
 import { maintenanceStoreProfileService, useEquipmentTypes } from "@/lib/hooks/use-maintenance-store-profile";
 import { nameKey, tidyName } from "@/lib/maintenance/names";
 import type { EquipmentType, EquipmentTypeFieldInput, EquipmentTypeInput, IdName } from "@/types/maintenance-system";
+import { NameRow, RowActions } from "./manage-row";
 import { ListSkeleton, LoadError } from "./states";
 import { TypeFieldsEditor } from "./type-fields-editor";
 
 /** The combobox value of a group that does not exist yet. */
 const NEW_GROUP = "new";
 
-/** Catalog → Equipment: the types by group and which issues each one is linked to. */
-export function EquipmentTypesTab() {
+/** Manage → Equipment types: the types by group and which issues each one is linked to. */
+export function EquipmentTypesTab({ onChanged }: { onChanged: () => void }) {
   const t = useTranslations("maintenanceSystem");
   const { canAccessRoute } = useAuth();
-  const canAdd = canAccessRoute({ service: "Maintenance", method: "POST", path: "/equipment-types" });
-  const canEdit = canAccessRoute({ service: "Maintenance", method: "PATCH", path: "/equipment-types/placeholder" });
+  const can = (method: string, path: string) => canAccessRoute({ service: "Maintenance", method, path });
+  const canEdit = can("PATCH", "/equipment-types/placeholder");
+  const canDelete = can("DELETE", "/equipment-types/placeholder");
   const { types, groups, isLoading, error, refresh } = useEquipmentTypes();
   const [search, setSearch] = useState("");
   /** A type id, "new", or nothing. */
@@ -40,13 +42,19 @@ export function EquipmentTypesTab() {
       : types;
     return groups
       .map((group) => ({ group, types: found.filter((type) => type.group.id === group.id) }))
-      .filter((s) => s.types.length > 0);
+      // A group with nothing in it shows, so it can be deleted.
+      .filter((s) => s.types.length > 0 || !q);
   }, [types, groups, search]);
 
+  async function reload() {
+    await refresh();
+    onChanged();
+  }
   async function done() {
     setEditing(null);
-    await refresh();
+    await reload();
   }
+  const after = (work: Promise<unknown>) => work.then(reload);
 
   if (isLoading) return <ListSkeleton />;
 
@@ -58,7 +66,7 @@ export function EquipmentTypesTab() {
       {editing === "new" ? (
         <TypeEditor type={null} types={types} groups={groups} onCancel={() => setEditing(null)} onSaved={done} />
       ) : (
-        canAdd && (
+        can("POST", "/equipment-types") && (
           <Button size="sm" onClick={() => setEditing("new")}>
             <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
             {t("storeProfile.addType")}
@@ -78,7 +86,31 @@ export function EquipmentTypesTab() {
 
       {sections.map(({ group, types: inGroup }) => (
         <section key={group.id} className="space-y-1">
-          <h3 className="border-b pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.name}</h3>
+          <div className="border-b pb-1">
+            <NameRow
+              name={group.name}
+              label={t("storeProfile.groupName")}
+              takenBy={(name) =>
+                groups.some((g) => g.id !== group.id && nameKey(g.name) === nameKey(name)) ? t("storeProfile.groupTaken") : null
+              }
+              onRename={
+                can("PATCH", "/equipment-groups/placeholder")
+                  ? (name) => after(maintenanceStoreProfileService.renameGroup(group.id, name))
+                  : undefined
+              }
+              remove={
+                can("DELETE", "/equipment-groups/placeholder")
+                  ? {
+                      body: t("storeProfile.deleteGroupBody"),
+                      blocked: types.some((type) => type.group.id === group.id) ? t("storeProfile.groupInUse", { name: group.name }) : null,
+                      run: () => after(maintenanceStoreProfileService.deleteGroup(group.id)),
+                    }
+                  : undefined
+              }
+            >
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.name}</h3>
+            </NameRow>
+          </div>
           <ul className="divide-y">
             {inGroup.map((type) => (
               <li key={type.id} className="py-2">
@@ -97,12 +129,19 @@ export function EquipmentTypesTab() {
                         </p>
                       )}
                     </div>
-                    {canEdit && (
-                      <Button variant="ghost" size="sm" onClick={() => setEditing(type.id)}>
-                        <Pencil className="me-1 h-3.5 w-3.5" aria-hidden="true" />
-                        {t("common.edit")}
-                      </Button>
-                    )}
+                    <RowActions
+                      name={type.name}
+                      onEdit={canEdit ? () => setEditing(type.id) : undefined}
+                      remove={
+                        canDelete
+                          ? {
+                              body: t("storeProfile.deleteTypeBody"),
+                              blocked: type.unitsCount > 0 ? t("storeProfile.typeInUse", { name: type.name, count: type.unitsCount }) : null,
+                              run: () => after(maintenanceStoreProfileService.deleteType(type.id)),
+                            }
+                          : undefined
+                      }
+                    />
                   </div>
                 )}
               </li>
