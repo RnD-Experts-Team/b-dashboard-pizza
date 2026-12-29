@@ -315,6 +315,16 @@ function ComposerSession({
   /* ── Form, upload and errors ────────────────────────────────────────── */
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  /**
+   * One save at a time, and ONLY one for good once it worked. `sendingRef` closes the door
+   * the moment a save starts (state would only do it at the next render, and key repeat or
+   * a fast double click can get in before that). `completed` keeps it closed after a
+   * successful save: the dialog takes a moment to fade out, and the button used to switch
+   * back on in that moment, so one more click posted the announcement a second time.
+   * A failed save opens the door again.
+   */
+  const sendingRef = useRef(false);
+  const [completed, setCompleted] = useState(false);
   const [submitError, setSubmitError] = useState<AnnouncementError | null>(null);
   const [clientErrors, setClientErrors] = useState<ComposerErrors>({});
   /** Fields edited since the last save attempt: their old errors no longer apply. */
@@ -330,7 +340,9 @@ function ComposerSession({
     );
   }, []);
 
-  const dirty = loadStatus === "ready" && (busy || JSON.stringify(form) !== JSON.stringify(baseline));
+  // Once saved there is nothing left to lose: closing while the dialog fades must not ask again.
+  const dirty =
+    loadStatus === "ready" && !completed && (busy || JSON.stringify(form) !== JSON.stringify(baseline));
 
   useEffect(() => {
     onGuardChange({ dirty, busy });
@@ -393,7 +405,7 @@ function ComposerSession({
 
   /* ── Save ───────────────────────────────────────────────────────────── */
   const submit = async () => {
-    if (saving || busy || loadStatus !== "ready" || namesLoading) return;
+    if (sendingRef.current || completed || saving || busy || loadStatus !== "ready" || namesLoading) return;
 
     setSubmitError(null);
     setDismissed(new Set());
@@ -434,7 +446,9 @@ function ComposerSession({
       return;
     }
 
+    sendingRef.current = true;
     setSaving(true);
+    let succeeded = false;
     try {
       if (mode === "create") {
         const result = await createAnnouncement(buildCreatePayload(form));
@@ -443,6 +457,7 @@ function ComposerSession({
           showFirstProblem(firstErrorField(Object.keys(result.error.fieldErrors)));
           return;
         }
+        succeeded = true;
         toast.success(tc("toasts.created"));
         onSaved?.(result.announcement);
         onClose();
@@ -452,6 +467,7 @@ function ComposerSession({
       if (!original) return;
       const payload = buildUpdatePayload(original, form);
       if (isEmptyPayload(payload)) {
+        succeeded = true;
         toast.info(tc("toasts.noChanges"));
         onClose();
         return;
@@ -462,11 +478,18 @@ function ComposerSession({
         showFirstProblem(firstErrorField(Object.keys(result.error.fieldErrors)));
         return;
       }
+      succeeded = true;
       toast.success(tc("toasts.updated"));
       onSaved?.(result.announcement);
       onClose();
     } finally {
-      setSaving(false);
+      if (succeeded) {
+        // Stays locked (and still says "Posting…") until the dialog is gone.
+        setCompleted(true);
+      } else {
+        sendingRef.current = false;
+        setSaving(false);
+      }
     }
   };
 
@@ -614,7 +637,7 @@ function ComposerSession({
           <Button
             type="button"
             onClick={() => void submit()}
-            disabled={!ready || saving || busy || namesLoading}
+            disabled={!ready || saving || completed || busy || namesLoading}
             className="min-w-32 gap-1.5"
           >
             {(saving || busy || namesLoading) && (

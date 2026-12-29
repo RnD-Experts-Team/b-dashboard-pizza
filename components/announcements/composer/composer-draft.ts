@@ -283,6 +283,7 @@ export function buildDraftPost(
     targeted: original?.targeted ?? false,
     // For the "Not in your feed" badge: only the preview ever draws it.
     audience: form.audience,
+    audience_locked: original?.audience_locked ?? false,
     include_author: form.includeAuthor,
     created_at: original?.created_at ?? createdAt,
     likes_count: original?.likes_count,

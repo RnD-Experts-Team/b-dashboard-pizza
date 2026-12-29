@@ -231,9 +231,11 @@ export interface Announcement {
   /** "roles" posts only; [] = all stores. null for the others. */
   audience_store_ids: string[] | null;
   /**
-   * "users" / "roles" posts: is the author one of the recipients (the default)? false = the post is
-   * not in their feed or popup and not counted in `recipients_count`; they can still open it from
-   * the manage page and still get a bell for comments. A post that predates the field reads as true.
+   * Every audience but a Courses post (Everyone too, since the 2026-12-29 backend update): is the
+   * author one of the recipients (the default)? false = the post is not in their feed or popup, they
+   * get no New / Updated bell, and they are not counted in `recipients_count` / the report; they can
+   * still open it from the manage page and still get a bell for comments. A post that predates the
+   * field reads as true.
    */
   include_author: boolean;
   /** Always the full set (defaults filled in when the server leaves it out). */
@@ -472,8 +474,8 @@ export interface CreateAnnouncementPayload {
   /** audience "roles": store codes, optional; [] or left out = all stores. On update [] clears the stores. */
   recipient_store_ids?: string[];
   /**
-   * audience "users" / "roles": false keeps the author out of the recipients ("Include me" unticked).
-   * Left out = true on create, unchanged on update.
+   * Any audience (Everyone too): false keeps the author out of the recipients ("Include me" unticked).
+   * Left out = true on create, unchanged on update. The composer always sends it on create.
    */
   include_author?: boolean;
   /** Partial: keys left out keep their value (or the default on create). */

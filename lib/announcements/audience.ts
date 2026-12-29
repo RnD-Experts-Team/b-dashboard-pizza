@@ -45,7 +45,7 @@ export interface AudienceFormFields {
   roles: string[];
   /** The store codes ticked ("By role", optional): none = all stores. */
   storeIds: string[];
-  /** "Include me" (people and role posts): false = the author is not one of the recipients. */
+  /** "Include me" (every audience but a Courses post): false = the author is not one of the recipients. */
   includeAuthor: boolean;
 }
 
@@ -166,18 +166,22 @@ type AudienceFields = Pick<
   "audience" | "recipient_user_ids" | "recipient_roles" | "recipient_store_ids" | "include_author"
 >;
 
-/** Create: the author is in by default, so only "leave me out" travels. */
-function authorOptOut(form: AudienceDraft): Pick<AudienceFields, "include_author"> {
-  return form.includeAuthor === false ? { include_author: false } : {};
+/**
+ * Create: the "Include me" choice travels EXPLICITLY, true or false, for every audience
+ * (backend update 2026-12-29 "Include me on Everyone posts too"; the server's own default is
+ * true). A caller that never heard of the switch (no `includeAuthor`) sends nothing about it.
+ */
+function authorChoice(form: AudienceDraft): Pick<AudienceFields, "include_author"> {
+  return typeof form.includeAuthor === "boolean" ? { include_author: form.includeAuthor } : {};
 }
 
-/** Create: "everyone" is the server's default, so only the other two travel. */
+/** Create: "everyone" is the server's default audience, so no audience keys travel for it. */
 export function audienceCreateFields(form: AudienceDraft): AudienceFields {
   if (form.audience === "users") {
     return {
       audience: "users",
       recipient_user_ids: (form.recipients ?? []).map((p) => p.id),
-      ...authorOptOut(form),
+      ...authorChoice(form),
     };
   }
   if (form.audience === "roles") {
@@ -187,10 +191,10 @@ export function audienceCreateFields(form: AudienceDraft): AudienceFields {
       recipient_roles: cleanNames(form.roles ?? []),
       // Missing = all stores, so nothing is sent when none is ticked.
       ...(stores.length > 0 ? { recipient_store_ids: stores } : {}),
-      ...authorOptOut(form),
+      ...authorChoice(form),
     };
   }
-  return {};
+  return authorChoice(form);
 }
 
 /**
@@ -206,13 +210,15 @@ export function audienceCreateFields(form: AudienceDraft): AudienceFields {
  * | roles → roles           | `recipient_roles` and/or `recipient_store_ids`, each only  |
  * |                         | when its set changed (`[]` stores = back to all stores)    |
  *
- * On top of that, a people or role post whose "Include me" switch differs from the stored
- * `include_author` also sends it (alone when nothing else changed). Everyone never does.
+ * On top of that, a post whose "Include me" switch differs from the stored `include_author`
+ * also sends it, whatever its audience (an Everyone post too, since the 2026-12-29 backend
+ * update), alone when nothing else changed. Left as it is, nothing is sent: a key left out on
+ * an edit means "no change", and an edit that changes nothing stays an empty payload.
  */
 export function audienceUpdateFields(original: StoredAudience, form: AudienceFormFields): AudienceFields {
   if (original.audience_locked) return {};
   const fields = listUpdateFields(original, form);
-  if (form.audience !== "everyone" && form.includeAuthor !== (original.include_author ?? true)) {
+  if (form.includeAuthor !== (original.include_author ?? true)) {
     fields.include_author = form.includeAuthor;
   }
   return fields;

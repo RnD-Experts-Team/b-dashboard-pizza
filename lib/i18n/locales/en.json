@@ -9598,7 +9598,8 @@
         "wait": "You can continue in {seconds}s",
         "waitSr": "You can continue in a few seconds",
         "ready": "You can continue now",
-        "answer": "Please answer the question to continue"
+        "answer": "Please answer the question to continue",
+        "sending": "Sending your answer…"
       }
     },
     "admin": {
@@ -9652,7 +9653,9 @@
       "audienceLocked": "Only specific people can see this (managed by Courses)",
       "roleAudience": "{roles} · {count, plural, one {# person} other {# people}}",
       "roleStores": "Stores: {stores}",
-      "roleAllStores": "All stores"
+      "roleAllStores": "All stores",
+      "everyoneNotMe": "Everyone · not me",
+      "everyoneNotMeTitle": "Everyone sees this except you: you left yourself out"
     },
     "page": {
       "title": "Announcements",
@@ -9960,7 +9963,7 @@
         "rolesSummaryStores": "{roles, plural, one {# role} other {# roles}} · {stores, plural, one {# store} other {# stores}}",
         "lockedRoles": "{count, plural, one {# person} other {# people}} with certain roles",
         "includeMe": "Include me (I see it in my feed)",
-        "includeMeOff": "It won't show in your feed or popup, and you aren't counted as one of the people. You can still open it from this page, and you still get a bell when someone comments."
+        "includeMeOff": "It won't show in your feed or popup, you won't get its New / Updated notification, and you aren't counted as a recipient. You can still open it from this page, and you still get a bell when someone comments."
       }
     },
     "poll": {
