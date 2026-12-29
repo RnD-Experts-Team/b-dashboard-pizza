@@ -12242,6 +12242,8 @@
       "unit": "الوحدة",
       "value": "الكمية",
       "expected": "المتوقع",
+      "expectedOnHand": "المتوقع توفره",
+      "ofTarget": "من {target}",
       "resolved": "تمت المعالجة",
       "note": "ملاحظة",
       "notePlaceholder": "ملاحظة (اختيارية)",

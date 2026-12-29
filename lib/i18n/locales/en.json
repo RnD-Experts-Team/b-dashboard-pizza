@@ -12243,6 +12243,8 @@
       "unit": "Unit",
       "value": "Quantity",
       "expected": "Expected",
+      "expectedOnHand": "Expected on hand",
+      "ofTarget": "of {target}",
       "resolved": "Resolved",
       "note": "Note",
       "notePlaceholder": "Note (optional)",

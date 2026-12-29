@@ -11,6 +11,9 @@ export interface DraftItem {
   expected: number | string | null;
   value: string;
   second: string;
+  /** Whether the second number is asked on this row, and its target when it has one. */
+  asksSecond: boolean;
+  secondExpected: number | string | null;
   resolved: boolean | null;
   note: string;
   /** As the server last judged it (a fresh edit keeps the old flag until the save answers). */
@@ -75,6 +78,8 @@ export const blankItem = (): DraftItem => ({
   expected: null,
   value: "",
   second: "",
+  asksSecond: true,
+  secondExpected: null,
   resolved: null,
   note: "",
   flagged: false,
@@ -93,6 +98,8 @@ const fromResultItem = (item: ResultItem, asked: boolean): DraftItem => ({
   expected: item.expected,
   value: numberText(item.value),
   second: numberText(item.second_value),
+  asksSecond: true,
+  secondExpected: item.second_expected ?? null,
   resolved: item.resolved,
   note: item.note ?? "",
   flagged: item.flagged,
@@ -112,8 +119,9 @@ export function itemsFromStep(step: Step): DraftItem[] {
   }
   return asked.map((row): DraftItem => {
     const match = saved.find((item) => (row.step_item_id !== null ? item.step_item_id === row.step_item_id : item.ref_key === row.ref_key));
-    if (match) return { ...fromResultItem(match, true), expected: match.expected ?? row.expected };
-    return { ...blankItem(), key: askedKey(row), stepItemId: row.step_item_id, refKey: row.ref_key, label: row.label, unit: row.unit ?? "", expected: row.expected, asked: true };
+    const second = { asksSecond: row.asks_second ?? true, secondExpected: match?.second_expected ?? row.second_expected ?? null };
+    if (match) return { ...fromResultItem(match, true), ...second, expected: match.expected ?? row.expected };
+    return { ...blankItem(), key: askedKey(row), stepItemId: row.step_item_id, refKey: row.ref_key, label: row.label, unit: row.unit ?? "", expected: row.expected, ...second, asked: true };
   });
 }
 

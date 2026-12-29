@@ -16,6 +16,9 @@ const UNIT_SUGGESTIONS = ["case", "bag", "lb", "each"] as const;
 /** Flag rules whose rows carry a "resolved" switch. */
 const RESOLVABLE_RULES: ReadonlySet<string> = new Set(["unresolved", "second_differs"]);
 
+/** Sources whose rows come with the amount expected on hand today. */
+const ON_HAND_SOURCES: ReadonlySet<string> = new Set(["dough_sauce", "pressed_dough"]);
+
 const NUMBER_INPUT = "h-8 px-2 text-end text-xs tabular-nums";
 const TEXT_INPUT = "h-8 px-2 text-xs";
 
@@ -43,7 +46,10 @@ function columnsOf(step: Step, items: DraftItem[]) {
     // A free list without a value label is names and notes ("what was wrong"): the note is its text.
     value: !free || !!step.item_value_label,
     second: !!step.item_second_label,
-    expected: items.some((row) => row.asked && row.expected !== null && row.expected !== undefined),
+    // Dough and sauce always show the column: a missing amount reads "–", never as something to fill in.
+    expected: ON_HAND_SOURCES.has(step.item_source ?? "") || items.some((row) => row.asked && row.expected !== null && row.expected !== undefined),
+    // A target next to the second number ("of 80").
+    target: items.some((row) => row.secondExpected !== null),
     resolved: RESOLVABLE_RULES.has(step.item_flag_rule ?? ""),
   };
 }
@@ -54,11 +60,12 @@ type Columns = ReturnType<typeof columnsOf>;
 function gridOf(cols: Columns): string {
   const parts = [
     "minmax(0,1fr)",
-    cols.expected ? "3.25rem" : null,
-    cols.value ? "4.25rem" : null,
-    cols.second ? "4.25rem" : null,
+    cols.expected ? "4.5rem" : null,
+    cols.value ? "4.75rem" : null,
+    cols.second ? (cols.target ? "7rem" : "4.25rem") : null,
     cols.resolved ? "3.75rem" : null,
-    "auto",
+    // The note and remove buttons: a set width, so the headings (a grid of their own) line up with the rows.
+    `${(cols.value ? 1.75 : 0) + (cols.free ? 1.75 : 0)}rem`,
   ];
   return parts.filter(Boolean).join(" ");
 }
@@ -66,7 +73,7 @@ function gridOf(cols: Columns): string {
 interface RowProps {
   row: DraftItem;
   cols: Columns;
-  labels: { value: string; second: string };
+  labels: { expected: string; value: string; second: string };
   disabled?: boolean;
   onPatch: (patch: Partial<DraftItem>, pace?: Pace) => void;
   onRemove: () => void;
@@ -126,6 +133,14 @@ function ItemRow({ row, cols, labels, disabled, onPatch, onRemove, onCommit }: R
       disabled={disabled}
       className={cn(NUMBER_INPUT, row[key].trim() !== "" && !Number.isFinite(Number(row[key])) && "border-destructive")}
     />
+  );
+  const secondField = (
+    <span className="flex items-center gap-1.5">
+      {numberField("second", labels.second)}
+      {row.secondExpected !== null && (
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("ofTarget", { target: expectedText(row.secondExpected) })}</span>
+      )}
+    </span>
   );
   const resolvedSwitch = (
     <Switch
@@ -190,7 +205,7 @@ function ItemRow({ row, cols, labels, disabled, onPatch, onRemove, onCommit }: R
         {name}
         {cols.expected && <span className="text-end text-xs tabular-nums text-muted-foreground">{expectedText(row.expected)}</span>}
         {cols.value && numberField("value", labels.value)}
-        {cols.second && numberField("second", labels.second)}
+        {cols.second && (row.asksSecond ? secondField : <span />)}
         {cols.resolved && <span className="flex justify-center">{resolvedSwitch}</span>}
         {actions}
       </div>
@@ -202,9 +217,9 @@ function ItemRow({ row, cols, labels, disabled, onPatch, onRemove, onCommit }: R
         </div>
         {(cols.expected || cols.value || cols.second || cols.resolved) && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1.5">
-            {cols.expected && labelled(t("expected"), <span className="flex h-8 items-center text-xs tabular-nums text-muted-foreground">{expectedText(row.expected)}</span>)}
+            {cols.expected && labelled(labels.expected, <span className="flex h-8 items-center text-xs tabular-nums text-muted-foreground">{expectedText(row.expected)}</span>)}
             {cols.value && labelled(labels.value, numberField("value", labels.value))}
-            {cols.second && labelled(labels.second, numberField("second", labels.second))}
+            {cols.second && row.asksSecond && labelled(labels.second, secondField)}
             {cols.resolved && labelled(t("resolved"), <span className="flex h-8 items-center">{resolvedSwitch}</span>)}
           </div>
         )}
@@ -224,7 +239,11 @@ function ItemRow({ row, cols, labels, disabled, onPatch, onRemove, onCommit }: R
 export function ItemListField({ step, items, onChange, onCommit, disabled }: ItemListFieldProps) {
   const t = useTranslations("perfectDay.items");
   const cols = columnsOf(step, items);
-  const labels = { value: step.item_value_label || t("value"), second: step.item_second_label || "" };
+  const labels = {
+    expected: ON_HAND_SOURCES.has(step.item_source ?? "") ? t("expectedOnHand") : t("expected"),
+    value: step.item_value_label || t("value"),
+    second: step.item_second_label || "",
+  };
   const flagged = items.filter((row) => row.flagged).length;
 
   const patchRow = (key: string, patch: Partial<DraftItem>, pace?: Pace) =>
@@ -246,13 +265,13 @@ export function ItemListField({ step, items, onChange, onCommit, disabled }: Ite
       </datalist>
       <div
         aria-hidden="true"
-        className="hidden gap-x-2 px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground @md:grid"
+        className="hidden items-end gap-x-2 px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground @md:grid"
         style={{ gridTemplateColumns: gridOf(cols) }}
       >
         <span>{t("item")}</span>
-        {cols.expected && <span className="text-end">{t("expected")}</span>}
-        {cols.value && <span className="truncate text-end">{labels.value}</span>}
-        {cols.second && <span className="truncate text-end">{labels.second}</span>}
+        {cols.expected && <span className="text-end">{labels.expected}</span>}
+        {cols.value && <span className="text-end">{labels.value}</span>}
+        {cols.second && <span className="text-end">{labels.second}</span>}
         {cols.resolved && <span className="text-center">{t("resolved")}</span>}
         <span />
       </div>

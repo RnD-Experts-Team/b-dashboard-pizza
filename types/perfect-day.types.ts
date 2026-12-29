@@ -82,6 +82,10 @@ export interface StepItem {
   unit: string | null;
   /** Read only: today's expected amount, when the source has one. */
   expected: number | string | null;
+  /** Dough & sauce rows: whether the second number ("Pressed now") is asked on this row; absent = asked. */
+  asks_second?: boolean;
+  /** Read only: the target of the second number, when it has one. */
+  second_expected?: number | string | null;
 }
 
 /** A saved row of an item list answer. */
@@ -94,6 +98,8 @@ export interface ResultItem {
   expected: number | string | null;
   value: number | string | null;
   second_value: number | string | null;
+  /** The target of the second number when it was saved. */
+  second_expected?: number | string | null;
   resolved: boolean | null;
   note: string | null;
   flagged: boolean;

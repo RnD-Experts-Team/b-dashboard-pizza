@@ -45,3 +45,31 @@ test("every screen needs a screenshot, or a note for the ones without", () => {
   assert.deepEqual(needs(["a", "b"]), []);
   assert.deepEqual(needs([], "All off, no power"), []);
 });
+
+test("the 18 oz dough needs how many are pressed now; the other rows do not", () => {
+  const needs = (pressed: number | null) =>
+    taskMissing({
+      steps: [
+        step(1, {
+          answer_type: "item_list",
+          item_source: "dough_sauce",
+          item_second_label: "Pressed now",
+          items: [
+            { step_item_id: null, ref_key: "dough_18oz", label: "18 oz", unit: null, expected: 100, asks_second: true, second_expected: 80 },
+            { step_item_id: null, ref_key: "sauce", label: "Sauce", unit: null, expected: 4, asks_second: false, second_expected: null },
+          ],
+          result: {
+            items: [
+              { ref_key: "dough_18oz", value: 90, second_value: pressed },
+              { ref_key: "sauce", value: 4, second_value: null },
+            ],
+            proofs: [],
+            note: null,
+            check_passed: null,
+          } as unknown as StepResult,
+        }),
+      ],
+    });
+  assert.deepEqual(needs(null), [{ step_id: 1, needs: ["answer"] }]);
+  assert.deepEqual(needs(80), []);
+});
