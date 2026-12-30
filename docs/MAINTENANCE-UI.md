@@ -295,8 +295,10 @@ dashboard-v1 `finance` / `people` category ramps, `resolvedTheme` for fore colou
 ## 9. Store profile `/dashboard/maintenance-stores?store=NUMBER&tab=equipment|other|utilities|past`
 
 API: MAINTENANCE §8. The MOS edits; a store manager reads their own store.
-Store picker in the header. **Equipment**: grouped by equipment group, search,
-**Add equipment**; a row opens the unit. **Issues not on any equipment**: what
+Store picker in the header. Under it the store's photo as a wide banner with its
+name and address (opens in Google Maps); **Edit store** sets both, and without a
+photo it is one small card. **Equipment**: grouped by equipment group, search,
+**Add equipment** (photos can go with it); a row opens the unit. **Issues not on any equipment**: what
 was reported that no machine covers yet. **Utilities**: who provides each one,
 a searchable pick that can add a name, saved on picking. **Past
 equipment**: from, to, moved where or replaced.
@@ -304,7 +306,8 @@ equipment**: from, to, moved where or replaced.
 **Unit** `/dashboard/maintenance-stores/{unit}?store=NUMBER`: the issue history
 is the main column (open-only, show more, ticket link, costs only with the
 costs rule, a plain note when another machine of the type shares it or the type
-has no linked issues); beside it details, photos by kind and the stays.
+has no linked issues); beside it photos by kind (the whole unit
+large), details and the stays.
 Edit · Move to another store · Mark as replaced (then offers to add the new
 one) · Delete (entered by mistake). Changes only from the store it is at.
 

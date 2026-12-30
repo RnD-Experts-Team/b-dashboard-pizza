@@ -17,6 +17,7 @@ import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
 import { maintenanceStoreProfileService, useEquipmentTypes } from "@/lib/hooks/use-maintenance-store-profile";
 import { useMaintenanceMutation } from "@/lib/hooks/use-maintenance-resource";
 import { cn } from "@/lib/utils";
+import { PhotoPicker } from "./photo-picker";
 import type { EquipmentStatus, EquipmentUnit, EquipmentUnitInput, IdName } from "@/types/maintenance-system";
 
 /** "replaced" is set only by the Mark as replaced action. */
@@ -108,6 +109,7 @@ export function EquipmentFormDialog({
   unit,
   typeId = null,
   installedOn = null,
+  canAddPhotos = false,
   onOpenChange,
   onSaved,
 }: {
@@ -119,6 +121,8 @@ export function EquipmentFormDialog({
   typeId?: number | null;
   /** The day a replacement took over: without it, it would list the old one's issues too. */
   installedOn?: string | null;
+  /** Photos can go with a new one; a saved one has them on its own page. */
+  canAddPhotos?: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (unit: EquipmentUnit) => void;
 }) {
@@ -129,6 +133,7 @@ export function EquipmentFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -139,16 +144,23 @@ export function EquipmentFormDialog({
   }
   if (open && !wasOpen) {
     setDraft(initial);
+    setPhotos([]);
     setErrors({});
     setFormError(null);
     setShowMore(Boolean(initial.warrantyUntil || initial.notes || initial.status !== "active"));
   }
 
-  const save = useMaintenanceMutation((input: EquipmentUnitInput) =>
-    unit
-      ? maintenanceStoreProfileService.updateUnit(store, unit.id, input)
-      : maintenanceStoreProfileService.createUnit(store, input),
-  );
+  const save = useMaintenanceMutation(async (input: EquipmentUnitInput) => {
+    if (unit) return maintenanceStoreProfileService.updateUnit(store, unit.id, input);
+    const created = await maintenanceStoreProfileService.createUnit(store, input);
+    if (photos.length) {
+      // It is saved by now: a failed upload must not offer to add it twice.
+      await maintenanceStoreProfileService.addPhotos(store, created.id, "full_view", photos).catch(() => {
+        toast.error(t("storeProfile.photosNotSaved"));
+      });
+    }
+    return created;
+  });
 
   const groups = useMemo(() => {
     const byGroup = new Map<string, { value: string; label: string }[]>();
@@ -180,7 +192,7 @@ export function EquipmentFormDialog({
 
   function requestClose() {
     if (save.isPending) return;
-    if (JSON.stringify(draft) !== JSON.stringify(initial)) setConfirmDiscard(true);
+    if (photos.length || JSON.stringify(draft) !== JSON.stringify(initial)) setConfirmDiscard(true);
     else onOpenChange(false);
   }
 
@@ -271,6 +283,12 @@ export function EquipmentFormDialog({
                 </FormField>
               ))}
             </div>
+
+            {!unit && canAddPhotos && (
+              <FormField id="equipment-photos" label={t("common.photos")} help={t("storeProfile.photosHelp")}>
+                <PhotoPicker id="equipment-photos" files={photos} onChange={setPhotos} />
+              </FormField>
+            )}
 
             <FormField id={IDS.installed_on} label={t("storeProfile.installedOn")} help={t("storeProfile.installedHelp")} error={errors.installed_on}>
               <Input {...field("installed_on")} type="date" value={draft.installedOn} onChange={(e) => patch("installedOn", e.target.value, "installed_on")} />
