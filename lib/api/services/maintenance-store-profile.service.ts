@@ -16,6 +16,7 @@ import type {
   EquipmentUnitInput,
   Page,
   PhotoType,
+  StoreDetailsInput,
   StoreProfile,
   UnitCosts,
   UnitIssue,
@@ -78,6 +79,9 @@ export const maintenanceStoreProfileService = {
 
   getProfile(store: string, signal?: AbortSignal): Promise<StoreProfile> {
     return http.get<StoreProfile>(`/stores/${seg(store)}/profile`, { signal });
+  },
+  updateStore(store: string, input: StoreDetailsInput): Promise<unknown> {
+    return http.post(`/stores/${seg(store)}/profile`, input);
   },
   setProvider(store: string, utility: Utility, utilityProviderId: number | null): Promise<unknown> {
     return http.put(`/stores/${seg(store)}/providers/${seg(utility)}`, { utilityProviderId });

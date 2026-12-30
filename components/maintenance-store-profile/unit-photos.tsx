@@ -5,17 +5,18 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getTicketsFieldErrors } from "@/lib/api/maintenance-tickets-errors";
 import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
 import { maintenanceStoreProfileService } from "@/lib/hooks/use-maintenance-store-profile";
+import { cn } from "@/lib/utils";
 import type { PhotoType, UnitPhoto } from "@/types/maintenance-system";
+import { PhotoDialog } from "./photo-dialog";
+import { MAX_PHOTO_BYTES } from "./photo-picker";
 import { ConfirmDialog } from "./states";
 
 const KINDS: readonly PhotoType[] = ["full_view", "serial_tag", "connections", "additional"];
-const MAX_BYTES = 10 * 1024 * 1024;
 
-/** The unit's photos by kind: add several, view full size, delete. */
+/** The unit's photos by kind, the whole unit first and large: add several, view full size, delete. */
 export function UnitPhotos({
   store,
   unitId,
@@ -46,7 +47,7 @@ export function UnitPhotos({
   async function upload(files: File[]) {
     const kind = kindRef.current;
     if (!files.length) return;
-    if (files.some((f) => f.size > MAX_BYTES)) {
+    if (files.some((f) => f.size > MAX_PHOTO_BYTES)) {
       setErrors({ [kind]: t("storeProfile.photoTooBig") });
       return;
     }
@@ -122,20 +123,23 @@ export function UnitPhotos({
               )}
             </div>
             {mine.length > 0 && (
-              <ul className="flex flex-wrap gap-2">
-                {mine.map((photo) => (
-                  <li key={photo.id}>
-                    <button
-                      type="button"
-                      onClick={() => setViewing(photo)}
-                      className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={t("storeProfile.openPhoto", { name: photo.originalName })}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host */}
-                      <img src={photo.url} alt={photo.originalName} loading="lazy" className="h-20 w-20 rounded-md border object-cover" />
-                    </button>
-                  </li>
-                ))}
+              <ul className="grid grid-cols-4 gap-2">
+                {mine.map((photo, i) => {
+                  const lead = kind === "full_view" && i === 0;
+                  return (
+                    <li key={photo.id} className={cn(lead && "col-span-4")}>
+                      <button
+                        type="button"
+                        onClick={() => setViewing(photo)}
+                        className="block w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={t("storeProfile.openPhoto", { name: photo.originalName })}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host */}
+                        <img src={photo.url} alt={photo.originalName} loading="lazy" className={cn("w-full rounded-md border object-cover", lead ? "aspect-[4/3]" : "aspect-square")} />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {errors[kind] && <p role="alert" className="text-xs font-medium text-destructive">{errors[kind]}</p>}
@@ -143,23 +147,14 @@ export function UnitPhotos({
         );
       })}
 
-      <Dialog open={viewing !== null} onOpenChange={(next) => !next && setViewing(null)}>
-        <DialogContent className="max-h-[95dvh] overflow-y-auto sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="pe-6 text-start break-all">{viewing?.originalName}</DialogTitle>
-          </DialogHeader>
-          {viewing && (
-            // eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host
-            <img src={viewing.url} alt={viewing.originalName} className="max-h-[70dvh] w-full object-contain" />
-          )}
-          {canRemove && viewing && (
-            <Button variant="outline" className="justify-self-start text-destructive" onClick={() => setDeleting(viewing)}>
-              <Trash2 className="me-2 h-4 w-4" aria-hidden="true" />
-              {t("storeProfile.deletePhoto")}
-            </Button>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PhotoDialog photo={viewing && { url: viewing.url, name: viewing.originalName }} onClose={() => setViewing(null)}>
+        {canRemove && viewing && (
+          <Button variant="outline" className="justify-self-start text-destructive" onClick={() => setDeleting(viewing)}>
+            <Trash2 className="me-2 h-4 w-4" aria-hidden="true" />
+            {t("storeProfile.deletePhoto")}
+          </Button>
+        )}
+      </PhotoDialog>
 
       <ConfirmDialog
         open={deleting !== null}

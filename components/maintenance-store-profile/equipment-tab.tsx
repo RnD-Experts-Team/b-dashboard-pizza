@@ -16,13 +16,13 @@ const DAY = "MMM d, yyyy";
 function Thumb({ url }: { url: string | null }) {
   if (!url) {
     return (
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-muted/40">
-        <ImageIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border bg-muted/40">
+        <ImageIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
       </span>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host
-  return <img src={url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-md border object-cover" />;
+  return <img src={url} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-md border object-cover" />;
 }
 
 /** What is in the store now, grouped by equipment group. */

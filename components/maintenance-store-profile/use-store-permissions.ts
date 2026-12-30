@@ -9,6 +9,7 @@ export function useStorePermissions(storeId: string | undefined) {
   const unit = "/stores/placeholder/equipment/placeholder";
   return {
     view: can("GET", "/stores/placeholder/profile"),
+    editStore: can("POST", "/stores/placeholder/profile"),
     setProviders: can("PUT", "/stores/placeholder/providers/placeholder"),
     addProviderName: canAccessRoute({ service: "Maintenance", method: "POST", path: "/utility-providers" }),
     manage: canAccessRoute({ service: "Maintenance", method: "POST", path: "/utilities" }),

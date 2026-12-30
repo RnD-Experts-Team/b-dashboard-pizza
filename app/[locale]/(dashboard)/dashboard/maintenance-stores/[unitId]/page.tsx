@@ -168,6 +168,15 @@ function EquipmentUnitPage() {
         <UnitHistory key={unit.type.id} store={store} unit={unit} showCosts={can.costs} />
 
         <div className="min-w-0 space-y-6">
+          <UnitPhotos
+            store={store}
+            unitId={unit.id}
+            photos={unit.photos}
+            canAdd={here && can.addPhotos}
+            canRemove={here && can.removePhotos}
+            onChanged={refresh}
+          />
+
           <section className="rounded-xl border bg-card p-4 shadow-sm">
             <h2 className="mb-3 font-heading text-base font-semibold">{t("storeProfile.details")}</h2>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -185,15 +194,6 @@ function EquipmentUnitPage() {
               )}
             </dl>
           </section>
-
-          <UnitPhotos
-            store={store}
-            unitId={unit.id}
-            photos={unit.photos}
-            canAdd={here && can.addPhotos}
-            canRemove={here && can.removePhotos}
-            onChanged={refresh}
-          />
 
           {unit.stays.length > 1 && (
             <section className="rounded-xl border bg-card p-4 shadow-sm">
@@ -226,6 +226,7 @@ function EquipmentUnitPage() {
         open={addingNew}
         store={store}
         unit={null}
+        canAddPhotos={can.addPhotos}
         typeId={unit.type.id}
         installedOn={replacedOn}
         onOpenChange={setAddingNew}

@@ -18,6 +18,7 @@ import { OtherIssuesTab } from "@/components/maintenance-store-profile/other-iss
 import { PastEquipmentTab } from "@/components/maintenance-store-profile/past-equipment-tab";
 import { EmptyState, ListSkeleton, LoadError } from "@/components/maintenance-store-profile/states";
 import { useStorePermissions } from "@/components/maintenance-store-profile/use-store-permissions";
+import { StoreBanner } from "@/components/maintenance-store-profile/store-banner";
 import { UtilitiesTab } from "@/components/maintenance-store-profile/utilities-tab";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { useStoreProfile } from "@/lib/hooks/use-maintenance-store-profile";
@@ -38,7 +39,8 @@ function StoreProfilePage() {
   const known = (number: string | undefined) => (number && stores.some((s) => s.value === number) ? number : undefined);
   const store = known(get("store")) ?? known(selectedStore?.storeId) ?? stores[0]?.value ?? null;
   // Auth rules are scoped by the numeric id; the API takes the store number.
-  const storeId = overviewStores?.find((s) => s.storeId === store)?.id ?? selectedStore?.id ?? overviewStores?.[0]?.id;
+  const overviewStore = overviewStores?.find((s) => s.storeId === store);
+  const storeId = overviewStore?.id ?? selectedStore?.id ?? overviewStores?.[0]?.id;
   const can = useStorePermissions(storeId);
 
   return (
@@ -61,7 +63,7 @@ function StoreProfilePage() {
         <EmptyState icon={Lock}>{t("noAccess")}</EmptyState>
       ) : (
         // Keyed by store: nothing of the last store stays on screen.
-        <StoreContent key={store} store={store} stores={stores} can={can} />
+        <StoreContent key={store} store={store} name={overviewStore?.name || null} stores={stores} can={can} />
       )}
     </div>
   );
@@ -69,10 +71,12 @@ function StoreProfilePage() {
 
 function StoreContent({
   store,
+  name,
   stores,
   can,
 }: {
   store: string;
+  name: string | null;
   stores: StoreNumberOption[];
   can: ReturnType<typeof useStorePermissions>;
 }) {
@@ -105,6 +109,14 @@ function StoreContent({
   return (
     <>
       {error && <LoadError message={error.message} onRetry={() => void refresh()} />}
+      <StoreBanner
+        store={store}
+        name={name}
+        address={profile.address}
+        photoUrl={profile.photoUrl}
+        canEdit={can.editStore}
+        onSaved={refresh}
+      />
       <Tabs value={tab} onValueChange={(next) => set({ store, tab: next === "equipment" ? null : next }, { push: true })}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="-mx-1 max-w-full overflow-x-auto px-1">
@@ -168,6 +180,7 @@ function StoreContent({
           open={adding}
           store={store}
           unit={null}
+          canAddPhotos={can.addPhotos}
           onOpenChange={setAdding}
           onSaved={(saved) => router.push(unitHref(saved.id))}
         />

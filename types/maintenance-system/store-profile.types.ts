@@ -99,8 +99,18 @@ export interface OtherIssue {
   lastReportedAt: IsoDateTime | null;
 }
 
+/** Only what is sent changes; an empty address clears it. */
+export interface StoreDetailsInput {
+  address?: string;
+  /** Takes the place of the store's photo. */
+  photo?: File;
+  removePhoto?: boolean;
+}
+
 export interface StoreProfile {
   storeNumber: string;
+  address: string | null;
+  photoUrl: string | null;
   providers: StoreProvider[];
   equipment: EquipmentUnitRow[];
   pastEquipment: EquipmentUnitRow[];
