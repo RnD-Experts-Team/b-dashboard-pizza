@@ -12,6 +12,7 @@ import { DAY_BUCKETS, dayBucket } from "@/lib/announcements/status";
 import { matchesQuery } from "@/lib/announcements/text";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { questionNeedsAnswer } from "@/lib/announcements/question-form";
+import { useCanWriteAnnouncements } from "@/lib/hooks/use-can-write-announcements";
 import { KNOWN_ANNOUNCEMENT_TYPES } from "@/types/announcement.types";
 import { selectUnreadCount, useAnnouncementStore } from "@/lib/store/announcement.store";
 import { AnnouncementErrorAlert } from "../shared/announcement-error-alert";
@@ -81,6 +82,10 @@ export function AnnouncementFeed({
   const markSeen = useAnnouncementStore((s) => s.markSeen);
   const isMarkingSeen = useAnnouncementStore((s) => s.isMarkingSeen);
   const unreadCount = useAnnouncementStore(selectUnreadCount);
+  // Someone who may write announcements can answer, but never owes an answer (2026-12-30).
+  const canWrite = useCanWriteAnnouncements();
+  const owesAnswer = (a: Parameters<typeof questionNeedsAnswer>[0]) =>
+    questionNeedsAnswer(a, { exempt: canWrite });
 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -118,7 +123,7 @@ export function AnnouncementFeed({
   // user's vote or whose question is still unanswered, and says how many it left.
   const markAllRead = () => {
     const now = Date.now();
-    const ready = unread.filter((a) => !pollNeedsVote(a.poll, now) && !questionNeedsAnswer(a));
+    const ready = unread.filter((a) => !pollNeedsVote(a.poll, now) && !owesAnswer(a));
     const waiting = unread.length - ready.length;
     if (ready.length > 0) void markSeen(ready.map((a) => a.id));
     if (waiting > 0) toast.info(t("markAllSkipped", { count: waiting }));
@@ -151,9 +156,10 @@ export function AnnouncementFeed({
   for (const a of items) {
     if (!readAtLoad.current.has(a.id)) readAtLoad.current.set(a.id, a.seen === true);
   }
-  // A post whose question is still unanswered always stays open: it has to be answered.
+  // A post whose question is still unanswered always stays open: it has to be answered
+  // (except for someone who may write announcements, who owes no answer).
   const isCompact = (a: (typeof items)[number]) =>
-    !questionNeedsAnswer(a) &&
+    !owesAnswer(a) &&
     (folded.has(a.id) || (readAtLoad.current.get(a.id) === true && !opened.has(a.id)));
 
   // Pinned first; only the first `shown` are drawn.
@@ -297,7 +303,7 @@ export function AnnouncementFeed({
         highlight={highlightId === announcement.id}
         focusCommentId={announcement.id === deepLinkId ? deepLinkCommentId : null}
         focusReplyId={announcement.id === deepLinkId ? deepLinkReplyId : null}
-        onCollapse={read && !questionNeedsAnswer(announcement) ? () => closePost(announcement.id) : undefined}
+        onCollapse={read && !owesAnswer(announcement) ? () => closePost(announcement.id) : undefined}
       />
     );
 

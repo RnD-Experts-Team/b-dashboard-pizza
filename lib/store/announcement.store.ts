@@ -15,6 +15,7 @@ import {
   type AnnouncementError,
 } from "@/lib/announcements/errors";
 import { questionNeedsAnswer } from "@/lib/announcements/question-form";
+import { canWriteAnnouncementsNow } from "@/lib/hooks/use-can-write-announcements";
 import { feedItemsOf, uniqueById, unseenQueueOf } from "@/lib/announcements/lists";
 
 /**
@@ -412,8 +413,12 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
       if (request !== feedRequest) return;
       set((s) => {
         // Sync both ways: anything the feed says is seen leaves the popup queue,
-        // except a post whose question is still unanswered (it stays until answered).
-        const seenIds = new Set(items.filter((a) => a.seen && !questionNeedsAnswer(a)).map((a) => a.id));
+        // except a post whose question is still unanswered (it stays until answered,
+        // but never for someone who may write announcements: they owe no answer).
+        const exempt = canWriteAnnouncementsNow();
+        const seenIds = new Set(
+          items.filter((a) => a.seen && !questionNeedsAnswer(a, { exempt })).map((a) => a.id),
+        );
         return {
           feed: { items, status: "success", error: null },
           unseen: seenIds.size
@@ -527,8 +532,14 @@ export const useAnnouncementStore = create<AnnouncementStore>()((set, get) => ({
       if (request !== unseenRequest) return;
       // One being marked seen right now stays gone, and so does one closed after this request
       // left (a reload during "Got it" must not bring it back). A post that is seen but still
-      // has an unanswered question comes back too. Never the same post twice.
-      const queue = unseenQueueOf(items, { inflight: seenInflight, ackedAt: seenAckedAt, startedAt });
+      // has an unanswered REQUIRED question comes back too, except for someone who may write
+      // announcements (the server keeps sending it, they owe no answer). Never the same post twice.
+      const queue = unseenQueueOf(items, {
+        inflight: seenInflight,
+        ackedAt: seenAckedAt,
+        startedAt,
+        exempt: canWriteAnnouncementsNow(),
+      });
       set((s) => {
         // Sync both ways: the server says these are unseen, so the feed must too
         // (only the really unseen ones: an answered-later post is seen, just not answered).

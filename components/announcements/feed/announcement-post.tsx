@@ -9,6 +9,7 @@ import { accentOf } from "@/lib/announcements/colors";
 import { formatWindow } from "@/lib/announcements/status";
 import { pollNeedsVote } from "@/lib/announcements/poll-form";
 import { questionNeedsAnswer } from "@/lib/announcements/question-form";
+import { useCanWriteAnnouncements } from "@/lib/hooks/use-can-write-announcements";
 import { useAnnouncementCommentSummary } from "@/lib/hooks/use-announcement-comment-summary";
 import { useAnnouncementStore } from "@/lib/store/announcement.store";
 import type { Announcement } from "@/types/announcement.types";
@@ -139,7 +140,10 @@ function AnnouncementPostBase({
   const notInFeed = preview && announcement.include_author === false && !announcement.audience_locked;
   // An open poll must be voted on, and a question answered, before the post can be marked as read.
   const voteFirst = unread && pollNeedsVote(announcement.poll);
-  const answerFirst = unread && !voteFirst && !preview && questionNeedsAnswer(announcement);
+  // Someone who may write announcements can answer, but never owes an answer (2026-12-30).
+  const canWrite = useCanWriteAnnouncements();
+  const answerFirst =
+    unread && !voteFirst && !preview && questionNeedsAnswer(announcement, { exempt: canWrite });
 
   // "Mark as read" pressed too early: bring what is missing into view and ring it once.
   const pollRef = useRef<HTMLDivElement>(null);

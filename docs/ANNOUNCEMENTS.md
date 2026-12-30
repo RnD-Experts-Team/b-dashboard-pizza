@@ -1,6 +1,6 @@
 # Announcements (v2)
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-30_
 
 The Announcements feature: an admin posts an announcement (title, HTML body, one image / GIF / video, an accent colour). Users see it in a forced on-load popup (every unseen one, queued) and on `/dashboard/announcements`. There they can like it, comment (text + image / GIF; comments can be liked too), @mention people and vote in its poll. Each post has its own settings (comments, likes, mentions, like count, notify). Admins get a report per post and an overview of all posts.
 
@@ -304,7 +304,18 @@ The backend's `NotificationsAuthRulesSeeder` ties the roles and stores pickers, 
 
 **Answer before read.** A post whose REQUIRED question this user has not answered (`questionNeedsAnswer`: a question with `required`, no `my_answer`) works like an open poll, and more. An optional question locks nothing: no hint, "Got it" and "Mark as read" work as usual, the card just says "Optional":
 - The feed's "Mark as read" stays visible but `aria-disabled`, says "Answer the question first", and a click brings the question into view with a ring; "Mark all as read" skips these posts too (its toast counts polls and questions together).
-- In the forced popup "Got it" (and the action button) stay locked with "Please answer the question to continue" until it is answered. Unlike the reading rules this holds even with `require_reading` off, for targeted posts and for people who can write announcements; only the admin's Preview is free. A 403 on the answer clears the lock (`onRejected`), so a question nobody may answer never traps anyone. After answering, the person still presses "Got it" (that marks the post seen and moves to the next one).
+- In the forced popup "Got it" (and the action button) stay locked with "Please answer the question to continue" until it is answered. Unlike the reading rules this holds even with `require_reading` off and for targeted posts; only the admin's Preview and the people who may write announcements (below) are free. A 403 on the answer clears the lock (`onRejected`), so a question nobody may answer never traps anyone. After answering, the person still presses "Got it" (that marks the post seen and moves to the next one).
+
+**People who may write announcements never owe an answer (2026-12-30, frontend only, guide `FRONTEND_QUESTION_SKIP_FOR_MANAGERS.md`).** Same `exempt` as the poll vote: `canAccessRoute(WRITE_ANNOUNCEMENTS_ROUTE)` = Notifications `POST /announcements` (`lib/announcements/reading-rules.ts`), decided by pizzasys (a super admin always passes), never by a role or permission name. Read through `useCanWriteAnnouncements()` / `canWriteAnnouncementsNow()` (`lib/hooks/use-can-write-announcements.ts`). Everyone can still answer, a manager too (the question card stays); what changes is that nothing is held back for an exempt reader:
+
+| Creator chose | Normal reader | Exempt reader (may write announcements) |
+|---|---|---|
+| Required | answers before "Got it" / "Mark as read"; the post comes back until answered | "Got it" and "Mark as read" work at once; the post never comes back |
+| Optional | can skip | can skip |
+
+- `questionNeedsAnswer(post, { exempt })` returns false for an exempt reader. Every place that asks it passes `exempt`: the "Got it" lock (`useGotItLock`, the "answer" reason uses `!exempt`, NOT `enabled`: `enabled` is also off when `require_reading` is off and for targeted posts, which must still hold a normal reader because the server keeps sending the post until they answer), the popup queue (`unseenQueueOf(items, { …, exempt })` and `loadUnseen`: the server's `/unseen` also returns SEEN posts whose required question is unanswered, an exempt reader drops them), `loadFeed`'s sync that takes seen posts out of the queue, and the feed ("Mark as read", "Mark all as read", the post that stays open, `answerFirst`).
+- After an answer, nothing changes for an exempt reader but the answer being saved: they still press "Got it" (which marks the post seen).
+- Test as a normal reader (cannot skip, the post comes back until answered) and as a super admin ("Got it" works at once, the post does not come back).
 
 **"Got it" lock (forced popup only, `useGotItLock` in `popup/announcement-popup-card.tsx`).** "Got it" unlocks once, in this order:
 0. Nothing of this post is being SENT (2026-12-29): while an answer or a poll vote is on its way (`questionPending` / `pollPending` in the store, from the click until the server replied) "Got it" and the action button are locked with "Sending your answer…", for everyone and whatever the reading rules say. An OPTIONAL question holds nothing else, so without this a reader could press "Got it" in the middle of "Send answer" and leave before it was saved. A failed send unlocks again and shows its error under the question.

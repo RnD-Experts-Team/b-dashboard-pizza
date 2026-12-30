@@ -1,6 +1,17 @@
 import type { Announcement } from "@/types/announcement.types";
 
 /**
+ * The auth rule that says "this person may write announcements". pizzasys decides it (a super
+ * admin always passes): never test a role or permission NAME in the code. Whoever passes is
+ * `exempt` below, and never OWES an answer to a required question (`questionNeedsAnswer`).
+ */
+export const WRITE_ANNOUNCEMENTS_ROUTE = {
+  service: "Notifications",
+  method: "POST",
+  path: "/announcements",
+} as const;
+
+/**
  * Whether the forced popup's reading rules ("Got it" waits for the vote, the
  * video, the scroll, the required files and 10 seconds) apply to a post.
  * Off for:

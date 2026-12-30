@@ -156,6 +156,16 @@ describe("questionNeedsAnswer", () => {
   it("is false once answered", () => {
     assert.equal(questionNeedsAnswer({ question: question({ my_answer: "I learned a lot today." }) }), false);
   });
+
+  it("is never true for someone who may write announcements (exempt), answered or not", () => {
+    assert.equal(questionNeedsAnswer({ question: question() }, { exempt: true }), false);
+    assert.equal(questionNeedsAnswer({ question: question({ my_answer: "Answered anyway." }) }, { exempt: true }), false);
+  });
+
+  it("exempt false (or left out) changes nothing for everyone else", () => {
+    assert.equal(questionNeedsAnswer({ question: question() }, { exempt: false }), true);
+    assert.equal(questionNeedsAnswer({ question: question() }, {}), true);
+  });
 });
 
 describe("normalizeQuestion", () => {

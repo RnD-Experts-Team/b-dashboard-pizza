@@ -37,6 +37,11 @@ export interface AckContext {
   ackedAt: ReadonlyMap<number, number>;
   /** When the request being read was SENT (ms since the epoch). */
   startedAt: number;
+  /**
+   * The reader may write announcements (`WRITE_ANNOUNCEMENTS_ROUTE`): a required question
+   * they have not answered does NOT bring a seen post back for them. Left out = false.
+   */
+  exempt?: boolean;
 }
 
 /**
@@ -52,14 +57,15 @@ function ackedAfterRequest(id: number, { ackedAt, startedAt }: AckContext): bool
  * The popup queue out of the server's unseen answer, oldest first, no post twice.
  *
  * A post is in it when it is unseen, or when its REQUIRED question is still unanswered (the
- * server brings a seen one back for that). Left out: one being marked seen right now, and an
- * "unseen" post the reader closed after this request was sent (a late answer, see above).
+ * server brings a seen one back for that, but not for a reader who may write announcements:
+ * `ctx.exempt`). Left out: one being marked seen right now, and an "unseen" post the reader
+ * closed after this request was sent (a late answer, see above).
  */
 export function unseenQueueOf(items: readonly Announcement[], ctx: AckContext): Announcement[] {
   return uniqueById(items)
     .filter((a) => {
       if (ctx.inflight.has(a.id)) return false;
-      if (questionNeedsAnswer(a)) return true;
+      if (questionNeedsAnswer(a, { exempt: ctx.exempt })) return true;
       if (a.seen) return false;
       return !ackedAfterRequest(a.id, ctx);
     })

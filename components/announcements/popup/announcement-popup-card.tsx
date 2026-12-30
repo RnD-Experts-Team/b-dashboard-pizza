@@ -119,11 +119,13 @@ type LockReason = "sending" | "vote" | "answer" | "watch" | "scroll" | "download
  *  1. vote: an open poll this user hasn't answered (`pollNeedsVote`). A vote
  *     the server refuses for good (422 / 403) clears it, and so does a removed
  *     poll, so a poll nobody can answer never traps anyone in a forced popup;
- *  2. answer: the post's question has no answer from this user yet. Unlike the
- *     rest this is NOT a reading rule: a question is always required, so it holds
- *     even when `require_reading` is off, the post is targeted or the reader may
- *     post announcements (only the admin's preview is free). Rejected for good
- *     (403) clears it, like a poll;
+ *  2. answer: the post's REQUIRED question has no answer from this user yet.
+ *     Unlike the rest this is NOT a reading rule: it holds even when
+ *     `require_reading` is off or the post is targeted. The only free ones are
+ *     the admin's preview and `exempt` readers, people who may write announcements
+ *     (2026-12-30, like the vote: they can answer, they owe nothing). `!exempt`
+ *     and NOT `enabled`: `enabled` is also off for those other cases, which must
+ *     still hold a normal reader. Rejected for good (403) clears it, like a poll;
  *  3. watch: a video is played through to its end;
  *  4. scroll: the scroll box has been at its end. Scrolling there counts at
  *     once and is kept; a post that fits (or has grown to fit) counts once the
@@ -136,6 +138,7 @@ type LockReason = "sending" | "vote" | "answer" | "watch" | "scroll" | "download
  */
 function useGotItLock({
   enabled,
+  exempt,
   sending,
   poll,
   question,
@@ -145,6 +148,8 @@ function useGotItLock({
   scrollRef,
 }: {
   enabled: boolean;
+  /** The reader may write announcements: a required question holds nothing back for them. */
+  exempt: boolean;
   /** An answer or a vote for this post is being sent right now (never in the admin's preview). */
   sending: boolean;
   poll: Announcement["poll"];
@@ -210,7 +215,7 @@ function useGotItLock({
   }, [timeDone, atEnd]);
 
   const needsVote = enabled && !voteRejected && pollNeedsVote(poll);
-  const needsAnswer = questionActive && !answerRejected && questionNeedsAnswer({ question });
+  const needsAnswer = questionActive && !answerRejected && questionNeedsAnswer({ question }, { exempt });
   const scrollOk = !enabled || endReached || atEnd;
   const needsWatch = enabled && hasVideo && !videoWatched;
   const needsDownload = enabled && requiredFileIds.some((id) => !openedFileIds.has(id));
@@ -528,6 +533,7 @@ function PopupFrame({
   const requiredFileIds = useMemo(() => requiredAttachmentIds(item.attachments ?? []), [item.attachments]);
   const lock = useGotItLock({
     enabled: rules,
+    exempt,
     sending,
     poll: item.poll,
     question: item.question,

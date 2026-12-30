@@ -48,6 +48,20 @@ describe("unseenQueueOf", () => {
     assert.deepEqual(queue.map((x) => x.id), [2, 3]);
   });
 
+  it("a reader who may write announcements is not brought a seen post back for a required question", () => {
+    const items = [post(1, { seen: true, question: required }), post(2, { seen: true }), post(3)];
+    assert.deepEqual(unseenQueueOf(items, ctx({ exempt: true })).map((x) => x.id), [3]);
+    // A normal reader still gets it back, and so does anyone when `exempt` is left out.
+    assert.deepEqual(unseenQueueOf(items, ctx({ exempt: false })).map((x) => x.id), [1, 3]);
+    assert.deepEqual(unseenQueueOf(items, ctx()).map((x) => x.id), [1, 3]);
+  });
+
+  it("an unseen post with a required question is still queued for a reader who may write announcements", () => {
+    // They can answer it and press Got it at once; it simply never comes back once seen.
+    const queue = unseenQueueOf([post(1, { question: required })], ctx({ exempt: true }));
+    assert.deepEqual(queue.map((x) => x.id), [1]);
+  });
+
   it("an optional question never brings a seen post back", () => {
     const optional = { ...required, required: false };
     assert.deepEqual(unseenQueueOf([post(1, { seen: true, question: optional })], ctx()), []);

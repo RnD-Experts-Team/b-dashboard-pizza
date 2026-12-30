@@ -104,10 +104,16 @@ export function answerCharsMissing(answer: string): number {
  * they have none on it. This is what keeps a post in the popup after it was
  * marked seen and what blocks "Got it" and "Mark as read". An optional
  * question never holds anything back.
+ *
+ * `exempt` = the person may write announcements (`WRITE_ANNOUNCEMENTS_ROUTE`,
+ * decided by pizzasys): they can answer like anyone, but they never OWE an
+ * answer, so nothing is held back for them (2026-12-30, like the poll vote).
  */
-export function questionNeedsAnswer(post: {
-  question?: AnnouncementQuestion | null;
-}): boolean {
+export function questionNeedsAnswer(
+  post: { question?: AnnouncementQuestion | null },
+  { exempt = false }: { exempt?: boolean } = {},
+): boolean {
+  if (exempt) return false;
   const question = post.question;
   return !!question && question.required && !question.my_answer;
 }
