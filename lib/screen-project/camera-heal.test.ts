@@ -5,9 +5,11 @@ import {
   CAMERA_HEAL_BACKOFF_MS,
   CAMERA_HEAL_COOLDOWN_MS,
   CAMERA_HEAL_TRIES,
+  CAMERA_REJOIN_WAIT_MS,
   NO_CAMERA_HEAL,
   afterCameraHeal,
   afterCameraSending,
+  cameraHealAction,
   cameraHealAllowed,
   type CameraHealState,
 } from "./camera-heal";
@@ -50,5 +52,31 @@ describe("camera heal", () => {
     assert.equal(cameraHealAllowed(sending, last + CAMERA_HEAL_COOLDOWN_MS - 1), false);
     assert.equal(cameraHealAllowed(sending, last + CAMERA_HEAL_COOLDOWN_MS), true);
     assert.equal(afterCameraSending(NO_CAMERA_HEAL), NO_CAMERA_HEAL);
+  });
+
+  it("the first try republishes; when that did not help, the room is re-joined", () => {
+    assert.equal(cameraHealAction(NO_CAMERA_HEAL, START, true), "republish");
+    const once = afterCameraHeal(NO_CAMERA_HEAL, START);
+    assert.equal(cameraHealAction(once, START + CAMERA_REJOIN_WAIT_MS - 1, true), null);
+    assert.equal(cameraHealAction(once, START + CAMERA_REJOIN_WAIT_MS, true), "rejoin");
+  });
+
+  it("re-joins are rationed: after the tries that did not help, one per long wait", () => {
+    const { state, at } = heals(CAMERA_HEAL_TRIES);
+    const last = at[at.length - 1];
+    assert.equal(cameraHealAction(state, last + CAMERA_REJOIN_WAIT_MS, true), null);
+    assert.equal(cameraHealAction(state, last + CAMERA_HEAL_BACKOFF_MS - 1, true), null);
+    assert.equal(cameraHealAction(state, last + CAMERA_HEAL_BACKOFF_MS, true), "rejoin");
+  });
+
+  it("packets leaving again: the next try is a republish, not a re-join", () => {
+    const sending = afterCameraSending(heals(2).state);
+    assert.equal(cameraHealAction(sending, START + CAMERA_HEAL_BACKOFF_MS, true), "republish");
+  });
+
+  it("a tile that cannot re-join keeps republishing on the old ration", () => {
+    const once = afterCameraHeal(NO_CAMERA_HEAL, START);
+    assert.equal(cameraHealAction(once, START + CAMERA_REJOIN_WAIT_MS, false), null);
+    assert.equal(cameraHealAction(once, START + CAMERA_HEAL_COOLDOWN_MS, false), "republish");
   });
 });
