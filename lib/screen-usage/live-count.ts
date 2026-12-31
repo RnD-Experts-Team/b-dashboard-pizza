@@ -16,6 +16,7 @@
 
 import { liveTotals, workDayOf, type LiveTotals } from "./live-totals";
 import { currentShift, mirrorRows, sessionsOf, type LiveStation } from "./mirror";
+import { reasonsOf, type LostReasons } from "./not-counting";
 import type { StationLiveRoom } from "./station-live";
 import type { ProbeDiagnostics } from "./recorder";
 import type { MyUsageSegment, SettledUsage, UsageSegmentReport } from "./types";
@@ -88,6 +89,8 @@ export interface LiveCountOutput {
   /** The page's count up to liveUntil: the breakdown. */
   totals: LiveTotals;
   counted: CountedNumbers;
+  /** Why a face's time did not count so far (s), by reason (not-counting.ts). */
+  reasons: LostReasons;
   /** Start of the shift, ms on the server's clock. */
   since: number;
   /** The server's clock minus this browser's. */
@@ -195,5 +198,5 @@ export function liveCount(input: LiveCountInput): LiveCountOutput {
   const upToUntil = settled && settled.since !== null ? liveTotals(segments, { from: since, to: Math.min(settled.until, end) }, verify, rules) : null;
   const parity =
     settled && upToUntil && input.lastParityUntil !== settled.until ? { until: settled.until, diff: parityOf(settled, upToUntil) } : null;
-  return { totals, counted: countedOf(settled, totals, upToUntil, liveUntil, now, clock), since, clock, parity };
+  return { totals, counted: countedOf(settled, totals, upToUntil, liveUntil, now, clock), reasons: reasonsOf(all, totals), since, clock, parity };
 }

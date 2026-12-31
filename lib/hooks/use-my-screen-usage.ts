@@ -6,7 +6,7 @@ import { useAuthStore } from "@/lib/auth/auth.store";
 import { usageDebug, usageRecorder, type ProbeDiagnostics, type RecorderSnapshot } from "@/lib/screen-usage/recorder";
 import type { LiveTotals } from "@/lib/screen-usage/live-totals";
 import { liveCount, type CountedNumbers, type Saved } from "@/lib/screen-usage/live-count";
-import { lostOf, notCountingNow, withSample, type CountSample } from "@/lib/screen-usage/not-counting";
+import { notCountingNow, withSample, type CountSample, type LostReason, type LostReasons } from "@/lib/screen-usage/not-counting";
 import { settledDrops, shownOf, type ShownSettled } from "@/lib/screen-usage/settled";
 import { stationLive } from "@/lib/screen-usage/station-live";
 import type { MyUsageSegment, SettledUsage } from "@/lib/screen-usage/types";
@@ -88,10 +88,12 @@ export interface MyUsageToday {
   counted: CountedNumbers;
   now: MyUsageNow;
   /**
-   * A face is on camera but the newest time is not being counted, for a reason on the station's
-   * side (lib/screen-usage/not-counting.ts): the banner then says so instead of "counted as present".
+   * Why a face on camera is not being counted right now (lib/screen-usage/not-counting.ts); null:
+   * it is. The banner then says so instead of "counted as present".
    */
-  notCounting: boolean;
+  notCounting: LostReason | null;
+  /** Why a face's time did not count so far this shift (s), by reason. */
+  reasons: LostReasons;
   /** When these numbers were counted, ms. */
   at: number;
   /** Start of the current shift, ms (now when not on a shift). */
@@ -252,7 +254,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
       // journal: numbers from it alone would be lower than the ones shown before a reload.
       if (!saved && !savedFailed) return;
       const snap = usageDebug.snapshot();
-      const { totals, counted, since, clock, parity } = liveCount({
+      const { totals, counted, reasons, since, clock, parity } = liveCount({
         saved,
         own: [...snap.delivered, ...snap.pending],
         probes: snap.probes,
@@ -265,12 +267,13 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
         lastParity.current = parity.until;
         if (parity.diff) console.warn("[screen-usage] live count differs from the server", { since, until: parity.until, server_vs_page: parity.diff });
       }
-      countSamples.current = withSample(countSamples.current, { at: snap.now, connected: totals.connected, lost: lostOf(totals) });
+      countSamples.current = withSample(countSamples.current, { at: snap.now, connected: totals.connected, reasons });
       setView({
         totals,
         counted,
         now: nowState(snap.probes),
         notCounting: notCountingNow(countSamples.current),
+        reasons,
         at: snap.now,
         since: since - clock,
         savedFailed,
