@@ -26,7 +26,7 @@ export function formatDayTime(day: string | null | undefined, time: string | nul
 }
 
 /** Now, as the DateTimePicker's local `YYYY-MM-DDTHH:mm`. */
-export function localNow(): string {
+function localNow(): string {
   return format(new Date(), LOCAL_INPUT_PATTERN);
 }
 

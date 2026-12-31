@@ -6,17 +6,19 @@ import { Lock, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/shared/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
 import { maintenanceWorkflowService, type IssueKey } from "@/lib/api/services/maintenance-workflow.service";
 import { storageService } from "@/lib/api/services/storage.service";
+import { useHeldStock } from "@/lib/hooks/use-storage";
 import { useParts, usePartUnits } from "@/lib/hooks/use-maintenance-catalog";
 import { formatQuantity, parseDecimal } from "@/lib/maintenance/money";
+import { partOption } from "@/lib/storage/stock-forms";
+import { useAuth } from "@/lib/auth/use-auth";
 import type { StockBalance } from "@/types/storage.types";
 import { PasteFileZone } from "../../paste-file-zone";
 import { ActionDialog, Field, useDialogSubmit } from "../dialog-kit";
-import { localNow } from "../format";
 
 /* ── Add update: a note + photos + who can see it ────────────────────────── */
 
@@ -127,6 +129,9 @@ export function UsePartsDialog({
 }) {
   const t = useTranslations("maintenanceSystem");
   const form = useDialogSubmit();
+  const { canAccessRoute } = useAuth();
+  // Our technicians cannot: the server saves theirs under their own name.
+  const canNameTechnician = canAccessRoute({ service: "Maintenance", method: "GET", path: "/technicians" });
   const [balances, setBalances] = useState<StockBalance[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -135,6 +140,8 @@ export function UsePartsDialog({
   const [serials, setSerials] = useState<string[]>([]);
   const [technicianId, setTechnicianId] = useState<number | null>(null);
   const { parts } = useParts();
+  const { own } = useHeldStock(0, open);
+  const ownLocationId = own?.storageLocationId ?? null;
 
   useEffect(() => {
     if (!open) return;
@@ -142,8 +149,16 @@ export function UsePartsDialog({
     async function load() {
       setLoading(true);
       try {
-        const res = await storageService.getStockBalances({ non_zero: true, per_page: BALANCE_PAGE_SIZE }, controller.signal);
-        setBalances(res.data.filter((b) => b.onHand > 0));
+        const all: StockBalance[] = [];
+        let page = 1;
+        let lastPage = 1;
+        do {
+          const res = await storageService.getStockBalances({ non_zero: true, page, per_page: BALANCE_PAGE_SIZE }, controller.signal);
+          all.push(...res.data);
+          lastPage = res.meta.lastPage;
+          page += 1;
+        } while (page <= lastPage);
+        setBalances(all.filter((b) => b.onHand > 0));
         setLoadError(null);
       } catch (err) {
         if (err instanceof MaintenanceTicketsError && err.code === "CANCELLED") return;
@@ -158,6 +173,31 @@ export function UsePartsDialog({
 
   const balance = balances.find((b) => String(b.id) === picked) ?? null;
   const part = useMemo(() => parts.find((p) => p.id === balance?.partId) ?? null, [parts, balance]);
+  const options = useMemo(() => {
+    const byId = new Map(parts.map((p) => [p.id, partOption(p)]));
+    // What he has with him first; what somebody else has is not his to use.
+    const usable = balances
+      .filter((b) => canNameTechnician || !b.storageLocation?.technicianId || b.storageLocationId === ownLocationId)
+      .sort((a, b) => Number(b.storageLocationId === ownLocationId) - Number(a.storageLocationId === ownLocationId));
+    return usable.map((b) => {
+      const known = byId.get(b.partId);
+      const place = b.storageLocation?.name ?? `#${b.storageLocationId}`;
+      return {
+        value: String(b.id),
+        label: t("tickets.dialogs.parts.option", {
+          part: known?.label ?? b.part?.name ?? `#${b.partId}`,
+          location:
+            b.storageLocationId === ownLocationId
+              ? t("storage.held.withYou")
+              : b.storageLocation?.technicianId
+                ? t("storage.held.with", { name: place })
+                : place,
+          count: formatQuantity(b.onHand),
+        }),
+        hint: known?.hint,
+      };
+    });
+  }, [balances, parts, canNameTechnician, ownLocationId, t]);
   const tracksSerials = Boolean(part?.trackSerials);
   const { units } = usePartUnits(tracksSerials ? (balance?.partId ?? null) : null, "in_stock");
   const unitsHere = units.filter((u) => u.storageLocation?.id === balance?.storageLocationId);
@@ -173,7 +213,7 @@ export function UsePartsDialog({
     const ok = await form.submit(
       () =>
         storageService.createStockMovement({
-          moved_at: localNow(),
+          moved_at: new Date().toISOString(),
           type: "used",
           ticket_issue_id: ticketIssueId,
           technician_id: technicianId,
@@ -211,29 +251,24 @@ export function UsePartsDialog({
         <p className="text-sm text-muted-foreground">{t("tickets.dialogs.parts.noStock")}</p>
       ) : null}
       <Field label={t("tickets.dialogs.parts.part")} required error={form.fieldError("part") ?? form.fieldError("lines.0.part_id")}>
-        <Select
+        <SearchableSelect
+          options={options}
           value={picked}
-          onValueChange={(v) => {
+          onChange={(v) => {
             setPicked(v);
             setSerials([]);
+            // Used from what a technician has: it was him.
+            const holder = balances.find((b) => String(b.id) === v)?.storageLocation?.technicianId;
+            if (holder) setTechnicianId(holder);
           }}
           disabled={loading}
-        >
-          <SelectTrigger aria-label={t("tickets.dialogs.parts.part")} aria-invalid={Boolean(form.fieldError("part")) || undefined}>
-            <SelectValue placeholder={loading ? t("tickets.picker.loading") : t("tickets.dialogs.parts.pick")} />
-          </SelectTrigger>
-          <SelectContent>
-            {balances.map((b) => (
-              <SelectItem key={b.id} value={String(b.id)}>
-                {t("tickets.dialogs.parts.option", {
-                  part: b.part?.name ?? `#${b.partId}`,
-                  location: b.storageLocation?.name ?? `#${b.storageLocationId}`,
-                  count: formatQuantity(b.onHand),
-                })}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          loading={loading}
+          placeholder={loading ? t("tickets.picker.loading") : t("tickets.dialogs.parts.pick")}
+          searchPlaceholder={t("storage.record.partSearch")}
+          emptyText={t("storage.record.noParts")}
+          ariaLabel={t("tickets.dialogs.parts.part")}
+          className={form.fieldError("part") ? "border-destructive" : undefined}
+        />
       </Field>
       {balance && tracksSerials ? (
         <Field label={t("tickets.dialogs.parts.serials")} required help={t("tickets.dialogs.parts.serialsHelp")} error={form.fieldError("lines.0.quantity") ?? form.fieldError("lines.0.serials")}>
@@ -276,9 +311,13 @@ export function UsePartsDialog({
           />
         </Field>
       ) : null}
-      <Field id="parts-technician" label={t("storage.record.whoDidIt")} help={t("common.optional")} error={form.fieldError("technician_id")}>
-        <TechnicianSelect id="parts-technician" value={technicianId} onChange={setTechnicianId} />
-      </Field>
+      {canNameTechnician ? (
+        <Field id="parts-technician" label={t("storage.record.whoDidIt")} help={t("common.optional")} error={form.fieldError("technician_id")}>
+          <TechnicianSelect id="parts-technician" value={technicianId} onChange={setTechnicianId} />
+        </Field>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t("storage.record.asYou")}</p>
+      )}
     </ActionDialog>
   );
 }

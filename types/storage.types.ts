@@ -20,6 +20,7 @@
 /*   - enums arrive as { value, label }; filters take the bare value          */
 /* ────────────────────────────────────────────────────────────────────────── */
 
+import type { Decimal, Part } from "@/types/maintenance-system";
 import type {
   EnumField,
   LaravelPaginationLinks,
@@ -48,6 +49,8 @@ export type StockMovementType =
   | "used"
   | "returned"
   | "moved"
+  | "taken"
+  | "brought_back"
   | "opening_stock"
   | "stock_count"
   | "damaged_lost"
@@ -98,6 +101,22 @@ export interface StockLocationRef {
   id: number;
   name: string;
   code: string | null;
+  /** Set when it is not a place but what this technician has with him. */
+  technicianId: number | null;
+}
+
+/** GET stock-held: what one technician took and has not used or brought back. */
+export interface HeldStock {
+  technician: { id: number; name: string; userId: number | null };
+  storageLocationId: number;
+  items: HeldItem[];
+}
+
+export interface HeldItem {
+  part: Part;
+  quantity: Decimal;
+  serials: string[];
+  lastTakenAt: string | null;
 }
 
 export interface StockMovementLine {
@@ -154,7 +173,7 @@ export interface StockMovement {
   createdBy: number | null;
   creator: UserRef | null;
   /** Who did it (took, moved, returned the parts), when recorded. */
-  technician: { id: number; name: string } | null;
+  technician: { id: number; name: string; userId: number | null } | null;
   /**
    * Edits (POST stock-movements/{id}/edit): the old movement is marked
    * mistaken (and undone) and `replacedById` names the new version, which
@@ -222,6 +241,8 @@ export interface StockMovementFilters {
   types?: StockMovementType[];
   part_ids?: number[];
   storage_location_ids?: number[];
+  /** Who did it, not who paid. */
+  done_by_technician_ids?: number[];
   ticket_issue_id?: number;
   stock_count_id?: number;
   moved_from?: string;
@@ -309,6 +330,8 @@ export interface PartStockTotalListResponse {
 export interface StockBalanceFilters {
   part_ids?: number[];
   storage_location_ids?: number[];
+  /** Parts in these categories; "none" = in no category. */
+  part_category_ids?: (number | "none")[];
   /**
    * Hides pairs that netted back to ZERO. Does NOT hide negatives.
    * With group_by=part it applies to the TOTAL instead: a part that is +5 on
@@ -506,6 +529,7 @@ export interface ApiStockLocationRef {
   id: number;
   name: string;
   code?: string | null;
+  technician_id?: number | null;
 }
 
 export interface ApiStorageLocation {
@@ -557,7 +581,7 @@ export interface ApiStockMovement {
   created_by?: number | null;
   creator?: { id: number; name: string; email?: string | null } | null;
   /** Who did it (took, moved, returned the parts). */
-  technician?: { id: number; name: string } | null;
+  technician?: { id: number; name: string; user_id?: number | null } | null;
   /** An edit: the movement it replaced. */
   revision_of_id?: number | null;
   /** An edited movement: the movement that replaced it. */

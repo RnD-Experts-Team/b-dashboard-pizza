@@ -6,11 +6,13 @@ import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth/use-auth";
-import { usePartsCatalog, useStorageLocationList } from "@/lib/hooks/use-storage";
+import { usePartCategories } from "@/lib/hooks/use-maintenance-catalog";
+import { useHeldStock, usePartsCatalog, useStorageLocationList } from "@/lib/hooks/use-storage";
 import type { StockActionId } from "@/lib/storage/stock-actions";
 import {
   STORAGE_TABS,
   TAB_PARAM_KEYS,
+  categoryParam,
   countStatusParam,
   idParam,
   parseStorageTab,
@@ -18,6 +20,8 @@ import {
   readMovementFilters,
   type ParamPatch,
 } from "@/lib/storage/storage-url";
+import { HeldTab } from "./held-tab";
+import { CategoriesTab } from "./categories-tab";
 import { CountsTab } from "./counts-tab";
 import { LocationsTab } from "./locations-tab";
 import { MovementsTab } from "./movements-tab";
@@ -28,8 +32,8 @@ import { StockTab } from "./stock-tab";
 import type { Part } from "@/types/maintenance-system";
 
 /**
- * Storage (docs/MAINTENANCE-UI.md §6): Stock · Movements · Stock counts ·
- * Locations, `?tab=` and each tab's filters in the URL. The one primary
+ * Storage (docs/MAINTENANCE-UI.md §6): Stock · Categories · Movements · Stock
+ * counts · Locations, `?tab=` and each tab's filters in the URL. The one primary
  * action is "Record stock" (Stock and Movements); the other tabs carry their
  * own (Start a count, Add location).
  *
@@ -50,21 +54,39 @@ export function StorageView() {
   const canRecordPayments = can("POST", "/payments");
   const canMarkMistaken = can("POST", "/stock-movements/*/mistaken");
   const canEditMovements = can("POST", "/stock-movements/*/edit");
+  const canReadTechnicians = can("GET", "/technicians");
   const canManageLocations = can("POST", "/storage-locations");
   const canSetSpot = can("PUT", "/stock-balances/*/place");
   const canDeclareSpots = can("POST", "/storage-locations/*/place-levels/*/values");
   const canEditParts = can("PATCH", "/parts/*");
   const canAddParts = can("POST", "/parts");
   const canStartCount = can("POST", "/stock-counts");
+  const canAddPhotos = can("POST", "/parts/*/attachments");
+  const canAddCategories = can("POST", "/part-categories");
+  const canRenameCategories = can("PATCH", "/part-categories/*");
+  const canDeleteCategories = can("DELETE", "/part-categories/*");
 
   const tab = parseStorageTab(params.get("tab"));
   const { parts, refresh: refreshParts, setData: setParts } = usePartsCatalog();
   const locationList = useStorageLocationList();
+  const categoryList = usePartCategories();
+  const refreshCategories = categoryList.refresh;
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState<PendingStockAction | null>(null);
   const [addingPart, setAddingPart] = useState(false);
+  const heldStock = useHeldStock(revision);
+  const { held, own } = heldStock;
+  // A technician uses only what he has with him; the office records for anybody.
+  const heldLocations = useMemo(
+    () => held.filter((h) => canReadTechnicians || h === own).map((h) => ({ id: h.storageLocationId, name: h.technician.name, own: h === own })),
+    [held, own, canReadTechnicians],
+  );
 
-  const bump = useCallback(() => setRevision((r) => r + 1), []);
+  // After any write: the lists reload, and so does what each category holds.
+  const bump = useCallback(() => {
+    setRevision((r) => r + 1);
+    void refreshCategories();
+  }, [refreshCategories]);
 
   const setParams = useCallback(
     (patch: ParamPatch, mode: "push" | "replace" = "replace") => {
@@ -102,12 +124,16 @@ export function StorageView() {
     bump();
   };
 
-  const pick = (id: StockActionId, partId?: number) => setPending({ id, prefill: partId ? { partId } : undefined });
+  const pick = (id: StockActionId, partId?: number) => {
+    // Picked from what somebody has with them, not from the shelves.
+    if (id === "brought_back") return changeTab("held", { p: null });
+    setPending({ id, prefill: partId ? { partId } : undefined });
+  };
   const stockLocationFilter = tab === "stock" ? idParam(params.get("loc")) : undefined;
 
   const recordMenu =
-    tab === "stock" || tab === "movements" ? (
-      <RecordStockMenu onPick={(id) => pick(id)} canRecordMovements={canRecordMovements} canRecordPayments={canRecordPayments} />
+    tab === "stock" || tab === "held" || tab === "movements" ? (
+      <RecordStockMenu onPick={(id) => pick(id)} canRecordMovements={canRecordMovements} canRecordPayments={canRecordPayments} asTechnician={!canReadTechnicians} />
     ) : null;
 
   return (
@@ -132,6 +158,9 @@ export function StorageView() {
             <StockTab
               search={params.get("q") ?? ""}
               locationId={stockLocationFilter}
+              category={categoryParam(params.get("cat"))}
+              categories={categoryList.categories}
+              uncategorized={categoryList.uncategorized}
               onFiltersChange={setParams}
               parts={parts}
               locations={locationList.all}
@@ -146,6 +175,43 @@ export function StorageView() {
           )}
         </TabsContent>
 
+        <TabsContent value="held" className="mt-4">
+          {tab === "held" && (
+            <HeldTab
+              held={held}
+              ownId={own?.technician.id ?? null}
+              canRecord={canRecordMovements}
+              canRecordForAll={canReadTechnicians}
+              isLoading={heldStock.isLoading}
+              error={heldStock.error}
+              onRetry={() => void heldStock.refresh()}
+              onTake={() => pick("taken")}
+              onRecord={(id, prefill) => setPending({ id, prefill })}
+              onOpenPart={(id) => setParams({ p: id }, "push")}
+            />
+          )}
+        </TabsContent>
+
+        <TabsContent value="categories" className="mt-4">
+          {tab === "categories" && (
+            <CategoriesTab
+              categories={categoryList.categories}
+              uncategorized={categoryList.uncategorized}
+              isLoading={categoryList.isLoading}
+              error={categoryList.error}
+              onRetry={() => void categoryList.refresh()}
+              onOpen={(cat) => changeTab("stock", { cat })}
+              canAdd={canAddCategories}
+              canRename={canRenameCategories}
+              canDelete={canDeleteCategories}
+              onChanged={() => {
+                void categoryList.refresh();
+                void refreshParts();
+              }}
+            />
+          )}
+        </TabsContent>
+
         <TabsContent value="movements" className="mt-4">
           {tab === "movements" && (
             <MovementsTab
@@ -153,8 +219,10 @@ export function StorageView() {
               onFiltersChange={setParams}
               parts={parts}
               locations={locationList.all}
+              heldLocations={heldLocations}
               canMarkMistaken={canMarkMistaken}
               canEdit={canEditMovements}
+              canFilterByTechnician={canReadTechnicians}
               revision={revision}
               onChanged={bump}
             />
@@ -198,8 +266,10 @@ export function StorageView() {
         onPartSaved={onPartSaved}
         onRecord={(id, partId) => pick(id, partId)}
         canEdit={canEditParts}
+        canAddPhotos={canAddPhotos}
         canRecordMovements={canRecordMovements}
         canRecordPayments={canRecordPayments}
+        asTechnician={!canReadTechnicians}
         canSetSpot={canSetSpot}
         canDeclareSpots={canDeclareSpots}
         onSetUpSpots={canManageLocations ? openLocationSpots : undefined}
@@ -211,6 +281,10 @@ export function StorageView() {
         open={addingPart}
         onOpenChange={setAddingPart}
         catalog={parts}
+        locations={locationList.live}
+        canAddPhotos={canAddPhotos}
+        canDeclareSpots={canDeclareSpots}
+        onSetUpSpots={canManageLocations ? openLocationSpots : undefined}
         onSaved={(saved) => {
           onPartSaved(saved);
           setParams({ p: saved.id }, "push");
@@ -222,7 +296,10 @@ export function StorageView() {
         onClose={() => setPending(null)}
         parts={parts}
         locations={locationList.live}
+        heldLocations={heldLocations}
         defaultLocationId={stockLocationFilter}
+        canNameTechnician={canReadTechnicians}
+        canSetSpot={canSetSpot}
         canDeclareSpots={canDeclareSpots}
         onSetUpSpots={canManageLocations ? openLocationSpots : undefined}
         onRecorded={() => {

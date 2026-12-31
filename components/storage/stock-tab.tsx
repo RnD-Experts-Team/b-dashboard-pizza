@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Hash, Info, Package, Plus, Search, Warehouse } from "lucide-react";
+import { Hash, Info, Package, Plus, Search, Tag, Warehouse } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -14,9 +14,12 @@ import { useStockTotals } from "@/lib/hooks/use-storage";
 import { formatMoney, formatQuantity } from "@/lib/maintenance/money";
 import { PART_UNITS, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
 import { partHint } from "@/lib/storage/stock-forms";
+import type { CategoryFilter } from "@/lib/storage/storage-url";
 import { PlacePickerDialog, SpotButton } from "./place-picker-dialog";
 import {
   PaginationBar,
+  LocationName,
+  PartThumb,
   PlaceBreadcrumb,
   StorageEmptyState,
   StorageErrorState,
@@ -26,7 +29,7 @@ import {
   TH,
   signTone,
 } from "./storage-shared";
-import type { Part } from "@/types/maintenance-system";
+import type { Part, PartCategoryStock } from "@/types/maintenance-system";
 import type { PartStockLocation, StockPlaceLine, StorageLocation } from "@/types/storage.types";
 
 /**
@@ -35,7 +38,8 @@ import type { PartStockLocation, StockPlaceLine, StorageLocation } from "@/types
  * its sheet (details, serials, price history).
  *
  * Stock balances have no text search, so the search asks the parts catalog
- * (`GET parts?search=`: name, brand, model, part number, matched upstream)
+ * (`GET parts?search=`: name, Arabic name, number, brand, model, part number,
+ * matched upstream)
  * and then asks for those part ids.
  */
 
@@ -57,7 +61,10 @@ interface SpotTarget {
 export interface StockTabProps {
   search: string;
   locationId?: number;
-  onFiltersChange: (patch: { q?: string | null; loc?: number | null }) => void;
+  category?: CategoryFilter;
+  categories: PartCategoryStock["categories"];
+  uncategorized: PartCategoryStock["uncategorized"] | null;
+  onFiltersChange: (patch: { q?: string | null; loc?: number | null; cat?: CategoryFilter | null }) => void;
   parts: readonly Part[];
   locations: readonly StorageLocation[];
   onOpenPart: (partId: number) => void;
@@ -77,6 +84,9 @@ export interface StockTabProps {
 export function StockTab({
   search,
   locationId,
+  category,
+  categories,
+  uncategorized,
   onFiltersChange,
   parts,
   locations,
@@ -104,8 +114,8 @@ export function StockTab({
     const id = setTimeout(() => onFiltersChange({ q: draft.trim() || null }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [draft, search, onFiltersChange]);
-  // A new search or location starts again at page 1.
-  const filterKey = `${search}|${locationId ?? ""}`;
+  // A new search, location or category starts again at page 1.
+  const filterKey = `${search}|${locationId ?? ""}|${category ?? ""}`;
   const [pageKey, setPageKey] = useState(filterKey);
   if (pageKey !== filterKey) {
     setPageKey(filterKey);
@@ -123,11 +133,12 @@ export function StockTab({
     () => ({
       part_ids: idFilter,
       storage_location_ids: locationId ? [locationId] : undefined,
+      part_category_ids: category ? [category] : undefined,
       non_zero: true,
       page,
       per_page: PER_PAGE,
     }),
-    [idFilter, locationId, page],
+    [idFilter, locationId, category, page],
   );
   const { rows, meta, isLoading, isRefreshing, error, refresh } = useStockTotals(filters, !noMatch && !(q && searching), revision);
 
@@ -138,7 +149,7 @@ export function StockTab({
     return rows.filter((r) => ids.has(r.partId));
   }, [rows, matching, idFilter]);
 
-  const hasFilters = Boolean(q || locationId);
+  const hasFilters = Boolean(q || locationId || category);
   const view = viewOf({ hasError: Boolean(error) && rows.length === 0, loading: isLoading && rows.length === 0 && !noMatch, empty: visible.length === 0 });
 
   return (
@@ -168,8 +179,32 @@ export function StockTab({
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={category ? String(category) : ALL}
+          onValueChange={(v) => onFiltersChange({ cat: v === ALL ? null : v === "none" ? v : Number(v) })}
+        >
+          <SelectTrigger className="h-9 sm:w-56" aria-label={t("storage.stock.categoryFilter")}>
+            <Tag className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>{t("storage.stock.allCategories")}</SelectItem>
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={String(c.id)}>
+                {c.name}
+                <span className="ms-2 text-xs text-muted-foreground tabular-nums">{formatQuantity(c.onHand)}</span>
+              </SelectItem>
+            ))}
+            <SelectItem value="none">
+              {t("storage.stock.noCategory")}
+              {uncategorized && (
+                <span className="ms-2 text-xs text-muted-foreground tabular-nums">{formatQuantity(uncategorized.onHand)}</span>
+              )}
+            </SelectItem>
+          </SelectContent>
+        </Select>
         {hasFilters && (
-          <Button variant="ghost" size="sm" className="h-9" onClick={() => onFiltersChange({ q: null, loc: null })}>
+          <Button variant="ghost" size="sm" className="h-9" onClick={() => onFiltersChange({ q: null, loc: null, cat: null })}>
             {t("common.clearAll")}
           </Button>
         )}
@@ -191,7 +226,7 @@ export function StockTab({
           description={hasFilters ? t("storage.stock.emptyFiltered") : t("storage.stock.empty")}
           action={
             hasFilters ? (
-              <Button variant="outline" size="sm" onClick={() => onFiltersChange({ q: null, loc: null })}>
+              <Button variant="outline" size="sm" onClick={() => onFiltersChange({ q: null, loc: null, cat: null })}>
                 {t("common.clearAll")}
               </Button>
             ) : onRecordOpening ? (
@@ -228,24 +263,43 @@ export function StockTab({
                       onClick={() => onOpenPart(row.partId)}
                     >
                       <td className={TD}>
-                        <button
-                          type="button"
-                          className="text-start text-sm font-medium hover:underline focus-visible:underline"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenPart(row.partId);
-                          }}
-                        >
-                          {name}
-                        </button>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                          {hint && <span>{hint}</span>}
-                          {part?.trackSerials && (
-                            <Badge variant="outline" className="h-4 gap-0.5 px-1 text-[10px]">
-                              <Hash className="h-2.5 w-2.5" aria-hidden="true" />
-                              {t("storage.parts.serialBadge")}
-                            </Badge>
-                          )}
+                        <div className="flex items-start gap-2.5">
+                          <PartThumb part={part} />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-x-2">
+                              <button
+                                type="button"
+                                className="text-start text-sm font-medium hover:underline focus-visible:underline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenPart(row.partId);
+                                }}
+                              >
+                                {name}
+                              </button>
+                              {part?.nameAr && (
+                                <span dir="rtl" lang="ar" className="text-xs text-muted-foreground">
+                                  {part.nameAr}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                              {part?.code && <span className="tabular-nums">#{part.code}</span>}
+                              {part?.category && <span>{part.category.name}</span>}
+                              {part?.condition && (
+                                <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                                  {t(`storage.parts.conditions.${part.condition}`)}
+                                </Badge>
+                              )}
+                              {hint && <span>{hint}</span>}
+                              {part?.trackSerials && (
+                                <Badge variant="outline" className="h-4 gap-0.5 px-1 text-[10px]">
+                                  <Hash className="h-2.5 w-2.5" aria-hidden="true" />
+                                  {t("storage.parts.serialBadge")}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className={cn(TD, "text-end")}>
@@ -278,23 +332,30 @@ export function StockTab({
                         </ul>
                       </td>
                       <td className={cn(TD, "text-end")}>
-                        <span className="tabular-nums">{formatMoney(row.value)}</span>
-                        {row.unknownCostQuantity != null && row.unknownCostQuantity > 0 && (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="ms-1 inline-flex align-middle" onClick={(e) => e.stopPropagation()}>
-                                <Info className="h-3 w-3 text-amber-600 dark:text-amber-400" aria-label={t("storage.stock.unknownCost")} />
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {t("storage.stock.unknownCostHelp", { qty: formatQuantity(row.unknownCostQuantity), unit })}
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
-                        {row.averageUnitCost != null && (
-                          <p className="text-[11px] text-muted-foreground tabular-nums">
-                            {t("storage.stock.each", { cost: formatMoney(row.averageUnitCost) })}
-                          </p>
+                        {Number(row.value) === 0 && Number(row.unknownCostQuantity) > 0 ? (
+                          // Nothing here has a price: $0.00 would read as one.
+                          <span className="whitespace-nowrap text-muted-foreground">{t("storage.stock.noPrice")}</span>
+                        ) : (
+                          <>
+                            <span className="tabular-nums">{formatMoney(row.value)}</span>
+                            {row.unknownCostQuantity != null && row.unknownCostQuantity > 0 && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="ms-1 inline-flex align-middle" onClick={(e) => e.stopPropagation()}>
+                                    <Info className="h-3 w-3 text-amber-600 dark:text-amber-400" aria-label={t("storage.stock.unknownCost")} />
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {t("storage.stock.unknownCostHelp", { qty: formatQuantity(row.unknownCostQuantity), unit })}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                            {row.averageUnitCost != null && (
+                              <p className="text-[11px] text-muted-foreground tabular-nums">
+                                {t("storage.stock.each", { cost: formatMoney(row.averageUnitCost) })}
+                              </p>
+                            )}
+                          </>
                         )}
                       </td>
                     </tr>
@@ -341,14 +402,17 @@ function LocationLine({
   onSetSpot: () => void;
 }) {
   const name = loc.storageLocation?.name ?? `#${loc.storageLocationId}`;
+  const carried = loc.storageLocation?.technicianId != null;
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="font-medium">{name}</span>
-      <PlaceBreadcrumb place={loc.place} />
+      <span className="font-medium">
+        <LocationName location={loc.storageLocation} fallback={name} />
+      </span>
+      {!carried && <PlaceBreadcrumb place={loc.place} />}
       <span className={cn("ms-auto tabular-nums", loc.onHand < 0 && signTone(loc.onHand))}>
         {formatQuantity(loc.onHand)} {unit}
       </span>
-      {canSetSpot && <SpotButton hasSpot={loc.place.length > 0} locationName={name} onClick={onSetSpot} />}
+      {canSetSpot && !carried && <SpotButton hasSpot={loc.place.length > 0} locationName={name} onClick={onSetSpot} />}
     </li>
   );
 }

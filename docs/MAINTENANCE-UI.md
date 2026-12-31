@@ -49,7 +49,7 @@ pages, few options, nothing that tires the person using it.**
 
 ## Navigation (sidebar Maintenance group + bottom-nav mirror)
 
-Tickets · Store profile · Trips · Payments · Storage · Technicians & Suppliers · Analytics ·
+My trips (our own technicians) · Tickets · Store profile · Trips · Payments · Storage · Technicians & Suppliers · Analytics ·
 Troubleshooting (unchanged). `/dashboard/daily-pay` redirects to
 `/dashboard/maintenance-payments`.
 
@@ -164,7 +164,20 @@ Expired, Copy, Share, New link), stops with tickets and done/not done, sessions
 with durations (paid time, breaks), purchases, photos, audit list, "Add session"
 / "Correct" (reason required), Close trip.
 
+Each ticket in the drawer shows what the ticket says (`JobDetails`): problem,
+time, impact, who to ask for, findings, answers, notes, photos.
+
 ## 4. Technician trip page `/[locale]/trip/[token]` (public, no login)
+
+**Signed in** (`/dashboard/my-trips`, one trip at `?trip=ID`): our own
+technicians land here after signing in and need no link. **To do** / **Past**
+tabs of trip cards, the one he is clocked in on first; opening one is this same
+page, with the three "bought / note / add a store" buttons under the clock
+instead of a dock, and nothing to press on a closed trip. An account the office
+has not linked yet says so. These technicians read tickets, the Overview tab of
+the analytics and the storage. There they can only **record stock** (used, returned,
+moved, opening, damaged; also "Use parts from storage" on a ticket): it is saved under
+their name and the time of saving, neither can be picked. Correcting an entry is the office's.
 
 Mobile-first, own minimal layout (no sidebar), big type. Top: technician name,
 date, big state pill. One giant primary button that changes with state:
@@ -243,14 +256,23 @@ is hidden from the list like a mistake.
 ## 6. Storage `/dashboard/storage`
 
 Every movement dialog (and "Use parts" on a ticket) has an optional **Who
-did it** technician. Tabs: **Stock** (search, location filter; per part: on hand per location with
+did it** technician (required for Taken). My trips shows a "N parts with you"
+card that opens With technicians. Tabs: **Stock** (search, location and category filters; per part: photo, name with its Arabic
+name, warehouse number, category, New/Used; on hand per location with
 its spot "Zone A › Shelf S", value; part sheet with details brand/model/part
-number/unit, serial units list, price history) · **Stock history** (the ledger, plain
+number/unit, photos, notes, serial units list, price history; "No price yet" when nothing there has one) ·
+**With technicians** (what each one took and has not used or brought back,
+his own card first; per part: Use on a ticket, Bring back, and Damaged or lost
+under ⋯; a technician has the buttons only on his own) ·
+**Categories** (pieces per category, a row opens the Stock tab filtered; add, rename, delete) · **Stock history** (who did each entry, and who recorded it when
+somebody else did; the office filters by technician; the ledger, plain
 type labels with icons, filters) · **Stock counts** (list + **Start a count**) ·
 **Locations** (locations and their place levels, a clearer spot editor).
 Primary on Stock: **Record stock** → a menu: Parts bought (opens the payment
-dialog with a parts line to storage) · Used on a ticket · Returned · Moved ·
-Opening stock · Damaged or lost.
+dialog with a parts line to storage) · Taken by a technician · Used on a ticket ·
+Brought back (opens With technicians) · Returned (the office only) · Moved ·
+Opening stock · Damaged or lost. **Add part** takes photos and what is on the shelf
+now (location, spot, how many) in one step.
 **Count sheet** `/dashboard/storage/counts/[id]`: header (location, started,
 status), a dense table part · unit · expected · **counted** (numeric input,
 large, tab-able) · difference (red "1 missing" / green "2 extra" with icon) ·
@@ -267,7 +289,7 @@ this month. Primary **Add technician**. Form: name (live duplicate check:
 "There is already a technician called X"), phone, category (select + "manage
 categories"), contact person, hourly rate, location, emergency available
 (switch) + emergency notes (shown when on), stores covered (multi), coverage
-notes. Detail page: profile card, **Issues covered** (list: issue, ★ rating
+notes, account email (the account he signs in with). Detail page: profile card, **Issues covered** (list: issue, ★ rating
 editor, call first, notes; "Add issue"), trips, payments, work report.
 Suppliers tab: name, phone, website, total paid; same add/edit dialog pattern
 and duplicate check. Both tabs have a "Show deleted" switch so a deleted one

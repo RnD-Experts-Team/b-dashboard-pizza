@@ -24,7 +24,7 @@ export default async function TechnicianTripPage({ params }: Props) {
   // html/body are locked to the viewport (overflow: hidden): the page owns its scroll.
   return (
     <main className="h-dvh overflow-y-auto overscroll-contain bg-background text-foreground">
-      <TripPortal token={token} />
+      <TripPortal tripRef={token} />
     </main>
   );
 }

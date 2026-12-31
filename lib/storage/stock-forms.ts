@@ -53,11 +53,30 @@ export function partHint(part: Pick<Part, "brand" | "model" | "partNumber">): st
   return [part.brand, part.model, part.partNumber ? `#${part.partNumber}` : null].filter(Boolean).join(" · ");
 }
 
+/** A part in a picker. Typing its Arabic name or its number finds it too. */
+export function partOption(part: Part) {
+  const hint = [part.code ? `#${part.code}` : null, partHint(part)].filter(Boolean).join(" · ");
+  return { value: part.id, label: [part.name, part.nameAr].filter(Boolean).join(" · "), hint: hint || undefined };
+}
+
 /* ── Dates ───────────────────────────────────────────────────────────────── */
 
 /** Now as the local `YYYY-MM-DDTHH:mm` the movement endpoint takes (no offset). */
 export function nowLocalDateTime(at: Date = new Date()): string {
   return format(at, "yyyy-MM-dd'T'HH:mm");
+}
+
+/* ── Who did it ──────────────────────────────────────────────────────────── */
+
+/**
+ * Who a movement is by: the technician it names, else whoever recorded it.
+ * `recordedBy` only when somebody else wrote it down. An undo names the
+ * technician of the entry it cancels, but it is the act of who marked it.
+ */
+export function movementPeople(m: Pick<StockMovement, "type" | "technician" | "creator">): { by: string | null; recordedBy: string | null } {
+  if (!m.technician || m.type.value === "undone") return { by: m.creator?.name ?? null, recordedBy: null };
+  const self = m.creator != null && m.creator.id === m.technician.userId;
+  return { by: m.technician.name, recordedBy: self ? null : (m.creator?.name ?? null) };
 }
 
 /* ── What each action asks for ───────────────────────────────────────────── */
@@ -71,6 +90,8 @@ export interface StockActionShape {
   needsIssue: boolean;
   /** Where it goes inside the (destination) location can be said. */
   offersSpot: boolean;
+  /** Between a shelf and what a technician has with him: which one is required. */
+  withTechnician?: boolean;
 }
 
 export const STOCK_ACTION_SHAPES = {
@@ -79,6 +100,8 @@ export const STOCK_ACTION_SHAPES = {
   returned: { flow: "in", needsIssue: false, offersSpot: true },
   opening_stock: { flow: "in", needsIssue: false, offersSpot: true },
   moved: { flow: "both", needsIssue: false, offersSpot: true },
+  taken: { flow: "out", needsIssue: false, offersSpot: false, withTechnician: true },
+  brought_back: { flow: "in", needsIssue: false, offersSpot: true, withTechnician: true },
 } as const satisfies Record<PostableStockMovementType, StockActionShape>;
 
 export function shapeOf(type: PostableStockMovementType): StockActionShape {
@@ -108,7 +131,7 @@ export interface StockForm {
   note: string;
 }
 
-export function emptyStockForm(prefill: { partId?: number | null; locationId?: number | null } = {}): StockForm {
+export function emptyStockForm(prefill: { partId?: number | null; locationId?: number | null; technicianId?: number | null } = {}): StockForm {
   return {
     partId: prefill.partId ?? null,
     locationId: prefill.locationId ?? null,
@@ -116,7 +139,7 @@ export function emptyStockForm(prefill: { partId?: number | null; locationId?: n
     quantity: "1",
     serials: [],
     ticketIssueId: null,
-    technicianId: null,
+    technicianId: prefill.technicianId ?? null,
     placeValueIds: null,
     movedAt: nowLocalDateTime(),
     note: "",
@@ -141,10 +164,10 @@ export function isStockFormDirty(form: StockForm, initial: StockForm): boolean {
 
 /* ── Editing a movement ──────────────────────────────────────────────────── */
 
-const POSTABLE: readonly string[] = ["used", "returned", "moved", "opening_stock", "damaged_lost"];
+const POSTABLE: readonly string[] = ["used", "returned", "moved", "taken", "brought_back", "opening_stock", "damaged_lost"];
 
 /**
- * Whether "Edit" applies: a movement recorded by hand (the five "Record
+ * Whether "Edit" applies: a movement recorded by hand (the "Record
  * stock" actions) that was not already edited or marked mistaken. Bought
  * parts are edited on their payment, a count by counting again.
  */
@@ -215,6 +238,7 @@ export type StockFormProblems = Partial<Record<StockFormField, StockFormProblem>
 export const STOCK_FORM_FIELD_ORDER: readonly StockFormField[] = [
   "part_id",
   "ticket_issue_id",
+  "technician_id",
   "storage_location_id",
   "to_location_id",
   "quantity",
@@ -225,7 +249,7 @@ export const STOCK_FORM_FIELD_ORDER: readonly StockFormField[] = [
 export function validateStockForm(
   type: PostableStockMovementType,
   form: StockForm,
-  ctx: { trackSerials: boolean; available: number | null },
+  ctx: { trackSerials: boolean; available: number | null; asSelf?: boolean },
 ): StockFormProblems {
   const shape = shapeOf(type);
   const problems: StockFormProblems = {};
@@ -236,6 +260,8 @@ export function validateStockForm(
     else if (form.toLocationId === form.locationId) problems.to_location_id = "sameLocation";
   }
   if (shape.needsIssue && form.ticketIssueId == null) problems.ticket_issue_id = "required";
+  // Signed in as the technician, it is always him: the server says so.
+  if (shape.withTechnician && !ctx.asSelf && form.technicianId == null) problems.technician_id = "required";
   if (!form.movedAt) problems.moved_at = "required";
 
   const qty = quantityOf(form, ctx.trackSerials);
@@ -247,7 +273,7 @@ export function validateStockForm(
     problems.quantity = "positive";
   }
   // Advisory, like the server's own check: the authoritative one is upstream.
-  if (shape.flow !== "in" && qty != null && qty > 0 && ctx.available != null && qty > ctx.available) {
+  if (qty != null && qty > 0 && ctx.available != null && qty > ctx.available) {
     problems[ctx.trackSerials ? "serials" : "quantity"] = "notEnough";
   }
   return problems;

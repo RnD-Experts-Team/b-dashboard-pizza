@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * The technician's trip page (`/[locale]/trip/[token]`, no login).
+ * The technician's trip page: `/[locale]/trip/[token]` with no login, or one
+ * of his own trips by id when he is signed in (`dashboard/my-trips`).
  *
  *   const portal = useTripPortal(token);
  *   portal.trip / portal.errorKind ("expired" → full-page message) / portal.buttons
@@ -13,21 +14,19 @@
  */
 
 import { useMemo } from "react";
-import { portalErrorKind, tripPortalService } from "@/lib/api/services/trip-portal.service";
+import { portalErrorKind, tripPortalService, type TripRef } from "@/lib/api/services/trip-portal.service";
 import { useMaintenanceMutation, useMaintenanceResource } from "@/lib/hooks/use-maintenance-resource";
 import { buttonsForState } from "@/lib/maintenance-trips";
 import type { PublicTrip } from "@/types/maintenance-system";
 
 export { tripPortalService };
+export type { TripRef };
 
-export function useTripPortal(token: string | null) {
-  const res = useMaintenanceResource(token ? `trip-portal:${token}` : null, (signal) =>
-    tripPortalService.getTrip(token as string, signal),
-  );
+export function useTripPortal(tripRef: TripRef) {
+  const res = useMaintenanceResource(`trip-portal:${tripRef}`, (signal) => tripPortalService.getTrip(tripRef, signal));
 
-  const mutation = useMaintenanceMutation(async (fn: (token: string) => Promise<PublicTrip>) => {
-    if (!token) throw new Error("No trip link.");
-    const next = await fn(token);
+  const mutation = useMaintenanceMutation(async (fn: (ref: TripRef) => Promise<PublicTrip>) => {
+    const next = await fn(tripRef);
     res.setData(next);
     return next;
   });
@@ -47,4 +46,9 @@ export function useTripPortal(token: string | null) {
     actionErrorKind: mutation.error ? portalErrorKind(mutation.error) : null,
     resetActionError: mutation.reset,
   };
+}
+
+/** The signed-in technician's trips, `perPage` of them ("Show more" asks for more). */
+export function useMyTrips(status: "open" | "closed", perPage: number) {
+  return useMaintenanceResource(`my-trips:${status}:${perPage}`, (signal) => tripPortalService.listMine(status, perPage, signal));
 }

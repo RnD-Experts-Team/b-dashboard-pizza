@@ -43,6 +43,7 @@ import {
   Clapperboard,
   ReceiptText,
   Store as StoreIcon,
+  MapPinned,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanAccessParams } from "@/lib/auth/can-access";
@@ -326,6 +327,16 @@ export const BOTTOM_NAV_ELIGIBLE_ITEMS: BottomNavItem[] = [
   },
 
   // Maintenance
+  {
+    id: "myTrips",
+    href: (locale) => `/${locale}/dashboard/my-trips`,
+    icon: MapPinned,
+    titleKey: "myTrips",
+    requirements: () => [
+      { service: "Maintenance", method: "GET", path: "/my/trips" },
+    ],
+    groupKey: "maintenance",
+  },
   {
     id: "maintenanceTickets",
     href: (locale) => `/${locale}/dashboard/maintenance-tickets`,

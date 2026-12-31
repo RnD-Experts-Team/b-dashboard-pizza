@@ -29,6 +29,7 @@ import {
 } from "@/lib/maintenance/vocabulary";
 import { auditChanges, sessionDurationParts, stopPlace, tripFiles } from "@/lib/maintenance-trips";
 import type { Trip, TripAudit, TripEvent, TripSession, TripStop } from "@/types/maintenance-system";
+import { JobDetails } from "./job-details";
 import { StopStatusBadge, TaskStatusBadge } from "./trip-badges";
 
 const DATE_TIME = "MMM d · h:mm a";
@@ -182,6 +183,7 @@ export function StopsSection({
                           {issue.notDoneReason && (
                             <p className="mt-1 text-rose-700 dark:text-rose-300">{t("trips.drawer.whyNot", { reason: issue.notDoneReason })}</p>
                           )}
+                          <JobDetails issue={issue} />
                         </li>
                       );
                     })}
