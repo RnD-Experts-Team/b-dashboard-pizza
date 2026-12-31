@@ -50,8 +50,8 @@ const PROVISIONAL_MS = 150_000;
 const MS_PER_SECOND = 1_000;
 const SHIFT_GAP_MS = 4 * 3_600_000;
 const SHIFT_MAX_MS = 16 * 3_600_000;
-/** ScreenUsageController::SKEW_MIN_SECONDS. */
-const SKEW_MIN_MS = 60_000;
+/** StationLinkController::MEASURED_SKEW_MIN_SECONDS. */
+const SKEW_MIN_MS = 5_000;
 
 /** The server's reporting days by room, as the hook keeps them. */
 const byRoom = (mine: Mine, byStation = mine.reporting_days): Record<string, [number, number][]> =>
@@ -60,7 +60,7 @@ const byRoom = (mine: Mine, byStation = mine.reporting_days): Record<string, [nu
 /** Seconds the server adds to the page's timestamps in this scenario. */
 function rowSkewOf(s: Scenario): number {
   const skew = Date.parse(s.now) - Date.parse(s.page_sent_at);
-  return Math.abs(skew) > SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0;
+  return Math.abs(skew) >= SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0;
 }
 
 /** The page's numbers for [since, until), from the rows as they reached it. */

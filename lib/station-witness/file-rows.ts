@@ -24,8 +24,12 @@ const MS_PER_SECOND = 1_000;
 const SECONDS_PER_DAY = 86_400;
 const MAX_AGE_DAYS = 7;
 const LATEST_AHEAD_S = 60;
-/** StationLinkController::SKEW_MIN_SECONDS: a station clock off by less is not corrected. */
-const SKEW_MIN_S = 60;
+/**
+ * StationLinkController::MEASURED_SKEW_MIN_SECONDS: a station clock off by less is not corrected.
+ * The station measures its own offset, so 5 s and not a minute: station PCs 30 to 50 s behind
+ * (Store 17, 2026-12-31) put "video received" that far from the manager's face.
+ */
+const SKEW_MIN_S = 5;
 
 /** ScreenUsageSegment::STATION_KINDS: the states each station kind is stored with. */
 const STATION_STATES: Record<string, readonly string[]> = {
@@ -139,11 +143,11 @@ export function fileStationRows(
 
 /**
  * The seconds the server adds to a station's timestamps (StationLinkController::witness):
- * its clock's distance from the server's, only when more than 60 s.
+ * its clock's distance from the server's, only from 5 s up.
  * @param stationAt the station's clock when it sent (ms)
  * @param serverAt the server's clock at the same moment (ms)
  */
 export function stationSkewSeconds(stationAt: number, serverAt: number): number {
   const skew = (serverAt - stationAt) / MS_PER_SECOND;
-  return Math.abs(skew) > SKEW_MIN_S ? Math.round(skew) : 0;
+  return Math.abs(skew) >= SKEW_MIN_S ? Math.round(skew) : 0;
 }
