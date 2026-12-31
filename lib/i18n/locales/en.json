@@ -2779,7 +2779,10 @@
         "off": "Not counted: your camera is off",
         "notConnected": "Not connected to a station: nothing is counted",
         "unverified": "Not counted: your camera can't be checked for a face. Reload the page",
-        "unconfirmed": "Not counted right now: the station isn't confirming your video"
+        "unconfirmed": "Not counted right now: the station isn't confirming your video",
+        "blocked": "Not counted right now: the station's screen is hidden or covered",
+        "controlsOff": "Not counted right now: the station's camera or mic is switched off",
+        "still": "Counting is paused: your picture hasn't moved. Move a little"
       },
       "nowShort": {
         "visible": "Present",
@@ -2787,7 +2790,10 @@
         "covered": "Covered",
         "off": "Camera off",
         "unverified": "Not verified",
-        "unconfirmed": "Not confirmed"
+        "unconfirmed": "Not confirmed",
+        "blocked": "Screen hidden",
+        "controlsOff": "Station off",
+        "still": "Not moving"
       },
       "nowMic": {
         "talking": "Talking",
@@ -2815,7 +2821,14 @@
       "estimateOnly": "Estimate: counted on this page, the report may differ.",
       "liveEstimate": "Live estimate",
       "notConfirmed": "Not confirmed",
-      "audioNotice": "Talking for a long time with no pauses can save a short sample of your mic for review."
+      "audioNotice": "Talking for a long time with no pauses can save a short sample of your mic for review.",
+      "reasonsTitle": "Why a face on camera didn't count",
+      "reasons": {
+        "unconfirmed": "The station didn't confirm your video",
+        "blocked": "The station's screen was hidden or covered",
+        "controlsOff": "The station's camera or mic was off",
+        "still": "Your picture wasn't moving"
+      }
     },
     "ofPresent": "{share} of present",
     "ofTalking": "{share} of talking",
