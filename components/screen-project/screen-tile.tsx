@@ -10,7 +10,8 @@ import {
   useConnectionState,
   useSpeakingParticipants,
 } from "@livekit/components-react";
-import { useCameraSendHeal } from "./camera-send-heal";
+import { useCameraSendHeal, type CameraHealRejoin } from "./camera-send-heal";
+import { NO_CAMERA_HEAL, type CameraHealState } from "@/lib/screen-project/camera-heal";
 import { enableCameraWithRetry } from "@/lib/screen-project/camera-enable";
 import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, probeKeyOf, type UsageProbeProps } from "./usage/usage-probe";
@@ -436,6 +437,8 @@ interface InnerProps {
    * as not arriving for MEDIA_STALL_MS while this room publishes it. The wrapper reconnects.
    */
   onMediaStall?: (media: StalledMedia) => void;
+  /** Given when the tile re-joins its room by itself: a camera that a republish did not get out re-joins (camera-send-heal.ts). */
+  cameraHealRejoin?: CameraHealRejoin;
 }
 
 /** How often a manager's tile compares what it sends with what the station says arrives. */
@@ -543,6 +546,7 @@ function ScreenTileInner({
   stationWitness,
   onRemoteParticipantsChange,
   onMediaStall,
+  cameraHealRejoin,
 }: InnerProps) {
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
 
@@ -887,8 +891,9 @@ function ScreenTileInner({
       cancelled = true;
     };
   }, [myCamEnabled, connectionState, room]);
-  // A manager's camera that is on but not leaving the browser is republished (camera-send-heal.ts).
-  useCameraSendHeal(room, !publishNetworkStatus && !observerMode && myCamEnabled && connectionState === ConnectionState.Connected);
+  // A manager's camera that is on but not leaving the browser is republished, and the room
+  // re-joined when that did not help (camera-send-heal.ts).
+  useCameraSendHeal(room, !publishNetworkStatus && !observerMode && myCamEnabled && connectionState === ConnectionState.Connected, cameraHealRejoin);
 
   /**
    * Publish / unpublish the supervisor's screen share for the station this
@@ -2454,6 +2459,21 @@ export function ScreenTile({
     [name],
   );
   const selfHeals = !publishNetworkStatus && !observerMode && !onConnectError;
+  // The camera is not leaving this browser and a republish did not help: reconnect the room. The
+  // tries are counted across the re-joins (lib/screen-project/camera-heal.ts rations them).
+  const cameraHealMemoryRef = useRef<CameraHealState>(NO_CAMERA_HEAL);
+  const cameraHealRejoin = useMemo<CameraHealRejoin>(
+    () => ({
+      memory: cameraHealMemoryRef,
+      rejoin: () => {
+        lastSelfHealRef.current = Date.now();
+        console.info(`[screen-tile] ${name}: reconnecting the room: this manager's camera is not leaving the browser after a republish`);
+        setConnectError(null);
+        setAttempt((a) => a + 1);
+      },
+    }),
+    [name],
+  );
 
   const handleRetry = () => {
     setWaitTimedOut(false);
@@ -2576,6 +2596,7 @@ export function ScreenTile({
         stationWitness={stationWitness}
         onRemoteParticipantsChange={onRemoteParticipantsChange}
         onMediaStall={selfHeals ? handleMediaStall : undefined}
+        cameraHealRejoin={selfHeals ? cameraHealRejoin : undefined}
       />
     </LiveKitRoom>
   );
