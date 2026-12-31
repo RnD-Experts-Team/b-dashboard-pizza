@@ -11,6 +11,7 @@ import {
   useSpeakingParticipants,
 } from "@livekit/components-react";
 import { useCameraSendHeal } from "./camera-send-heal";
+import { enableCameraWithRetry } from "@/lib/screen-project/camera-enable";
 import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, probeKeyOf, type UsageProbeProps } from "./usage/usage-probe";
 import { StationLiveRowsReceiver } from "./station/use-station-live-rows";
@@ -862,10 +863,29 @@ function ScreenTileInner({
     room.localParticipant.setMicrophoneEnabled(myMicEnabled).catch(() => {});
   }, [myMicEnabled, connectionState, room]);
 
-  // Publish / unpublish supervisor's camera in this room when myCamEnabled changes
+  // Publish / unpublish supervisor's camera in this room when myCamEnabled changes. Turning it on
+  // is tried again when it did not take (lib/screen-project/camera-enable.ts).
   useEffect(() => {
     if (connectionState !== ConnectionState.Connected) return;
-    room.localParticipant.setCameraEnabled(myCamEnabled).catch(() => {});
+    if (!myCamEnabled) {
+      room.localParticipant.setCameraEnabled(false).catch(() => {});
+      return;
+    }
+    let cancelled = false;
+    void enableCameraWithRetry({
+      enable: async () => {
+        await room.localParticipant.setCameraEnabled(true);
+      },
+      published: () => {
+        const pub = room.localParticipant.getTrackPublication(Track.Source.Camera);
+        return Boolean(pub?.track) && !pub?.isMuted;
+      },
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      cancelled: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [myCamEnabled, connectionState, room]);
   // A manager's camera that is on but not leaving the browser is republished (camera-send-heal.ts).
   useCameraSendHeal(room, !publishNetworkStatus && !observerMode && myCamEnabled && connectionState === ConnectionState.Connected);

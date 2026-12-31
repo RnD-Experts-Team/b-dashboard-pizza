@@ -5,7 +5,7 @@
  * camera alone, while the count also needs more. Four things take a face's time away, and
  * the manager can act on each differently:
  *   unconfirmed  the station did not confirm it received the video;
- *   blocked      the station's page was hidden or covered;
+ *   blocked      the station was not receiving the video, or its page was hidden;
  *   controlsOff  the station's camera or mic was switched off from the dashboard;
  *   still        the picture has not moved: the count is paused until it does (and that time
  *                is lost for good only if it stays still for 3 minutes).
