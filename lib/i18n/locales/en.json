@@ -2182,6 +2182,7 @@
         "lastSeen": "Last seen",
         "screen": "Screen",
         "page": "Page",
+        "wifi": "Wi-Fi",
         "speaker": "Speaker",
         "mic": "Microphone",
         "updater": "Updater"
@@ -2204,6 +2205,14 @@
         "notFullscreen": "Not full screen",
         "monitors": "{count, plural, =0 {No monitor} one {# monitor} other {# monitors}}",
         "displayOff": "Display off"
+      },
+      "wifi": {
+        "wired": "On a cable",
+        "on": "Wi-Fi",
+        "band": "{band} GHz",
+        "drops": "{hour} drops in the last hour · {day} in a day",
+        "hardened": "Adapter settings fixed by the kit",
+        "powerSave": "Power saving is on"
       },
       "page": {
         "ok": "OK",

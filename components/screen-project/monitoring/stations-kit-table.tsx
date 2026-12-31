@@ -11,6 +11,7 @@ import { KIT_PROBLEMS, kitRowsOf, type KitProblem, type KitRow } from "@/lib/sta
 import { useSortable } from "./use-sortable";
 import { DEAD_MIC_ZERO_SECONDS, MIN_AUDIBLE_LEVEL } from "@/lib/station-witness/decisions";
 import { kitPageSortOf, parseKitPage, type KitPage } from "@/lib/station-witness/kit-page";
+import { kitWifiSortOf, parseKitWifi, type KitWifi } from "@/lib/station-witness/kit-wifi";
 
 /**
  * Stations kit (HQ only, shared contract §8, docs/SCREEN-PROJECT.md §17): one row per
@@ -52,6 +53,8 @@ type SortableKitRow = KitRow & {
   screen_sort: number;
   page: KitPage;
   page_sort: number;
+  wifi: KitWifi;
+  wifi_sort: number;
   speaker_sort: number;
   mic_sort: number;
   updater_sort: string;
@@ -82,6 +85,8 @@ function sortableOf(row: KitRow): SortableKitRow {
     // Silent, not in call, camera off, unknown, OK; the longest first within each (-1: no facts).
     page,
     page_sort: row.parsed ? kitPageSortOf(page) : -1,
+    wifi: parseKitWifi(row.facts),
+    wifi_sort: kitWifiSortOf(parseKitWifi(row.facts)),
     // The speaker's volume, 0 when muted (-1: no facts or no speaker).
     speaker_sort: speaker ? (speaker.muted ? 0 : speaker.level) : -1,
     mic_sort: micTrouble,
@@ -109,6 +114,23 @@ function ScreenCell({ row }: { row: KitRow }) {
           {p.text}
         </span>
       ))}
+    </span>
+  );
+}
+
+/** The link the station's call rides on: drops are what take a station out of its call. */
+function WifiCell({ row }: { row: SortableKitRow }) {
+  const t = useTranslations("screenMonitoring.kit");
+  const { state, signal, band, drops1h, drops24h, hardened, adapter, powerSave } = row.wifi;
+  if (state === "unknown") return <span className={MUTED}>—</span>;
+  if (state === "wired") return <span className="text-xs">{t("wifi.wired")}</span>;
+  const link = [signal !== null ? `${signal}%` : null, band ? t("wifi.band", { band }) : null].filter(Boolean).join(" · ");
+  return (
+    <span className="text-xs" title={adapter ?? undefined}>
+      <span className={cn("block", state === "weak" && BAD)}>{link || t("wifi.on")}</span>
+      <span className={cn("block", state === "dropping" ? BAD : MUTED)}>{t("wifi.drops", { hour: drops1h ?? 0, day: drops24h ?? 0 })}</span>
+      {hardened && <span className={cn("block", MUTED)}>{t("wifi.hardened")}</span>}
+      {!hardened && powerSave === true && <span className={cn("block", MUTED)}>{t("wifi.powerSave")}</span>}
     </span>
   );
 }
@@ -220,6 +242,7 @@ export function StationsKitTable({ stores }: { stores: string[] }) {
                 {head("last_seen_sort", t("columns.lastSeen"))}
                 {head("screen_sort", t("columns.screen"))}
                 {head("page_sort", t("columns.page"))}
+                {head("wifi_sort", t("columns.wifi"))}
                 {head("speaker_sort", t("columns.speaker"))}
                 {head("mic_sort", t("columns.mic"))}
                 {head("updater_sort", t("columns.updater"))}
@@ -246,6 +269,7 @@ export function StationsKitTable({ stores }: { stores: string[] }) {
                   </td>
                   <td className={TD}><ScreenCell row={r} /></td>
                   <td className={TD}><PageCell row={r} /></td>
+                  <td className={TD}><WifiCell row={r} /></td>
                   <td className={TD}><SpeakerCell row={r} /></td>
                   <td className={TD}><MicCell row={r} /></td>
                   <td className={TD}><UpdaterCell row={r} /></td>
