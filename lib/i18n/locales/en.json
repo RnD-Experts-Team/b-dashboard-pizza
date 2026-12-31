@@ -2740,7 +2740,7 @@
         "notConnected": "Not connected to a station: nothing is counted",
         "unverified": "Not counted: your camera can't be checked for a face. Reload the page",
         "unconfirmed": "Not counted right now: the station isn't confirming your video",
-        "blocked": "Not counted right now: the station's screen is hidden or covered",
+        "blocked": "Not counted right now: your video isn't reaching the station, or its screen is hidden",
         "controlsOff": "Not counted right now: the station's camera or mic is switched off",
         "still": "Counting is paused: your picture hasn't moved. Move a little"
       },
@@ -2751,7 +2751,7 @@
         "off": "Camera off",
         "unverified": "Not verified",
         "unconfirmed": "Not confirmed",
-        "blocked": "Screen hidden",
+        "blocked": "Not reaching station",
         "controlsOff": "Station off",
         "still": "Not moving"
       },
@@ -2785,7 +2785,7 @@
       "reasonsTitle": "Why a face on camera didn't count",
       "reasons": {
         "unconfirmed": "The station didn't confirm your video",
-        "blocked": "The station's screen was hidden or covered",
+        "blocked": "Your video wasn't reaching the station, or its screen was hidden",
         "controlsOff": "The station's camera or mic was off",
         "still": "Your picture wasn't moving"
       }
