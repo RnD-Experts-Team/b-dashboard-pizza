@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { tripPortalService } from "@/lib/hooks/use-trip-portal";
+import { tripPortalService, type TripRef } from "@/lib/hooks/use-trip-portal";
 import type { PublicTrip, TripStop, TripStopIssue } from "@/types/maintenance-system";
 import {
   BIG_INPUT,
@@ -21,14 +21,14 @@ import {
 } from "./portal-bits";
 
 /** Runs one portal action (the hook's `act`): resolves with the refreshed trip. */
-export type PortalRun = (fn: (token: string) => Promise<PublicTrip>) => Promise<PublicTrip>;
+export type PortalRun = (fn: (ref: TripRef) => Promise<PublicTrip>) => Promise<PublicTrip>;
 
 /** Busy + error for one sheet's submit, a success toast, then close. */
 function useSheetSubmit(run: PortalRun, onDone: () => void) {
   const errorText = usePortalErrorText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function submit(fn: (token: string) => Promise<PublicTrip>, success: string): Promise<void> {
+  async function submit(fn: (ref: TripRef) => Promise<PublicTrip>, success: string): Promise<void> {
     setBusy(true);
     setError(null);
     try {
@@ -352,7 +352,7 @@ export function ReasonSheet({
   title: string;
   description?: string;
   onClose: () => void;
-  onSubmit: (token: string, reason: string) => Promise<PublicTrip>;
+  onSubmit: (ref: TripRef, reason: string) => Promise<PublicTrip>;
   run: PortalRun;
 }) {
   return (
@@ -367,7 +367,7 @@ function ReasonForm({
   run,
   onDone,
 }: {
-  onSubmit: (token: string, reason: string) => Promise<PublicTrip>;
+  onSubmit: (ref: TripRef, reason: string) => Promise<PublicTrip>;
   run: PortalRun;
   onDone: () => void;
 }) {

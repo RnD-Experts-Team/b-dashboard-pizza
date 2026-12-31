@@ -5,7 +5,7 @@ import { Check, Plus, ShoppingBag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
-import { tripPortalService } from "@/lib/hooks/use-trip-portal";
+import { tripPortalService, type TripRef } from "@/lib/hooks/use-trip-portal";
 import { cn } from "@/lib/utils";
 import type { IdName, PublicTrip } from "@/types/maintenance-system";
 import { BIG_INPUT, BigButton, BigField, PhotoField, PortalSheet, usePortalErrorText } from "./portal-bits";
@@ -29,26 +29,26 @@ export function PurchaseSheet({
   open,
   onOpenChange,
   trip,
-  token,
+  tripRef,
   run,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   trip: PublicTrip;
-  token: string;
+  tripRef: TripRef;
   run: PortalRun;
 }) {
   const t = useTranslations("maintenanceSystem");
   return (
     <PortalSheet open={open} onOpenChange={onOpenChange} title={t("tripPortal.boughtSomething")}>
-      <PurchaseForm trip={trip} token={token} run={run} onDone={() => onOpenChange(false)} />
+      <PurchaseForm trip={trip} tripRef={tripRef} run={run} onDone={() => onOpenChange(false)} />
     </PortalSheet>
   );
 }
 
 type Errors = Partial<Record<"description" | "total_cost" | "supplier" | "form", string>>;
 
-function PurchaseForm({ trip, token, run, onDone }: { trip: PublicTrip; token: string; run: PortalRun; onDone: () => void }) {
+function PurchaseForm({ trip, tripRef, run, onDone }: { trip: PublicTrip; tripRef: TripRef; run: PortalRun; onDone: () => void }) {
   const t = useTranslations("maintenanceSystem");
   const errorText = usePortalErrorText();
   const [description, setDescription] = useState("");
@@ -95,7 +95,7 @@ function PurchaseForm({ trip, token, run, onDone }: { trip: PublicTrip; token: s
       const controller = new AbortController();
       abort.current = controller;
       try {
-        const rows = await tripPortalService.searchSuppliers(token, text.trim(), controller.signal);
+        const rows = await tripPortalService.searchSuppliers(tripRef, text.trim(), controller.signal);
         if (!controller.signal.aborted) setMatches(rows.slice(0, MAX_MATCHES));
       } catch {
         // Suggestions are a convenience: a failed lookup leaves the typed name as a new supplier.

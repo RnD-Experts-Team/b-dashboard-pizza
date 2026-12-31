@@ -204,6 +204,20 @@ export interface IssueVisit {
   doneAt: IsoDateTime | null;
   notDoneReason: string | null;
   purpose: SchedulePurpose;
+  plannedDate: string | null;
+  tripStatus: "open" | "closed" | null;
+  storageLocation: string | null;
+  otherStore: string | null;
+  stopStatus: "planned" | "arrived" | "done" | "not_done" | null;
+  stopNotDoneReason: string | null;
+  /** What the office told him for the whole trip. */
+  instructions: string | null;
+  /** His time on the whole trip, every stop included (minutes). */
+  sessions: { id: number; clockIn: IsoDateTime; clockOut: IsoDateTime | null; durations: { work: number; travel: number; partsRun: number; break: number; paid: number } }[];
+  tripNotes: TicketNote[] | null;
+  /** On this stop. */
+  notes: TicketNote[] | null;
+  attachments: TicketAttachment[] | null;
 }
 
 /** Sums of non-mistaken payment lines linked to the issue, by kind. */
@@ -249,6 +263,8 @@ export interface IssueInvoiceFile {
 export interface IssueStockUse {
   movementId: number;
   movedAt: IsoDateTime;
+  /** Who took them. */
+  by: string | null;
   part: IdName;
   quantity: Decimal;
   value: Money;

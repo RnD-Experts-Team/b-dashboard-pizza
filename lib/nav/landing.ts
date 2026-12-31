@@ -9,8 +9,8 @@ interface LandingAuth {
 
 /**
  * Where someone lands after signing in: the first dashboard in the nav's
- * Dashboards group they can open, in the group's order, then Maintenance
- * Analytics (in the nav's Maintenance group). Null when they can open none of
+ * Dashboards group they can open, in the group's order, then My trips (our own
+ * technicians) and Maintenance Analytics (in the nav's Maintenance group). Null when they can open none of
  * them -- they stay on the default screen.
  *
  * Reads the bottom-nav mirror of the sidebar, the same list and the same
@@ -21,7 +21,7 @@ export function firstDashboard(auth: LandingAuth, storeId?: string): BottomNavIt
   return (
     BOTTOM_NAV_ELIGIBLE_ITEMS.find(
       (item) =>
-        (item.groupKey === "dashboards" || item.id === "maintenanceAnalytics") &&
+        (item.groupKey === "dashboards" || item.id === "myTrips" || item.id === "maintenanceAnalytics") &&
         isBottomNavItemEligible(item, auth, storeId),
     ) ?? null
   );

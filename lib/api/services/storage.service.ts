@@ -29,6 +29,7 @@ import type {
   ApiStorageLocation,
   ApiStorageLocationResponse,
   CreateStockMovementPayload,
+  HeldStock,
   CreateStorageLocationPayload,
   MarkMistakenResponse,
   StockBalance,
@@ -209,7 +210,7 @@ function transformPartRef(raw: ApiStockPartRef | null | undefined): StockPartRef
 function transformLocationRef(
   raw: ApiStockLocationRef | null | undefined
 ): StockLocationRef | null {
-  return raw ? { id: raw.id, name: raw.name, code: raw.code ?? null } : null;
+  return raw ? { id: raw.id, name: raw.name, code: raw.code ?? null, technicianId: raw.technician_id ?? null } : null;
 }
 
 /**
@@ -329,7 +330,7 @@ function transformMovement(raw: ApiStockMovement): StockMovement {
     attachments: mapRelation(raw.attachments, transformAttachment),
     createdBy: raw.created_by ?? null,
     creator: transformUserRef(raw.creator),
-    technician: raw.technician ? { id: raw.technician.id, name: raw.technician.name } : null,
+    technician: raw.technician ? { id: raw.technician.id, name: raw.technician.name, userId: raw.technician.user_id ?? null } : null,
     revisionOfId: raw.revision_of_id ?? null,
     replacedById: raw.replaced_by_id ?? null,
     editedBy: raw.edited_by ? { id: raw.edited_by.id, name: raw.edited_by.name } : null,
@@ -433,6 +434,7 @@ export function buildStockMovementParams(f: StockMovementFilters): URLSearchPara
   (f.storage_location_ids ?? []).forEach((v) =>
     p.append("storage_location_ids[]", String(v))
   );
+  (f.done_by_technician_ids ?? []).forEach((v) => p.append("done_by_technician_ids[]", String(v)));
   // The API filters by `ticket_issue_ids[]` (StockMovementController::index).
   if (f.ticket_issue_id) p.append("ticket_issue_ids[]", String(f.ticket_issue_id));
   if (f.stock_count_id) p.set("stock_count_id", String(f.stock_count_id));
@@ -451,6 +453,7 @@ export function buildStockBalanceParams(f: StockBalanceFilters): URLSearchParams
   (f.storage_location_ids ?? []).forEach((v) =>
     p.append("storage_location_ids[]", String(v))
   );
+  (f.part_category_ids ?? []).forEach((v) => p.append("part_category_ids[]", String(v)));
   // Hides pairs that netted back to ZERO. It does NOT hide negatives — see
   // the Balances tab, where "negative only" is kept independent of this.
   if (f.non_zero) p.set("non_zero", "1");
@@ -901,6 +904,11 @@ export const storageService = {
   },
 
   /* ── Stock counts ────────────────────────────────────────────────── */
+
+  /** What every technician has with him now. */
+  listHeldStock(signal?: AbortSignal): Promise<HeldStock[]> {
+    return http.rows<HeldStock>("/stock-held", { signal });
+  },
 
   listStockCounts(filters: StockCountFilters = {}, signal?: AbortSignal): Promise<StockCount[]> {
     return http.rows<StockCount>("/stock-counts", { query: filters, signal });

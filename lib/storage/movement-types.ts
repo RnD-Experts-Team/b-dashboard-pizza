@@ -22,6 +22,9 @@ export const FIXED_DIRECTION = {
   used: -1,
   returned: 1,
   moved: null,
+  // The request names only the shelf; the server writes the technician's side.
+  taken: -1,
+  brought_back: 1,
   opening_stock: 1,
   stock_count: null,
   damaged_lost: -1,
@@ -36,6 +39,8 @@ export const POSTABLE_MOVEMENT_TYPES = [
   "used",
   "returned",
   "moved",
+  "taken",
+  "brought_back",
   "opening_stock",
   "damaged_lost",
 ] as const satisfies readonly PostableStockMovementType[];
@@ -57,7 +62,7 @@ export function isMoveType(type: StockMovementType): boolean {
 
 /** Serial-tracked parts need `serials[]` on the line for these. */
 export function needsSerials(type: StockMovementType): boolean {
-  return type === "used" || type === "returned" || type === "damaged_lost" || type === "moved";
+  return type === "used" || type === "returned" || type === "damaged_lost" || type === "moved" || type === "taken" || type === "brought_back";
 }
 
 /** Parses the API's direction, which may arrive as a number or a string. */

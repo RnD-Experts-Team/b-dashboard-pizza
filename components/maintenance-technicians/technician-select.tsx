@@ -12,7 +12,17 @@ const PAGE_SIZE = 3000;
  * movements and parts used on a ticket, where naming the technician is
  * optional. A to Z.
  */
-export function TechnicianSelect({ id, value, onChange }: { id?: string; value: number | null; onChange: (id: number | null) => void }) {
+export function TechnicianSelect({
+  id,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id?: string;
+  value: number | null;
+  onChange: (id: number | null) => void;
+  placeholder?: string;
+}) {
   const t = useTranslations("maintenanceSystem");
   const { technicians, isLoading } = useTechnicians({ perPage: PAGE_SIZE });
   const groups = useMemo(
@@ -32,7 +42,7 @@ export function TechnicianSelect({ id, value, onChange }: { id?: string; value: 
       groups={groups}
       value={value == null ? null : String(value)}
       onChange={(v) => onChange(v == null ? null : Number(v))}
-      placeholder={t("storage.record.nobody")}
+      placeholder={placeholder ?? t("storage.record.nobody")}
       searchPlaceholder={t("technicians.search")}
       emptyText={t("payments.noMatches")}
       clearLabel={t("payments.clear")}

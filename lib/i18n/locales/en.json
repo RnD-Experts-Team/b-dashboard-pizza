@@ -121,6 +121,7 @@
     "maintenanceAnalytics": "Maintenance Analytics",
     "maintenanceTroubleshooting": "Troubleshooting",
     "maintenanceTechnicians": "Technicians & Suppliers",
+    "myTrips": "My trips",
     "maintenanceTrips": "Trips",
     "maintenancePayments": "Payments",
     "reportBuilder": "Report Builder",
@@ -6706,6 +6707,14 @@
         }
       },
       "movementType": {
+        "brought_back": {
+          "label": "Brought back",
+          "help": "Taken by a technician, not used, back on the shelf."
+        },
+        "taken": {
+          "label": "Taken",
+          "help": "A technician took it with them."
+        },
         "bought": {
           "label": "Bought",
           "help": "Parts bought into storage (from a payment)."
@@ -7132,6 +7141,12 @@
         "left": "Left",
         "onSite": "On site {time}",
         "notDoneReason": "Couldn't do it: {reason}",
+        "doneAt": "Done",
+        "stopNotDoneReason": "Stop not done: {reason}",
+        "clockedTime": "Clocked time (whole trip)",
+        "instructions": "Office instructions",
+        "tripNotes": "Trip notes",
+        "stopNotes": "Notes from this stop",
         "partsUsed": "Parts used",
         "noPartsUsed": "No parts from storage used yet.",
         "useParts": "Use parts from storage",
@@ -7693,6 +7708,9 @@
       "emergencyNotesPlaceholder": "e.g. nights and weekends, call twice",
       "storesCoveredHelp": "The stores they can travel to. Leave it empty if you are not sure yet.",
       "coverageNotesHelp": "Anything about where or when they can work.",
+      "accountEmail": "Account email",
+      "accountEmailHelp": "The email he signs in with. He then opens his trips from his own account, with no link. The account must exist first.",
+      "signsInAs": "Signs in as {email}",
       "pickStores": "Pick stores",
       "searchStores": "Search stores…",
       "noStoreMatch": "No store matches.",
@@ -7852,6 +7870,7 @@
       },
       "drawer": {
         "link": "Technician's link",
+        "hasAccount": "{name} opens this trip from their own account. The link is only a spare.",
         "linkHidden": "The link is shown only when it is made. Make a new link to copy or share it.",
         "linkMade": "New link made — the old one no longer works",
         "newLinkTitle": "Make a new link?",
@@ -7990,6 +8009,35 @@
         "edited": "Edited",
         "replaced": "Edited"
       }
+    },
+    "myTrips": {
+      "title": "My trips",
+      "all": "All my trips",
+      "open": "To do",
+      "past": "Past",
+      "closed": "Trip closed",
+      "more": "Show more",
+      "noStores": "No stores on it yet",
+      "noneOpen": "No trips booked for you now",
+      "nonePast": "No past trips yet",
+      "trouble": "Can't load your trips",
+      "notLinkedTitle": "Your account is not set up for trips yet",
+      "notLinked": "Ask the office to put your account email on your technician record.",
+      "goneTitle": "This trip is not yours any more",
+      "gone": "It was cancelled or given to somebody else. Your other trips are in the list."
+    },
+    "jobDetails": {
+      "time": "Expected",
+      "impact": "Store impact",
+      "finishBy": "Finish by",
+      "reported": "Reported",
+      "askFor": "Ask for",
+      "nextAction": "Next step",
+      "found": "Found at the inspection",
+      "foundBy": "Found by {name}",
+      "repair": "Repair:",
+      "partsNeeded": "Parts needed:",
+      "workPerformed": "Work done"
     },
     "tripPortal": {
       "buttons": {
@@ -8323,23 +8371,33 @@
     "stock": {
       "recordStock": "Record stock",
       "tabs": {
+        "held": "With technicians",
+        "categories": "Categories",
         "stock": "Stock",
         "movements": "Stock history",
         "counts": "Stock counts",
         "locations": "Locations"
       },
       "actions": {
+        "taken": {
+          "label": "Taken by a technician",
+          "help": "They have it with them until it is used or brought back."
+        },
+        "brought_back": {
+          "label": "Brought back",
+          "help": "A technician had it, did not use it, and it is back on the shelf."
+        },
         "bought": {
           "label": "Parts bought",
           "help": "Recorded as a payment with a parts line going into storage."
         },
         "used": {
           "label": "Used on a ticket",
-          "help": "Taken off the shelf to fix something on a ticket."
+          "help": "Off the shelf, or from what a technician has, to fix something on a ticket."
         },
         "returned": {
           "label": "Returned",
-          "help": "Not needed after all, and back on the shelf."
+          "help": "Recorded as used, but back on the shelf after all."
         },
         "moved": {
           "label": "Moved",
@@ -8538,6 +8596,38 @@
       }
     },
     "storage": {
+      "held": {
+        "empty": "Nobody has parts with them right now.",
+        "withYou": "With you",
+        "with": "With {name}",
+        "count": "{count, plural, one {# part} other {# parts}}",
+        "taken": "taken {date}",
+        "use": "Use on a ticket",
+        "bringBack": "Bring back",
+        "more": "More for {part}",
+        "showAll": "Show all {count}",
+        "showLess": "Show less",
+        "pickTechnician": "Pick the technician",
+        "whoHasIt": "Who has it",
+        "withThem": "{qty} {unit} taken",
+        "partsWithYou": "{count, plural, one {# part with you} other {# parts with you}}",
+        "andMore": "{count} more"
+      },
+      "categories": {
+        "parts": "Parts",
+        "onHand": "Pieces on hand",
+        "add": "Add category",
+        "rename": "Rename {name}",
+        "renameTitle": "Rename category",
+        "remove": "Delete {name}",
+        "nameRequired": "Give the category a name.",
+        "created": "Added {name}.",
+        "updated": "Saved {name}.",
+        "deleted": "{name} deleted.",
+        "deleteTitle": "Delete {name}?",
+        "deleteBody": "Only a category with no parts can be deleted.",
+        "empty": "No categories yet."
+      },
       "page": {
         "description": "What we have on the shelves, what happened to it, and where it is."
       },
@@ -8547,7 +8637,10 @@
         "next": "Next"
       },
       "stock": {
-        "searchPlaceholder": "Search parts by name, brand, model or part number",
+        "categoryFilter": "Category",
+        "allCategories": "All categories",
+        "noCategory": "No category",
+        "searchPlaceholder": "Search parts by name, number, brand or model",
         "locationFilter": "Location",
         "allLocations": "All locations",
         "part": "Part",
@@ -8555,6 +8648,7 @@
         "short": "Short — count it",
         "each": "{cost} each",
         "unknownCost": "Some of this stock has no price",
+        "noPrice": "No price yet",
         "unknownCostHelp": "{qty} {unit} have no recorded price, so the value is lower than it really is.",
         "broadSearch": "Many parts match this search: only this page is filtered. Type more to narrow it.",
         "empty": "Nothing is in storage yet. Record opening stock or parts bought to start.",
@@ -8574,6 +8668,20 @@
         "setFor": "Set the spot in {location}"
       },
       "parts": {
+        "nameAr": "Arabic name",
+        "code": "Number written on it",
+        "codeHelp": "Leave empty to get the next number",
+        "condition": "Condition",
+        "conditions": {
+          "new": "New",
+          "used": "Used"
+        },
+        "takePhoto": "Take photo",
+        "choosePhotos": "Choose photos",
+        "removePhoto": "Remove {name}",
+        "shelf": "On the shelf now",
+        "shelfHelp": "Optional. What is already there is counted in as opening stock.",
+        "photosFailed": "{name} was saved, but the photos were not. Add them with Edit details.",
         "addPart": "Add part",
         "addTitle": "Add a part",
         "editTitle": "Edit part",
@@ -8659,10 +8767,14 @@
           "serialsNeeded": "Pick or type the serial number of each piece.",
           "serialRepeated": "The same serial number is there twice."
         },
+        "asYou": "Saved under your name, with the time you save it.",
         "whoDidIt": "Who did it",
         "nobody": "Nobody / not said"
       },
       "movements": {
+        "who": "Who",
+        "anyTechnician": "Any technician",
+        "recordedBy": "Recorded by {name}",
         "type": "What happened",
         "allTypes": "Everything",
         "allParts": "All parts",

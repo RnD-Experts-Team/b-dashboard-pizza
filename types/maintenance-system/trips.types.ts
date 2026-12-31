@@ -55,6 +55,38 @@ export interface TripTotals {
   miles: Decimal | number | null;
 }
 
+/** What the ticket says about one job on a stop. No money, no private notes: the technician sees it too. */
+export interface TripJobDetails {
+  reportedAt: IsoDateTime;
+  impact: { value: string; label: string } | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  /** "HH:mm", as booked for this visit. */
+  bookedTime: string | null;
+  bookedTimeTo: string | null;
+  targetCompletionAt: IsoDateTime | null;
+  nextAction: string | null;
+  workPerformed: string | null;
+  inspections: {
+    id: number;
+    technician: string | null;
+    doneAt: IsoDateTime | null;
+    findings: string | null;
+    recommendedRepair: string | null;
+    partsNeeded: string | null;
+    attachments: TicketAttachment[] | null;
+  }[];
+  answers: {
+    id: number;
+    question: string;
+    answer: string | null;
+    answeredByName: string | null;
+    attachments: TicketAttachment[] | null;
+  }[];
+  notes: TicketNote[] | null;
+  attachments: TicketAttachment[] | null;
+}
+
 export interface TripStopIssue {
   ticketIssueId: number;
   ticketId: number;
@@ -67,6 +99,8 @@ export interface TripStopIssue {
   notDoneReason: string | null;
   description?: string | null;
   statusLabel?: string | null;
+  /** On one trip (the drawer, his page); null on lists. */
+  details?: TripJobDetails | null;
 }
 
 export interface TripStop {
@@ -137,7 +171,8 @@ export interface TripAudit {
 
 export interface Trip {
   id: number;
-  technician: { id: number; name: string; phone: string | null };
+  /** `hasAccount`: he can open the trip signed in, with no link. Dashboard only. */
+  technician: { id: number; name: string; phone: string | null; hasAccount?: boolean };
   status: TripStatus;
   plannedDate: IsoDate;
   instructions: string | null;
@@ -257,6 +292,13 @@ export interface PublicTrip extends Omit<Trip, "audits"> {
   stores: StoreRef[];
   /** Off the clock here but clocked in on another trip (clock in is refused until he clocks out there). */
   clockedInElsewhere?: boolean;
+}
+
+/** GET my/trips: `technician` is null when the account is linked to none. */
+export interface MyTrips {
+  trips: PublicTrip[];
+  technician: IdName | null;
+  total: number;
 }
 
 export interface ClockInPayload {

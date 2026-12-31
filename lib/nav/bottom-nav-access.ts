@@ -43,7 +43,11 @@ export function getDefaultBottomNavItemIds(
   auth: BottomNavAuth,
   storeId?: string
 ): string[] {
-  return getEligibleBottomNavItems(auth, storeId)
+  const items = getEligibleBottomNavItems(auth, storeId);
+  // Our own technicians (trips of their own, no dashboards) work in Maintenance: its pages come first.
+  const isTechnician = items.some((item) => item.id === "myTrips") && !items.some((item) => item.groupKey === "dashboards");
+  const first = isTechnician ? items.filter((item) => item.groupKey === "maintenance") : [];
+  return [...new Set([...first, ...items])]
     .slice(0, MAX_BOTTOM_NAV_ITEMS)
     .map((item) => item.id);
 }
