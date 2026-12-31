@@ -10,6 +10,7 @@ import {
   useConnectionState,
   useSpeakingParticipants,
 } from "@livekit/components-react";
+import { useCameraSendHeal } from "./camera-send-heal";
 import { Track, ConnectionState, VideoQuality, RemoteTrackPublication, type RemoteParticipant, RoomEvent, ParticipantEvent, DisconnectReason } from "livekit-client";
 import { UsageProbe, probeKeyOf, type UsageProbeProps } from "./usage/usage-probe";
 import { StationLiveRowsReceiver } from "./station/use-station-live-rows";
@@ -866,6 +867,8 @@ function ScreenTileInner({
     if (connectionState !== ConnectionState.Connected) return;
     room.localParticipant.setCameraEnabled(myCamEnabled).catch(() => {});
   }, [myCamEnabled, connectionState, room]);
+  // A manager's camera that is on but not leaving the browser is republished (camera-send-heal.ts).
+  useCameraSendHeal(room, !publishNetworkStatus && !observerMode && myCamEnabled && connectionState === ConnectionState.Connected);
 
   /**
    * Publish / unpublish the supervisor's screen share for the station this
