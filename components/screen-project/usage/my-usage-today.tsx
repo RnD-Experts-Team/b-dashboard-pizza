@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMyScreenUsageToday, type MyUsageNow, type MyUsageToday } from "@/lib/hooks/use-my-screen-usage";
 import { formatDuration, percent, share, USAGE_COLORS } from "@/lib/screen-usage/format";
-import { lostOf } from "@/lib/screen-usage/not-counting";
+import { LOST_REASONS, lostOf, type LostReason } from "@/lib/screen-usage/not-counting";
 import { checkingMinutes } from "@/lib/screen-usage/settled";
 
 /**
@@ -64,21 +64,22 @@ const MIC_TONE: Record<MyUsageNow["mic"], Tone> = {
   off: "off",
 };
 
-type NowKey = "notConnected" | "unconfirmed" | MyUsageNow["camera"];
+type NowKey = "notConnected" | LostReason | MyUsageNow["camera"];
 
 /**
- * The status line: not connected outranks whatever the camera says, and a face the station's
- * side is not confirming is not "counted as present" (lib/screen-usage/not-counting.ts).
+ * The status line: not connected outranks whatever the camera says, and a face whose time is
+ * not counting right now names the reason instead of "counted as present"
+ * (lib/screen-usage/not-counting.ts).
  */
 function nowKey({ now, notCounting }: Pick<MyUsageToday, "now" | "notCounting">): NowKey {
   if (!now.connected) return "notConnected";
-  return now.camera === "visible" && notCounting ? "unconfirmed" : now.camera;
+  return now.camera === "visible" && notCounting ? notCounting : now.camera;
 }
 
 function nowTone(today: Pick<MyUsageToday, "now" | "notCounting">): Tone {
-  const key = nowKey(today);
-  if (key === "notConnected") return "off";
-  return key === "unconfirmed" ? "attention" : CAMERA_TONE[key];
+  const { now, notCounting } = today;
+  if (!now.connected) return "off";
+  return now.camera === "visible" && notCounting ? "attention" : CAMERA_TONE[now.camera];
 }
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -156,6 +157,8 @@ function TodayCard({ today }: { today: MyUsageToday }) {
     ...(notConfirmed > 0 ? [{ key: "notConfirmed", seconds: notConfirmed, color: USAGE_COLORS.blocked }] : []),
     { key: "cameraOff", seconds: totals.cameraOff, color: USAGE_COLORS.off },
   ];
+  // Why a face's time did not count, each reason that happened.
+  const reasons = LOST_REASONS.filter((key) => today.reasons[key] > 0);
   const micParts = [
     { key: "talking", seconds: totals.talking, color: USAGE_COLORS.good },
     { key: "silent", seconds: totals.silent, color: USAGE_COLORS.info },
@@ -199,6 +202,19 @@ function TodayCard({ today }: { today: MyUsageToday }) {
           name={(key) => t(key)}
           estimateLabel={t("liveEstimate")}
         />
+        {reasons.length > 0 && (
+          <section className="rounded-lg border border-white/10 px-2.5 py-2">
+            <p className="text-[10px] uppercase tracking-wide text-white/35">{t("reasonsTitle")}</p>
+            <dl className="mt-1 space-y-0.5">
+              {reasons.map((key) => (
+                <div key={key} className="flex items-baseline gap-2 text-[11px]">
+                  <dt className="flex-1 text-white/60">{t(`reasons.${key}`)}</dt>
+                  <dd className="font-semibold tabular-nums">{formatDuration(today.reasons[key])}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
         <Block
           label={t("talking")}
           color={USAGE_COLORS.good}
