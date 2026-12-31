@@ -36,8 +36,8 @@ interface ServerView {
   participantInfo?: { tracks?: ReadonlyArray<{ sid?: string }> };
 }
 
-/** Track ids the server lists for this station; null when it has not said yet. */
-function serverTrackSids(room: Room): string[] | null {
+/** Track ids the server lists for this page's own participant; null when it has not said yet. */
+export function serverTrackSids(room: Room): string[] | null {
   try {
     const tracks = (room.localParticipant as unknown as ServerView).participantInfo?.tracks;
     return tracks ? tracks.map((t) => t.sid ?? "") : null;
