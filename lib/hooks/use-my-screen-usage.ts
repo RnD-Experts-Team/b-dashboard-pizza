@@ -52,8 +52,8 @@ import type { MyUsageSegment, SettledUsage } from "@/lib/screen-usage/types";
 
 const TICK_MS = 1_000;
 const MS_PER_SECOND = 1_000;
-/** The server only corrects a client clock that is off by more than this (ScreenUsageController::SKEW_MIN_SECONDS). */
-const SKEW_MIN_MS = 60_000;
+/** The server corrects a clock the page measured as off by this much or more (StationLinkController::MEASURED_SKEW_MIN_SECONDS). */
+const SKEW_MIN_MS = 5_000;
 const HALF = 2;
 const FETCH_MARGIN_MS = 60 * 60_000;
 /** The saved part (with the stations' reports and the settled totals) is re-read this often. */
@@ -204,7 +204,7 @@ export function useMyScreenUsageToday(): MyUsageToday | null {
         const answer: Saved = {
           segments: res.segments,
           clock: Math.round(skew),
-          rowSkew: Math.abs(skew) > SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0,
+          rowSkew: Math.abs(skew) >= SKEW_MIN_MS ? Math.round(skew / MS_PER_SECOND) : 0,
           verifyFrom: res.verify_from ?? null,
           factsFrom: res.facts_from ?? null,
           strictFrom: res.strict_from ?? null,
