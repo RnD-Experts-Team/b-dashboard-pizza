@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AttachmentGallery } from "@/components/maintenance-tickets/attachment-gallery";
+import { NotesList } from "@/components/maintenance-tickets/notes-list";
 import { isCancelled } from "@/lib/api/maintenance-tickets-errors";
 import { storageService } from "@/lib/api/services/storage.service";
 import { usePart } from "@/lib/hooks/use-maintenance-catalog";
@@ -23,13 +25,13 @@ import { formatTimestamp, formatWireDateTime } from "@/lib/utils/date-display";
 import { PartFormDialog } from "./part-form-dialog";
 import { RecordStockMenu } from "./record-stock-menu";
 import { PlacePickerDialog, SpotButton } from "./place-picker-dialog";
-import { PlaceBreadcrumb, TBL, TD, TH, signTone } from "./storage-shared";
+import { LocationName, PlaceBreadcrumb, TBL, TD, TH, signTone } from "./storage-shared";
 import type { Part, PartSerialUnit } from "@/types/maintenance-system";
 import type { PartStockLocation } from "@/types/storage.types";
 
 /**
- * One part: its details (editable), where it is and how many, its serial
- * numbered pieces, and what we have paid for it.
+ * One part: its photos, details (editable) and notes, where it is and how
+ * many, its serial numbered pieces, and what we have paid for it.
  */
 
 export interface PartSheetProps {
@@ -39,8 +41,10 @@ export interface PartSheetProps {
   onPartSaved: (part: Part) => void;
   onRecord: (id: StockActionId, partId: number) => void;
   canEdit: boolean;
+  canAddPhotos: boolean;
   canRecordMovements: boolean;
   canRecordPayments: boolean;
+  asTechnician: boolean;
   /** May say where it sits at a location (PUT stock-balances/{id}/place). */
   canSetSpot: boolean;
   /** May add a missing Zone/Shelf name while doing so. */
@@ -66,8 +70,10 @@ export function PartSheet({
   onPartSaved,
   onRecord,
   canEdit,
+  canAddPhotos,
   canRecordMovements,
   canRecordPayments,
+  asTechnician,
   canSetSpot,
   canDeclareSpots,
   onSetUpSpots,
@@ -89,6 +95,13 @@ export function PartSheet({
           <>
             <SheetHeader className="space-y-1 px-5 pt-6 pe-12">
               <SheetTitle className="font-heading text-lg font-semibold">{part?.name ?? `#${partId}`}</SheetTitle>
+              {part?.nameAr && (
+                <p className="text-sm text-muted-foreground">
+                  <span dir="rtl" lang="ar">
+                    {part.nameAr}
+                  </span>
+                </p>
+              )}
               <SheetDescription className="flex flex-wrap items-center gap-1.5">
                 {part && partHint(part) && <span>{partHint(part)}</span>}
                 <Badge variant="outline" className="h-5 text-[10px]">
@@ -106,6 +119,7 @@ export function PartSheet({
                   onPick={(id) => onRecord(id, partId)}
                   canRecordMovements={canRecordMovements}
                   canRecordPayments={canRecordPayments}
+                  asTechnician={asTechnician}
                 />
                 {canEdit && part && (
                   <Button variant="outline" onClick={() => setEditing(true)}>
@@ -117,7 +131,13 @@ export function PartSheet({
             </SheetHeader>
 
             <div className="space-y-6 px-5 pb-6">
+              {part && <AttachmentGallery attachments={part.attachments ?? []} className="mt-0" />}
               {part && <PartDetails part={part} />}
+              {!!part?.notes?.length && (
+                <Section title={t("common.notes")}>
+                  <NotesList notes={part.notes} />
+                </Section>
+              )}
               <StockByLocation
                 partId={partId}
                 partName={part?.name ?? `#${partId}`}
@@ -138,6 +158,7 @@ export function PartSheet({
                 onOpenChange={setEditing}
                 part={part}
                 catalog={parts}
+                canAddPhotos={canAddPhotos}
                 onSaved={onPartSaved}
               />
             )}
@@ -160,6 +181,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function PartDetails({ part }: { part: Part }) {
   const t = useTranslations("maintenanceSystem");
   const rows: [string, string | null][] = [
+    [t("storage.parts.code"), part.code],
+    [t("common.category"), part.category?.name ?? null],
+    [t("storage.parts.condition"), part.condition ? t(`storage.parts.conditions.${part.condition}`) : null],
     [t("storage.parts.brand"), part.brand],
     [t("storage.parts.model"), part.model],
     [t("storage.parts.partNumber"), part.partNumber],
@@ -227,17 +251,21 @@ function StockByLocation({
               {locations.map((loc) => (
                 <tr key={loc.storageLocationId}>
                   <td className={TD}>
-                    <span className="font-medium">{loc.storageLocation?.name}</span>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                      <PlaceBreadcrumb place={loc.place} />
-                      {canSetSpot && (
-                        <SpotButton
-                          hasSpot={loc.place.length > 0}
-                          locationName={loc.storageLocation?.name ?? ""}
-                          onClick={() => setSpotAt(loc)}
-                        />
-                      )}
-                    </div>
+                    <span className="font-medium">
+                      <LocationName location={loc.storageLocation} fallback={`#${loc.storageLocationId}`} />
+                    </span>
+                    {!loc.storageLocation?.technicianId && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <PlaceBreadcrumb place={loc.place} />
+                        {canSetSpot && (
+                          <SpotButton
+                            hasSpot={loc.place.length > 0}
+                            locationName={loc.storageLocation?.name ?? ""}
+                            onClick={() => setSpotAt(loc)}
+                          />
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className={cn(TD, "text-end tabular-nums", signTone(loc.onHand < 0 ? loc.onHand : 0))}>
                     {formatQuantity(loc.onHand)} {unit}
@@ -252,7 +280,7 @@ function StockByLocation({
                     {t("common.total")}
                     {total.value != null && (
                       <span className="ms-2 text-[11px] font-normal text-muted-foreground tabular-nums">
-                        {t("storage.parts.worth", { value: formatMoney(total.value) })}
+                        {Number(total.value) > 0 ? t("storage.parts.worth", { value: formatMoney(total.value) }) : t("storage.stock.noPrice")}
                       </span>
                     )}
                   </td>

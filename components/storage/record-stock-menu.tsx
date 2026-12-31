@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { PaymentDialog, type PaymentPrefill } from "@/components/maintenance-payments/payment-dialog";
 import { STOCK_ACTIONS, type StockActionId } from "@/lib/storage/stock-actions";
-import { StockActionDialog, type StockActionPrefill } from "./stock-action-dialog";
+import { StockActionDialog, type HeldLocation, type StockActionPrefill } from "./stock-action-dialog";
 import { StockIcon } from "./storage-shared";
 import type { Part } from "@/types/maintenance-system";
 import type { StockMovement, StorageLocation } from "@/types/storage.types";
@@ -35,27 +35,36 @@ export function RecordStockMenu({
   disabled,
   canRecordMovements,
   canRecordPayments,
+  asTechnician,
 }: {
   onPick: (id: StockActionId) => void;
   disabled?: boolean;
   canRecordMovements: boolean;
   canRecordPayments: boolean;
+  /** Our technician takes, uses and brings back; correcting a use is the office's. */
+  asTechnician?: boolean;
 }) {
   const t = useTranslations("maintenanceSystem");
   const [bought, ...movements] = STOCK_ACTIONS;
+  // Someone who only reads the storage has nothing to record.
+  if (!canRecordMovements && !canRecordPayments) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button disabled={disabled || (!canRecordMovements && !canRecordPayments)}>
+        <Button disabled={disabled}>
           <PackagePlus className="me-1.5 h-4 w-4" aria-hidden="true" />
           {t("stock.recordStock")}
           <ChevronDown className="ms-1.5 h-3.5 w-3.5 opacity-70" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <ActionItem id={bought.id} icon={bought.icon} disabled={!canRecordPayments} onPick={onPick} />
-        <DropdownMenuSeparator />
-        {movements.map((a) => (
+        {canRecordPayments && (
+          <>
+            <ActionItem id={bought.id} icon={bought.icon} disabled={false} onPick={onPick} />
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {movements.filter((a) => !(asTechnician && a.id === "returned")).map((a) => (
           <ActionItem key={a.id} id={a.id} icon={a.icon} disabled={!canRecordMovements} onPick={onPick} />
         ))}
       </DropdownMenuContent>
@@ -92,7 +101,10 @@ export function StockActionHost({
   onClose,
   parts,
   locations,
+  heldLocations,
   defaultLocationId,
+  canNameTechnician,
+  canSetSpot,
   canDeclareSpots,
   onSetUpSpots,
   onRecorded,
@@ -101,8 +113,13 @@ export function StockActionHost({
   onClose: () => void;
   parts: readonly Part[];
   locations: readonly StorageLocation[];
+  /** What technicians have with them, as places a part can be used from. */
+  heldLocations: readonly HeldLocation[];
   /** The location the page is filtered to, as the default destination. */
   defaultLocationId?: number;
+  /** False for our technicians: what they record is always theirs, and now. */
+  canNameTechnician: boolean;
+  canSetSpot: boolean;
   canDeclareSpots: boolean;
   /** Opens the Locations tab on a location, to lay out its spots. */
   onSetUpSpots?: (locationId: number) => void;
@@ -131,7 +148,10 @@ export function StockActionHost({
           type={movementType}
           parts={parts}
           locations={locations}
+          heldLocations={heldLocations}
           prefill={pending?.prefill ?? (defaultLocationId ? { locationId: defaultLocationId } : undefined)}
+          canNameTechnician={canNameTechnician}
+          canSetSpot={canSetSpot}
           canDeclareSpots={canDeclareSpots}
           onSetUpSpots={onSetUpSpots}
           onRecorded={onRecorded}

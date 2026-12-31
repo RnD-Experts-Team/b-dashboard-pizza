@@ -41,7 +41,7 @@ import { usePartsCatalog, useStockTotals } from "@/lib/hooks/use-storage";
 import { useStockCount } from "@/lib/hooks/use-stock-count";
 import { formatMoney, formatQuantity } from "@/lib/maintenance/money";
 import { PART_UNITS, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
-import { partHint } from "@/lib/storage/stock-forms";
+import { partOption } from "@/lib/storage/stock-forms";
 import { partIdOf, type CountLineState, type CountLineView } from "@/lib/storage/stock-count";
 import { formatWireDateTime } from "@/lib/utils/date-display";
 import { useDockInsets, useFabClearance } from "@/components/maintenance-tickets/ticket/use-dock-insets";
@@ -138,7 +138,7 @@ export function CountSheet({ countId }: { countId: number }) {
 
   const onSheet = useMemo(() => new Set(lines.map(partIdOf)), [lines]);
   const addOptions = useMemo(
-    () => parts.filter((p) => !onSheet.has(p.id)).map((p) => ({ value: p.id, label: p.name, hint: partHint(p) || undefined })),
+    () => parts.filter((p) => !onSheet.has(p.id)).map(partOption),
     [parts, onSheet],
   );
 

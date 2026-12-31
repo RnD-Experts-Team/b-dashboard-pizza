@@ -50,6 +50,11 @@ function MaintenanceTicketsPageInner() {
   /** Every store's tickets with no stores[] (the MOS head, super admins). */
   const seesEveryStore = canAccessRoute({ service: "Maintenance", method: "GET", path: "/tickets" });
 
+  /** A store of theirs they may open a ticket for; our technicians only read tickets. */
+  const canCreate = overviewStores.some((s) =>
+    canAccessRoute({ service: "Maintenance", method: "POST", path: "/stores/*/tickets", storeId: s.id }),
+  );
+
   const activeStores = useMemo(() => overviewStores.filter((s) => s.isActive), [overviewStores]);
   const storeIdOf = (s: (typeof activeStores)[number]) => s.storeId ?? s.id;
 
@@ -184,10 +189,12 @@ function MaintenanceTicketsPageInner() {
             {t("tickets.list.catalog")}
           </Button>
         ) : null}
-        <Button onClick={() => setCreateOpen(true)} disabled={!hasSelection}>
-          <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
-          {t("tickets.newTicket")}
-        </Button>
+        {canCreate ? (
+          <Button onClick={() => setCreateOpen(true)} disabled={!hasSelection}>
+            <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
+            {t("tickets.newTicket")}
+          </Button>
+        ) : null}
       </PageHeader>
 
       {hasSelection ? (
@@ -228,12 +235,12 @@ function MaintenanceTicketsPageInner() {
             >
               {t("common.clearAll")}
             </Button>
-          ) : (
+          ) : canCreate ? (
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
               {t("tickets.newTicket")}
             </Button>
-          )}
+          ) : null}
         </div>
       ) : null}
 

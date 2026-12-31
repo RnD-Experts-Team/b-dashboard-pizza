@@ -27,12 +27,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TechnicianSelect } from "@/components/maintenance-technicians/technician-select";
 import { SearchableSelect } from "@/components/shared/searchable-select";
 import { isCancelled } from "@/lib/api/maintenance-tickets-errors";
 import { useStockMovements, useStorageWrites } from "@/lib/hooks/use-storage";
 import { formatMoney, formatQuantity } from "@/lib/maintenance/money";
 import { MOVEMENT_TYPES, vocabOptions } from "@/lib/maintenance/vocabulary";
-import { canEditMovement, canMarkMovementMistaken, partHint, summarizeMovement } from "@/lib/storage/stock-forms";
+import { canEditMovement, canMarkMovementMistaken, movementPeople, partOption, summarizeMovement } from "@/lib/storage/stock-forms";
 import { hasMovementFilters, toMovementApiFilters, type MovementUrlFilters } from "@/lib/storage/storage-url";
 import { formatWireDateTime } from "@/lib/utils/date-display";
 import {
@@ -45,7 +46,7 @@ import {
   TD,
   TH,
 } from "./storage-shared";
-import { StockActionDialog } from "./stock-action-dialog";
+import { StockActionDialog, type HeldLocation } from "./stock-action-dialog";
 import type { Part } from "@/types/maintenance-system";
 import type { PostableStockMovementType, StockMovement, StorageLocation } from "@/types/storage.types";
 
@@ -65,14 +66,17 @@ export interface MovementsTabProps {
   onFiltersChange: (patch: Record<string, string | number | null>) => void;
   parts: readonly Part[];
   locations: readonly StorageLocation[];
+  heldLocations: readonly HeldLocation[];
   canMarkMistaken: boolean;
   /** POST stock-movements/{id}/edit is allowed. */
   canEdit: boolean;
+  /** GET technicians is allowed: the history can be narrowed to one of them. */
+  canFilterByTechnician: boolean;
   revision: number;
   onChanged: () => void;
 }
 
-export function MovementsTab({ filters, onFiltersChange, parts, locations, canMarkMistaken, canEdit, revision, onChanged }: MovementsTabProps) {
+export function MovementsTab({ filters, onFiltersChange, parts, locations, heldLocations, canMarkMistaken, canEdit, canFilterByTechnician, revision, onChanged }: MovementsTabProps) {
   const t = useTranslations("maintenanceSystem");
   const apiFilters = useMemo(() => toMovementApiFilters(filters), [filters]);
   const { rows, meta, isLoading, isRefreshing, error, refresh } = useStockMovements(apiFilters, true, revision);
@@ -87,11 +91,11 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
   const filtered = hasMovementFilters(filters);
 
   const partOptions = useMemo(
-    () => [{ value: 0, label: t("storage.movements.allParts") }, ...parts.map((p) => ({ value: p.id, label: p.name, hint: partHint(p) || undefined }))],
+    () => [{ value: 0, label: t("storage.movements.allParts") }, ...parts.map(partOption)],
     [parts, t],
   );
 
-  const clear = () => onFiltersChange({ type: null, part: null, loc: null, from: null, to: null, page: null });
+  const clear = () => onFiltersChange({ type: null, part: null, loc: null, who: null, from: null, to: null, page: null });
 
   return (
     <div className="space-y-3">
@@ -138,6 +142,19 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
             </SelectContent>
           </Select>
         </div>
+        {canFilterByTechnician && (
+          <div className="w-full space-y-1 sm:w-48">
+            <Label htmlFor="mv-who" className="text-xs text-muted-foreground">
+              {t("storage.record.whoDidIt")}
+            </Label>
+            <TechnicianSelect
+              id="mv-who"
+              value={filters.technicianId ?? null}
+              onChange={(id) => onFiltersChange({ who: id, page: null })}
+              placeholder={t("storage.movements.anyTechnician")}
+            />
+          </div>
+        )}
         <div className="space-y-1">
           <Label htmlFor="mv-from" className="text-xs text-muted-foreground">
             {t("storage.movements.from")}
@@ -185,6 +202,7 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
               <thead>
                 <tr>
                   <th className={TH}>{t("storage.movements.when")}</th>
+                  <th className={TH}>{t("storage.movements.who")}</th>
                   <th className={TH}>{t("storage.movements.what")}</th>
                   <th className={TH}>{t("storage.stock.part")}</th>
                   <th className={TH}>{t("storage.stock.where")}</th>
@@ -230,6 +248,7 @@ export function MovementsTab({ filters, onFiltersChange, parts, locations, canMa
           type={editing.type.value as PostableStockMovementType}
           parts={parts}
           locations={locations}
+          heldLocations={heldLocations}
           editing={editing}
           onRecorded={() => {
             setEditing(null);
@@ -276,7 +295,9 @@ function MovementRow({ movement, ...actions }: { movement: StockMovement } & Mov
     <tr className={cn(movement.mistaken && "bg-muted/30 text-muted-foreground")}>
       <td className={cn(TD, "whitespace-nowrap tabular-nums")}>
         {formatWireDateTime(movement.movedAt, { dateTimePattern: "MMM d, yyyy h:mm a" })}
-        {movement.creator && <p className="text-[11px] text-muted-foreground">{movement.creator.name}</p>}
+      </td>
+      <td className={TD}>
+        <MovementPeople movement={movement} />
       </td>
       <td className={TD}>
         <MovementTypeLabel type={movement.type.value} serverLabel={movement.type.label} className={cn("font-medium", struck)} />
@@ -304,6 +325,18 @@ function MovementRow({ movement, ...actions }: { movement: StockMovement } & Mov
         <MovementActions movement={movement} {...actions} />
       </td>
     </tr>
+  );
+}
+
+/** Who did it, and who wrote it down when that was somebody else. */
+function MovementPeople({ movement }: { movement: StockMovement }) {
+  const t = useTranslations("maintenanceSystem");
+  const { by, recordedBy } = movementPeople(movement);
+  return (
+    <>
+      {by ?? "—"}
+      {recordedBy && <span className="block text-[11px] text-muted-foreground">{t("storage.movements.recordedBy", { name: recordedBy })}</span>}
+    </>
   );
 }
 
@@ -377,8 +410,10 @@ function MovementCard({ movement, ...actions }: { movement: StockMovement } & Mo
           <MovementTypeLabel type={movement.type.value} serverLabel={movement.type.label} className={cn("font-medium", struck)} />
           <p className="text-[11px] text-muted-foreground tabular-nums">
             {formatWireDateTime(movement.movedAt, { dateTimePattern: "MMM d, yyyy h:mm a" })}
-            {movement.creator ? ` · ${movement.creator.name}` : ""}
           </p>
+          <div className="text-xs">
+            <MovementPeople movement={movement} />
+          </div>
         </div>
         <span className={cn("shrink-0 tabular-nums", struck)}>{movement.totalCost ? formatMoney(movement.totalCost) : "—"}</span>
         <MovementActions movement={movement} {...actions} />

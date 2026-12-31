@@ -54,8 +54,9 @@ export interface Technician extends WithNotesAndFiles {
   /** Average of the non-null per-issue ratings, 1 decimal ("4.5"). */
   averageRating: string | null;
   coveredIssueCount: number;
-  /** Always null for now; read-only. */
+  /** The account he signs in with, which opens his own trips to him. */
   userId: number | null;
+  user?: { id: number; name: string; email: string } | null;
   /** Only when the list was ranked. */
   standing?: TechnicianStanding;
   /** List rows only: non-mistaken payments to him with paid_at in this calendar month. */
@@ -77,6 +78,8 @@ export interface TechnicianInput {
   emergencyNotes?: string | null;
   /** Store numbers; REPLACES the list. */
   coverageStores?: string[];
+  /** The email of an existing account; null unlinks. */
+  accountEmail?: string | null;
 }
 
 export interface TechnicianFilters {
@@ -175,9 +178,27 @@ export type PartMeasureUnit =
   | "lb"
   | "set";
 
+/** What parts are used for ("Ovens"): how the storage is grouped. */
+export interface PartCategory extends IdName {
+  nameAr: string | null;
+}
+
+/** GET part-categories: each category with what it holds, and what is in none. */
+export interface PartCategoryStock {
+  categories: (PartCategory & { partsCount: number; onHand: string })[];
+  uncategorized: { partsCount: number; onHand: string };
+}
+
+export type PartCondition = "new" | "used";
+
 export interface Part extends WithNotesAndFiles {
   id: number;
   name: string;
+  nameAr: string | null;
+  /** The number written on it in the warehouse ("0188"). */
+  code: string | null;
+  category: PartCategory | null;
+  condition: PartCondition | null;
   description: string | null;
   brand: string | null;
   model: string | null;
@@ -192,6 +213,13 @@ export interface Part extends WithNotesAndFiles {
 
 export interface PartInput {
   name: string;
+  nameAr?: string | null;
+  /** Left out on create: the next number, once any part has one. */
+  code?: string | null;
+  partCategoryId?: number | null;
+  condition?: PartCondition | null;
+  /** Create only: what is on the shelf already, counted in as opening stock. Not for serial-tracked parts. */
+  opening?: { storageLocationId: number; quantity: number; placeValueIds: number[] };
   description?: string | null;
   brand?: string | null;
   model?: string | null;

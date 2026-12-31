@@ -238,6 +238,8 @@ export const MOVEMENT_TYPES = group<StockMovementType>("movementType", {
   used: { label: "Used", icon: "Wrench", help: "Taken off the shelf for a ticket." },
   returned: { label: "Returned", icon: "Undo2", help: "Back on the shelf." },
   moved: { label: "Moved", icon: "ArrowLeftRight", help: "From one place to another." },
+  taken: { label: "Taken", icon: "Backpack", help: "A technician took it with them." },
+  brought_back: { label: "Brought back", icon: "PackageCheck", help: "Taken by a technician, not used, back on the shelf." },
   opening_stock: { label: "Opening stock", icon: "PackageOpen", help: "What was there when we started." },
   stock_count: { label: "Stock count", icon: "ClipboardCheck", help: "Corrections from counting the shelf." },
   damaged_lost: { label: "Damaged or lost", icon: "PackageX", help: "Broken, thrown away, or missing." },

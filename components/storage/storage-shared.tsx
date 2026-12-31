@@ -4,10 +4,12 @@ import { createElement } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Backpack,
   ClipboardCheck,
   Inbox,
   MapPin,
   Package,
+  PackageCheck,
   PackageOpen,
   PackageX,
   RotateCcw,
@@ -23,7 +25,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatQuantity } from "@/lib/maintenance/money";
 import { MOVEMENT_TYPES, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
 import { placeLabel } from "@/lib/storage/stock-forms";
-import type { StockPlaceLine } from "@/types/storage.types";
+import type { Part } from "@/types/maintenance-system";
+import type { StockLocationRef, StockPlaceLine } from "@/types/storage.types";
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  Shared shells for the Storage tabs and the count sheet                   */
@@ -157,6 +160,26 @@ export function PaginationBar({
   );
 }
 
+/** The part's first photo; decorative, the row opens the part. */
+export function PartThumb({ part }: { part: Part | undefined }) {
+  const photo = part?.attachments?.find((a) => a.url && a.contentType?.startsWith("image/"));
+  return photo ? (
+    // eslint-disable-next-line @next/next/no-img-element -- upload URLs from the API, any host
+    <img src={photo.url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-md border object-cover" />
+  ) : (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-muted/40">
+      <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+    </span>
+  );
+}
+
+/** "Main Warehouse", or "With Ahmed Ali" for what a technician has. */
+export function LocationName({ location, fallback }: { location: StockLocationRef | null | undefined; fallback: string }) {
+  const t = useTranslations("maintenanceSystem");
+  if (!location) return fallback;
+  return location.technicianId ? t("storage.held.with", { name: location.name }) : location.name;
+}
+
 /* ── Spots ───────────────────────────────────────────────────────────────── */
 
 /** "Zone A › Shelf S", or a muted "Spot not set" (empty means nobody has said, not "nowhere"). */
@@ -178,6 +201,8 @@ const ICONS: Record<string, LucideIcon> = {
   Wrench,
   Undo2,
   ArrowLeftRight,
+  Backpack,
+  PackageCheck,
   PackageOpen,
   ClipboardCheck,
   PackageX,
@@ -201,6 +226,8 @@ const TYPE_TINT: Record<string, string> = {
   opening_stock: "text-emerald-600 dark:text-emerald-400",
   used: "text-sky-600 dark:text-sky-400",
   moved: "text-sky-600 dark:text-sky-400",
+  taken: "text-violet-600 dark:text-violet-400",
+  brought_back: "text-emerald-600 dark:text-emerald-400",
   stock_count: "text-amber-600 dark:text-amber-400",
   damaged_lost: "text-red-600 dark:text-red-400",
   undone: "text-muted-foreground",

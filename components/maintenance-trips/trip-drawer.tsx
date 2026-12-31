@@ -336,7 +336,7 @@ function LinkSection({
       title={t("trips.drawer.link")}
       action={
         !readOnly && (
-          <Button type="button" variant={url ? "outline" : "default"} size="xs" onClick={onNewLink}>
+          <Button type="button" variant={url || trip.technician.hasAccount ? "outline" : "default"} size="xs" onClick={onNewLink}>
             <RefreshCw aria-hidden="true" />
             {t("trips.newLink")}
           </Button>
@@ -344,6 +344,9 @@ function LinkSection({
       }
     >
       <div className="space-y-2 rounded-md border bg-card p-3">
+        {trip.technician.hasAccount && (
+          <p className="text-xs">{t("trips.drawer.hasAccount", { name: trip.technician.name })}</p>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <LinkStatusBadge active={trip.link.active} />
           {trip.link.active && trip.link.expiresAt && (

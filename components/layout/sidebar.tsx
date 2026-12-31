@@ -60,6 +60,7 @@ import {
   Clapperboard,
   ReceiptText,
   Store as StoreIcon,
+  MapPinned,
 } from "lucide-react";
 import {
   Dialog,
@@ -767,7 +768,15 @@ export function Sidebar({ collapsed = false, onNavigate }: SidebarProps) {
     label: "Maintenance",
     icon: Wrench,
     items: [
-     
+      // Our own technicians: the trips booked for them (global, no storeId).
+      {
+        title: t("myTrips"),
+        href: `/${locale}/dashboard/my-trips`,
+        icon: MapPinned,
+        requirements: [
+          { service: "Maintenance", method: "GET", path: "/my/trips" }
+        ],
+      },
       {
         title: t("maintenanceTickets"),
         href: `/${locale}/dashboard/maintenance-tickets`,

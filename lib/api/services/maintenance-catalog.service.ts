@@ -13,6 +13,8 @@ import { http, seg } from "@/lib/api/maintenance-system/http";
 import type {
   Page,
   Part,
+  PartCategory,
+  PartCategoryStock,
   PartInput,
   PartSerialStatus,
   PartSerialUnit,
@@ -134,8 +136,8 @@ export const maintenanceCatalogService = {
   /* ── Parts ──────────────────────────────────────────────────────────── */
 
   /**
-   * The parts catalog, or the parts matching `search` (name, brand, model or
-   * part number, ignoring capitals — filtered upstream). The API paginates
+   * The parts catalog, or the parts matching `search` (name, Arabic name,
+   * number, brand, model or part number, ignoring capitals — filtered upstream). The API paginates
    * parts at 15 by default and keeps retired ones out unless `trashed=with`,
    * so both are sent explicitly: without `per_page` every picker silently
    * showed only the newest 15.
@@ -165,6 +167,32 @@ export const maintenanceCatalogService = {
   },
   restorePart(id: number): Promise<Part> {
     return http.post<Part>(`${CATALOG}/parts/${seg(id)}/restore`);
+  },
+
+  addPartAttachments(id: number, files: File[]): Promise<TicketAttachment[]> {
+    return http.post<TicketAttachment[]>(`${CATALOG}/parts/${seg(id)}/attachments`, { files });
+  },
+
+  /* ── Part categories ────────────────────────────────────────────────── */
+
+  /** `uncategorized` sits beside `data`, so the whole body is read. */
+  async listPartCategories(signal?: AbortSignal): Promise<PartCategoryStock> {
+    const body = await http.raw<{ data: PartCategoryStock["categories"]; uncategorized: PartCategoryStock["uncategorized"] }>(
+      "GET",
+      "/part-categories",
+      { signal },
+    );
+    return { categories: body.data, uncategorized: body.uncategorized };
+  },
+  createPartCategory(input: Pick<PartCategory, "name" | "nameAr">): Promise<PartCategory> {
+    return http.post<PartCategory>("/part-categories", input);
+  },
+  updatePartCategory(id: number, input: Pick<PartCategory, "name" | "nameAr">): Promise<PartCategory> {
+    return http.patch<PartCategory>(`/part-categories/${seg(id)}`, input);
+  },
+  /** 422 `part_category` while a part is in it. */
+  deletePartCategory(id: number): Promise<null> {
+    return http.delete(`/part-categories/${seg(id)}`);
   },
 
   /* ── Serial units ───────────────────────────────────────────────────── */

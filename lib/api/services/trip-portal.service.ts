@@ -8,6 +8,9 @@
 /*  which portalErrorKind() turns into what the page shows.                  */
 /*                                                                            */
 /*  Every call returns the refreshed public trip (state included).           */
+/*                                                                            */
+/*  A technician with an account does the same signed in: the trip is then   */
+/*  named by its id, under /api/maintenance-tickets/my/trips/{id}/…          */
 /* ────────────────────────────────────────────────────────────────────────── */
 
 import { MaintenanceTicketsError } from "@/lib/api/maintenance-error";
@@ -17,6 +20,7 @@ import type {
   ClockInPayload,
   ClockOutPayload,
   IdName,
+  MyTrips,
   PublicAddStopPayload,
   PublicEventPayload,
   PublicIssueDonePayload,
@@ -29,12 +33,17 @@ import type {
 
 const PUBLIC: Pick<RequestOptions, "auth" | "base"> = { auth: false, base: PUBLIC_TRIPS_API };
 
-const root = (token: string) => `/${seg(token)}`;
-const stopPath = (token: string, stopId: number) => `${root(token)}/stops/${seg(stopId)}`;
-const stopIssuePath = (token: string, stopId: number, ticketIssueId: number) =>
-  `${stopPath(token, stopId)}/issues/${seg(ticketIssueId)}`;
+/** Which trip: the token of a link, or the id of one of his own trips when he is signed in. */
+export type TripRef = string | number;
 
-const post = (path: string, body: object = {}) => http.post<PublicTrip>(path, body, PUBLIC);
+const own = (ref: TripRef) => typeof ref === "number";
+const root = (ref: TripRef) => (own(ref) ? `/my/trips/${seg(ref)}` : `/${seg(ref)}`);
+const access = (ref: TripRef) => (own(ref) ? {} : PUBLIC);
+const stopPath = (stopId: number) => `/stops/${seg(stopId)}`;
+const stopIssuePath = (stopId: number, ticketIssueId: number) =>
+  `${stopPath(stopId)}/issues/${seg(ticketIssueId)}`;
+
+const post = (ref: TripRef, path: string, body: object = {}) => http.post<PublicTrip>(`${root(ref)}${path}`, body, access(ref));
 
 /** What the page should show for a failure. */
 export function portalErrorKind(err: unknown): TripPortalErrorKind {
@@ -51,39 +60,47 @@ export function portalErrorKind(err: unknown): TripPortalErrorKind {
 }
 
 export const tripPortalService = {
+  /** The signed-in technician's trips: open ones soonest first, closed ones latest first. */
+  async listMine(status: "open" | "closed", perPage: number, signal?: AbortSignal): Promise<MyTrips> {
+    const body = await http.raw<{ data: PublicTrip[]; technician: IdName | null; meta: { total: number } }>("GET", "/my/trips", {
+      query: { status, perPage },
+      signal,
+    });
+    return { trips: body.data, technician: body.technician, total: body.meta.total };
+  },
   /** Opening the link counts as use (keeps it alive). */
-  getTrip(token: string, signal?: AbortSignal): Promise<PublicTrip> {
-    return http.get<PublicTrip>(root(token), { ...PUBLIC, signal });
+  getTrip(ref: TripRef, signal?: AbortSignal): Promise<PublicTrip> {
+    return http.get<PublicTrip>(root(ref), { ...access(ref), signal });
   },
   /** Refused when he is already clocked in anywhere. */
-  clockIn: (token: string, payload: ClockInPayload = {}) => post(`${root(token)}/clock-in`, payload),
+  clockIn: (ref: TripRef, payload: ClockInPayload = {}) => post(ref, `/clock-in`, payload),
   /** Closes any open break/driving/parts run first. */
-  clockOut: (token: string, payload: ClockOutPayload = {}) => post(`${root(token)}/clock-out`, payload),
+  clockOut: (ref: TripRef, payload: ClockOutPayload = {}) => post(ref, `/clock-out`, payload),
   /** Start/end a break, driving, or a parts run; `at` is now. */
-  addEvent: (token: string, payload: PublicEventPayload) => post(`${root(token)}/events`, payload),
+  addEvent: (ref: TripRef, payload: PublicEventPayload) => post(ref, `/events`, payload),
 
-  addStop: (token: string, payload: PublicAddStopPayload) => post(`${root(token)}/stops`, payload),
-  arrive: (token: string, stopId: number, payload: ArrivePayload = {}) => post(`${stopPath(token, stopId)}/arrive`, payload),
-  leave: (token: string, stopId: number) => post(`${stopPath(token, stopId)}/leave`),
-  stopNotDone: (token: string, stopId: number, payload: PublicNotDonePayload) =>
-    post(`${stopPath(token, stopId)}/not-done`, payload),
+  addStop: (ref: TripRef, payload: PublicAddStopPayload) => post(ref, `/stops`, payload),
+  arrive: (ref: TripRef, stopId: number, payload: ArrivePayload = {}) => post(ref, `${stopPath(stopId)}/arrive`, payload),
+  leave: (ref: TripRef, stopId: number) => post(ref, `${stopPath(stopId)}/leave`),
+  stopNotDone: (ref: TripRef, stopId: number, payload: PublicNotDonePayload) =>
+    post(ref, `${stopPath(stopId)}/not-done`, payload),
 
   /** Work visit: the issue → work done. Inspection visit: findings + estimate. */
-  issueDone: (token: string, stopId: number, ticketIssueId: number, payload: PublicIssueDonePayload) =>
-    post(`${stopIssuePath(token, stopId, ticketIssueId)}/done`, payload),
-  issueNotDone: (token: string, stopId: number, ticketIssueId: number, payload: PublicNotDonePayload) =>
-    post(`${stopIssuePath(token, stopId, ticketIssueId)}/not-done`, payload),
+  issueDone: (ref: TripRef, stopId: number, ticketIssueId: number, payload: PublicIssueDonePayload) =>
+    post(ref, `${stopIssuePath(stopId, ticketIssueId)}/done`, payload),
+  issueNotDone: (ref: TripRef, stopId: number, ticketIssueId: number, payload: PublicNotDonePayload) =>
+    post(ref, `${stopIssuePath(stopId, ticketIssueId)}/not-done`, payload),
 
   /** "I bought something". supplierName creates the supplier when new. */
-  addPurchase: (token: string, payload: PublicPurchasePayload) => post(`${root(token)}/purchases`, payload),
+  addPurchase: (ref: TripRef, payload: PublicPurchasePayload) => post(ref, `/purchases`, payload),
   /** Always visible to the office (never private). */
-  addNote: (token: string, payload: PublicNotePayload) => post(`${root(token)}/notes`, payload),
+  addNote: (ref: TripRef, payload: PublicNotePayload) => post(ref, `/notes`, payload),
 
   /** Name lookups for the purchase form. */
-  searchSuppliers(token: string, search: string, signal?: AbortSignal): Promise<IdName[]> {
-    return http.rows<IdName>(`${root(token)}/suppliers`, { ...PUBLIC, query: { search }, signal });
+  searchSuppliers(ref: TripRef, search: string, signal?: AbortSignal): Promise<IdName[]> {
+    return http.rows<IdName>(`${root(ref)}/suppliers`, { ...access(ref), query: { search }, signal });
   },
-  searchParts(token: string, search: string, signal?: AbortSignal): Promise<IdName[]> {
-    return http.rows<IdName>(`${root(token)}/parts`, { ...PUBLIC, query: { search }, signal });
+  searchParts(ref: TripRef, search: string, signal?: AbortSignal): Promise<IdName[]> {
+    return http.rows<IdName>(`${root(ref)}/parts`, { ...access(ref), query: { search }, signal });
   },
 };

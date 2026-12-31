@@ -1,26 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ClipboardList, MapPin, Package, Plus, ScanSearch, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatMinutes, formatMoney, formatQuantity } from "@/lib/maintenance/money";
-import { INSPECTION_STATUSES, VISIT_TASK_STATUSES, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
-import type { IssueSchedule, IssueVisit, TicketIssueDetail } from "@/types/maintenance-system";
+import { formatMoney, formatQuantity } from "@/lib/maintenance/money";
+import { INSPECTION_STATUSES, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
+import { useAuthStore } from "@/lib/auth/auth.store";
+import type { IssueSchedule, TicketIssueDetail } from "@/types/maintenance-system";
 import { AttachmentGallery } from "../attachment-gallery";
 import { ReadMoreText } from "../read-more-text";
-import { LocalTimestamp } from "../local-timestamp";
+import { formatWireDateTime } from "@/lib/utils/date-display";
 import { formatDay, formatDayTime } from "./format";
 import { EditedByNote, EditRecordButton } from "./record-edit";
+import { VisitCard } from "./visit-card";
 import { newestFirst } from "@/lib/maintenance-workflow";
-
-const TASK_TONE: Record<string, string> = {
-  pending: "bg-muted text-muted-foreground",
-  done: "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
-  not_done: "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
-};
 
 const INSPECTION_TONE: Record<string, string> = {
   scheduled: "bg-sky-500/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
@@ -29,7 +26,7 @@ const INSPECTION_TONE: Record<string, string> = {
 };
 
 const PILL = "rounded-full px-2 py-0.5 text-[11px] font-medium";
-const MS_PER_MINUTE = 60_000;
+const VISITS_SHOWN = 3;
 
 function Block({
   title,
@@ -79,13 +76,6 @@ function BookingMoves({ booking }: { booking: IssueSchedule }) {
   );
 }
 
-/** Minutes between arrival and leaving, when both are known. */
-function minutesOnSite(v: IssueVisit): number | null {
-  if (!v.arrivedAt || !v.leftAt) return null;
-  const ms = new Date(v.leftAt).getTime() - new Date(v.arrivedAt).getTime();
-  return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / MS_PER_MINUTE) : null;
-}
-
 export function WorkTab({
   issue,
   isMos,
@@ -109,6 +99,12 @@ export function WorkTab({
   // Ended bookings (the issue finished before the day) stay listed, marked.
   const bookings: IssueSchedule[] = issue.schedules.filter((s) => !s.mistaken).sort((a, b) => b.id - a.id);
   const terminal = issue.status.value === "closed" || issue.status.value === "cancelled";
+  const visits = [...issue.visits].sort(
+    (a, b) => (b.plannedDate ?? b.arrivedAt ?? "").localeCompare(a.plannedDate ?? a.arrivedAt ?? "") || b.tripStopId - a.tripStopId,
+  );
+  const [allVisits, setAllVisits] = useState(false);
+  // Trips are global (no store in the path), so the probe carries none.
+  const canOpenTrip = useAuthStore((s) => s.canAccessRoute)({ service: "Maintenance", method: "GET", path: "/trips" });
 
   return (
     <div className="space-y-4">
@@ -211,33 +207,15 @@ export function WorkTab({
       </Block>
 
       <Block title={t("tickets.work.visits")} icon={MapPin}>
-        {issue.visits.length === 0 ? <Empty text={t("tickets.work.noVisits")} /> : null}
-        {issue.visits.map((v) => {
-          const onSite = minutesOnSite(v);
-          return (
-            <div key={`${v.tripStopId}-${v.purpose}`} className="space-y-1 rounded-md border p-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{v.technician?.name ?? "—"}</span>
-                <span className={cn(PILL, "bg-muted text-foreground")}>{t(`tickets.work.kind.${v.purpose}`)}</span>
-                <span className={cn(PILL, TASK_TONE[v.taskStatus] ?? TASK_TONE.pending)}>
-                  {vocabText(t, vocabEntry(VISIT_TASK_STATUSES, v.taskStatus))}
-                </span>
-                {onSite != null ? (
-                  <span className="ms-auto text-xs tabular-nums text-muted-foreground">{t("tickets.work.onSite", { time: formatMinutes(onSite) })}</span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span>
-                  {t("tickets.work.arrived")} {v.arrivedAt ? <LocalTimestamp iso={v.arrivedAt} showZone={false} /> : "—"}
-                </span>
-                <span>
-                  {t("tickets.work.left")} {v.leftAt ? <LocalTimestamp iso={v.leftAt} showZone={false} /> : "—"}
-                </span>
-              </div>
-              {v.notDoneReason ? <p className="text-xs">{t("tickets.work.notDoneReason", { reason: v.notDoneReason })}</p> : null}
-            </div>
-          );
-        })}
+        {visits.length === 0 ? <Empty text={t("tickets.work.noVisits")} /> : null}
+        {(allVisits ? visits : visits.slice(0, VISITS_SHOWN)).map((v, index) => (
+          <VisitCard key={`${v.tripStopId}-${v.purpose}`} visit={v} defaultOpen={index === 0} canOpenTrip={canOpenTrip} />
+        ))}
+        {!allVisits && visits.length > VISITS_SHOWN ? (
+          <Button variant="ghost" size="sm" className="h-8" onClick={() => setAllVisits(true)}>
+            {t("common.showAll")}
+          </Button>
+        ) : null}
       </Block>
 
       <Block
@@ -261,6 +239,7 @@ export function WorkTab({
                 <span className="font-medium">{s.part.name}</span>
                 {s.storageLocation ? <span className="text-xs text-muted-foreground">{t("tickets.work.from", { location: s.storageLocation.name })}</span> : null}
                 {s.serials.length ? <span className="font-mono text-xs text-muted-foreground">{s.serials.join(", ")}</span> : null}
+                <span className="text-xs text-muted-foreground">{[s.by, formatWireDateTime(s.movedAt, { dateTimePattern: "MMM d, yyyy h:mm a" })].filter(Boolean).join(" · ")}</span>
                 <span className="ms-auto tabular-nums">{formatMoney(s.value)}</span>
               </li>
             ))}

@@ -33,7 +33,7 @@ import {
   givenBackByEdit,
   isStockFormDirty,
   landingLocationOf,
-  partHint,
+  partOption,
   placeLabel,
   shapeOf,
   spotToSave,
@@ -68,6 +68,16 @@ import type { PostableStockMovementType, StockMovement, StorageLocation } from "
 export interface StockActionPrefill {
   partId?: number;
   locationId?: number;
+  technicianId?: number;
+  /** Brought back: where what the technician has is counted. */
+  heldLocationId?: number;
+}
+
+/** What one technician has with him, as a place a part can be used from. */
+export interface HeldLocation {
+  id: number;
+  name: string;
+  own: boolean;
 }
 
 export interface StockActionDialogProps {
@@ -76,7 +86,11 @@ export interface StockActionDialogProps {
   type: PostableStockMovementType;
   parts: readonly Part[];
   locations: readonly StorageLocation[];
+  heldLocations?: readonly HeldLocation[];
   prefill?: StockActionPrefill;
+  /** False for our technicians: the server saves theirs under their name, as of now. */
+  canNameTechnician?: boolean;
+  canSetSpot?: boolean;
   canDeclareSpots?: boolean;
   /** Opens the Locations tab on a location, to lay out its spots. */
   onSetUpSpots?: (locationId: number) => void;
@@ -106,7 +120,7 @@ const DESTINATION_LINE = "1";
 
 /** A server 422 key → the field showing it ("lines.0.quantity" → quantity). */
 function fieldOfServerKey(key: string): StockFormField | null {
-  if (key === "ticket_issue_id" || key === "moved_at") return key;
+  if (key === "ticket_issue_id" || key === "moved_at" || key === "technician_id") return key;
   const [root, index, field] = key.split(".");
   if (root !== "lines") return null;
   if (field === "serials") return "serials";
@@ -116,13 +130,18 @@ function fieldOfServerKey(key: string): StockFormField | null {
   return null;
 }
 
+const NO_HELD: readonly HeldLocation[] = [];
+
 export function StockActionDialog({
   open,
   onOpenChange,
   type,
   parts,
   locations,
+  heldLocations = NO_HELD,
   prefill,
+  canNameTechnician = true,
+  canSetSpot = true,
   canDeclareSpots,
   onSetUpSpots,
   editing,
@@ -133,7 +152,7 @@ export function StockActionDialog({
   const shape = shapeOf(type);
   const { recordMovement, editMovement } = useStorageWrites();
   const startForm = () =>
-    editing ? stockFormFromMovement(editing) : emptyStockForm({ partId: prefill?.partId, locationId: prefill?.locationId });
+    editing ? stockFormFromMovement(editing) : emptyStockForm(prefill);
   const startIssue = (): TicketIssueHit | null => (editing?.ticketIssue ? { ...editing.ticketIssue, status: null } : null);
 
   const [initial, setInitial] = useState<StockForm>(startForm);
@@ -147,9 +166,10 @@ export function StockActionDialog({
   const bodyRef = useRef<HTMLFormElement>(null);
   const prefillPart = prefill?.partId;
   const prefillLocation = prefill?.locationId;
+  const prefillTechnician = prefill?.technicianId;
 
   useResetOnOpen(open, () => {
-    const next = editing ? stockFormFromMovement(editing) : emptyStockForm({ partId: prefillPart, locationId: prefillLocation });
+    const next = editing ? stockFormFromMovement(editing) : emptyStockForm({ partId: prefillPart, locationId: prefillLocation, technicianId: prefillTechnician });
     setInitial(next);
     setForm(next);
     setIssue(startIssue());
@@ -167,21 +187,27 @@ export function StockActionDialog({
   const onHandAt = (locationId: number | null) =>
     (stockAt.find((l) => l.storageLocationId === locationId)?.onHand ?? 0) + givenBackByEdit(editing, form.partId, locationId);
   const placeAt = (locationId: number | null) => stockAt.find((l) => l.storageLocationId === locationId)?.place ?? [];
-  const available = shape.flow === "in" || form.locationId == null ? null : onHandAt(form.locationId);
+  // Brought back: what leaves is what the technician has, the location picked is where it lands.
+  const broughtBack = type === "brought_back";
+  const heldAt = broughtBack ? (editing?.lines?.find((l) => l.direction < 0)?.storageLocationId ?? prefill?.heldLocationId ?? null) : null;
+  const leavesFrom = shape.flow === "in" ? heldAt : form.locationId;
+  const available = leavesFrom == null ? null : onHandAt(leavesFrom);
 
   const sourceLocations = useMemo(
-    () => (shape.flow === "in" ? locations : locations.filter((l) => onHandAt(l.id) > 0)),
+    (): { id: number; name: string; held?: HeldLocation }[] => {
+      if (shape.flow === "in") return [...locations];
+      // Used, damaged or lost: from a shelf, or from what somebody has with them (one's own first).
+      const held = type === "used" || type === "damaged_lost" ? [...heldLocations].sort((a, b) => Number(b.own) - Number(a.own)) : [];
+      return [...held.map((h) => ({ id: h.id, name: h.name, held: h })), ...locations].filter((l) => onHandAt(l.id) > 0);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [locations, shape.flow, stockAt],
+    [locations, heldLocations, type, shape.flow, stockAt],
   );
 
   const dirty = isStockFormDirty(form, initial);
   const guard = useDiscardGuard(dirty && !saving, () => onOpenChange(false));
 
-  const partOptions = useMemo(
-    () => parts.map((p) => ({ value: p.id, label: p.name, hint: partHint(p) || undefined })),
-    [parts],
-  );
+  const partOptions = useMemo(() => parts.map(partOption), [parts]);
 
   function patch(next: Partial<StockForm>, fields: StockFormField[]) {
     setForm((prev) => ({ ...prev, ...next }));
@@ -225,7 +251,7 @@ export function StockActionDialog({
 
   async function submit() {
     setFormError(null);
-    const found = validateStockForm(type, form, { trackSerials, available });
+    const found = validateStockForm(type, form, { trackSerials, available, asSelf: !canNameTechnician });
     if (Object.keys(found).length) {
       setProblems(found);
       focusFirst(Object.keys(found) as StockFormField[]);
@@ -302,6 +328,7 @@ export function StockActionDialog({
                 options={partOptions}
                 value={form.partId ?? ""}
                 onChange={(id) => patch({ partId: id, serials: [], locationId: shape.flow === "in" ? form.locationId : null }, ["part_id", "serials", "quantity"])}
+                disabled={broughtBack}
                 placeholder={t("storage.record.partPlaceholder")}
                 searchPlaceholder={t("storage.record.partSearch")}
                 emptyText={t("storage.record.noParts")}
@@ -330,13 +357,28 @@ export function StockActionDialog({
             )}
 
             {/* Who did it (optional) */}
-            <div className="space-y-1.5">
-              <Label htmlFor={FIELD_IDS.technician_id}>
-                {t("storage.record.whoDidIt")} <span className="text-xs text-muted-foreground">({t("common.optional")})</span>
-              </Label>
-              <TechnicianSelect id={FIELD_IDS.technician_id} value={form.technicianId} onChange={(technicianId) => patch({ technicianId }, ["technician_id"])} />
-              <FieldError message={messageFor("technician_id")} />
-            </div>
+            {canNameTechnician && !broughtBack && (
+              <div className="space-y-1.5" data-field="technician_id">
+                <Label htmlFor={FIELD_IDS.technician_id}>
+                  {shape.withTechnician ? (
+                    <>
+                      {t("storage.held.whoHasIt")} <span className="text-destructive">*</span>
+                    </>
+                  ) : (
+                    <>
+                      {t("storage.record.whoDidIt")} <span className="text-xs text-muted-foreground">({t("common.optional")})</span>
+                    </>
+                  )}
+                </Label>
+                <TechnicianSelect
+                  id={FIELD_IDS.technician_id}
+                  value={form.technicianId}
+                  onChange={(technicianId) => patch({ technicianId }, ["technician_id"])}
+                  placeholder={shape.withTechnician ? t("storage.held.pickTechnician") : undefined}
+                />
+                <FieldError message={messageFor("technician_id")} />
+              </div>
+            )}
 
             {/* Location(s) */}
             <div className={shape.flow === "both" ? "grid gap-4 sm:grid-cols-2" : undefined}>
@@ -346,7 +388,7 @@ export function StockActionDialog({
                 </Label>
                 <Select
                   value={form.locationId != null ? String(form.locationId) : ""}
-                  onValueChange={(v) => patch({ locationId: Number(v), serials: [], placeValueIds: shape.flow === "in" ? null : form.placeValueIds }, ["storage_location_id", "serials", "quantity"])}
+                  onValueChange={(v) => patch({ locationId: Number(v), ...(shape.flow === "in" ? {} : { serials: [] }), placeValueIds: shape.flow === "in" ? null : form.placeValueIds }, ["storage_location_id", "serials", "quantity"])}
                   disabled={!form.partId || (shape.flow !== "in" && stockLoading)}
                 >
                   <SelectTrigger id={FIELD_IDS.storage_location_id} className="h-9" aria-invalid={Boolean(messageFor("storage_location_id"))}>
@@ -355,7 +397,7 @@ export function StockActionDialog({
                   <SelectContent>
                     {sourceLocations.map((l) => (
                       <SelectItem key={l.id} value={String(l.id)}>
-                        {l.name}
+                        {l.held ? (l.held.own ? t("storage.held.withYou") : t("storage.held.with", { name: l.name })) : l.name}
                         {shape.flow !== "in" && (
                           <span className="ms-2 text-xs text-muted-foreground tabular-nums">
                             {t("storage.record.onHandHere", { qty: formatQuantity(onHandAt(l.id)), unit: unitLabel })}
@@ -404,7 +446,7 @@ export function StockActionDialog({
             </div>
 
             {/* Spot inside the location it lands in (optional) */}
-            {shape.offersSpot && spotLocationId != null && (
+            {shape.offersSpot && spotLocationId != null && (canSetSpot || currentSpotIds.length > 0) && (
               <div className="space-y-1.5">
                 <p className="text-sm font-medium">
                   {t("storage.spotSetup.whereLabel")} <span className="text-xs font-normal text-muted-foreground">({t("common.optional")})</span>
@@ -414,14 +456,16 @@ export function StockActionDialog({
                     {t("storage.spotSetup.alreadyAt", { spot: placeLabel(placeAt(spotLocationId)) })}
                   </p>
                 )}
-                <SpotPicker
-                  locationId={spotLocationId}
-                  locationName={spotLocationName}
-                  value={form.placeValueIds ?? currentSpotIds}
-                  onChange={(ids) => patch({ placeValueIds: ids }, [])}
-                  canDeclare={canDeclareSpots}
-                  onSetUp={setUpSpots}
-                />
+                {canSetSpot && (
+                  <SpotPicker
+                    locationId={spotLocationId}
+                    locationName={spotLocationName}
+                    value={form.placeValueIds ?? currentSpotIds}
+                    onChange={(ids) => patch({ placeValueIds: ids }, [])}
+                    canDeclare={canDeclareSpots}
+                    onSetUp={setUpSpots}
+                  />
+                )}
               </div>
             )}
 
@@ -434,8 +478,8 @@ export function StockActionDialog({
                 <p className="text-[11px] text-muted-foreground">{t("storage.record.serialsHelp", { count: form.serials.length })}</p>
                 <SerialPicker
                   partId={part.id}
-                  flow={shape.flow}
-                  locationId={form.locationId}
+                  flow={broughtBack ? "out" : shape.flow}
+                  locationId={leavesFrom ?? form.locationId}
                   value={form.serials}
                   onChange={(serials) => patch({ serials }, ["serials"])}
                   invalid={Boolean(messageFor("serials"))}
@@ -462,7 +506,7 @@ export function StockActionDialog({
                   <span className="text-sm text-muted-foreground">{unitLabel}</span>
                   {available != null && (
                     <span className="ms-auto text-xs text-muted-foreground tabular-nums">
-                      {t("storage.record.onHandHere", { qty: formatQuantity(available), unit: unitLabel })}
+                      {t(broughtBack ? "storage.held.withThem" : "storage.record.onHandHere", { qty: formatQuantity(available), unit: unitLabel })}
                     </span>
                   )}
                 </div>
@@ -478,14 +522,16 @@ export function StockActionDialog({
               </Button>
               {moreOpen && (
                 <div className="mt-2 space-y-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={FIELD_IDS.moved_at}>{t("storage.record.when")}</Label>
-                    <div id={FIELD_IDS.moved_at}>
-                      <DateTimePicker value={form.movedAt} onChange={(v) => patch({ movedAt: v }, ["moved_at"])} />
+                  {canNameTechnician && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={FIELD_IDS.moved_at}>{t("storage.record.when")}</Label>
+                      <div id={FIELD_IDS.moved_at}>
+                        <DateTimePicker value={form.movedAt} onChange={(v) => patch({ movedAt: v }, ["moved_at"])} />
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">{t("storage.record.whenHelp")}</p>
+                      <FieldError message={messageFor("moved_at")} />
                     </div>
-                    <p className="text-[11px] text-muted-foreground">{t("storage.record.whenHelp")}</p>
-                    <FieldError message={messageFor("moved_at")} />
-                  </div>
+                  )}
                   <div className="space-y-1.5">
                     <Label htmlFor="stock-note">
                       {t("common.note")} <span className="text-xs text-muted-foreground">({t("common.optional")})</span>
@@ -497,6 +543,8 @@ export function StockActionDialog({
             </div>
 
             {formError && <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">{formError}</p>}
+
+            {!canNameTechnician && <p className="text-xs text-muted-foreground">{t("storage.record.asYou")}</p>}
 
             <DialogFooter className="gap-2 sm:gap-2">
               <Button type="button" variant="outline" onClick={guard.requestClose} disabled={saving}>

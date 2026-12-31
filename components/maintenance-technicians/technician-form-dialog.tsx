@@ -47,6 +47,7 @@ interface Draft {
   emergencyNotes: string;
   coverageStores: string[];
   coverageNotes: string;
+  accountEmail: string;
 }
 
 function draftOf(t: Technician | null): Draft {
@@ -61,6 +62,7 @@ function draftOf(t: Technician | null): Draft {
     emergencyNotes: t?.emergencyNotes ?? "",
     coverageStores: (t?.coverageStores ?? []).map((s) => s.storeNumber).sort(),
     coverageNotes: t?.coverageNotes ?? "",
+    accountEmail: t?.user?.email ?? "",
   };
 }
 
@@ -87,6 +89,7 @@ const IDS = {
   phone: "technician-phone",
   category_id: "technician-category",
   hourly_rate: "technician-rate",
+  account_email: "technician-account-email",
   emergency_notes: "technician-emergency-notes",
   coverage_stores: "technician-stores",
   contact_person: "technician-contact",
@@ -183,7 +186,10 @@ export function TechnicianFormDialog({
     }
     setFormError(null);
     try {
-      const saved = await save.run(toInput(draft));
+      const input = toInput(draft);
+      // Sent only when changed; empty unlinks.
+      if (draft.accountEmail.trim() !== initial.accountEmail) input.accountEmail = orNull(draft.accountEmail);
+      const saved = await save.run(input);
       toast.success(technician ? t("technicians.saved", { name: saved.name }) : t("technicians.added", { name: saved.name }));
       onOpenChange(false);
       onSaved?.(saved);
@@ -261,6 +267,18 @@ export function TechnicianFormDialog({
                 </div>
               </FormField>
             </div>
+
+            <FormField id={IDS.account_email} label={t("technicians.accountEmail")} help={t("technicians.accountEmailHelp")} error={errorOf("account_email")}>
+              <Input
+                id={IDS.account_email}
+                type="email"
+                value={draft.accountEmail}
+                onChange={(e) => patch("accountEmail", e.target.value, "account_email")}
+                autoComplete="off"
+                aria-invalid={Boolean(errorOf("account_email"))}
+                aria-describedby={describedBy(IDS.account_email, errorOf("account_email"), true)}
+              />
+            </FormField>
 
             <FormField id={IDS.category_id} label={t("common.category")} error={errorOf("category_id")}>
               <div className="flex gap-2">

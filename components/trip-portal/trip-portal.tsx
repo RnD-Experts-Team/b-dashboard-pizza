@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Coffee,
   Link2Off,
+  Lock,
   LogIn,
   LogOut,
   MapPin,
@@ -23,9 +24,10 @@ import {
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { JobDetails } from "@/components/maintenance-trips/job-details";
 import { cn } from "@/lib/utils";
 import { formatDateOnlyWithWeekday, formatTimestamp } from "@/lib/utils/date-display";
-import { tripPortalService, useTripPortal } from "@/lib/hooks/use-trip-portal";
+import { tripPortalService, useTripPortal, type TripRef } from "@/lib/hooks/use-trip-portal";
 import { openSession, TRIP_BUTTONS, TRIP_STATE_TONE, type TripButton } from "@/lib/maintenance-trips";
 import { PRIORITIES, TRIP_STATES, TRIP_STOP_STATUSES, VISIT_TASK_STATUSES, vocabEntry, vocabText } from "@/lib/maintenance/vocabulary";
 import type { PublicTrip, TripPortalErrorKind, TripSession, TripState, TripStop } from "@/types/maintenance-system";
@@ -65,17 +67,20 @@ function pageStateOf(kind: TripPortalErrorKind): keyof typeof PAGE_STATES {
   return "trouble";
 }
 
-function FullPageMessage({ kind, onRetry, busy }: { kind: TripPortalErrorKind; onRetry: () => void; busy: boolean }) {
+function FullPageMessage({ kind, own, onRetry, busy }: { kind: TripPortalErrorKind; own: boolean; onRetry: () => void; busy: boolean }) {
   const t = useTranslations("maintenanceSystem");
   const spec = PAGE_STATES[pageStateOf(kind)];
   const Icon = spec.icon;
-  const body = kind === "rate_limited" ? "tripPortal.tooFast" : spec.body;
+  // Signed in there is no link to talk about: the trip was cancelled or given to somebody else.
+  const gone = own && kind === "not_found";
+  let body = kind === "rate_limited" ? "tripPortal.tooFast" : spec.body;
+  if (gone) body = "myTrips.gone";
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 py-10 text-center">
+    <div className={cn("mx-auto flex max-w-md flex-col items-center justify-center gap-5 px-6 py-10 text-center", !own && "min-h-dvh")}>
       <span className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <Icon className="size-10" aria-hidden="true" />
       </span>
-      <h1 className="font-heading text-2xl font-semibold">{t(spec.title)}</h1>
+      <h1 className="font-heading text-2xl font-semibold">{t(gone ? "myTrips.goneTitle" : spec.title)}</h1>
       <p className="text-lg text-muted-foreground">{t(body)}</p>
       {spec.retry && (
         <BigButton icon={<RefreshCw aria-hidden="true" />} busy={busy} onClick={onRetry}>
@@ -102,8 +107,9 @@ function PortalSkeleton() {
 /* ── The page ────────────────────────────────────────────────────────────── */
 
 /**
- * The technician's trip page (docs/MAINTENANCE-UI.md §4), no login: the
- * token in the link is the credential. One giant button that follows his
+ * The technician's trip page (docs/MAINTENANCE-UI.md §4): from the link, whose
+ * token is the credential, or signed in, inside the dashboard, where a closed
+ * trip still opens to read. One giant button that follows his
  * state, big secondary ones, his stops and jobs, then "I bought something"
  * and "Add a note/photo". Every action returns the refreshed trip.
  */
@@ -116,16 +122,17 @@ function stateSince(session: TripSession, state: TripState): string {
   return last?.at ?? session.clockIn;
 }
 
-export function TripPortal({ token }: { token: string }) {
-  const portal = useTripPortal(token);
+export function TripPortal({ tripRef }: { tripRef: TripRef }) {
+  const portal = useTripPortal(tripRef);
+  const own = typeof tripRef === "number";
   const { trip, isLoading, isRefreshing, errorKind, actionErrorKind, refresh } = portal;
 
   if (isLoading && !trip) return <PortalSkeleton />;
   const fatal = fatalKind(actionErrorKind, trip ? null : errorKind);
-  if (fatal) return <FullPageMessage kind={fatal} busy={isRefreshing || isLoading} onRetry={() => void refresh()} />;
-  if (!trip) return <FullPageMessage kind="network" busy={isLoading} onRetry={() => void refresh()} />;
+  if (fatal) return <FullPageMessage kind={fatal} own={own} busy={isRefreshing || isLoading} onRetry={() => void refresh()} />;
+  if (!trip) return <FullPageMessage kind="network" own={own} busy={isLoading} onRetry={() => void refresh()} />;
 
-  return <PortalBody trip={trip} token={token} run={portal.act} pending={portal.pending} onRefresh={() => void refresh()} refreshing={isRefreshing} />;
+  return <PortalBody trip={trip} tripRef={tripRef} run={portal.act} pending={portal.pending} onRefresh={() => void refresh()} refreshing={isRefreshing} />;
 }
 
 /** A link that died mid-visit wins; otherwise only a failed first load is full-page. */
@@ -138,14 +145,14 @@ type SheetId = "clockIn" | "clockOut" | "addStore" | "purchase" | "note";
 
 function PortalBody({
   trip,
-  token,
+  tripRef,
   run,
   pending,
   onRefresh,
   refreshing,
 }: {
   trip: PublicTrip;
-  token: string;
+  tripRef: TripRef;
   run: PortalRun;
   pending: boolean;
   onRefresh: () => void;
@@ -159,6 +166,8 @@ function PortalBody({
   const [notDone, setNotDone] = useState<{ stop: TripStop; issue: IssueTarget["issue"] | null } | null>(null);
   const [eventBusy, setEventBusy] = useState<string | null>(null);
 
+  const own = typeof tripRef === "number";
+  const closed = trip.status === "closed";
   const session = openSession(trip);
   const state = trip.state;
   const stateEntry = TRIP_STATES[state];
@@ -219,8 +228,22 @@ function PortalBody({
 
   const PrimaryIcon = BUTTON_ICONS[buttons.primary.icon] ?? LogIn;
 
+  const quickActions = (
+    <div className="grid grid-cols-3 gap-2">
+      <TileButton variant="secondary" icon={<ShoppingBag aria-hidden="true" />} onClick={() => setSheet("purchase")}>
+        {t("tripPortal.dockBought")}
+      </TileButton>
+      <TileButton variant="secondary" icon={<MessageSquarePlus aria-hidden="true" />} onClick={() => setSheet("note")}>
+        {t("tripPortal.dockNote")}
+      </TileButton>
+      <TileButton variant="secondary" icon={<Plus aria-hidden="true" />} onClick={() => setSheet("addStore")}>
+        {t("tripPortal.dockAddStore")}
+      </TileButton>
+    </div>
+  );
+
   return (
-    <div className="mx-auto max-w-lg space-y-6 px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))]">
+    <div className={cn("mx-auto max-w-lg space-y-6", !own && "px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))]")}>
       <header className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -238,10 +261,13 @@ function PortalBody({
         </div>
         <p
           role="status"
-          className={cn("inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-xl font-semibold", TRIP_STATE_TONE[state])}
+          className={cn(
+            "inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-xl font-semibold",
+            closed ? "bg-muted text-muted-foreground" : TRIP_STATE_TONE[state],
+          )}
         >
-          <StateIcon className="size-6" aria-hidden="true" />
-          {vocabText(t, stateEntry)}
+          {closed ? <Lock className="size-6" aria-hidden="true" /> : <StateIcon className="size-6" aria-hidden="true" />}
+          {closed ? t("myTrips.closed") : vocabText(t, stateEntry)}
           {session && state !== "off_clock" && (
             <span className="text-base font-normal tabular-nums">· {t("trips.since", { time: formatTimestamp(stateSince(session, state), "h:mm a") })}</span>
           )}
@@ -260,7 +286,7 @@ function PortalBody({
         )}
       </header>
 
-      <section className="space-y-2" aria-label={t("tripPortal.yourTime")}>
+      {!closed && <section className="space-y-2" aria-label={t("tripPortal.yourTime")}>
         <BigButton
           size="giant"
           icon={<PrimaryIcon aria-hidden="true" />}
@@ -305,7 +331,9 @@ function PortalBody({
             );
           })
         )}
-      </section>
+        {/* The dashboard has its own bar at the bottom, so here they sit with the clock. */}
+        {own && quickActions}
+      </section>}
 
       <section className="space-y-3" aria-labelledby="portal-stops">
         <h2 id="portal-stops" className="font-heading text-2xl font-semibold">
@@ -318,6 +346,7 @@ function PortalBody({
           <StopCard
             key={stop.id}
             stop={stop}
+            readOnly={closed}
             onArrive={() => arrive(stop)}
             onLeave={() => void leave(stop)}
             onDone={(issue) => setDoneTarget({ stop, issue })}
@@ -335,6 +364,7 @@ function PortalBody({
                 <StopCard
                   key={stop.id}
                   stop={stop}
+                  readOnly={closed}
                   onArrive={() => arrive(stop)}
                   onLeave={() => void leave(stop)}
                   onDone={(issue) => setDoneTarget({ stop, issue })}
@@ -347,22 +377,14 @@ function PortalBody({
       </section>
 
       {/* Always within thumb reach, however long the list of stores gets. */}
-      <nav
-        aria-label={t("tripPortal.quickActions")}
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          <TileButton variant="secondary" icon={<ShoppingBag aria-hidden="true" />} onClick={() => setSheet("purchase")}>
-            {t("tripPortal.dockBought")}
-          </TileButton>
-          <TileButton variant="secondary" icon={<MessageSquarePlus aria-hidden="true" />} onClick={() => setSheet("note")}>
-            {t("tripPortal.dockNote")}
-          </TileButton>
-          <TileButton variant="secondary" icon={<Plus aria-hidden="true" />} onClick={() => setSheet("addStore")}>
-            {t("tripPortal.dockAddStore")}
-          </TileButton>
-        </div>
-      </nav>
+      {!closed && !own && (
+        <nav
+          aria-label={t("tripPortal.quickActions")}
+          className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85"
+        >
+          <div className="mx-auto max-w-lg px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{quickActions}</div>
+        </nav>
+      )}
 
       <ClockInSheet open={sheet === "clockIn"} onOpenChange={(o) => setSheet(o ? "clockIn" : null)} run={run} />
       <ClockOutSheet
@@ -372,7 +394,7 @@ function PortalBody({
         usingCar={!!session?.usingCar}
       />
       <AddStoreSheet open={sheet === "addStore"} onOpenChange={(o) => setSheet(o ? "addStore" : null)} trip={trip} run={run} />
-      <PurchaseSheet open={sheet === "purchase"} onOpenChange={(o) => setSheet(o ? "purchase" : null)} trip={trip} token={token} run={run} />
+      <PurchaseSheet open={sheet === "purchase"} onOpenChange={(o) => setSheet(o ? "purchase" : null)} trip={trip} tripRef={tripRef} run={run} />
       <NoteSheet open={sheet === "note"} onOpenChange={(o) => setSheet(o ? "note" : null)} trip={trip} run={run} />
       <ArriveSheet stop={arriveAt} onClose={() => setArriveAt(null)} run={run} storeName={arriveAt ? stopName(arriveAt, t) : ""} />
       <IssueDoneSheet target={doneTarget} onClose={() => setDoneTarget(null)} run={run} />
@@ -411,7 +433,7 @@ const BUTTONS: Record<TripState, { primary: TripButton; secondary: TripButton[] 
   parts_run: { primary: B.clock_out, secondary: [B.parts_run_end] },
 };
 
-function stopName(stop: TripStop, t: (key: string, values?: Record<string, string>) => string): string {
+export function stopName(stop: TripStop, t: (key: string, values?: Record<string, string>) => string): string {
   return stop.store ? t("trips.storeN", { number: stop.store.storeNumber }) : stop.storageLocation?.name ?? stop.otherStore ?? t("common.otherStore");
 }
 
@@ -431,20 +453,23 @@ const TASK_TONE: Record<string, string> = {
 
 function StopCard({
   stop,
+  readOnly,
   onArrive,
   onLeave,
   onDone,
   onNotDone,
 }: {
   stop: TripStop;
+  /** A closed trip: shown, with nothing to press. */
+  readOnly: boolean;
   onArrive: () => void;
   onLeave: () => void;
   onDone: (issue: IssueTarget["issue"]) => void;
   onNotDone: (issue: IssueTarget["issue"] | null) => void;
 }) {
   const t = useTranslations("maintenanceSystem");
-  const here = stop.status === "arrived" && !stop.leftAt;
-  const planned = stop.status === "planned";
+  const here = !readOnly && stop.status === "arrived" && !stop.leftAt;
+  const planned = !readOnly && stop.status === "planned";
   return (
     <article className={cn("space-y-4 rounded-2xl border bg-card p-4", here && "border-primary ring-2 ring-primary/30")}>
       <div className="flex items-start justify-between gap-3">
@@ -504,6 +529,7 @@ function StopCard({
                     <p className="text-base text-muted-foreground">{t("tripPortal.issueFinished")}</p>
                   )}
                 </div>
+                <JobDetails issue={issue} big />
                 {pending && here && (
                   <div className="grid grid-cols-1 gap-2">
                     <BigButton icon={<Check aria-hidden="true" />} onClick={() => onDone(issue)}>

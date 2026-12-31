@@ -97,6 +97,9 @@ export function TechnicianProfileCard({
                 </span>
               )}
             </p>
+            {technician.user && (
+              <p className="break-all text-xs text-muted-foreground">{t("technicians.signsInAs", { email: technician.user.email })}</p>
+            )}
           </div>
         </div>
         {canEdit && (

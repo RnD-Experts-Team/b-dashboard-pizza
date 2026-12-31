@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { maintenanceCatalogService } from "@/lib/api/services/maintenance-catalog.service";
 import { storageService } from "@/lib/api/services/storage.service";
+import { useAuth } from "@/lib/auth/use-auth";
 import { keyOf, useMaintenanceMutation, useMaintenanceResource } from "@/lib/hooks/use-maintenance-resource";
 import type { PartInput, PartSerialStatus, StartStockCountPayload } from "@/types/maintenance-system";
 import type {
@@ -47,6 +48,15 @@ export function useStorageLocationList() {
   const all = useMemo(() => res.data?.data ?? [], [res.data]);
   const live = useMemo(() => all.filter((l) => !l.deletedAt), [all]);
   return { ...res, all, live };
+}
+
+/** What each technician has with him; `own` is the signed-in one's, if he is one. */
+export function useHeldStock(revision = 0, enabled = true) {
+  const { user } = useAuth();
+  const res = useMaintenanceResource(enabled ? `stock-held@${revision}` : null, (signal) => storageService.listHeldStock(signal));
+  const held = useMemo(() => res.data ?? [], [res.data]);
+  const own = useMemo(() => held.find((h) => h.technician.userId != null && String(h.technician.userId) === String(user?.id)) ?? null, [held, user?.id]);
+  return { ...res, held, own };
 }
 
 /** How one location addresses its spots (levels with their values). */

@@ -3,7 +3,7 @@
 /**
  * Catalog reads for the screens: technicians (ranked when a store/issue is
  * given — the technician picker), one technician, categories, suppliers,
- * parts, a part's serial units, and who covers which issue. Writes go
+ * parts and their categories, a part's serial units, and who covers which issue. Writes go
  * through `useMaintenanceMutation(maintenanceCatalogService.x)`.
  */
 
@@ -60,6 +60,14 @@ export function useParts(opts: { search?: string; includeDeleted?: boolean } = {
     maintenanceCatalogService.listParts(opts, signal),
   );
   return { ...res, parts: res.data ?? [] };
+}
+
+/** Part categories with what each one holds, and what is in none. */
+export function usePartCategories(enabled = true) {
+  const res = useMaintenanceResource(enabled ? "part-categories" : null, (signal) =>
+    maintenanceCatalogService.listPartCategories(signal),
+  );
+  return { ...res, categories: res.data?.categories ?? [], uncategorized: res.data?.uncategorized ?? null };
 }
 
 /** One part, deleted ones too (with `unitsCount`). */

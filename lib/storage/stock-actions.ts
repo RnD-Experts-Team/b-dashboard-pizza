@@ -11,7 +11,7 @@
 
 import type { PostableStockMovementType } from "@/types/storage.types";
 
-export type StockActionId = "bought" | "used" | "returned" | "moved" | "opening_stock" | "damaged_lost";
+export type StockActionId = "bought" | "used" | "returned" | "moved" | "taken" | "brought_back" | "opening_stock" | "damaged_lost";
 
 export interface StockAction {
   id: StockActionId;
@@ -43,21 +43,39 @@ export const STOCK_ACTIONS = [
     movementType: null,
   },
   {
+    id: "taken",
+    labelKey: `${key("taken")}.label`,
+    helpKey: `${key("taken")}.help`,
+    label: "Taken by a technician",
+    help: "They have it with them until it is used or brought back.",
+    icon: "Backpack",
+    movementType: "taken",
+  },
+  {
     id: "used",
     labelKey: `${key("used")}.label`,
     helpKey: `${key("used")}.help`,
     label: "Used on a ticket",
-    help: "Taken off the shelf to fix something on a ticket.",
+    help: "Off the shelf, or from what a technician has, to fix something on a ticket.",
     icon: "Wrench",
     movementType: "used",
     needsTicketIssue: true,
+  },
+  {
+    id: "brought_back",
+    labelKey: `${key("brought_back")}.label`,
+    helpKey: `${key("brought_back")}.help`,
+    label: "Brought back",
+    help: "A technician had it, did not use it, and it is back on the shelf.",
+    icon: "PackageCheck",
+    movementType: "brought_back",
   },
   {
     id: "returned",
     labelKey: `${key("returned")}.label`,
     helpKey: `${key("returned")}.help`,
     label: "Returned",
-    help: "Not needed after all, and back on the shelf.",
+    help: "Recorded as used, but back on the shelf after all.",
     icon: "Undo2",
     movementType: "returned",
   },
